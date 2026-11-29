@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 1,
+  "id": "LEFTX1/antigravity-conversation-monitor",
+  "sha": "b4417173fb1126f1ca3eed4d892c0775ce840337",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-29T12:14:36.724Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "conversation-monitor",
+    "displayName": "对话状态监控",
+    "version": "2.0.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "status",
+        "runtimeName": "conversation-monitor_status",
+        "transport": "stdio",
+        "command": "python",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/mcp_server.py",
+          "--data_dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "conversation-monitor",
+        "slashCommand": "/conversation-monitor",
+        "description": "控制与打开「对话状态监控」插件。当用户希望同步或还原运行中置顶与标题 🟢 状态标、配置或清除额度/网络中断 🟡 标记位置，或打开对话状态监控面板时使用。",
+        "disableModelInvocation": false,
+        "file": "skills/conversation-monitor/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/conversation-monitor"
+    ],
+    "mcpServerNames": [
+      "conversation-monitor_status"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" width=\"84\" height=\"84\" alt=\"Antigravity 对话状态监控 Logo\" />\n\n# Antigravity 对话状态监控 (`conversation-monitor`)\n\n**轻量、专注的 Google Antigravity 对话运行与异常中断状态监控插件（MCP App）**\n\n**Lightweight status monitor for Google Antigravity: auto-pins running chats with `🟢` and marks quota/network interruptions with `🟡` (auto-clears on resume).**\n\n[![Antigravity Plugin](https://img.shields.io/badge/Google_Antigravity-Plugin-10b981?style=flat-square&logo=google&logoColor=white)](https://github.com/LEFTX1/antigravity-conversation-monitor)\n[![MCP App](https://img.shields.io/badge/MCP-App_%26_Server-38bdf8?style=flat-square)](https://modelcontextprotocol.io)\n[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](pyproject.toml)\n[![Privacy](https://img.shields.io/badge/Privacy-100%25_Local-10b981?style=flat-square)](#privacy--security)\n[![License: MIT](https://img.shields.io/badge/License-MIT-fbbf24?style=flat-square)](LICENSE)\n\n</div>\n\n---\n\n## 一键安装 / One-Line Install\n\n### Antigravity CLI (`agy`)\n\n```bash\nagy plugin install https://github.com/LEFTX1/antigravity-conversation-monitor\npython -m pip install mcp\n```\n\n### Windows (PowerShell)\n\n```powershell\nirm https://raw.githubusercontent.com/LEFTX1/antigravity-conversation-monitor/main/install.ps1 | iex\n```\n\n### macOS / Linux (Bash)\n\n```bash\ncurl -fsSL https://raw.githubusercontent.com/LEFTX1/antigravity-conversation-monitor/main/install.sh | bash\n```\n\n> 安装脚本会自动将插件安装至 `~/.gemini/config/plugins/conversation-monitor`，自动检测并安装 `mcp>=1.2.0` 依赖，且升级覆盖时保留原有本地状态数据。安装后重启 Antigravity（或在 **Customizations > Installed** 开关重载插件）即可生效。\n\n---\n\n## 核心特性 / Key Features\n\n- **运行中自动置顶与 `🟢` 状态标**：对话处于 `RUN_STATE_RUNNING` 时自动置顶到左侧栏顶部并加 `🟢 ` 前缀；运行结束后自动取消自动置顶并还原原标题（绝不覆盖用户手动置顶）。\n- **额度 / 网络中断 `🟡` 标记**：当任务因配额耗尽（`RESOURCE_EXHAUSTED`、`429`、`503`、`MAX_TOKEN_BUDGET_EXCEEDED` 等）或网络/流异常（`EOF`、`timeout`、`wsarecv`、`500`/`502`、`stream was interrupted` 等）中断时，自动在标题旁打上黄色圆点 `🟡`。\n- **支持左侧 / 右侧自由切换**：可在交互面板或通过 MCP 工具将 `🟡` 位置切换为左侧（`🟡 标题`，默认）或右侧（`标题 🟡`），立即同步至左侧栏。\n- **重新运行自动消失**：中断的对话一旦重新开始运行，`🟡` 会立即自动移除并切换为 `🟢`（正常结束后恢复干净标题）；也支持手动一键清除单个或全部 `🟡`。\n- **零冗余、极简专注**：无任何 Token/上下文全量扫描、无桌面弹窗打扰；彻底忽略子代理（Subagent）会话与用户主动取消（`USER_CANCELED` / `RUN_STATE_CANCELLING`）。\n\n---\n\n## 状态流转机制 / Status Lifecycle\n\n```mermaid\nstateDiagram-v2\n    [*] --> Idle: 新建/空闲对话\n    Idle --> Running: \"SessionStart / PreInvocation / RUN_STATE_RUNNING\"\n    Running --> Idle: \"Stop (正常完成 / USER_CANCELED)\"\n    Running --> Interrupted: \"Stop (额度耗尽 / 网络中断 / 流异常)\"\n    Interrupted --> Running: \"重新运行 (🟡 立即消失 → 🟢)\"\n    Interrupted --> Idle: \"手动 clear_interrupted / restore_all\"\n\n    note right of Running: \"自动置顶 + 🟢 标题标\"\n    note right of Interrupted: \"取消自动置顶 + 左/右侧 🟡 标\"\n    note right of Idle: \"恢复原标题，保留手动置顶\"\n```\n\n---\n\n## 可用 MCP 工具 / MCP Tools (`conversation-monitor_status`)\n\n| 工具名 | 说明 |\n| :--- | :--- |\n| `open_conversation_monitor` | 打开「对话状态监控」交互式面板（支持右侧辅助栏与全局视图） |\n| `sync_now` | 立即扫描并同步全部对话的置顶、`🟢` 运行标与 `🟡` 中断标 |\n| `set_monitor_config` | 配置 `auto_pin`、`title_badge`、`interrupted_badge` 及 `interrupted_badge_pos`（`left` / `right`） |\n| `clear_interrupted` | 清除指定对话（传入 `conversation_id`）或全部对话的 `🟡` 中断标记 |\n| `restore_all` | 还原所有由本插件管理的自动置顶并清除全部 `🟢`/`🟡` 标题标识 |\n\n---\n\n## 配置项说明 / Configuration\n\n| 配置键 | 类型 | 默认值 | 说明 |\n| :--- | :--- | :--- | :--- |\n| `auto_pin` | `bool` | `true` | 运行中是否自动置顶到左侧栏顶部 |\n| `title_badge` | `bool` | `true` | 运行中是否在标题前加 `🟢 ` |\n| `interrupted_badge` | `bool` | `true` | 额度/网络中断时是否显示 `🟡` |\n| `interrupted_badge_pos` | `\"left\" \\| \"right\"` | `\"left\"` | `🟡` 显示在标题左侧（`🟡 标题`）还是右侧（`标题 🟡`） |\n| `poll_interval` | `float` | `2.5` | 后台轮询兜底间隔（秒，最小 `2.0`） |\n\n---\n\n## 项目结构 / Project Architecture\n\n```text\nconversation-monitor/\n├── plugin.json                    # Antigravity 原生插件清单\n├── mcp_config.json                # MCP stdio 服务配置\n├── hooks.json                     # SessionStart / PreInvocation / Stop 生命周期钩子\n├── pyproject.toml                 # Python 项目元数据与 Ruff 规范配置\n├── requirements.txt               # 运行依赖 (mcp>=1.2.0)\n├── install.ps1 / install.sh       # Windows / macOS / Linux 一键安装脚本\n├── assets/\n│   └── logo.svg                   # 插件矢量图标\n├── skills/conversation-monitor/\n│   └── SKILL.md                   # Agent Skill 使用说明\n├── scripts/\n│   ├── sync_status.py             # Hook 与 CLI 轻量入口\n│   ├── mcp_server.py              # FastMCP 服务端与后台同步线程\n│   └── monitor/                   # 核心业务包\n│       ├── __init__.py            # 公共 API 导出\n│       ├── config.py              # 常量、日志轮转、跨平台文件锁与原子状态存储\n│       ├── rpc.py                 # Language Server 自动发现与 Connect RPC 封装\n│       ├── classifier.py          # 标题徽标解析、额度/网络中断分类与尾部切片读取\n│       └── engine.py              # 状态同步引擎、快照构建与 Hook 处理\n├── ui/\n│   └── app.html                   # 精简交互式 MCP App 面板\n└── tests/\n    ├── test_classifier.py         # 分类器、徽标与尾部读取单元测试\n    └── test_engine.py             # 完整生命周期与状态迁移单元测试\n```\n\n---\n\n## 本地开发与测试 / Development & Testing\n\n```bash\n# 运行 Python 单元测试\npython -m unittest discover -s tests -v\n\n# 语法编译检查\npython -m py_compile scripts/sync_status.py scripts/mcp_server.py scripts/monitor/*.py\n\n# 手动执行一次状态同步或导出快照\npython scripts/sync_status.py\npython scripts/sync_status.py --snapshot\n```\n\n---\n\n## 隐私与安全 / Privacy & Security\n\n- **100% 本地运行**：仅连接本机 Antigravity Language Server 接口，并按需读取本地 `transcript.jsonl` 尾部最后数 KB 片段用于识别中断错误；**不扫描 Token 用量，不上传任何数据到外部服务器**。\n- **状态隔离**：运行时状态保存在 Antigravity 的 `${PLUGIN_DATA}`（或本地 `data/` 目录），已被 `.gitignore` 严格排除，不会进入版本库。\n\n---\n\n## 卸载 / Uninstall\n\n在 Antigravity 的 **Customizations > Installed** 中卸载 **对话状态监控 (`conversation-monitor`)**，或先还原状态再删除目录：\n\n```powershell\n# Windows\npython \"$env:USERPROFILE\\.gemini\\config\\plugins\\conversation-monitor\\scripts\\sync_status.py\" --restore\nRemove-Item -Recurse -Force \"$env:USERPROFILE\\.gemini\\config\\plugins\\conversation-monitor\"\n```\n\n```bash\n# macOS / Linux\npython3 ~/.gemini/config/plugins/conversation-monitor/scripts/sync_status.py --restore\nrm -rf ~/.gemini/config/plugins/conversation-monitor\n```\n\n---\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/mcp_server.py",
+        "line": 123,
+        "snippet": "with open(html_path, \"r\", encoding=\"utf-8\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/mcp_server.py#L123"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/classifier.py",
+        "line": 183,
+        "snippet": "with open(path, \"rb\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/classifier.py#L183"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/config.py",
+        "line": 62,
+        "snippet": "os.remove(backup)",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/config.py#L62"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/config.py",
+        "line": 65,
+        "snippet": "with open(log_path, \"a\", encoding=\"utf-8\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/config.py#L65"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/config.py",
+        "line": 75,
+        "snippet": "fp = open(lock_path, \"a+\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/config.py#L75"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/config.py",
+        "line": 130,
+        "snippet": "with open(state_path, \"r\", encoding=\"utf-8\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/config.py#L130"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/config.py",
+        "line": 171,
+        "snippet": "with open(tmp_path, \"w\", encoding=\"utf-8\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/config.py#L171"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/monitor/rpc.py",
+        "line": 29,
+        "snippet": "with urllib.request.urlopen(health_req, timeout=0.6) as resp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/rpc.py#L29"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/monitor/rpc.py",
+        "line": 39,
+        "snippet": "with urllib.request.urlopen(rpc_req, timeout=0.8) as resp2:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/rpc.py#L39"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/rpc.py",
+        "line": 51,
+        "snippet": "with open(tmp, \"w\", encoding=\"utf-8\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/rpc.py#L51"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/rpc.py",
+        "line": 77,
+        "snippet": "with open(hint_path, \"r\", encoding=\"utf-8\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/rpc.py#L77"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/monitor/rpc.py",
+        "line": 111,
+        "snippet": "with open(fpath, \"r\", encoding=\"utf-8\") as fp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/rpc.py#L111"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/monitor/rpc.py",
+        "line": 145,
+        "snippet": "with urllib.request.urlopen(req, timeout=15) as resp:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/rpc.py#L145"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/monitor/rpc.py",
+        "line": 155,
+        "snippet": "with urllib.request.urlopen(req2, timeout=15) as resp2:",
+        "githubBlobUrl": "https://github.com/LEFTX1/antigravity-conversation-monitor/blob/b4417173fb1126f1ca3eed4d892c0775ce840337/scripts/monitor/rpc.py#L155"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "2.0.0",
+      "sha": "b4417173fb1126f1ca3eed4d892c0775ce840337",
+      "scannedAt": "2026-11-29T12:14:36.724Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound"
+      ]
+    }
+  ]
+}

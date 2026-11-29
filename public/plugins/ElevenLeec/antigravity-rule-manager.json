@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 1,
+  "id": "ElevenLeec/antigravity-rule-manager",
+  "sha": "8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-29T12:13:57.266Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "rule-manager",
+    "displayName": "AI Rules",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "rule-manager",
+        "runtimeName": "rule-manager_rule-manager",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/sidecars/rule_manager/mcp.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "rule-manager",
+        "slashCommand": "/rule-manager",
+        "description": "Manage, inspect, and toggle custom Antigravity AI rules for all projects or a single workspace.",
+        "disableModelInvocation": false,
+        "file": "skills/rule-manager/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/rule-manager"
+    ],
+    "mcpServerNames": [
+      "rule-manager_rule-manager"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# AI Rules\n\n[![Test](https://github.com/ElevenLeec/antigravity-rule-manager/actions/workflows/test.yml/badge.svg)](https://github.com/ElevenLeec/antigravity-rule-manager/actions/workflows/test.yml)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n\n中文 | [English](./README.en.md)\n\nAI Rules 是 Antigravity 的开源本地规则管理插件。它提供原生左侧栏全屏页和右侧辅助面板，按全局和项目分组管理 Markdown 规则。可自动发现 Antigravity 项目记录，也可手动添加本地工作区。\n\n- 切换开关或保存修改后会立即同步文件，支持在同一会话的后续轮次重新加载规则，无需重启插件。\n- 提供 7 个原生 MCP 工具，支持 AI 查询、创建、修改和同步规则。设为 `locked` 的规则由用户掌控。\n- 预览显示实际 UTF-8 字节数并标记超过 24 KB（24,000 字节）的文件。同步会保留完整正文，Antigravity 加载时会应用自己的文件大小限制。[规则大小限制](https://antigravity.google/docs/rules/#size-limits-and-token-budgets)\n- 支持 Windows、macOS 和 Linux，使用 Node.js 24，无需安装 npm 依赖。\n\n## 界面预览\n\n| 深色 · 左侧栏全屏视图 | 浅色 · 右侧辅助面板 |\n| --- | --- |\n| <img src=\"./docs/screenshot-sidebar-dark.png\" alt=\"深色全屏视图，显示全局与项目分组以及项目规则开关\" width=\"720\"> | <img src=\"./docs/screenshot-pane-light.png\" alt=\"浅色辅助面板，显示顶部项目选择器和已启用的规则\" width=\"252\"> |\n\n## 快速安装\n\n### 用脚本安装\n\n克隆到普通目录，然后从仓库根目录运行对应的安装脚本。\n\n```sh\ngit clone https://github.com/ElevenLeec/antigravity-rule-manager.git\ncd antigravity-rule-manager\n```\n\nWindows PowerShell\n\n```powershell\n.\\scripts\\install.ps1\n```\n\nmacOS / Linux\n\n```sh\nsh scripts/install.sh\n```\n\n也可直接运行 `node scripts/install.mjs`，参数与包装脚本相同。\n\n默认安装到 `~/.gemini/config/plugins/rule-manager/`。安装器可用 `--target <目录>` 指定位置、`--dry-run` 预览操作、`--node <可执行文件路径>` 选择便携版 Node。重复安装会保留已有的 `rules/AGENTS.md`。\n\nWindows 缺少全局 Node 时，PowerShell 脚本可尝试使用 Antigravity 的 `agy-node.cmd`。也可显式指定实际安装的 Electron 可执行文件路径，安装器会给 MCP 和 Sidecar 都配置 `ELECTRON_RUN_AS_NODE=1`。\n\n```powershell\n.\\scripts\\install.ps1 --electron \"$env:LOCALAPPDATA\\Programs\\Antigravity\\Antigravity.exe\"\n```\n\n### 直接克隆到插件目录\n\n让 Antigravity 的进程环境可以访问 `node`（推荐 Node.js 24），然后使用空的目标目录。\n\n```sh\ngit clone https://github.com/ElevenLeec/antigravity-rule-manager.git ~/.gemini/config/plugins/rule-manager\n```\n\n```powershell\ngit clone https://github.com/ElevenLeec/antigravity-rule-manager.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\rule-manager\"\n```\n\n### 启用面板\n\n在 `~/.gemini/config/config.json` 的 `sidecars` 对象中加入下面的条目，保留已有配置。重新启动 Antigravity 后，可从左侧栏打开 AI Rules，或让 Agent 打开 [AI Rules 辅助面板](sidecar://rule-manager/rule_manager/)。\n\n```json\n{\n  \"sidecars\": {\n    \"rule-manager/rule_manager\": { \"enabled\": true }\n  }\n}\n```\n\n[Antigravity Sidecar 配置](https://antigravity.google/docs/sidecars#user-configuration-configjson)\n\n退出 Antigravity 后，可从源码目录运行 `node scripts/install.mjs --uninstall` 删除插件目录，也可通过包装脚本传入 `--uninstall`。数据库 `~/.gemini/config/rule-manager-data/rules.json` 会保留，已同步到项目中的文件仍在项目目录。\n\n## 规则同步\n\n| 分组或模式 | 输出 |\n| --- | --- |\n| 全局规则 | 启用规则合并到插件目录的 `rules/AGENTS.md`。全部关闭后，插件清理它生成的文件。 |\n| 项目独立文件（默认） | 每条启用规则生成一个 `.agents/rules/rm-*.md`，支持 `always_on`、`model_decision`、`glob` 和 `manual`。开启 Git 本地排除时，插件在具有普通 `.git/` 目录的项目中管理 `.git/info/exclude` 条目。 |\n| 项目 `AGENTS.md` 兼容模式 | 插件只更新项目根目录 `AGENTS.md` 的托管区块，区块内启用规则始终生效。 |\n\n项目记录从 `~/.gemini/config/projects` 读取。Sidecar、CLI 和 MCP 共用 `~/.gemini/config/rule-manager-data/rules.json`。可用 `RULE_MANAGER_PROJECTS_DIR`、`RULE_MANAGER_DATA_DIR` 和 `RULE_MANAGER_GLOBAL_RULES_FILE` 覆盖对应路径。遇到同名文件或托管标记冲突时，插件会报告目标分组的同步错误，解决冲突后可重新同步。\n\n## MCP 工具\n\n使用 `scope: \"global\"` 选择全局规则。指定项目时可传分组 ID，或传本地绝对路径、`file://` URI 作为 `workspace_path`。同时提供两个参数时，它们须指向同一分组。Antigravity 启动 Stdio 服务时会展开 `${PLUGIN_ROOT}`。[Antigravity MCP 配置](https://antigravity.google/docs/build-plugins/#mcp-servers)\n\n| 工具 | 用途 |\n| --- | --- |\n| `list_rules` | 列出分组和规则，支持按文本和启用状态筛选，可用 `include_content` 读取正文。 |\n| `get_rule` | 按 `rule_id` 查看 Markdown、字节数和同步状态。 |\n| `create_rule` | 创建规则，传入现有且允许登记的工作区目录时可自动建立分组。 |\n| `update_rule` | 修改规则或移动分组，移动时同步原分组和新分组。 |\n| `toggle_rules` | 开关单条规则，或设置整组的启用状态。 |\n| `delete_rule` | 删除未锁定规则并清理相应的托管内容。 |\n| `preview_or_sync` | 用 `action: \"preview\"` 查看生成内容，或用 `action: \"sync\"` 重试同步。 |\n\nMCP 禁止修改、切换或删除锁定规则。整组开关会跳过锁定规则并报告数量和 ID。用户可在 AI Rules 界面或通过本机 CLI 的 `lock <ruleId> [--on | --off]` 管理锁定。\n\n## 安全设计\n\n- Sidecar 仅监听回环地址，校验请求的 `Host` 和敏感 API 的 `Origin`、`Sec-Fetch-Site`。宿主配置令牌时，敏感 API 验证 `X-Sidecar-Token` 或查询参数 `token`。\n- 工作区登记禁止文件系统根目录、UNC 共享根目录、Windows 系统目录、用户主目录本身，以及 Gemini 配置、插件和数据目录树。检查也覆盖符号链接和 Junction 的实际目标。\n- 写入和同步使用同一把文件锁，自动回收超过宽限期的已退出进程锁以及过期无效锁，保留仍有存活进程的锁。\n- `locked` 在 MCP 工具中强制执行，Sidecar 批量开关也会跳过锁定规则。\n\n## 本地开发与测试\n\n从仓库根目录运行。独立 Sidecar 启动后，在浏览器中打开终端显示的回环地址。\n\n```sh\nnode sidecars/rule_manager/server.mjs --port 0\nnode sidecars/rule_manager/cli.mjs list --scope global\nnode --test sidecars/rule_manager/tests/rule-manager.test.mjs sidecars/rule_manager/tests/mcp.test.mjs sidecars/rule_manager/tests/install.test.mjs\n```\n\n测试使用独立的临时数据。标准 Node Stdio MCP 测试始终运行，Electron 烟雾测试自动探测 Antigravity 可执行文件，也可通过 `RULE_MANAGER_TEST_ELECTRON` 指定路径。找不到可执行文件时跳过 Electron 子测试。[三平台 CI 和语法检查](./.github/workflows/test.yml)\n\n## 许可证\n\n[MIT License](./LICENSE) © 2026 ElevenLeec\n",
+  "latestReleaseNotes": "## Highlights\r\n- **Native Sidebar & Side-Pane UI**: Full-page left sidebar view and responsive right-hand auxiliary pane with automatic Antigravity light/dark theme and workspace sync.\r\n- **Workspace & Global Grouping**: Auto-discovers Antigravity projects, supports manual workspace folders, and hot-reloads toggled rules on the very next turn in the same session.\r\n- **Non-Destructive Sync**: Exports global rules to plugin `rules/AGENTS.md` and workspace rules to `.agents/rules/rm-*.md` (with `always_on` / `model_decision` / `glob` / `manual` triggers + `.git/info/exclude`) or an `AGENTS.md` managed block, with live 24 KB UTF-8 limit tracking.\r\n- **7 Native MCP Tools + Lock Protection**: Zero-dependency Stdio MCP server (`list_rules`, `get_rule`, `create_rule`, `update_rule`, `toggle_rules`, `delete_rule`, `preview_or_sync`) with UI-controlled `locked` protection so agents cannot disable or delete critical rules.\r\n- **Hardened & Cross-Platform**: Loopback Host/Origin/Token auth, protected directory denylist, stale lock recovery, zero npm dependencies, verified by CI across Windows, macOS, and Linux (Node.js 24).",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 28,
+        "snippet": "const result = spawnSync(command, ['--input-type=module', '-e', 'console.log(Number(process.versions.node.split(\".\")[0]) >= 24 || import.meta.main === true)'], { env, encoding: 'ut",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/scripts/install.mjs#L28"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 42,
+        "snippet": "const executable = /^\\s*@?\"([^\"\\r\\n]+\\.exe)\"\\s+%\\*\\s*$/im.exec(body)?.[1];",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/scripts/install.mjs#L42"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/rule_manager/server.mjs",
+        "line": 80,
+        "snippet": "const match = /^(?:127\\.0\\.0\\.1|localhost|\\[::1\\])(?::([0-9]+))?$/i.exec(value);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/server.mjs#L80"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/rule_manager/server.mjs",
+        "line": 87,
+        "snippet": "const match = /^http:\\/\\/([^/]+)$/i.exec(headers.origin);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/server.mjs#L87"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/rule_manager/server.mjs",
+        "line": 234,
+        "snippet": "const match = /^\\/api\\/preview\\/([^/]+)$/.exec(pathname);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/server.mjs#L234"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 405,
+        "snippet": "const match = lockClaimPattern.exec(name);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L405"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/rule_manager/sync.mjs",
+        "line": 140,
+        "snippet": "return /^---\\r?\\n(?:trigger|description|globs): [^\\r\\n]*(?:\\r?\\n(?:description|globs): [^\\r\\n]*)*\\r?\\n---\\r?\\n<!-- Managed by rule-manager \\(id: ([A-Za-z0-9_-]+)\\) -->(?:\\r?\\n|$)/.",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/sync.mjs#L140"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 159,
+        "snippet": "if (!options.dryRun) fs.rmSync(target, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/scripts/install.mjs#L159"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/rule_manager/public/app.js",
+        "line": 63,
+        "snippet": "const response = await fetch(url, { method, headers, body: JSON.stringify(body), cache: 'no-store' });",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/public/app.js#L63"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 34,
+        "snippet": "fs.writeFileSync(temporary, content, { flag: 'wx', mode: previous?.mode ?? 0o600, flush: true });",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L34"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 47,
+        "snippet": "fs.rmSync(temporary, { force: true });",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L47"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 392,
+        "snippet": "fs.unlinkSync(lockFile);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L392"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 401,
+        "snippet": "fs.writeFileSync(claimFile, '', { flag: 'wx', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L401"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 410,
+        "snippet": "fs.rmSync(path.join(dataDir, name), { force: true });",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L410"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 428,
+        "snippet": "fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, createdAt: Date.now() }));",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L428"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 432,
+        "snippet": "fs.unlinkSync(lockFile);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L432"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 436,
+        "snippet": "fs.unlinkSync(claimFile);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L436"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/store.mjs",
+        "line": 481,
+        "snippet": "fs.unlinkSync(lockFile);",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/store.mjs#L481"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/rule_manager/sync.mjs",
+        "line": 262,
+        "snippet": "if (after === null) fs.rmSync(file, { force: true });",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/sidecars/rule_manager/sync.mjs#L262"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/rule-manager/SKILL.md",
+        "line": 14,
+        "snippet": "Offer the [AI Rules](sidecar://rule-manager/rule_manager/) panel when the user wants to manage rules visually. If MCP tools are unavailable, run the bundled `../../sidecars/rule_ma",
+        "githubBlobUrl": "https://github.com/ElevenLeec/antigravity-rule-manager/blob/8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14/skills/rule-manager/SKILL.md#L14"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "8d2d8ec12c44e4f5ff720c125fb4c3047c8fee14",
+      "scannedAt": "2026-11-29T12:13:57.266Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
