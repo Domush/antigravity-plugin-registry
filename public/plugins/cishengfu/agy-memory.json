@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "id": "cishengfu/agy-memory",
+  "sha": "bc0f9842e0bf82414efaf0a2e7127ebd331973ae",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T18:15:48.056Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-memory",
+    "displayName": "哈基秘书 · AGY Memory",
+    "version": "0.5.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "agy-memory",
+        "runtimeName": "agy-memory_agy-memory",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "scripts/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "agy-memory_agy-memory"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"./assets/logo.png\" width=\"140\" alt=\"哈基秘书 · AGY Memory\" />\n  <h1>哈基秘书 · AGY Memory</h1>\n  <p>一个零依赖、KV-Cache 友好的 <strong>Google Antigravity</strong> 跨工作区轻量长期记忆插件</p>\n  <p>\n    <img src=\"https://img.shields.io/badge/version-v0.5.0-blue?style=flat-square\" alt=\"version\" />\n    <img src=\"https://img.shields.io/badge/license-MIT-green?style=flat-square\" alt=\"license\" />\n    <img src=\"https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square\" alt=\"node\" />\n    <img src=\"https://img.shields.io/badge/deps-zero%20runtime-purple?style=flat-square\" alt=\"zero-deps\" />\n  </p>\n</div>\n\n让 AI 在不同工作区、不同会话之间持续记住你们共同沉淀的项目背景、踩坑经验、关键拍板与协作偏好，同时严格分区防串台。\n\n> 📖 延伸阅读：[详细原理、装与没装对照与大白话指南（docs/GUIDE.md）](./docs/GUIDE.md)\n\n## 核心特性\n\n1. **纯文本账本与跨区主题库（默认位于 `~/.agy-memory/`，与插件代码物理隔离，按设备分片 + 并发目录锁，100% 向后兼容老数据）**\n   - `preferences.md`：长期稳定的沟通与协作偏好；\n   - `projects.md`：跨工作区项目地图（每个工作区保留简洁一节，原地更新不膨胀）；\n   - `memories/<deviceId>.jsonl`（并自动合并读取老版 `memories.jsonl`）：按本机设备分片追加记录跨区决定、经验与踩坑，遗忘/恢复同样写入追加式墓碑事件，Git 同步会检查本地分片记录，并在隔离副本中处理变基；\n   - `topics/*.md`：跨工作区常青主题页（支持 `aliases`/`workspaces`/`pin` 元信息与 `[[双链]]` 互连）；\n   - `sessions.jsonl` & `device.json` & `state.json` & `config.json`：均列入 `.gitignore`，仅本机保留，不参与多端同步（`config.json` 为可选本地预算覆盖，如 `sessionMaxChars` / `compactMaxChars`，带安全封顶）。\n2. **`SessionStart` 极薄路标注入（默认 ≤ 4500 字符）**：新会话启动时只注入一次，项目地图自适应单行路标（当前工作区置顶、超预算时动态收缩摘要并提示余量），跨区主题页仅注无结论路标（最多 8 条），避免截断并保护 KV-Cache 前缀缓存；每条跨区内容强标 `[本区]` / `[其他工作区]` / `来源` 防串台红线。内置零 Token 清醒梦提醒哨兵（平时 0 字符静默，仅在开场或 `/compact` 预算 ≥ 85%、子板块路标出现省略或超 14 天未体检时轻提示）。\n3. **`PreInvocation` 上下文压缩自动防失忆重注**：平时零注入，已实现 `/compact` 指令、步数回落与尾部压缩标记三路检测与防重复护栏（待真机 `/compact` 样本进一步校准，支持设置 `AGY_MEMORY_DEBUG=1` 记录 `~/.agy-memory/debug.log` 观测日志）。\n4. **`Stop` 毫秒级会话索引**：每轮结束同步更新元数据索引，零上下文占用。\n5. **极简本地 Stdio MCP 工具 + 原生 MCP App 可视化面板**：\n   - `memory_remember`：写入 `memory` / `project` / `preference`（支持 `supersedes`）；\n   - `memory_recall`：按关键词（支持中文无空格 2-gram 重叠）、工作区或 `conversationId` 检索记忆，支持跨区主题页检索与 **1 跳 `[[双链]]` 自动展开**，并可拉取历史会话原话证据；\n   - `memory_forget`：标记「别再提」或恢复遗忘（多命中时返回候选列表防止误删）；\n   - `memory_topic`：管理跨区主题页（`read` / `write` / `list`，`replace` 前自动留单份 `.bak`）；\n   - `memory_audit`：零 LLM 确定性「清醒梦」体检（严格只读），检查预算截断风险、陈旧项目、高相似重复候选、`supersedes` 链及主题断链/孤儿页/别名冲突；\n   - `memory_dashboard`：内置原生 **MCP App** 可视化记忆面板（支持右侧辅助窗 `aux_pane` 与左侧栏全屏 `global` 入口，零常驻后台进程/零端口占用，跟随宿主明暗主题切换；支撑面板交互的 `memory_ui_*` 工具均声明 `visibility: [\"app\"]`，对模型上下文零占用）。\n6. **首次会话主动引导（仅一次）**：全新安装后的第一个会话中，会自动向助手注入一次简短引导，主动告知你 `~/.agy-memory/` 独立账本位置以及跨设备同步/备份建议（若你有更顺手的方案，直接对话即可按你的习惯定制）。\n\n## 环境要求\n\n- Node.js >= 20（**运行时零第三方依赖**，纯 Node.js ESM；前端面板已预打包为单文件自包含 `ui/dashboard.html`，仅二次修改前端源码重新构建时才需 `npm install && npm run build:ui`）\n- Google Antigravity（Desktop / CLI / IDE）\n\n## 快速安装\n\n> 🤖 **懒人一键安装**：直接把下面这句话发给 Antigravity，让 Agent 替你克隆、跑完测试并安装：\n> ```text\n> 请帮我把 https://github.com/cishengfu/agy-memory 克隆到本地，先跑完 node --test test/all.test.mjs 确认全绿，再运行 node scripts/install.mjs 完成安装（绝不覆盖已有 ~/.agy-memory 数据）。\n> ```\n\n```bash\ngit clone https://github.com/cishengfu/agy-memory.git\ncd agy-memory\n\n# 运行全量单元测试（纯临时目录隔离，不碰真实账本）\nnode --test test/all.test.mjs\n\n# 安装到 ~/.gemini/config/plugins/agy-memory 并幂等初始化 ~/.agy-memory/\nnode scripts/install.mjs\n```\n\n安装完成后可在 Antigravity 的 **Customizations / Plugins** 中看到 **`哈基秘书 · AGY Memory`**，新开会话即自动生效（若本地 MCP 未即时拉起，重启一次 Antigravity 即可）。\n\n## 隐私隔离、多设备同步与冷备份\n\n- 插件源码仓与个人记忆数据严格分离：所有个人记忆都保存在 `~/.agy-memory/`，升级或重装插件**绝不会覆盖**任何已有记忆文件。\n- **多设备私有 Git 仓同步（`scripts/sync.mjs`）**：各设备只向自己的 `memories/<deviceId>.jsonl` 追加记忆与遗忘墓碑事件，本机专属的 `device.json` / `sessions.jsonl` / `state.json` 自动由 `.gitignore` 隔离：\n  ```bash\n  # 1. 初始化并绑定私有 Git 仓库。认证使用 SSH 或 Git 凭据管理器\n  node scripts/sync.mjs init <你的私有仓库URL>\n\n  # 2. 日常双向同步（本地提交 -> 拉取 -> 在临时工作区变基 -> 核对分片并推送；冲突时保留活动账本）\n  node scripts/sync.mjs sync\n\n  # 3. 查看当前设备 ID、分片数与仓库状态\n  node scripts/sync.mjs status\n  ```\n- **定时冷备份与云盘配额自适应同步（`scripts/backup.mjs` & `scripts/auto-backup.mjs`）**：适合定期把 `~/.agy-memory/` 打包落到移动硬盘或通过 `rclone` 无感自动上传云盘（支持 `--slim` 极简核心包及按云端总配额/剩余空间自动从完整包降级为缩减包）：\n  ```bash\n  # 按本机收据在同类归档中保留最近 14 份。完整包跳过 Git 元数据和诊断日志，--slim 另跳过会话和状态\n  node scripts/backup.mjs backup --dest \"<你的云盘或硬盘备份目录>\" --keep 14\n\n  # 查看已有备份 / 从归档演练还原到空目录\n  node scripts/backup.mjs list --dest \"<你的云盘或硬盘备份目录>\"\n  node scripts/backup.mjs restore \"<备份文件.tar.gz>\" --target \"<空目录路径>\"\n\n  # 打印 Windows 计划任务 / macOS & Linux cron 定时命令（按需传入 --rclone-remote 联动云端）\n  node scripts/backup.mjs schedule-hint --dest \"<你的云盘或硬盘备份目录>\" --time 22:00 --rclone-remote \"gdrive:AGY-Memory-Backups\"\n  ```\n\n## 卸载方式\n\n1. 删除全局插件目录 `~/.gemini/config/plugins/agy-memory/`（或直接在 Antigravity Customizations 界面禁用/卸载）。\n2. 如需彻底清除记忆数据，手动备份或删除 `~/.agy-memory/`。\n\n## V2 演进路线\n\n- [x] **V2.0 防失忆与质量包**：开场单行路标投影、零 LLM 清醒梦体检工具 `memory_audit`、`PreInvocation` 压缩重注框架（已实现三路检测，待真机 `/compact` 样本校准，支持 `AGY_MEMORY_DEBUG=1`）；\n- [x] **V2.1 跨区多跳联想与加固包**：`topics/*.md` + `[[双链]]` 跨区主题页（`memory_topic`）、`memory_recall` 1 跳展开与中文无空格 2-gram 召回、多进程目录锁与防挂死 Hook IO、断链/孤儿/别名冲突体检；\n- [x] **V2.2a 可视化记忆面板（MCP App）**：`ui/dashboard.html` 原生单文件面板（`aux_pane` + `global` 双入口，支持分工作区/关键词筛选、主题 `[[双链]]` 跳转、一键遗忘/恢复与清醒梦体检视图）；\n- [x] **V2.2b 多端分片同步与冷备份包**：按设备分片写入（`memories/<deviceId>.jsonl`）、追加式墓碑遗忘、`scripts/sync.mjs` 私有 Git 同步与 `scripts/backup.mjs` 定时冷备份/还原。\n\n## 🐱 哈基开源插件家族与联动\n\n六款插件全部采用「毛绒简笔白猫」视觉与独立数据目录，**零侵入可单独安装**，组合使用时按需自动联动：\n\n| 插件 | 仓库 | 核心定位 | 家族联动亮点 |\n| :--- | :--- | :--- | :--- |\n| **哈基秘书（当前项目）** | [`agy-memory`](https://github.com/cishengfu/agy-memory) | 跨工作区长期记忆、主题 `[[双链]]`、清醒梦体检与多端分片同步 | 记忆核心中枢：与随笔条件联动防走歪，为信使直聊提供只读摘要，被随身哈基米全量加密带走 |\n| **随身哈基米** | [`agy-pocket`](https://github.com/cishengfu/agy-pocket) | U 盘 AES-256-GCM 加密随身包、永久换机与借机零残留清痕还原 | 统一打包同步全家族插件、记忆库、随笔本与哨兵配置，并支持借机增量归巢合并 |\n| **哈基随笔** | [`agy-scratchpad`](https://github.com/cishengfu/agy-scratchpad) | 零 Hook 侧边栏双栏 Markdown 暂存本与影子置顶常驻小抄 | 与哈基秘书条件性双写并只读探测墓碑自动清理，接收哈基信使一键转存情报 |\n| **哈基信使** | [`agy-pulse`](https://github.com/cishengfu/agy-pulse) | 零 Token 多源主动巡检（GitHub/RSS/本地Git/Gmail入箱）、永久侧边栏消息流与双模对话 | 消息流不占主会话上下文；哨兵式主动来信轻提醒；直聊只读参考记忆与随笔（跳过影子小抄），支持预览微调后转存随笔/秘书或双写互绑 |\n| **哈基的上下文哨兵** | [`agy-ctx-guard`](https://github.com/cishengfu/agy-ctx-guard) | 零依赖黄金舒适区双标尺 Token 水位监控与三档防降智提醒 | 高水位时自动探测本机是否安装哈基秘书，提示收口沉淀并无缝新开会话交接 |\n| **哈基的远视主义** | [`farsight`](https://github.com/cishengfu/farsight) | 轻量全局架构协作规则：先看终局、小步快跑、低成本顺手留门 | 配合哈基秘书沉淀架构决定，用哈基随笔承接显式标出的「暂缓项与预留门」 |\n",
+  "latestReleaseNotes": "## 哈基秘书 · AGY Memory v0.5.0\n\n- **跨工作区纯文本长期记忆**：`preferences.md`、`projects.md`、按设备分片的 `memories/<deviceId>.jsonl`（向后兼容老版 `memories.jsonl`）与追加式墓碑遗忘。\n- **KV-Cache 友好注入与防失忆**：`SessionStart` 极薄路标投影（默认 ≤ 4500 字符）、`PreInvocation` 压缩重注、`Stop` 毫秒级会话索引及清醒梦提醒哨兵。\n- **跨区主题双链与体检**：`topics/*.md` + `[[双链]]` 1 跳召回、中文无空格 2-gram 匹配、`memory_audit` 零 LLM 确定性体检与原话追溯 `transcript.jsonl`。\n- **原生 MCP App 面板与多端备份**：单文件自包含 `ui/dashboard.html`、`scripts/sync.mjs` 私有 Git 同步及 `scripts/backup.mjs` 冷备份还原。",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/cloud.mjs",
+        "line": 84,
+        "snippet": "const res = spawnSync( 'reg', ['query', 'HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Internet Settings'], { encoding: 'utf8', timeout: 3000 } );",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/cloud.mjs#L84"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/cloud.mjs",
+        "line": 105,
+        "snippet": "const probe = spawnSync('rclone', ['version'], { encoding: 'utf8', timeout: 5000 });",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/cloud.mjs#L105"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/cloud.mjs",
+        "line": 205,
+        "snippet": "return spawnSync(rcloneBin, args, { encoding: 'utf8', env, timeout: 90000, });",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/cloud.mjs#L205"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/cloud.mjs",
+        "line": 313,
+        "snippet": "if (!ownedArchive(opts.dataDir, uploadName, deviceId) || digestFile(uploadPath) !== BACKUP_FILE_RE.exec(uploadName)[5]) {",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/cloud.mjs#L313"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/cloud.mjs",
+        "line": 340,
+        "snippet": "const parsed = BACKUP_FILE_RE.exec(item.Name);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/cloud.mjs#L340"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 65,
+        "snippet": "const stamp = /^node-before:(\\d+)$/.exec(recorded);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L65"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 133,
+        "snippet": "const match = /^(owner|done)-(\\d+)-([0-9a-f]{32})$/.exec(name);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L133"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/backup.mjs",
+        "line": 22,
+        "snippet": "const found = BACKUP_FILE_RE.exec(name);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/backup.mjs",
+        "line": 115,
+        "snippet": "const res = spawnSync('tar', ['-czf', '-', '-C', snapshot, '.'], { stdio: ['ignore', fd, 'ignore'], env: { ...process.env, TAR_OPTIONS: '', COPYFILE_DISABLE: '1' }, });",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L115"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/backup.mjs",
+        "line": 132,
+        "snippet": "try { return digestFile(old.path) === BACKUP_FILE_RE.exec(old.name)[5]; }",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L132"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/backup.mjs",
+        "line": 160,
+        "snippet": "const m = BACKUP_FILE_RE.exec(d.name);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L160"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/backup.mjs",
+        "line": 208,
+        "snippet": "res = spawnSync(process.execPath, [fileURLToPath(new URL('../lib/archive.mjs', import.meta.url)), stage], { stdio: [fd, 'ignore', 'ignore'], });",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L208"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/sync.mjs",
+        "line": 32,
+        "snippet": "return spawnSync('git', ['-C', dir, ...config, ...args], options);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/sync.mjs#L32"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/cloud.mjs",
+        "line": 320,
+        "snippet": "fs.rmSync(slimTmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/cloud.mjs#L320"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/compact.mjs",
+        "line": 21,
+        "snippet": "fs.appendFileSync(ordinaryFile(checkedPath(dataDir, 'debug.log')), JSON.stringify(entry) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/compact.mjs#L21"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 87,
+        "snippet": "fs.unlinkSync(marker);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L87"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 93,
+        "snippet": "fs.unlinkSync(done);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L93"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 152,
+        "snippet": "fs.unlinkSync(path.join(dir, name));",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L152"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 188,
+        "snippet": "fs.writeFileSync(fd, birth, 'utf8');",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L188"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 230,
+        "snippet": "fs.writeFileSync(fd, content, 'utf8');",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L230"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 257,
+        "snippet": "fs.unlinkSync(tmpPath);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L257"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 1091,
+        "snippet": "fs.writeFileSync(fd, separator + JSON.stringify(row) + '\\n');",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L1091"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/store.mjs",
+        "line": 1102,
+        "snippet": "try { fs.unlinkSync(destination); } catch {}",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/lib/store.mjs#L1102"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/auto-backup.mjs",
+        "line": 137,
+        "snippet": "fs.appendFileSync(ordinaryFile(checkedPath(dataDir, 'backup.log')), JSON.stringify(redactFields(logEntry)) + '\\n', { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/auto-backup.mjs#L137"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/backup.mjs",
+        "line": 67,
+        "snippet": "try { fs.rmSync(checkedPath(dir), { recursive: true, force: true }); } catch { /* private staging only */ }",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/backup.mjs",
+        "line": 137,
+        "snippet": "fs.writeFileSync(receiptPath(dataDir, archiveName), archiveName, { flag: 'wx', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L137"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/backup.mjs",
+        "line": 141,
+        "snippet": "catch (err) { try { fs.unlinkSync(archivePath); } catch {} throw err; }",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L141"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/backup.mjs",
+        "line": 145,
+        "snippet": "try { fs.unlinkSync(ordinaryFile(old.path)); rotatedRemoved.push(old.name); }",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L145"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/backup.mjs",
+        "line": 248,
+        "snippet": "fs.unlinkSync(f.file);",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/backup.mjs#L248"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-ui.mjs",
+        "line": 46,
+        "snippet": "fs.writeFileSync(OUT_FILE, html, 'utf8');",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-memory/blob/bc0f9842e0bf82414efaf0a2e7127ebd331973ae/scripts/build-ui.mjs#L46"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.5.0",
+      "sha": "bc0f9842e0bf82414efaf0a2e7127ebd331973ae",
+      "scannedAt": "2026-11-30T18:15:48.056Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    }
+  ]
+}

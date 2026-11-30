@@ -1,0 +1,424 @@
+{
+  "schemaVersion": 1,
+  "id": "yydeclx/agy-quota-split",
+  "sha": "e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T18:16:13.368Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-quota-split",
+    "displayName": "拼车额度",
+    "version": "1.4.2",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "quota-split",
+        "runtimeName": "agy-quota-split_quota-split",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/src/server.mjs",
+          "--data-dir",
+          "${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "quota-split",
+        "slashCommand": "/quota-split",
+        "description": "查看拼车账号的 5 小时窗口与 7 天周限额中「本人消耗 vs 非本人空窗消耗」归因统计，或打开右侧「拼车额度」面板。当用户询问自己用了多少额度、车友耗了多少额度、或要求打开拼车额度面板时激活。",
+        "disableModelInvocation": false,
+        "file": "skills/quota-split/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/quota-split"
+    ],
+    "mcpServerNames": [
+      "agy-quota-split_quota-split"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PostInvocation",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" width=\"64\" height=\"64\" alt=\"拼车额度图标\" />\n\n# Agy Quota Split · 拼车额度\n\n**在 Antigravity 里，看清多个账号的剩余额度与消耗变化。**\n\n[![Version](https://img.shields.io/badge/version-1.4.2-2563eb)](https://github.com/yydeclx/agy-quota-split/releases)\n![Platform](https://img.shields.io/badge/platform-Windows-64748b)\n[![License: MIT](https://img.shields.io/badge/license-MIT-64748b)](LICENSE)\n\n[安装使用](#安装使用) · [数据与归因](#数据与归因) · [隐私](#隐私) · [English](README_EN.md)\n\n</div>\n\n> **Antigravity 专用插件，需要先安装并启用 [Agy PowerTools](https://github.com/WhiteBr1ck/agy-powertools)。**\n> 本插件从 PowerTools 生成的本地文件读取额度，不直接请求 Google 的额度服务。停用 PowerTools 后，只能查看已保存的数据，无法获得新的额度。\n\n这是一个社区项目，与 Google、Antigravity 官方及 PowerTools 官方没有隶属关系。当前验证环境为 **Windows + Antigravity 2.0 桌面端 + PowerTools 2.19.1 + Node.js 24**；其他平台未验证。\n\n## 界面预览\n\n下图由真实面板代码配合**完全虚构的演示账号和数据**生成，不含真实账号、账单或会话内容。\n\n![多账号额度看板，所有账号和数字均为演示数据](docs/images/dashboard-light.png)\n\n<details>\n<summary>查看深色模式</summary>\n\n![深色模式，所有账号和数字均为演示数据](docs/images/dashboard-dark.png)\n\n</details>\n\n## 可以做什么\n\n- **多账号总览**：默认展示一行 3 个账号，其余账号按需展开；打开面板优先选中当前登录账号\n- **周额度与 5 小时窗口**：查看 Gemini、Claude / GPT 共享额度池的剩余比例和重置时间；未提供的额度或时间保持未知\n- **消耗归因参考**：结合本机请求计数和额度变化，展示本人活动、空窗消耗与未归因部分；异常并发仅做估算提示\n- **独立账本**：自动归档采样，保留最近 35 天明细及最多 4 轮历史周账单；支持账号备注、月费与续费日期\n- **两个入口，同一界面**：侧边栏面板与右上角双环图标浮层共用前端；浅色/深色主题、轻量动画、细滚动条\n\nClaude / GPT 的总览行默认折叠，可通过右上角按钮展开。展示哪些模型池取决于 PowerTools 为该账号提供的数据，不代表所有账号都有相同额度。\n\n## 安装使用\n\n### 1. 准备环境\n\n1. 安装 Antigravity 桌面客户端\n2. 按 [PowerTools 官方仓库](https://github.com/WhiteBr1ck/agy-powertools)的说明安装并启用它，确认它已经可以读取账号额度\n3. 安装 Node.js **22.13 或更高版本**，确认终端执行 `node --version` 有输出；本项目使用 Node.js 24 验证\n\n右上角浮层需要 Antigravity 已启用本机调试端口（启动参数 `--remote-debugging-port=0`）。请沿用 PowerTools 已配置的客户端启动方式；本插件不会修改客户端安装文件，也不会自动修改快捷方式。端口不可用时，标准 MCP 侧边栏入口仍可独立展示数据。\n\n### 2. 安装发布包（推荐）\n\n1. 在 [Releases](https://github.com/yydeclx/agy-quota-split/releases) 下载 `agy-quota-split-v1.4.2.zip`\n2. 解压，将其中的 `agy-quota-split` 文件夹放到：\n\n   ```text\n   %USERPROFILE%\\.gemini\\config\\plugins\\agy-quota-split\n   ```\n\n3. 确认 `plugin.json` 和 `dist/app.html` 直接位于该插件目录内，避免多嵌套一层文件夹\n4. 重启 Antigravity，在「自定义 → 已安装」中启用「拼车额度」\n\n发布包已经包含构建后的面板；无需安装 npm 依赖。Node.js 仍是运行 MCP 服务所必需的。\n\n若客户端没有自动列出插件，可在**退出客户端后**检查 `~/.gemini/config/config.json`，在已有 `plugins` 对象中合并以下条目，然后重新启动。**不要覆盖整个配置文件或其他插件条目。**\n\n```json\n\"agy-quota-split\": { \"enabled\": true }\n```\n\n### 从源码安装\n\n以下命令用于首次安装；目标目录已经存在时不要覆盖，请先备份代码并关闭客户端。\n\n```powershell\n$pluginDir = Join-Path $HOME '.gemini/config/plugins/agy-quota-split'\ngit clone https://github.com/yydeclx/agy-quota-split.git $pluginDir\nSet-Location $pluginDir\nnpm ci\nnpm run build\n```\n\n随后按上面的步骤启用插件。仓库不提交 `dist/`，从源码安装必须构建。\n\n### 日常使用与启动\n\n- 点击侧边栏「插件 → 拼车额度」，或右上角的双环图标打开面板\n- 插件启用后由 Antigravity 的 MCP 服务启动；无需每次手动运行脚本。**随 Antigravity 启动，不是独立的 Windows 开机服务**\n- 可见面板每分钟刷新；MCP 服务运行期间每 5 分钟检查采样文件是否变化，对话结束钩子也会触发归档。关闭 Antigravity 后不承诺后台持续采集\n- “刷新”是重新读取本地数据，不会强制 PowerTools 立即查询远端额度\n\n## 数据与归因\n\n| 本地来源 | 用途 |\n| --- | --- |\n| PowerTools `accounts.json` | 最新额度快照，包含满额 100% 但尚无重置时间的模型池 |\n| PowerTools `quota-samples.json` | 历史额度变化与本机请求计数 |\n| PowerTools `account-timeline.json` | 账号切换记录 |\n| 本插件 `ledger.json` | 独立归档、备注、月费与续费日期 |\n\nPowerTools 默认数据目录为 `~/.gemini/antigravity/plugin_data/agy-powertools/`；本插件账本位于 `~/.gemini/antigravity/plugin_data/agy-quota-split/`。本插件只读前者，写入自己的账本。\n\n**归因不是精确计费，也不能在多人同时使用时准确分账。** “本人归因”表示有本机请求活动的采样区间；其他人可能同时消耗额度。“他人消耗”来自空窗判断或异常并发估算，也可能受采样延迟、其他设备活动影响。计数缺失、回退或不能解释的差额显示为未归因，不当成零消耗。\n\n进度条的**填色代表已用，空白代表剩余**：蓝色为本人归因，橙色为他人归因，灰色斜纹为未归因。时间参考线按周期进度线性计算，不是服务方给出的可用额度预测。过旧的数据标为“上次采样”；缺失重置时间不生成虚构倒计时。\n\n## 隐私\n\n- 额度与备注在本机处理；本插件没有遥测、远端上传或账号登录功能\n- 从 `accounts.json` 仅提取邮箱、额度、时间及当前账号标识等白名单字段，不把来源文件中的凭据字段复制到报告或账本\n- UI 挂载使用本机回环 CDP；右上角浮层依赖宿主 DOM，客户端更新后可能需要适配\n- 仓库和发布包不包含个人账本、账号文件、日志、备份、用户配置或运行时缓存\n- 提交 Issue 前请隐藏邮箱、账号别名、令牌和账本内容，不要上传完整的 PowerTools `accounts.json`\n\n## 常见问题\n\n**没有 PowerTools 能用吗？** 不能获取新的额度。已有账本或残留采样可供历史查看，但不会自动更新。\n\n**新账号的 Claude / GPT 没有倒计时？** 满额时来源可能尚未提供重置时间。显示 100% 和“重置时间尚未提供”是正常情况；未提供某个模型池时不会虚构额度。\n\n**右上角没有图标？** 确认插件已启用、Node.js 可用、PowerTools 启动方式保留了本机调试端口。可查看本插件数据目录中的 `native-status.json`；`connected` 只表示桥接已连接，最终仍需实际打开面板确认。不要把调试端口暴露到局域网或公网。\n\n**能直接精确区分车友和本人吗？** 不能。当前结果是基于有限采样的归因参考，尤其不适合用于多人同时使用时的精确收费或争议判定。\n\n**如何卸载？** 先在 Antigravity 中停用插件并退出客户端，再删除插件目录。账本目录独立保留；是否删除历史数据由你决定。\n\n## 开发与验证\n\n```powershell\nnpm ci\nnpm test\nnpm run build\nnpm run demo\n```\n\n`npm test` 使用临时目录和模拟连接，覆盖额度守恒、快照新旧顺序、异常计数、账本锁与原子写入、桥接错误清理等 123 项测试，不访问真实账号。实际 Antigravity 界面交互另行验收，不包含在这 123 项中。\n\n`npm run demo` 生成 `.preview/` 下的演示页面，只使用仓库中的合成数据。需要手动检查真实客户端时，`npm run sync` 会更新已打开的本插件面板；它不会替代服务端重启。\n\n## 致谢与许可\n\n感谢 [Agy PowerTools](https://github.com/WhiteBr1ck/agy-powertools) 提供本地额度数据与界面交互参考。本项目不捆绑 PowerTools，需单独安装。MCP Apps SDK 等第三方组件的许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。\n\n本项目采用 [MIT License](LICENSE)。\n",
+  "latestReleaseNotes": "## 拼车额度 v1.4.2\n\n**Antigravity 桌面端专用，必须先安装并启用 [Agy PowerTools](https://github.com/WhiteBr1ck/agy-powertools)。**\n\n- 多账号周额度与 5 小时窗口，侧边栏和右上角浮层共用面板\n- 本地归档、账号备注、续费日期与最多 4 轮历史周账单\n- 满额快照、缺失重置时间、额度回弹和进度条守恒处理\n- 本人/他人消耗为归因估算，多人同时使用无法精确分账\n\n### 安装\n\n下载下方 agy-quota-split-v1.4.2.zip，将其中的 agy-quota-split 文件夹放入 %USERPROFILE%\\.gemini\\config\\plugins\\，重启 Antigravity 并启用「拼车额度」。需要 Node.js 22.13+；发布包已包含构建后的面板，无需 npm 安装。右上角浮层需要沿用 PowerTools 的本机调试端口启动方式。详细步骤见仓库 README。\n\n### 隐私与验证\n\n截图全部使用虚构演示账号和合成数据；发布包不包含个人账本、账号文件、日志、备份或凭据。123 项自动测试通过。实际验证环境：Windows、Antigravity 2.0、PowerTools 2.19.1、Node.js 24；其他平台未验证。\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test-native-errors.mjs",
+        "line": 14,
+        "snippet": "const run = spawnSync(process.execPath, ['--experimental-vm-modules', fileURLToPath(import.meta.url)], { stdio: 'inherit', windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-native-errors.mjs#L14"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 26,
+        "snippet": "const child=spawn(process.execPath,['--input-type=module','-e',code,...args],{windowsHide:true,stdio:['ignore','pipe','pipe','ipc']});",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L26"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 125,
+        "snippet": "const c=spawn(process.execPath,['src/server.mjs','--data-dir',f.ledgerDir],{env:{...process.env,QUOTA_SPLIT_NATIVE:'0'},windowsHide:true,stdio:['pipe','pipe','pipe']});",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L125"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-demo.mjs",
+        "line": 50,
+        "snippet": "writeFileSync(join(out,`dashboard-${theme}.html`),html.replace('<head>','<head>'+bootstrap));",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/build-demo.mjs#L50"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-ui.mjs",
+        "line": 788,
+        "snippet": "writeFileSync(outHtmlPath, html, 'utf8');",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/build-ui.mjs#L788"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/sync-panels.mjs",
+        "line": 13,
+        "snippet": "const targets=await(await fetch(`http://127.0.0.1:${port}/json/list`,{signal:AbortSignal.timeout(3000)})).json();",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/sync-panels.mjs#L13"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-bar-math.mjs",
+        "line": 31,
+        "snippet": "t.after(() => rmSync(root, { recursive: true, force: true }));",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-bar-math.mjs#L31"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-bar-math.mjs",
+        "line": 36,
+        "snippet": "writeFileSync(join(powertoolsDir, 'account-timeline.json'), '[]');",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-bar-math.mjs#L36"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-bar-math.mjs",
+        "line": 38,
+        "snippet": "writeFileSync(join(powertoolsDir, 'accounts.json'), '{\"accounts\":[]}');",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-bar-math.mjs#L38"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-bar-math.mjs",
+        "line": 43,
+        "snippet": "writeFileSync(join(powertoolsDir, 'quota-samples.json'), JSON.stringify([{ id: `fixture@example.test::3p-${window}`, resetTimeMs, lastAt: start + (points.length - 1) * spacing, che",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-bar-math.mjs#L43"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-quota-snapshots.mjs",
+        "line": 11,
+        "snippet": "t.after(() => rmSync(root, { recursive: true, force: true }));",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-quota-snapshots.mjs#L11"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-quota-snapshots.mjs",
+        "line": 17,
+        "snippet": "writeFileSync(join(f.powertoolsDir, 'accounts.json'), JSON.stringify({activeId: 'a', accounts: [ { id: 'a', email: 'new@example.test', syncedAtMs: sampledAtMs, refreshToken: 'PRIVA",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-quota-snapshots.mjs#L17"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-quota-snapshots.mjs",
+        "line": 55,
+        "snippet": "writeFileSync(join(f.powertoolsDir,'quota-samples.json'), JSON.stringify([ {id:'new@example.test::3p-weekly',resetTimeMs:reset,lastAt:f.now+1000,checkpoints:[ {atMs:f.now-60000,fra",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-quota-snapshots.mjs#L55"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-quota-snapshots.mjs",
+        "line": 79,
+        "snippet": "writeFileSync(join(f.powertoolsDir,'accounts.json'),'{broken');",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-quota-snapshots.mjs#L79"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-quota-snapshots.mjs",
+        "line": 87,
+        "snippet": "writeFileSync(join(f.powertoolsDir, 'quota-samples.json'), JSON.stringify([ { id: `new@example.test::${bucketId}`, resetTimeMs, lastAt, checkpoints } ]));",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-quota-snapshots.mjs#L87"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-quota-snapshots.mjs",
+        "line": 143,
+        "snippet": "writeFileSync(join(f.powertoolsDir, 'accounts.json'), JSON.stringify({ accounts: newerFirst ? [newer, older] : [older, newer] }));",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-quota-snapshots.mjs#L143"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 16,
+        "snippet": "t.after(() => rmSync(root, { recursive:true, force:true }));",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L16"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 22,
+        "snippet": "writeFileSync(join(f.powertoolsDir,'quota-samples.json'), JSON.stringify([{id,resetTimeMs:f.now+86400000,lastAt:f.now,checkpoints:points.map((p,i)=>({atMs:f.now-600000+i*60000,obse",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 36,
+        "snippet": "writeFileSync(path,original);",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L36"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 42,
+        "snippet": "rmSync(path);mkdirSync(path);",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L42"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 52,
+        "snippet": "writeFileSync(join(f.powertoolsDir,source),invalid);",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L52"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 55,
+        "snippet": "writeFileSync(join(f.powertoolsDir,source),'[]');",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L55"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 70,
+        "snippet": "rmSync(join(f.ledgerDir,'ledger.json'),{force:true});",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L70"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test-reliability.mjs",
+        "line": 78,
+        "snippet": "rmSync(join(f.ledgerDir,'ledger.json'));sample(f,[{fraction:1},{fraction:.8}]);c=cycle(f);assert.equal(c.hasSurgeAlert,true);assert.equal(c.recentSegments[0].surge,true);",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/scripts/test-reliability.mjs#L78"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/ledger-storage.mjs",
+        "line": 83,
+        "snippet": "try { retryBusyFile(() => unlinkSync(ticket)); } catch (error) { if (error.code !== 'ENOENT') throw error; }",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/src/ledger-storage.mjs#L83"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/ledger-storage.mjs",
+        "line": 84,
+        "snippet": "try { retryBusyFile(() => unlinkSync(numberFile)); } catch (error) { if (error.code !== 'ENOENT') throw error; }",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/src/ledger-storage.mjs#L84"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/ledger-storage.mjs",
+        "line": 93,
+        "snippet": "writeFileSync(fd, JSON.stringify(data, null, 2), 'utf8');",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/src/ledger-storage.mjs#L93"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/ledger-storage.mjs",
+        "line": 99,
+        "snippet": "try { unlinkSync(tmp); } catch (error) { if (error.code !== 'ENOENT') throw error; }",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/src/ledger-storage.mjs#L99"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/native-cdp.mjs",
+        "line": 9,
+        "snippet": "const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000) });",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/src/native-cdp.mjs#L9"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/native-cdp.mjs",
+        "line": 22,
+        "snippet": "const socket = new WebSocket(url);",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/src/native-cdp.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/native-host.mjs",
+        "line": 30,
+        "snippet": "try {mkdirSync(ledgerDir,{recursive:true});writeFileSync(join(ledgerDir,'native-status.json'),JSON.stringify({version:VERSION,pid:process.pid,updatedAt:new Date().toISOString(),sta",
+        "githubBlobUrl": "https://github.com/yydeclx/agy-quota-split/blob/e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c/src/native-host.mjs#L30"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.4.2",
+      "sha": "e9a8c1a6cd7466836d1ebf1af23ebc46ac4f7b8c",
+      "scannedAt": "2026-11-30T18:16:13.368Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
