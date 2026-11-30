@@ -1,0 +1,459 @@
+{
+  "schemaVersion": 1,
+  "id": "pengxie137/antigravity-plugin-mobile-remote",
+  "sha": "17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T06:25:22.413Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "mobile-remote",
+    "displayName": "Mobile Remote (手机远程访问)",
+    "version": "0.2.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "remote",
+        "runtimeName": "mobile-remote_remote",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/server/mcp-server.mjs",
+          "--plugin-data=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "mobile-remote",
+        "slashCommand": "/mobile-remote",
+        "description": "Manage and pair mobile phones or remote browsers with Google Antigravity over Wi-Fi LAN, Tailscale, or Cloudflare Quick/Named Tunnels. Use when the user wants to control Antigravity from their phone, generate a pairing QR code or PIN, enabl",
+        "disableModelInvocation": false,
+        "file": "skills/mobile-remote/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/mobile-remote"
+    ],
+    "mcpServerNames": [
+      "mobile-remote_remote"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# antigravity-plugin-mobile-remote\n\n中文 | [English](./README.en.md)\n\n面向 **Google Antigravity** 的**零外部 npm 依赖**手机远程访问插件。无需在手机上登录 Google 账号、不依赖 `antigravity.google.com` 账号级特性开关，支持通过 **Wi-Fi 局域网 / Tailscale 零延迟直连** 或 **一键 Cloudflare Quick / Named 公网隧道**，手机扫码或输入 6 位数字 PIN 码即可随时随地查看 AI 实时思考流、审阅计划文档并下发新指令。\n\n---\n\n## 核心能力\n\n| 模块 | MCP 工具 / 界面入口 | 功能说明 |\n| --- | --- | --- |\n| **桌面原生控制面板** | `open_mobile_remote`（左侧导航栏 / 右侧面板 `+` 菜单 **手机远程**） | 基于 MCP Apps (`ui://`) 渲染内置可视化面板：展示高清矢量二维码、6 位动态 PIN 码、局域网/Tailscale 网卡切换、公网隧道控制、在线设备管理与权限开关 |\n| **安全扫码与 PIN 配对** | `remote_pair_offer` | 单枚限时活动配对码（刷新立即作废旧码，有效期内支持手机相机跳系统浏览器重复兑换）；PIN 接口内置每 IP 每分钟 8 次错误限流防爆破 |\n| **多模公网穿透与自愈** | `remote_tunnel` | 支持免账号 **Cloudflare Quick Tunnel**（自动下载跨平台 `cloudflared` 并强制 HTTP/2 穿透防 UDP 阻断）、**Cloudflare Named Tunnel**（固定域名跨重启免重配）及自定义公网反代地址；内置 60s 公网健康看门狗与崩溃孤儿进程回收 |\n| **设备管理与一键断流** | `remote_devices` | 磁盘仅保存 `SHA-256(deviceToken)` 哈希（绝无明文落盘）；自动识别手机机型与浏览器，支持重命名、单设备踢出与一键全停（毫秒级断开活动 WebSocket） |\n| **交互权限与可见范围** | `remote_policy` | 支持 **完整交互模式** 与 **只读观察模式** 一键切换；支持将可见范围收窄至指定工作区项目或会话白名单 |\n| **竖屏触控伴侣端 PWA** | `/m`（支持添加到主屏幕全屏运行） | 专为 iOS Safari / Android Chrome 打磨：边缘右滑呼出会话抽屉、锁屏唤醒秒重连、思考链折叠卡、`update_steps` 实时进度清单、工具输出查看、工作区源码安全预览、Artifact 阅读与 `/plan` 一键批准 |\n\n---\n\n## 架构概览\n\n```text\nAntigravity Desktop (Windows / macOS / Linux)\n ├── server/mcp-server.mjs (MCP stdio + SEP-1865 MCP App UI `ui://mobile-remote/panel.html`)\n ├── hooks/sync-env.mjs (SessionStart / PreInvocation / Stop 实时同步 LS 凭据与回合完成事件)\n └── server/gateway.mjs (常驻双平面网关守护进程)\n      ├── 回环管理面 (127.0.0.1:<ephemeral>, x-agy-admin-secret 鉴权)\n      ├── 上游桥接层 (server/agy-upstream.mjs)\n      │    ├── ConversationService (Connect HTTP+JSON: List / Get / Create / Update + 磁盘离线回退)\n      │    ├── agentapi CLI (`send-message` / `new-conversation` 唤醒会话投递指令)\n      │    └── TranscriptHub (`transcript.jsonl` 按字节偏移实时增量流 + `brain/<cid>` 产物监控)\n      └── 移动数据面 (默认端口 6879, LAN / Tailscale / Cloudflare HTTPS 隧道)\n           ├── GET  /pair & POST /api/pair/claim (扫码与 6 位 PIN 配对)\n           ├── GET  /m/* (零构建竖屏触控 PWA 伴侣端)\n           └── WS   /ws  (已鉴权 JSON-RPC 2.0 双向多路复用通道)\n```\n\n---\n\n## 快速安装\n\n### 环境要求\n\n- **Google Antigravity**（App / IDE / CLI）\n- **Node.js >= 22.0.0**（零第三方 npm 依赖，克隆即装）\n\n### 一键安装\n\n```bash\ngit clone https://github.com/pengxie137/antigravity-plugin-mobile-remote.git\ncd antigravity-plugin-mobile-remote\nnode scripts/install.mjs\n```\n\n默认安装到 `~/.gemini/config/plugins/mobile-remote`（Windows 下为 `%USERPROFILE%\\.gemini\\config\\plugins\\mobile-remote`）。\n\n卸载插件：\n\n```bash\nnode scripts/install.mjs --uninstall\n```\n\n---\n\n## 使用指南\n\n1. **打开桌面配对面板**：\n   - 在 Antigravity 右侧辅助面板点击 `+` 选择 **手机远程**（或从左侧导航栏进入）；\n   - 也可直接在任意对话中输入：`打开手机远程访问面板并生成配对二维码`。\n2. **局域网 / Tailscale 直连（同 Wi-Fi 零延迟）**：\n   - 确保面板监听模式为「局域网直连」，直接用手机相机扫描二维码，或用手机浏览器访问面板显示的局域网地址并输入 6 位数字配对码。\n   - 若 Windows 防火墙首次拦截 `6879` 端口，可在管理员终端放行：\n     ```powershell\n     netsh advfirewall firewall add rule name=\"Antigravity Mobile Remote\" dir=in action=allow protocol=TCP localport=6879\n     ```\n3. **4G / 5G 外网远程连接（公网穿透）**：\n   - 在面板「网络与公网穿透」卡片点击 **🚀 开启公网隧道**（默认免账号快速隧道，首次使用会自动按平台下载官方 `cloudflared` 二进制）；\n   - 如需跨重启永久固定域名，切换到 **Cloudflare 固定域名** 标签页填入 Tunnel Token 与自定义域名即可，后续网关重启会自动恢复隧道。\n\n---\n\n## 开发与验证\n\n```bash\n# 运行跨平台单元、WebSocket 与 MCP 端到端测试\nnpm test\n\n# 运行全工作区与 Git 历史隐私/密钥泄漏审计\nnpm run audit:privacy\n```\n\n---\n\n## 致谢与灵感来源\n\n本项目在配对状态机、双平面安全边界与隧道守护设计上汲取了 DeepSeek Harness 开源社区优秀远程插件的设计思想，特此致谢：\n- `zhu1090093659/dsh-web` (`@linxin666/dsh-remote-web-ui` & `@linxin666/dsh-remote-bridge`)\n- `lninghaha/dsh-coding-remote-kit`\n- `xiaosenho/dsh-plugin-remote-access`\n\n## 开源协议\n\n[MIT License](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/privacy-audit.mjs",
+        "line": 36,
+        "snippet": "const m = r.re.exec(text);",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/scripts/privacy-audit.mjs#L36"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/privacy-audit.mjs",
+        "line": 68,
+        "snippet": "const revList = execFileSync('git', ['rev-list', '--objects', '--all'], { cwd: root, encoding: 'utf8', }).trim();",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/scripts/privacy-audit.mjs#L68"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/privacy-audit.mjs",
+        "line": 78,
+        "snippet": "const type = execFileSync('git', ['cat-file', '-t', sha], { cwd: root, encoding: 'utf8' }).trim();",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/scripts/privacy-audit.mjs#L78"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/privacy-audit.mjs",
+        "line": 80,
+        "snippet": "const buf = execFileSync('git', ['cat-file', '-p', sha], { cwd: root, maxBuffer: 20 * 1024 * 1024 });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/scripts/privacy-audit.mjs#L80"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/mcp-server.mjs",
+        "line": 228,
+        "snippet": "const child = spawn(process.execPath, [GATEWAY_SCRIPT, `--plugin-data=${STATE_DIR}`], { detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env }, });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/mcp-server.mjs#L228"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/network-tunnel.mjs",
+        "line": 158,
+        "snippet": "const c = spawn(curlBin, ['-fsSL', '--connect-timeout', '15', '--max-time', '150', '-o', tmp, url], { stdio: 'ignore', windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L158"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/network-tunnel.mjs",
+        "line": 175,
+        "snippet": "execFileSync('tar', ['-xzf', tmp, '-C', binDir], { stdio: 'ignore', timeout: 15_000 });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L175"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/network-tunnel.mjs",
+        "line": 237,
+        "snippet": "const out = execFileSync('tasklist', ['/FI', `PID eq ${Number(rec.pid)}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000, });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L237"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/network-tunnel.mjs",
+        "line": 244,
+        "snippet": "const out = execFileSync('ps', ['-p', String(Number(rec.pid)), '-o', 'comm='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000, });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L244"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/network-tunnel.mjs",
+        "line": 358,
+        "snippet": "const child = spawn(binPath, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: childEnv, });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L358"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "hooks/sync-env.mjs",
+        "line": 86,
+        "snippet": "const req = http.request( { hostname: '127.0.0.1', port: Number(gwInfo.adminPort), path: '/api/admin/hook-event', method: 'POST', timeout: 350, headers: { 'Content-Type': 'applicat",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/hooks/sync-env.mjs#L86"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 29,
+        "snippet": "fs.rmSync(targetDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/scripts/install.mjs#L29"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 59,
+        "snippet": "fs.rmSync(dst, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/scripts/install.mjs#L59"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/gateway.mjs",
+        "line": 884,
+        "snippet": "if (cur?.pid === process.pid) fs.rmSync(epFile, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/gateway.mjs#L884"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/mcp-server.mjs",
+        "line": 208,
+        "snippet": "const res = await fetch(`http://127.0.0.1:${ep.adminPort}/healthz`, { signal: controller.signal });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/mcp-server.mjs#L208"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/mcp-server.mjs",
+        "line": 257,
+        "snippet": "const res = await fetch(`http://127.0.0.1:${ep.adminPort}${routePath}`, { method, headers: { 'Content-Type': 'application/json', 'x-agy-admin-secret': String(ep.adminSecret), }, bo",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/mcp-server.mjs#L257"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/network-tunnel.mjs",
+        "line": 119,
+        "snippet": "https .get(url, { headers: { 'User-Agent': 'antigravity-plugin-mobile-remote/0.2.0' } }, (res) => { if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L119"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/network-tunnel.mjs",
+        "line": 132,
+        "snippet": "const out = fs.createWriteStream(destFile, { mode: 0o755 });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L132"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/network-tunnel.mjs",
+        "line": 176,
+        "snippet": "fs.rmSync(tmp, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L176"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/network-tunnel.mjs",
+        "line": 185,
+        "snippet": "fs.rmSync(tmp, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L185"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/network-tunnel.mjs",
+        "line": 195,
+        "snippet": "const res = await fetch(url, { method: 'GET', redirect: 'manual', cache: 'no-store', signal: controller.signal, });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L195"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/network-tunnel.mjs",
+        "line": 253,
+        "snippet": "fs.rmSync(this.orphanFile, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L253"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/network-tunnel.mjs",
+        "line": 419,
+        "snippet": "fs.rmSync(this.orphanFile, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L419"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/network-tunnel.mjs",
+        "line": 492,
+        "snippet": "fs.rmSync(this.orphanFile, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L492"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/network-tunnel.mjs",
+        "line": 496,
+        "snippet": "fs.rmSync(this.configFile, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/network-tunnel.mjs#L496"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 86,
+        "snippet": "fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\\n`, { encoding: 'utf8', mode });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/paths.mjs#L86"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 110,
+        "snippet": "fs.rmSync(tmp, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/paths.mjs#L110"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 124,
+        "snippet": "fs.rmSync(bak, { force: true });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/paths.mjs#L124"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 129,
+        "snippet": "fs.appendFileSync(filePath, `${JSON.stringify(record)}\\n`, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/server/paths.mjs#L129"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "web/mobile/app.js",
+        "line": 215,
+        "snippet": "const ws = new WebSocket(`${proto}//${location.host}/ws${qs}`);",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/web/mobile/app.js#L215"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "web/mobile/app.js",
+        "line": 363,
+        "snippet": "const res = await fetch('/api/me', { cache: 'no-store', headers: authHeaders() });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/web/mobile/app.js#L363"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "web/mobile/app.js",
+        "line": 407,
+        "snippet": "const res = await fetch('/api/pair/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: clean }), });",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/web/mobile/app.js#L407"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "web/mobile/app.js",
+        "line": 833,
+        "snippet": "await fetch('/api/logout', { method: 'POST', headers: authHeaders() }).catch(() => {});",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/web/mobile/app.js#L833"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/install.mjs",
+        "line": 3,
+        "snippet": "// Copies the plugin bundle into ~/.gemini/config/plugins/mobile-remote (or --target <dir>).",
+        "githubBlobUrl": "https://github.com/pengxie137/antigravity-plugin-mobile-remote/blob/17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2/scripts/install.mjs#L3"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.2.0",
+      "sha": "17bf9e6c3ce122ba0d6bcf529eaa27a163f112b2",
+      "scannedAt": "2026-11-30T06:25:22.413Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

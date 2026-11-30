@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "id": "xxh123456789/agy-image-gc",
+  "sha": "d0479ea316a3e07f75f2ddc349178581a319fda1",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T06:25:46.147Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-image-gc",
+    "displayName": "AGY Image GC",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "agy-image-gc",
+        "slashCommand": "/agy-image-gc",
+        "description": "Inspect, dry-run, clean, or configure automatic garbage collection of stale temporary images in Antigravity brain caches (scratch, browser_evidence, browser_sandbox).",
+        "disableModelInvocation": false,
+        "file": "skills/agy-image-gc/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/agy-image-gc"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-image-gc\n\nAutomatic, zero-dependency temporary image garbage collector plugin for **Google Antigravity** (works across normal sessions, subagents, and `/swarm` sessions on Windows, macOS, and Linux).\n\n> **为什么需要它 / Why?**\n> In long-running or `/swarm` Antigravity workflows (visual audits, browser automation, screenshot crops), temporary `.png` / `.jpg` / `.webp` files pile up inside `~/.gemini/antigravity/brain/<conversation-id>/{scratch,browser_evidence,browser_sandbox}/` and are never automatically deleted—easily growing to 5–20+ GB on disk.\n> `agy-image-gc` hooks into Antigravity's `SessionStart` and idle `Stop` lifecycle events to automatically prune stale cached images while strictly protecting active sessions, non-image artifacts, and your project workspaces.\n\n---\n\n## Features / 核心特性\n\n- **Automatic Runtime Cleanup (`SessionStart` + `Stop` Hooks)**\n  - Throttled (default: at most once every 15 minutes) so it adds negligible latency; automatically bypasses throttle on idle `Stop` if the current session's `scratch/` exceeds `100 MB`.\n  - Automatically adapts to Antigravity 2.0 (`antigravity/`), CLI (`antigravity-cli/`), and IDE (`antigravity-ide/`) via `artifactDirectoryPath`.\n- **Two-Stage Eviction (TTL + Global LRU Cap)**\n  - **TTL**: Deletes `scratch/` & `browser_sandbox/` images older than **24 hours**, and `browser_evidence/` screenshots older than **72 hours**.\n  - **LRU Size Cap**: Keeps total cached images across all `brain/` folders under **500 MB** by evicting oldest images first.\n- **Strict Safety Guarantees / 严格安全边界**\n  - **Only** deletes image files (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, `.tif`, `.tiff`, `.avif`, `.heic`) inside `<brainRoot>/<convId>/{scratch,browser_evidence,browser_sandbox}/`.\n  - **Never** touches user workspaces, `.git`, `conversations/`, transcripts, `.json`/`.md`/`.py` artifacts, or symlinks/junctions.\n  - **Active-Session Grace Window**: Never deletes images modified within the last **30 minutes** inside the active conversation.\n  - Fail-open hook design: always returns valid `{}` JSON and never disrupts the agent loop.\n- **Zero Dependencies**: Pure Node.js 18+ ESM (`scripts/gc.mjs`).\n\n---\n\n## Installation / 安装方法\n\nClone directly into your global Antigravity plugins directory:\n\n### macOS / Linux\n```bash\ngit clone https://github.com/xxh123456789/agy-image-gc.git ~/.gemini/config/plugins/agy-image-gc\n```\n\n### Windows (PowerShell)\n```powershell\ngit clone https://github.com/xxh123456789/agy-image-gc.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\agy-image-gc\"\n```\n\nAntigravity discovers the plugin automatically—no restart required. You can toggle it on/off anytime on the **Customizations → Plugins** page.\n\n---\n\n## Manual CLI Usage / 手动命令\n\n```bash\n# 1. Inspect current image cache usage (read-only)\nnode ~/.gemini/config/plugins/agy-image-gc/scripts/gc.mjs --report\n\n# 2. Preview what would be deleted without removing anything\nnode ~/.gemini/config/plugins/agy-image-gc/scripts/gc.mjs --dry-run\n\n# 3. Clean stale cached images immediately\nnode ~/.gemini/config/plugins/agy-image-gc/scripts/gc.mjs --run\n\n# 4. Custom one-off thresholds (e.g., 6h TTL, 200 MB cap)\nnode ~/.gemini/config/plugins/agy-image-gc/scripts/gc.mjs --run --max-age-hours 6 --max-mb 200\n```\n\n---\n\n## Configuration / 自定义配置\n\nCreate `config.json` inside the plugin's persistent data directory (`$PLUGIN_DATA/config.json`) or set environment variables:\n\n| Field (`config.json`) | Env Var | Default | Description |\n| :--- | :--- | :---: | :--- |\n| `maxAgeHours` | `AGY_IMAGE_GC_MAX_AGE_HOURS` | `24` | Max age (hours) for `scratch/` and `browser_sandbox/` images |\n| `evidenceAgeHours` | `AGY_IMAGE_GC_EVIDENCE_AGE_HOURS` | `72` | Max age (hours) for `browser_evidence/` screenshots |\n| `maxTotalMB` | `AGY_IMAGE_GC_MAX_MB` | `500` | Global LRU cap in MB across all managed image caches (`0` = unlimited) |\n| `graceMinutes` | `AGY_IMAGE_GC_GRACE_MINUTES` | `30` | Active conversation protection window (minutes) |\n| `minIntervalMinutes` | `AGY_IMAGE_GC_INTERVAL_MINUTES` | `15` | Minimum minutes between automatic hook sweeps |\n| `urgentSessionMB` | `AGY_IMAGE_GC_URGENT_MB` | `100` | Bypass throttle on `Stop` if active session `scratch/` ≥ this MB |\n| `dryRun` | `AGY_IMAGE_GC_DRY_RUN` | `false` | Log what would be cleaned without deleting files |\n\n---\n\n## Development & Tests / 测试\n\n```bash\nnode --test tests/gc.test.mjs\n```\n\n---\n\n## License\n\nMIT — see [LICENSE](./LICENSE).\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/gc.mjs",
+        "line": 317,
+        "snippet": "fs.unlinkSync(img.path);",
+        "githubBlobUrl": "https://github.com/xxh123456789/agy-image-gc/blob/d0479ea316a3e07f75f2ddc349178581a319fda1/scripts/gc.mjs#L317"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/gc.mjs",
+        "line": 397,
+        "snippet": "fs.writeFileSync(statePath, JSON.stringify({ lastRunMs: nowMs, lastEvent: eventName }), \"utf8\");",
+        "githubBlobUrl": "https://github.com/xxh123456789/agy-image-gc/blob/d0479ea316a3e07f75f2ddc349178581a319fda1/scripts/gc.mjs#L397"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/gc.mjs",
+        "line": 408,
+        "snippet": "fs.appendFileSync(logPath, line + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/xxh123456789/agy-image-gc/blob/d0479ea316a3e07f75f2ddc349178581a319fda1/scripts/gc.mjs#L408"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/gc.mjs",
+        "line": 114,
+        "snippet": "* (supports Antigravity 2.0, CLI, and IDE), otherwise fall back to ~/.gemini/antigravity/brain.",
+        "githubBlobUrl": "https://github.com/xxh123456789/agy-image-gc/blob/d0479ea316a3e07f75f2ddc349178581a319fda1/scripts/gc.mjs#L114"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "d0479ea316a3e07f75f2ddc349178581a319fda1",
+      "scannedAt": "2026-11-30T06:25:46.147Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace"
+      ]
+    }
+  ]
+}
