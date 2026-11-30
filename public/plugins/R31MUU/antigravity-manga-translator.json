@@ -1,0 +1,932 @@
+{
+  "schemaVersion": 1,
+  "id": "R31MUU/antigravity-manga-translator",
+  "sha": "81784f36d6df7169ef19a444b9d268c6a14d2fe8",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T12:16:45.850Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "manga-translator",
+    "displayName": "Manga Translator UI (Zero-API + Pixiv)",
+    "version": "1.5.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "manga-translate",
+        "slashCommand": "/manga-translate",
+        "description": "使用本地 manga-translator-ui（纯本地 OCR 检测、消字修复与气泡嵌字）+ Pixiv 作者/作品下载脚本 + 当前 Agent 整话批量翻译漫画，零外部翻译 API Key，兼容 Antigravity、OpenAI Codex、DeepSeek Harness (dsh) 与 Claude Code。用户要求从 Pixiv 下载作者/作品/漫画系列并翻译、翻译本地漫画图片/文件夹、配置 manga-translator-ui 或 Pixiv 参数时触发",
+        "disableModelInvocation": false,
+        "file": "skills/manga-translate/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/manga-translate"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Manga Translator UI (Zero-API + Pixiv) — 跨端 Agent 漫画翻译插件 / Skill\n\n将本地开源漫画翻译工具 [hgmzhn/manga-translator-ui](https://github.com/hgmzhn/manga-translator-ui) 与 **Pixiv 作者/作品/漫画系列下载** 以 **零外部翻译 API、无自定义 Agent、无常驻 MCP** 的轻量方式接入你的 AI Agent。\n\n**原生兼容多端 Agent Harness**：**Antigravity** · **OpenAI Codex** · **DeepSeek Harness (`dsh`)** · **Claude Code**（同机多端自动共享本地环境与配置）。\n\n```text\nPixiv 链接 / 本地漫画目录\n   │\n   ├─► [本地脚本] pixiv-fetch.mjs（礼貌拉取原图，同作者自动归档共享术语表）\n   ├─► [本地 GPU] manga-translator-ui（文字检测 + 混合 OCR 提取极简纯文本）\n   ├─► [当前 Agent] 整话纯文本翻译 + OCR 纠错 + 跨话 glossary.json（不喂原图）\n   └─► [本地 GPU] manga-translator-ui（LaMa 消字修复 + 中文气泡智能排版嵌字）\n```\n推荐使用主力模型中等思考强度\n---\n\n## 一键傻瓜式安装（全平台通用）\n\n无需手动敲命令！直接复制下面这段提示词，粘贴发给你的 **Antigravity / Codex / DeepSeek Harness (`dsh`) / Claude Code**，它会自动拉取本项目、注册到你当前平台的技能目录、**自动抓取本机已安装的 `manga-translator-ui`（没装过则在确认后自动按显卡驱动下载配置）**、装好漫画字体并完成验收：\n\n```text\n请帮我安装并配置开源漫画翻译技能 https://github.com/R31MUU/antigravity-manga-translator 。\n请根据我当前使用的 Agent 平台按仓库中的 SETUP_PROMPT.md 自动完成拉取与技能注册、体检本机环境、复用已有或自动下载安装 manga-translator-ui 与推荐中文字体，需要确认路径/字体时再向我提问。\n```\n\n> **安全说明**：自动下载 GB 级依赖前一定会先向你确认盘符与路径；本地配置保存在被 `.gitignore` 忽略的 `local-config.json`（或 `~/.config/manga-translator-skill/local-config.json`）中，绝不会上传或回显你的 Cookie。\n\n---\n\n## 核心特性\n\n- **四端通吃 + 同机共享配置（`v1.4.0` 新增）**：\n  - 支持 Antigravity 插件目录（`~/.gemini/config/plugins/manga-translator`）以及 Codex / DeepSeek Harness (`dsh`) / Claude Code 独立 Skill 目录（`~/.agents/skills/` 等），内置 `setup-wizard.mjs link-skill` 一键注册；\n  - 配合 **DeepSeek Harness (`dsh`)** 做日译中整话纯文本翻译，二次元口语自然度极高且成本极低。\n- **傻瓜式自举安装**：内置零依赖 `setup-wizard.mjs`，自动识别 NVIDIA GPU / 驱动 CUDA 上限 / 剩余磁盘空间 / 代理环境，**已装过 `manga-translator-ui` 自动抓取路径不重复下载**，未装过自动拉取官方兼容便携包、断点续传并自动清理临时压缩包。\n- **0 外部翻译 API Key & 极低配额消耗**：\n  - 不含 `agents/`（避开 Antigravity 自定义 Agent 4× 配额乘数），不含 `mcp_config.json`。\n  - 下载 + OCR 一步合并、小篇幅自动内联原文与术语表，单篇或短漫批处理全程仅需 **~5 轮调用**，且默认**不向对话喂原图**。\n- **混合 OCR 与汉化组级排版预设**：\n  - 默认 `default + 48px + secondary_ocr: mocr` 混合兜底（也可自由切换 `ctd` / `mocr`）。\n  - 内置开源免费漫画字体一键安装（**狮尾圆体 Medium**、**霞鹜漫黑**，或系统自带字体），支持行距、描边、自动优化换行与去除行尾冗余标点。\n- **工程化大规模批处理流水线（`v1.5.0` 新增）**：\n  - 面向 **20 ~ 300+ 篇**的系列/作者全集，内置 `batch-pipeline.mjs` 实现**冷热解耦**：防风控下载、GPU 分桶 OCR/渲染（每桶 ~60 页单次加载模型，大幅削减冷启动与 8GB 显存压力）、自动 QA 门禁（拦截漏翻、缺项与假名残留）全部纯本地 0 Token 运行。\n  - 按 **12,000 字 / 450 气泡**将十几话合并为紧凑超级批次交由 Agent 批翻并滚动维护 `glossary.json`，百篇级总成本可压降 **90%+**，且所有进度持久化于 `_batch/manifest.json`，随时断点续传。\n- **规范统一归档结构**：自动整理为 `Manga/<作者名>_<UID>/{原图/<作品名>_<ID>, 中文翻译/<作品名>_<ID>-translated, glossary.json}`，无套娃子目录、无空目录残留。\n- **零外部 npm 依赖**：纯 Node.js ESM 原生实现，附 4 套离线单元测试。\n\n---\n\n## 手动安装与初始化（进阶）\n\n前置条件：**Node.js 18+** 与 **Git**。\n\n### 1. 克隆并注册技能\n\n**Antigravity（整仓即插件）**：\n```powershell\ngit clone https://github.com/R31MUU/antigravity-manga-translator.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\manga-translator\"\n```\n\n**OpenAI Codex / DeepSeek Harness (`dsh`) / Claude Code**：\n```bash\ngit clone https://github.com/R31MUU/antigravity-manga-translator.git ~/.config/antigravity-manga-translator\n# 注册到 ~/.agents/skills/manga-translate（Codex 与 dsh 通用；Claude Code 用 --target claude；全平台用 --target all）\nnode ~/.config/antigravity-manga-translator/skills/manga-translate/scripts/setup-wizard.mjs link-skill --target agents\n```\n\n### 2. 运行安装向导（体检 → 安装依赖 → 配字体 → 验收）\n\n```powershell\n# 1) 体检环境并自动抓取本机已安装的 manga-translator-ui\nnode skills/manga-translate/scripts/setup-wizard.mjs inspect\n\n# 2) （如本机尚未安装，Windows 可自动下载官方兼容便携包）\nnode skills/manga-translate/scripts/setup-wizard.mjs install-mtu --dir \"D:\\manga-translator-ui\" --mode auto\n\n# 3) 一键下载推荐开源漫画字体（可选: swei / lxgw / both / system）\nnode skills/manga-translate/scripts/setup-wizard.mjs install-font --mtu-dir \"D:\\manga-translator-ui\" --preset swei\n\n# 4) 写入默认混合 OCR + 排版预设并验收\nnode skills/manga-translate/scripts/setup-wizard.mjs finalize --mtu-dir \"D:\\manga-translator-ui\" --font-preset swei\n```\n\n> 也可参考 [local-config.example.json](local-config.example.json) 配置；其中 `\"proxy\": \"auto\"` 会自动读取环境变量与 Windows 系统代理，也可设为 `\"direct\"` 强制直连。\n>\n> **Codex 沙盒提示**：若在 OpenAI Codex 默认无网沙盒中下载 Pixiv 提示连不上本地代理，请将权限切至完全访问，或在 `~/.codex/config.toml` 中启用 `[sandbox_workspace_write]` 下的 `network_access = true`。\n\n### 3. （可选）配置 Pixiv 登录 Cookie（仅需访问登录可见 / R-18 作品时）\n\n为防止凭证泄露，请**在本地终端直接运行**（不要粘贴到聊天窗口）：\n\n```powershell\nnode skills/manga-translate/scripts/pixiv-fetch.mjs config --phpsessid \"<从浏览器 Cookie 复制的 PHPSESSID>\"\n```\n\n清除保存的 Cookie：\n```powershell\nnode skills/manga-translate/scripts/pixiv-fetch.mjs config --clear-cookie\n```\n\n---\n\n## 日常使用示例\n\n在任意已接入的 Agent 对话中直接用自然语言调用：\n\n- **列出作者作品**：`看看这个 Pixiv 作者最新的 10 篇漫画：https://www.pixiv.net/users/123456`\n- **单篇下载并翻译**：`下载并翻译 https://www.pixiv.net/artworks/98765432`\n- **批量短漫（更省配额）**：`把 Pixiv 作者 123456 最新的 3 篇漫画下载下来并翻译成简体中文`\n- **大规模系列/全集工程化批翻（数十~数百篇）**：`用批处理流水线把 Pixiv 系列 https://www.pixiv.net/user/123456/series/789012 前 10 篇（或全集）下载、分桶 OCR、超级批次翻译并渲染归档`\n\n---\n\n## 运行离线测试\n\n```powershell\nnode skills/manga-translate/scripts/test-bridge.mjs\nnode skills/manga-translate/scripts/test-pixiv.mjs\nnode skills/manga-translate/scripts/test-setup.mjs\nnode skills/manga-translate/scripts/test-batch.mjs\n```\n\n---\n\n## 目录结构\n\n```text\nantigravity-manga-translator/\n├── plugin.json                      # Antigravity 插件清单（零 Agent、零 MCP）\n├── SETUP_PROMPT.md                  # 跨端傻瓜式自动安装 SOP（供 Agent 执行）\n├── local-config.example.json        # 本地配置示例模板（脱敏）\n├── .gitignore                       # 强制忽略 local-config.json 与日志\n├── LICENSE                          # MIT License\n├── README.md\n└── skills/\n    └── manga-translate/             # 符合通用 Agent Skills 规范（可直接链接至 ~/.agents/skills/）\n        ├── SKILL.md                 # 跨端 5 Calls 省配额翻译工作流\n        └── scripts/\n            ├── setup-wizard.mjs     # 环境体检、跨端注册、自动装依赖与配字体脚本\n            ├── mtu-bridge.mjs       # manga-translator-ui 本地批处理桥接脚本\n            ├── pixiv-fetch.mjs      # Pixiv 作者/作品/系列礼貌下载脚本\n            ├── batch-pipeline.mjs   # 大规模（百篇级）分桶批处理与 QA 流水线\n            ├── test-setup.mjs       # 安装向导与跨端配置寻址离线单元测试\n            ├── test-bridge.mjs      # 桥接脚本离线单元测试\n            ├── test-pixiv.mjs       # Pixiv 解析与代理离线单元测试\n            └── test-batch.mjs       # 大规模批处理状态机、分桶与 QA 单元测试\n```\n\n---\n\n## 合规与致谢\n\n- 本项目仅调用本地视觉引擎及 Pixiv 公开接口 / 用户自行提供的合法会话，严禁用于绕过付费墙、访问限制或高频暴力抓取；请尊重原作者版权，仅限个人学习与欣赏。\n- 底层本地漫画检测、OCR、消字与排版能力来自开源项目 [hgmzhn/manga-translator-ui](https://github.com/hgmzhn/manga-translator-ui)。\n- 推荐开源免费字体：[狮尾圆体 (Swei Gothic)](https://github.com/max32002/swei-gothic) 与 [霞鹜漫黑 (LXGW Marker Gothic)](https://github.com/lxgw/LxgwMarkerGothic)（均采用 SIL OFL 开源协议）。\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 177,
+        "snippet": "const uvCheck = spawnSync('uv', ['--version'], { encoding: 'utf8', shell: isWin });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L177"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 186,
+        "snippet": "const res = spawnSync( 'nvidia-smi', ['--query-gpu=name,memory.total,driver_version', '--format=csv,noheader'], { encoding: 'utf8', timeout: 5000 } );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L186"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 264,
+        "snippet": "const proc = spawnSync(pyInfo.command, cmdArgs, { cwd: mtuDir, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' }, }",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L264"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 158,
+        "snippet": "const enableOut = execSync( 'reg query \"HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Internet Settings\" /v ProxyEnable', { encoding: 'utf8', timeout: 3000 } );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L158"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 163,
+        "snippet": "const srvOut = execSync( 'reg query \"HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Internet Settings\" /v ProxyServer', { encoding: 'utf8', timeout: 3000 } );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L163"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 251,
+        "snippet": "const proc = spawnSync(curlBin, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L251"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 309,
+        "snippet": "const proc = spawnSync(curlBin, args, { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L309"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 690,
+        "snippet": "const proc = spawnSync(process.execPath, bridgeArgs, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'], });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L690"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 99,
+        "snippet": "const res = spawnSync(cmd, versionArgs, { encoding: 'utf8', timeout: 5000 });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L99"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 111,
+        "snippet": "const res = spawnSync( 'nvidia-smi', ['--query-gpu=name,memory.total,driver_version', '--format=csv,noheader'], { encoding: 'utf8', timeout: 5000 } );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L111"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 120,
+        "snippet": "const summaryRes = spawnSync('nvidia-smi', [], { encoding: 'utf8', timeout: 5000 });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L120"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 126,
+        "snippet": "const qRes = spawnSync('nvidia-smi', ['-q'], { encoding: 'utf8', timeout: 5000, maxBuffer: 4 * 1024 * 1024 });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L126"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 362,
+        "snippet": "const res = spawnSync('curl', args, { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L362"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 381,
+        "snippet": "const res = spawnSync('curl', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L381"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 403,
+        "snippet": "const res = spawnSync('curl', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L403"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 453,
+        "snippet": "const r = spawnSync('7z', ['x', archivePath, `-o${targetDir}`, '-y'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L453"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 459,
+        "snippet": "const tarRes = spawnSync('tar', ['-xf', archivePath, '-C', targetDir], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L459"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 644,
+        "snippet": "const check = spawnSync(pyPath, ['-m', 'manga_translator', 'local', '--help'], { cwd: targetDir, encoding: 'utf8', timeout: 30000, });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L644"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 782,
+        "snippet": "const cfgRes = spawnSync(process.execPath, bridgeConfigArgs, { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L782"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 791,
+        "snippet": "const pRes = spawnSync(process.execPath, pixivArgs, { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L791"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 797,
+        "snippet": "const docRes = spawnSync(process.execPath, [BRIDGE_SCRIPT, 'doctor'], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L797"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 236,
+        "snippet": "const planProc = spawnSync(process.execPath, [batchScript, 'plan', '--local-dir', authorDir], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L236"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 245,
+        "snippet": "const packProc = spawnSync(process.execPath, [batchScript, 'pack-super', '--manifest', manifestPath], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L245"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 261,
+        "snippet": "const badQaProc = spawnSync( process.execPath, [batchScript, 'qa-unpack', '--manifest', manifestPath, '--batch', batchInfo.batchId], { encoding: 'utf8' } );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L261"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 280,
+        "snippet": "const okQaProc = spawnSync( process.execPath, [batchScript, 'qa-unpack', '--manifest', manifestPath, '--batch', batchInfo.batchId], { encoding: 'utf8' } );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L280"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 296,
+        "snippet": "const statusProc = spawnSync(process.execPath, [batchScript, 'status', '--manifest', manifestPath], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L296"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 74,
+        "snippet": "fs.writeFileSync(tmpPath, JSON.stringify(obj, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L74"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 127,
+        "snippet": "fs.writeFileSync(tmpPath, serializeSuperBatchCompact(payload), 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L127"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 1071,
+        "snippet": "fs.writeFileSync( path.join(paths.workDir, 'pixiv_meta.json'), JSON.stringify( { id: String(detail.id), title: detail.title, userId: String(detail.userId), userName: detail.userNam",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L1071"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 1205,
+        "snippet": "fs.rmSync(tempOut, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L1205"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 1247,
+        "snippet": "fs.rmSync(singleTempOut, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L1247"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 1570,
+        "snippet": "fs.rmSync(dst, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L1570"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 1725,
+        "snippet": "fs.rmSync(singleStaging, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L1725"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/batch-pipeline.mjs",
+        "line": 1740,
+        "snippet": "fs.rmSync(stagingDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/batch-pipeline.mjs#L1740"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 94,
+        "snippet": "fs.writeFileSync(LOCAL_CONFIG_PATH, JSON.stringify(cfg, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L94"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 253,
+        "snippet": "fs.writeFileSync(tmpCfgPath, JSON.stringify(configObj, null, 2), 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L253"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 273,
+        "snippet": "fs.unlinkSync(tmpCfgPath);",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L273"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 288,
+        "snippet": "fs.writeFileSync(logPath, combinedLog, 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L288"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 410,
+        "snippet": "fs.rmSync(dst, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L410"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 414,
+        "snippet": "fs.rmSync(nestedDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L414"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 483,
+        "snippet": "fs.writeFileSync(outPath, JSON.stringify(payload, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L483"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 662,
+        "snippet": "fs.writeFileSync(jf, JSON.stringify(rawObj, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L662"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/mtu-bridge.mjs",
+        "line": 990,
+        "snippet": "fs.rmSync(extractTempOut, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/mtu-bridge.mjs#L990"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 81,
+        "snippet": "fs.writeFileSync(LOCAL_CONFIG_PATH, JSON.stringify(cfg, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L81"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 311,
+        "snippet": "try { fs.unlinkSync(tmpPath); } catch {}",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L311"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 316,
+        "snippet": "try { fs.unlinkSync(tmpPath); } catch {}",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L316"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/pixiv-fetch.mjs",
+        "line": 618,
+        "snippet": "fs.writeFileSync( metaPath, JSON.stringify( { id: String(detail.id), title: detail.title, userId: String(detail.userId), userName: detail.userName, illustType: detail.illustType, p",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/pixiv-fetch.mjs#L618"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 443,
+        "snippet": "fs.rmSync(inner, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L443"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 653,
+        "snippet": "fs.rmSync(dlDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L653"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/setup-wizard.mjs",
+        "line": 848,
+        "snippet": "fs.rmSync(dest, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/setup-wizard.mjs#L848"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 163,
+        "snippet": "fs.writeFileSync(glossaryPath, JSON.stringify({ terms: { アリス: '爱丽丝' }, notes: ['保留说明'] }), 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L163"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 181,
+        "snippet": "fs.writeFileSync(path.join(workA, '001.png'), 'raw1');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L181"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 182,
+        "snippet": "fs.writeFileSync(path.join(outA, '001.png'), 'trans1');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L182"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 188,
+        "snippet": "fs.writeFileSync(path.join(workB, '001.png'), 'raw1');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L188"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 189,
+        "snippet": "fs.writeFileSync( path.join(jsonDirB, '001_translations.json'), JSON.stringify({ [path.join(workB, '001.png')]: { regions: [ { text: 'お待たせしました！', translation: '', direction: 'v' },",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L189"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 206,
+        "snippet": "fs.writeFileSync(path.join(workC, '001.png'), 'raw1');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L206"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 207,
+        "snippet": "fs.writeFileSync( path.join(jsonDirC, '001_translations.json'), JSON.stringify({ [path.join(workC, '001.png')]: { regions: [] } }), 'utf8' );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L207"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 226,
+        "snippet": "fs.writeFileSync(path.join(partialDir, '001.png'), 'raw1');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L226"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 229,
+        "snippet": "fs.writeFileSync(path.join(partialDir, 'pixiv_meta.json'), JSON.stringify({ title: '半成品', pageCount: 3 }));",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L229"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 231,
+        "snippet": "fs.writeFileSync(path.join(partialDir, '002.png'), 'raw2');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L231"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 232,
+        "snippet": "fs.writeFileSync(path.join(partialDir, '003.png'), 'raw3');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L232"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 253,
+        "snippet": "fs.writeFileSync( batchInfo.translatedPath, JSON.stringify({ batchId: batchInfo.batchId, works: { '1002': { '001.png': { '0': 'お待たせしました！', '1': '这边哦' } } }, }), 'utf8' );",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L253"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 271,
+        "snippet": "fs.writeFileSync( batchInfo.translatedPath, JSON.stringify({ batchId: batchInfo.batchId, newTerms: { 新キャラ: '新角色' }, works: { '1002': { '001.png': { '0': '久等啦！', '1': '这边哦' } } }, }",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L271"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-batch.mjs",
+        "line": 309,
+        "snippet": "fs.rmSync(tmpRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-batch.mjs#L309"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 35,
+        "snippet": "fs.writeFileSync( p1Json, JSON.stringify( { [p1Img]: { original_width: 1200, original_height: 1800, skip_font_scaling: true, regions: [ { text: 'おい、待てよ！', translation: '', directio",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L35"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 55,
+        "snippet": "fs.writeFileSync( p2Json, JSON.stringify( { [p2Img]: { original_width: 1200, original_height: 1800, skip_font_scaling: true, regions: [ { texts: ['行くぞ、', '相棒！'], translation: '', d",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L55"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 77,
+        "snippet": "fs.writeFileSync(origTxt, 'dummy original txt', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L77"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 78,
+        "snippet": "fs.writeFileSync(origJson, '{\"dummy\": true}', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L78"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 92,
+        "snippet": "fs.writeFileSync( transPath, JSON.stringify( { pages: [ { page: '001.jpg', items: [ { id: 0, dst: '喂，等等！' }, { id: 1, dst: '你说什么！？' }, ], }, { page: '002.jpg', items: [{ id: 0, dst",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L92"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 216,
+        "snippet": "fs.writeFileSync(authorGlossary, '{\"terms\":{}}', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L216"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 225,
+        "snippet": "fs.writeFileSync(path.join(nested, '001.png'), 'img1', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L225"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 247,
+        "snippet": "fs.rmSync(tempOut, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L247"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 251,
+        "snippet": "fs.rmSync(layoutRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L251"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-bridge.mjs",
+        "line": 256,
+        "snippet": "fs.rmSync(tmpRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-bridge.mjs#L256"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-setup.mjs",
+        "line": 67,
+        "snippet": "fs.writeFileSync(path.join(fakeMtu, 'packaging', 'python', 'python.exe'), 'stub', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-setup.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-setup.mjs",
+        "line": 74,
+        "snippet": "fs.rmSync(tmpRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-setup.mjs#L74"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-setup.mjs",
+        "line": 89,
+        "snippet": "fs.writeFileSync(path.join(pluginRoot, 'plugin.json'), '{\"name\":\"manga-translator\"}', 'utf8');",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-setup.mjs#L89"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/manga-translate/scripts/test-setup.mjs",
+        "line": 110,
+        "snippet": "fs.rmSync(cfgTestRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/scripts/test-setup.mjs#L110"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/manga-translate/SKILL.md",
+        "line": 138,
+        "snippet": "> **同步工具时长上限**：`prepare` / `render` 每个 GPU 桶（~60 页）约需 2~4 分钟，超过 `run_checks` 的 180 秒上限。请用后台独立进程启动并把输出重定向到 `_batch/logs/`（Windows 示例：`powershell -NoProfile -Command \"Start-Process -",
+        "githubBlobUrl": "https://github.com/R31MUU/antigravity-manga-translator/blob/81784f36d6df7169ef19a444b9d268c6a14d2fe8/skills/manga-translate/SKILL.md#L138"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.5.0",
+      "sha": "81784f36d6df7169ef19a444b9d268c6a14d2fe8",
+      "scannedAt": "2026-11-30T12:16:45.850Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}

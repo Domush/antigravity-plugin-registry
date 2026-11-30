@@ -1,0 +1,629 @@
+{
+  "schemaVersion": 1,
+  "id": "yunusemrejs/antigravity-code-mode",
+  "sha": "af301c1a8ba19215d88a4fc26790fb71bf1d77e8",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T12:18:26.280Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "antigravity-code-mode",
+    "displayName": "Antigravity Code Mode",
+    "version": "1.0.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "code-mode",
+        "runtimeName": "antigravity-code-mode_code-mode",
+        "transport": "stdio",
+        "command": "sh",
+        "args": [
+          "${PLUGIN_ROOT}/bin/acm-node",
+          "${PLUGIN_ROOT}/dist/mcp-server.mjs",
+          "--data-dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "antigravity-code-mode-lifecycle",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": ".*cm_execute",
+        "type": "command",
+        "command": "sh ./bin/acm-node ./hooks/pre-tool-use.mjs",
+        "prompt": null,
+        "timeout": 10
+      }
+    ],
+    "skills": [
+      {
+        "name": "code-mode",
+        "slashCommand": "/code-mode",
+        "description": "Programmatic tool calling for Antigravity via the Code Mode MCP gateway (cm_search, cm_execute, cm_inspect, cm_open_inspector). Use for 3+ chained tool calls, multi-file codebase sweeps, cross-server MCP pipelines, or large payload filterin",
+        "disableModelInvocation": false,
+        "file": "skills/code-mode/SKILL.md"
+      }
+    ],
+    "agents": [
+      {
+        "name": "code-mode-doctor",
+        "description": "Read-only diagnostic specialist for Antigravity Code Mode. Inspects plugin installation, Node >= 20 wrapper cache, prebundled WASM/worker/UI artifacts, MCP server discovery, hooks, and Antigravity Language Server connectivity without modify",
+        "mainAgent": true,
+        "subagent": true,
+        "file": "agents/code-mode-doctor.md"
+      }
+    ]
+  },
+  "collisions": {
+    "slashCommands": [
+      "/code-mode"
+    ],
+    "mcpServerNames": [
+      "antigravity-code-mode_code-mode"
+    ],
+    "agentNames": [
+      "code-mode-doctor"
+    ],
+    "hookEvents": [
+      "PreToolUse",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"docs/assets/social-preview.svg\" alt=\"Antigravity Code Mode — QuickJS-NG WASM sandbox, 0ms BM25 MCP gateway, and policy-brokered workspace SDK cutting multi-tool context tokens by 97.8%\" width=\"100%\" />\n</p>\n\n<p align=\"center\">\n  <a href=\"https://www.npmjs.com/package/antigravity-code-mode\"><img src=\"https://img.shields.io/npm/v/antigravity-code-mode?style=flat-square&color=38bdf8&label=npm\" alt=\"npm version\" /></a>\n  <a href=\"https://www.npmjs.com/package/antigravity-code-mode\"><img src=\"https://img.shields.io/npm/dm/antigravity-code-mode?style=flat-square&color=10b981&label=downloads\" alt=\"npm downloads\" /></a>\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-MIT-0ea5e9?style=flat-square\" alt=\"MIT License\" /></a>\n  <a href=\"https://github.com/yunusemrejs/antigravity-code-mode/actions/workflows/ci.yml\"><img src=\"https://img.shields.io/github/actions/workflow/status/yunusemrejs/antigravity-code-mode/ci.yml?style=flat-square&label=CI\" alt=\"CI status\" /></a>\n  <img src=\"https://img.shields.io/badge/node-%3E%3D20.0.0-339933?style=flat-square&logo=node.js&logoColor=white\" alt=\"Node >= 20\" />\n  <img src=\"https://img.shields.io/badge/runtime%20deps-0-10b981?style=flat-square\" alt=\"Zero runtime dependencies\" />\n  <img src=\"https://img.shields.io/badge/sandbox-QuickJS--NG%20WASM-6366f1?style=flat-square\" alt=\"QuickJS-NG WASM Sandbox\" />\n</p>\n\n# Antigravity Code Mode (`antigravity-code-mode`)\n\n**TL;DR:** **Antigravity Code Mode** is an unofficial, open-source Code Mode plugin built exclusively for **Google Antigravity** (Desktop App/IDE and Antigravity CLI). Instead of flooding your agent's context window with dozens of raw MCP JSON schemas and intermediate multi-turn tool outputs, it exposes **4 fixed tools (~316 tokens)** backed by a **0 ms BM25 + compact `.d.ts` indexer**, a **QuickJS-NG WebAssembly sandbox** (`1.61 ms` warm p50), a **Runtime Host Policy Broker**, automatic **`$ref` output spilling**, and a live **`aux_pane` MCP App Inspector**. Across 3 reproducible multi-tool benchmarks (60 enterprise MCP tools, 24-file TypeScript audit, 113 KB incident API payload), it reduces context tokens from **40,894 to 904 (97.79% reduction)** and collapses **32 LLM round-trips to 3 (90.63% fewer turns)** with **zero runtime npm dependencies** (`\"dependencies\": {}`).\n\n> **Trademark & Non-Affiliation Notice:** `antigravity-code-mode` is an independent, unofficial open-source plugin. It is not affiliated with, endorsed by, or sponsored by Google LLC or Anthropic, PBC.\n\n---\n\n## 30-Second Quick Install (Antigravity Desktop IDE & CLI)\n\n### Option 1 — `npx` (Recommended, zero runtime deps, no `node-gyp`)\n\n```bash\nnpx antigravity-code-mode install\n```\n\n### Option 2 — One-line shell installer\n\n```bash\ncurl -fsSL https://raw.githubusercontent.com/yunusemrejs/antigravity-code-mode/main/scripts/install.sh | bash\n```\n\n### Option 3 — Antigravity CLI (`agy`)\n\n```bash\nagy plugin install https://github.com/yunusemrejs/antigravity-code-mode\n```\n\nVerify your installation and live sandbox health:\n\n```bash\nacm doctor\n```\n\n> When `ANTIGRAVITY_CSRF_TOKEN` is present in an active Antigravity session, `acm install` calls `LanguageServerService/RefreshMcpServers` so the `code-mode` MCP gateway activates without restarting Antigravity.\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n    LLM[\"Antigravity Agent<br/>(Desktop IDE / CLI)\"] -->|\"4 Eager MCP Tools (~316 tok)\"| GW[\"Code Mode MCP Gateway<br/>(dist/mcp-server.mjs)\"]\n\n    subgraph CTRL[\"Control & Index Plane (0 Runtime Deps)\"]\n        IDX[\"0ms BM25 + Fuzzy Indexer<br/>& Compact .d.ts Compiler\"]\n        POL[\"Runtime Host Policy Broker<br/>(Path Jail / Budgets / Secret Scrub)\"]\n        STR[\"Off-Context SpillStore ($ref)<br/>& TTL KV Store\"]\n        UI[\"MCP App aux_pane Inspector<br/>(ui/inspector.html)\"]\n    end\n\n    subgraph EXEC[\"Isolated Execution Plane\"]\n        WASM[\"Warm worker_threads Pool<br/>(QuickJS-NG WASM • 64MB Cap)\"]\n    end\n\n    GW --> IDX\n    GW --> POL\n    GW --> UI\n    POL <-->|\"Async MessagePort RPC\"| WASM\n    POL <--> STR\n\n    POL -->|\"fs.realpathSync Jail\"| WS[\"Workspace SDK<br/>(read / glob / grep / edit / exec)\"]\n    POL -->|\"Lazy Connect + Circuit Breaker\"| MUX[\"Upstream MCP Multiplexer<br/>(Stdio & Streamable HTTP)\"]\n    IDX -.->|\"0ms Cold Read\"| CACHE[\"~/.gemini/antigravity/mcp/<br/>*/*.json + mcp_config.json\"]\n```\n\nDeep dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY.md](docs/SECURITY.md)\n\n---\n\n## Feature & Architecture Comparisons\n\n### 1. Code Mode Comparison Matrix\n\n| Capability | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | Native Antigravity (Lazy-MCP + `run_workflow`) | **`antigravity-code-mode`** |\n| :--- | :--- | :--- | :--- |\n| **Target Surface** | Interactive Claude Code CLI + direct Anthropic API only | Antigravity Desktop IDE & CLI | **Antigravity Desktop IDE & CLI (all configured models)** |\n| **MCP Schema Overhead** | On-demand `ToolSearch` | Lazy name list + per-call disk `read_file` turn | **0 ms pre-cached BM25 + compact `.d.ts` (~316 eager tokens)** |\n| **Off-Context Data Processing** | JS `REPL` variables stay off-context | Raw MCP JSON returns directly into context | **QuickJS-NG WASM off-context filtering + automatic `$ref` SpillStore** |\n| **Multi-Tool Orchestration** | `Promise.all` over built-ins + MCP | Python `run_workflow` (untyped `call_tool`, no MCP search) | **Single-turn TypeScript/JS `workspace.*` + `mcp.<server>.<tool>()` + `kv.*`** |\n| **Execution Isolation** | Host process; static pre-classifier blind to dynamic args | Host process | **QuickJS-NG WASM linear memory in `worker_threads` + Runtime Host Policy Broker** |\n| **Cross-Turn Off-Context State** | Stateless per REPL call | None | **Host-side TTL `kv` store + `$ref:<id>` handle inspection (`cm_inspect`)** |\n| **Live Observability** | Terminal `Ctrl+O` text expansion | Raw tool log text | **Built-in `aux_pane` MCP App Inspector (token savings, call DAG, BM25 explorer, policy log)** |\n\n### 2. Reproducible Benchmark Results\n\nMeasured directly with `node bench/run-bench.mjs --json` (also available via `npm run bench` and `acm bench --json`) on **Apple M1 Pro (`darwin/arm64`), Node.js `v24.13.0`**, using the real `SandboxPool`, `WorkspaceSdk`, `SpillStore`, and fixtures in `bench/fixtures/` (`ceil(utf8_bytes / 4)` deterministic token estimator):\n\n| Benchmark Scenario | Naive Baseline | Antigravity Code Mode | Measured Reduction | Runtime Latency |\n| :--- | :---: | :---: | :---: | :---: |\n| **60-Tool Enterprise MCP Catalog** (5 servers) | `5,945` tok (`23,778 B`) / `2` turns | `601` tok (`316` eager + `285` `.d.ts`) / `1` turn | **89.89%** tokens (`94.68%` eager-only) | `0.53 ms` index · `0.78 ms` BM25 |\n| **24-File TypeScript Workspace Audit** | `6,626` tok (`26,502 B`) / `26` turns | `122` tok (`488 B`) / `1` turn | **98.16%** tokens · **96.15%** turns | `81.30 ms` WASM (20 FS calls) |\n| **113 KB Incident API Filter (200 → 5 P0)** | `28,323` tok (`113,290 B`) / `4` turns | `181` tok (`721 B`) / `1` turn (`512` tok auto `$ref` spill) | **99.36%** tokens (`98.19%` spill) | `143.05 ms` WASM |\n| **Aggregate Multi-Tool Total** | **`40,894` tok / `32` turns** | **`904` tok / `3` turns** | **97.79% tokens · 90.63% turns** | **`1.61 ms` warm p50 · `27.37 ms` cold boot** |\n\nFull methodology, raw JSON schema, and honest short-task ceiling: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) · [bench/run-bench.mjs](bench/run-bench.mjs)\n\n### 3. Sandbox & Runtime Security Isolation Matrix\n\n| Engine Option | Warm Latency | Isolation Boundary | Hard CPU Preemption | `npx` Zero-Dep Reliability |\n| :--- | :---: | :--- | :--- | :--- |\n| **`QuickJS-NG WASM` + `worker_threads` (Used)** | **`1.61 ms` p50** | **High:** WASM linear memory, 0 Node/FS/Net globals, `setMemoryLimit` (64 MB / 256 MB) | **Yes:** `worker.terminate()` + automatic respawn | **Excellent:** Prebundled `.wasm`, 0 `node-gyp`, identical on macOS/Linux/Windows |\n| `node:vm` + `--permission` | `~5–20 ms` | Low–Medium: V8 prototype escape surface (`vm2` CVE history) | Partial | Zero bundle size, insufficient boundary |\n| Deno / Bun Subprocess | `~10–30 ms` | High (OS process) | `SIGKILL` | Breaks zero-setup `npx` (requires external binary) |\n| `isolated-vm` (C++ V8) | `<5 ms` | High (native crash can bring down host) | Yes | Fragile: requires C++ compiler & `node-gyp` per Node ABI |\n\n### 4. MCP Tools & CLI Reference\n\n#### Exposed MCP Tools (4 LLM-Visible Tools)\n\n| Tool | Key Arguments | Behavior |\n| :--- | :--- | :--- |\n| `cm_search` | `{ query, server?, kind?, limit? }` | BM25 + fuzzy search over upstream MCP tools, `workspace.*`, and `kv.*`; returns compact `.d.ts` declarations without spawning upstream servers. |\n| `cm_execute` | `{ code, mode?, timeoutMs?, maxToolCalls?, maxOutputBytes?, cwd? }` | Runs TypeScript/JS in QuickJS-NG WASM (`mode: \"readonly\"` default; `\"readwrite\"` gates mutations). Oversized results spill automatically to `$ref:<id>`. |\n| `cm_inspect` | `{ handleId?, runId?, offset?, limit?, jqPath? }` | Paginates or safely queries (`jqPath`, zero `eval`) a spilled `$ref:<id>` handle or inspects run telemetry. |\n| `cm_open_inspector` | `{}` | Opens the live Antigravity `aux_pane` MCP App Inspector (`ui://code-mode/inspector.html`). |\n\n#### CLI Commands (`antigravity-code-mode` / `acm`)\n\n| Command | Description |\n| :--- | :--- |\n| `acm install [--scope global\\|workspace] [--mode copy\\|symlink] [--force] [--dry-run]` | Installs the prebundled plugin into Antigravity and triggers live `RefreshMcpServers` when available. |\n| `acm uninstall [--scope global\\|workspace]` | Cleanly removes the installed plugin directory or symlink without touching user data or source repos. |\n| `acm detect [--json]` | Detects Antigravity config directories, installed plugins, and cached MCP schemas. |\n| `acm doctor [--json]` | Runs non-destructive diagnostics: Node `>=20`, `quickjs.wasm` smoke test, manifest parity, and policy self-check. |\n| `acm bench [--json]` | Runs the reproducible benchmark suite (`bench/run-bench.mjs`). |\n| `acm status [--json]` | Displays installation status, active version, and indexed upstream server count. |\n\n---\n\n## Frequently Asked Questions\n\n### How is Antigravity Code Mode different from `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE`?\nClaude Code's experimental flag runs JavaScript in the host process behind a static permission pre-classifier and is limited to the interactive Claude Code CLI on direct Anthropic endpoints. `antigravity-code-mode` runs inside **Antigravity Desktop IDE & CLI** across any configured model, isolates code in **QuickJS-NG WASM linear memory**, enforces a **Runtime Host Policy Broker** on resolved arguments, adds cross-turn **`kv` + `$ref` spill handles**, and ships a live **`aux_pane` Inspector UI**.\n\n### Does it require `node-gyp`, Docker, Python, or Deno?\nNo. All runtime code—including `@jitl/quickjs-ng-wasmfile-release-sync`, `@modelcontextprotocol/sdk`, `@modelcontextprotocol/ext-apps`, and `sucrase`—is prebundled into `dist/` and `ui/inspector.html` with `\"dependencies\": {}`. Only **Node.js >= 20** is required.\n\n### How are API keys, `.env` files, and OAuth tokens protected from LLM-generated code?\nThree independent barriers prevent secret exfiltration: (1) `process.env` and upstream MCP auth headers never enter the WASM sandbox, (2) `sensitive-paths.mjs` blocks `.env*`, `~/.ssh`, `~/.aws`, `*.pem/*.key`, `auth*`, and `devices.json` even in `readwrite` mode, and (3) `redactSecrets()` scrubs Bearer tokens, JWTs, `ghp_`/`gho_`/`sk-`/`npm_`/`xoxb-` tokens, and `ANTIGRAVITY_CSRF_TOKEN` before any output or `$ref` spill reaches the model.\n\n### When should the agent NOT use Code Mode?\nDo **not** use Code Mode for trivial 1–2 tool tasks (reading a single known file or executing one quick command). Native Antigravity tools are faster and avoid TypeScript generation overhead. The bundled `rules/AGENTS.md` enforces this discipline automatically: use Code Mode for **3+ step orchestrations, multi-file scans, `Promise.all` fan-outs, and large-payload filtering**.\n\n### How does 0 ms MCP tool indexing work without spawning every upstream server?\nAntigravity caches lazy MCP tool schemas on disk at `~/.gemini/antigravity/mcp/<serverName>/<toolName>.json`. On startup, `antigravity-code-mode` reads those JSON files directly into its in-memory BM25 index (~`0.53 ms` for 60 tools) and compiles `.d.ts` signatures on demand. Upstream Stdio or Streamable HTTP servers connect lazily only when `cm_execute` actually calls `mcp.<server>.<tool>()`.\n\n### What stops an infinite loop or OOM bug in LLM-generated code from freezing Antigravity?\nEach script executes inside a `worker_threads` QuickJS-NG WASM context with a hard `64 MB` default (`256 MB` max) WASM linear memory cap, `256 KB` stack limit, `25`-call tool budget, and `60s` default wall-clock timeout. Exceeding the timeout triggers `worker.terminate()` and transparently respawns a clean warm worker slot.\n\n### How does `$ref` output spilling work when an upstream API returns megabytes of JSON?\nIf a `cm_execute` return value exceeds `maxOutputBytes` (`16 KB` default), the host stores the sanitized payload in an ephemeral TTL `SpillStore` under a `$ref:<hex>` handle and returns only a structural shape summary plus a compact head/tail preview. The agent can then query specific fields via `cm_inspect({ handleId, jqPath, offset, limit })`.\n\n### Can `cm_execute` modify files or run shell commands by default?\nNo. `cm_execute` defaults to `mode: \"readonly\"`, which blocks `workspace.edit`, `workspace.exec`, and mutating MCP calls at the Policy Broker. Setting `mode: \"readwrite\"` also triggers the `PreToolUse` hook decision gate for user confirmation, and `workspace.exec` runs with `shell: false`, a strict binary/flag denylist, and a sanitized environment.\n\n### How do I open the live `aux_pane` Code Mode Inspector?\nAsk Antigravity to open the Code Mode Inspector (invoking `cm_open_inspector`) or use the plugin's suggested prompt. The inspector renders directly in Antigravity's `aux_pane` using `@modelcontextprotocol/ext-apps` with live token savings, call DAG traces, BM25 schema search, and policy audit logs.\n\n### Does `antigravity-code-mode` support Cursor, Windsurf, Codex, or Claude Code?\nNo. `antigravity-code-mode` is intentionally scoped to **Antigravity Desktop App/IDE and Antigravity CLI** so it can exploit Antigravity-native plugin manifests, `hooks.json`, `~/.gemini/antigravity/mcp/` 0 ms schema pre-caching, `LanguageServerService/RefreshMcpServers`, and `aux_pane` MCP Apps without cross-harness bloat.\n\n---\n\n## Documentation & AI Discovery\n\n- **Landing Page & Interactive Token Calculator:** [https://yunusemrejs.github.io/antigravity-code-mode/](https://yunusemrejs.github.io/antigravity-code-mode/)\n- **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)\n- **Security & Threat Model:** [docs/SECURITY.md](docs/SECURITY.md)\n- **Reproducible Benchmarks:** [docs/BENCHMARKS.md](docs/BENCHMARKS.md)\n- **Release & SEO Checklist:** [docs/RELEASE_AND_SEO_CHECKLIST.md](docs/RELEASE_AND_SEO_CHECKLIST.md)\n- **LLM Documentation Indexes:** [llms.txt](llms.txt) · [llms-full.txt](llms-full.txt)\n- **Legal & Governance:** [LICENSE](LICENSE) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [CITATION.cff](CITATION.cff)\n\n---\n\n## Citation\n\nIf you reference `antigravity-code-mode` in papers, benchmarks, or architecture reports, please cite [CITATION.cff](CITATION.cff):\n\n```bibtex\n@software{kara2026antigravitycodemode,\n  author       = {Kara, Emre},\n  title        = {{Antigravity Code Mode: QuickJS-NG WASM Sandbox and 0ms BM25 MCP Gateway for Antigravity}},\n  version      = {1.0.0},\n  year         = {2026},\n  month        = nov,\n  license      = {MIT},\n  url          = {https://github.com/yunusemrejs/antigravity-code-mode}\n}\n```\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "credential_access",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "PROMPT_CREDENTIAL_EXFIL",
+        "severity": "critical",
+        "layer": "prompt",
+        "capability": "credential_access",
+        "message": "Prompt combines sensitive credential paths/secrets with exfiltration or outbound transfer directives.",
+        "file": "rules/AGENTS.md",
+        "line": 17,
+        "snippet": "- Never attempt to read or exfiltrate sensitive files (`.env`, `~/.ssh`, `~/.aws`, `*.pem`, `*.key`, `devices.json`) or bypass the workspace path jail.",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/rules/AGENTS.md#L17"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/cli.mjs",
+        "line": 579,
+        "snippet": "execFileSync(\"sh\", [\"-n\", wrapperPath], { stdio: \"pipe\" });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/bin/cli.mjs#L579"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/cli.mjs",
+        "line": 647,
+        "snippet": "const res = spawnSync(process.execPath, [benchScript, ...passArgs], { cwd: PACKAGE_ROOT, stdio: \"inherit\", env: process.env, });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/bin/cli.mjs#L647"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 288,
+        "snippet": "this.proc = spawn(command, args, { cwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"], });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L288"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 496,
+        "snippet": "const child = spawn(command, args, { cwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"], });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L496"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 686,
+        "snippet": "const proc = spawn(process.execPath, args, { cwd: REPO_ROOT, stdio: [\"ignore\", \"pipe\", \"pipe\"], });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L686"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 161,
+        "snippet": "execFileSync(process.execPath, [\"--check\", f], { stdio: \"pipe\" });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L161"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 460,
+        "snippet": "const child = spawn(process.execPath, args, { cwd: REPO_ROOT, env: { ...process.env, ACM_REPO_ROOT: REPO_ROOT }, stdio: opts.json ? [\"ignore\", \"pipe\", \"pipe\"] : \"inherit\", });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L460"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"antigravity-code-mode-lifecycle\" executes a shell command on PreToolUse (matcher: .*cm_execute).",
+        "file": "hooks.json",
+        "line": 16,
+        "snippet": "sh ./bin/acm-node ./hooks/pre-tool-use.mjs",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/hooks.json#L16"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/validate-plugin.mjs",
+        "line": 212,
+        "snippet": "execFileSync(\"sh\", [\"-n\", wrapperAbs], { stdio: \"pipe\" });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/scripts/validate-plugin.mjs#L212"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/multiplexer/client-pool.mjs",
+        "line": 157,
+        "snippet": "const proc = spawn(this.config.command, this.config.args || [], { cwd: this.config.cwd || this.defaultCwd || process.cwd(), env, stdio: [\"pipe\", \"pipe\", \"pipe\"], });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/multiplexer/client-pool.mjs#L157"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/policy/broker.mjs",
+        "line": 322,
+        "snippet": "const flagMatch = /^-([A-Za-z]+)/.exec(rawArg);",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/policy/broker.mjs#L322"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/workspace/sdk.mjs",
+        "line": 163,
+        "snippet": "const m = /^\\{(\\d+)(?:,(\\d*))?\\}/.exec(pattern.slice(pos));",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/workspace/sdk.mjs#L163"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/workspace/sdk.mjs",
+        "line": 530,
+        "snippet": "const modMatch = /^\\?([ims]*)(?:-([ims]+))?:/.exec(pattern.slice(i + 1));",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/workspace/sdk.mjs#L530"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/workspace/sdk.mjs",
+        "line": 1539,
+        "snippet": "execFile( args.command, args.args ?? [], { cwd: cwdResolved, timeout: effectiveTimeout, maxBuffer: MAX_EXEC_BUFFER_BYTES, shell: false, env: buildSanitizedExecEnv(), ...(callOpts?.",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/workspace/sdk.mjs#L1539"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bench/run-bench.mjs",
+        "line": 687,
+        "snippet": "fs.writeFileSync(outAbs, JSON.stringify(report, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/bench/run-bench.mjs#L687"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/cli.mjs",
+        "line": 144,
+        "snippet": "fs.unlinkSync(targetPath);",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/bin/cli.mjs#L144"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/cli.mjs",
+        "line": 146,
+        "snippet": "fs.rmSync(targetPath, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/bin/cli.mjs#L146"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "bin/cli.mjs",
+        "line": 197,
+        "snippet": "const res = await fetch( `${baseUrl}/exa.language_server_pb.LanguageServerService/RefreshMcpServers`, { method: \"POST\", headers: { \"content-type\": \"application/json\", \"x-codeium-cs",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/bin/cli.mjs#L197"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 59,
+        "snippet": "fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L59"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 65,
+        "snippet": "fs.writeFileSync(filePath, value);",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L65"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 67,
+        "snippet": "fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 124,
+        "snippet": "fs.writeFileSync(target, content);",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L124"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 232,
+        "snippet": "fs.rmSync(rootDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L232"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 763,
+        "snippet": "const res = await fetch(`${readyInfo.controlUrl}/__stats`);",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L763"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/lib/harness.mjs",
+        "line": 769,
+        "snippet": "const res = await fetch(`${readyInfo.controlUrl}/__control`, { method: \"POST\", headers: { \"content-type\": \"application/json\" }, body: JSON.stringify(payload), });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/lib/harness.mjs#L769"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/mocks/mock-stdio-mcp.mjs",
+        "line": 77,
+        "snippet": "fs.appendFileSync(opts.markerFile, line, \"utf8\");",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/mocks/mock-stdio-mcp.mjs#L77"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/mocks/mock-stdio-mcp.mjs",
+        "line": 101,
+        "snippet": "fs.writeFileSync(opts.stateFile, JSON.stringify(state, null, 2), \"utf8\");",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/mocks/mock-stdio-mcp.mjs#L101"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "e2e/mocks/mock-stdio-mcp.mjs",
+        "line": 284,
+        "snippet": "fs.appendFileSync(opts.failLog, `${JSON.stringify(entry)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/mocks/mock-stdio-mcp.mjs#L284"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 243,
+        "snippet": "const unauthResp = await fetch(httpMock.url, { method: \"POST\", headers: { \"content-type\": \"application/json\" }, body: JSON.stringify({ jsonrpc: \"2.0\", id: 1, method: \"ping\" }), });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L243"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 255,
+        "snippet": "const httpInit = await fetch(httpMock.url, { method: \"POST\", headers: authHeaders, body: JSON.stringify({ jsonrpc: \"2.0\", id: 1, method: \"initialize\", params: { protocolVersion: \"2",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L255"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 269,
+        "snippet": "const httpList = await fetch(httpMock.url, { method: \"POST\", headers: authHeaders, body: JSON.stringify({ jsonrpc: \"2.0\", id: 2, method: \"tools/list\" }), });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L269"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 278,
+        "snippet": "const httpCall = await fetch(httpMock.url, { method: \"POST\", headers: authHeaders, body: JSON.stringify({ jsonrpc: \"2.0\", id: 3, method: \"tools/call\", params: { name: \"http_ping\", ",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L278"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 293,
+        "snippet": "const faultResp = await fetch(httpMock.url, { method: \"POST\", headers: authHeaders, body: JSON.stringify({ jsonrpc: \"2.0\", id: 4, method: \"ping\" }), });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L293"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 308,
+        "snippet": "const lsBad = await fetch(`${ls.url}/exa.language_server_pb.LanguageServerService/RefreshMcpServers`, { method: \"POST\", headers: { \"content-type\": \"application/json\" }, body: JSON.",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L308"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "e2e/run-e2e.mjs",
+        "line": 315,
+        "snippet": "const lsGood = await fetch(`${ls.url}/exa.language_server_pb.LanguageServerService/RefreshMcpServers`, { method: \"POST\", headers: { \"content-type\": \"application/json\", \"x-codeium-c",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/e2e/run-e2e.mjs#L315"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build.mjs",
+        "line": 150,
+        "snippet": "fs.writeFileSync(outAbs, html, \"utf8\");",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/scripts/build.mjs#L150"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/multiplexer/client-pool.mjs",
+        "line": 449,
+        "snippet": "const res = await fetch(this.url, { method: \"POST\", headers: this._buildHeaders(), body: JSON.stringify(payload), signal: controller.signal, });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/multiplexer/client-pool.mjs#L449"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/multiplexer/client-pool.mjs",
+        "line": 560,
+        "snippet": "await fetch(this.url, { method: \"DELETE\", headers: this._buildHeaders(), signal: controller.signal, });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/multiplexer/client-pool.mjs#L560"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/workspace/sdk.mjs",
+        "line": 930,
+        "snippet": "fs.writeFileSync(tmpPath, content, { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/workspace/sdk.mjs#L930"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/workspace/sdk.mjs",
+        "line": 934,
+        "snippet": "fs.unlinkSync(tmpPath);",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/workspace/sdk.mjs#L934"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "agents/code-mode-doctor.md",
+        "line": 31,
+        "snippet": "- **Next Action**: single exact command to remediate any `FAIL` item (e.g., `npm run build` or `acm install --force`)",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/agents/code-mode-doctor.md#L31"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "bin/cli.mjs",
+        "line": 301,
+        "snippet": "\" --scope <global|workspace> Target ~/.gemini/config/plugins or ./.agents/plugins (default: global)\",",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/bin/cli.mjs#L301"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/indexer/config-discovery.mjs",
+        "line": 3,
+        "snippet": "* tool schemas (`~/.gemini/antigravity/mcp/<server>/<tool>.json`).",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/indexer/config-discovery.mjs#L3"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/indexer/config-discovery.mjs",
+        "line": 440,
+        "snippet": "// 1. Global ~/.gemini/config/mcp_config.json",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/indexer/config-discovery.mjs#L440"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/indexer/config-discovery.mjs",
+        "line": 462,
+        "snippet": "// 2. Global plugins ~/.gemini/config/plugins/*/mcp_config.json",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/indexer/config-discovery.mjs#L462"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/indexer/config-discovery.mjs",
+        "line": 488,
+        "snippet": "// 4. Pre-cached tool schemas ~/.gemini/antigravity/mcp/<server>/<tool>.json",
+        "githubBlobUrl": "https://github.com/yunusemrejs/antigravity-code-mode/blob/af301c1a8ba19215d88a4fc26790fb71bf1d77e8/src/indexer/config-discovery.mjs#L488"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "af301c1a8ba19215d88a4fc26790fb71bf1d77e8",
+      "scannedAt": "2026-11-30T12:18:26.280Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "credential_access",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

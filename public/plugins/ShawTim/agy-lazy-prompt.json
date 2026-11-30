@@ -1,0 +1,423 @@
+{
+  "schemaVersion": 1,
+  "id": "ShawTim/agy-lazy-prompt",
+  "sha": "6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T12:16:51.381Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-lazy-prompt",
+    "displayName": "Lazy Prompt",
+    "version": "1.0.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "prompt-deck",
+        "runtimeName": "agy-lazy-prompt_prompt-deck",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/server/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "agy-lazy-prompt_prompt-deck"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"assets/banner.png\" alt=\"AGY Lazy Prompt — 1-Click Prompts & AI Replies for Google Antigravity\" width=\"100%\" />\n</p>\n\n<p align=\"center\">\n  <strong>English</strong> · <a href=\"README.zh-TW.md\">繁體中文</a> · <a href=\"README.zh-CN.md\">简体中文</a>\n</p>\n\n# AGY Lazy Prompt\n\n> **Stop retyping the same steering prompts.** **AGY Lazy Prompt** adds a native right-hand Side Pane (**Lazy Prompt**) to **Google Antigravity** with **phase-aware AI reply suggestions**, **1-click saved prompts** (drag-to-reorder, `{{input}}` variables, JSON import/export), and an **on-demand Quick Composer** — sending **real User chat messages** via Antigravity's official MCP Apps SDK while powering silent background suggestions on Antigravity's built-in models with **zero API keys**, **zero external CLIs**, and **zero leftover sidebar chats**.\n\nhttps://github.com/user-attachments/assets/1858c5d4-befe-40ad-9e7d-2d15ca564fa7\n\n---\n\n## 8-Second Workflow\n\n1. **0–3s · Silent Auto-Suggest on Turn Finish** — Toggle **`Auto`** ON in the panel; when an Antigravity turn finishes, the non-blocking `Stop` hook triggers the headless AGY Lazy Prompt sidecar (`Fast`, `Balanced`, or `Deep`) in the background to draft 3 tactical next replies tailored to your exact phase of work (planning, just-edited code, failing check, or pre-commit).\n2. **3–6s · 1-Click Real User Chat Dispatch** — Click any card (or press **`1`**–**`3`**) to **send immediately** as a real User message in your active chat — or choose **`Edit & send`** (**`⇧1`**–**`⇧3`**) to tweak a few words in the docked **Quick Composer** before hitting **`⌘↵`** / **`Ctrl+↵`**.\n3. **6–8s · Fill-In Variables & Context Attachment** — Click any Saved Prompt containing `{{input}}` to fill it inline (or auto-select `{{input}}` in the composer), or attach reusable notes straight to your next message's context pill.\n\n---\n\n## 1-Line Install (Zero Build, Zero API Keys, Zero CLI Setup)\n\nAGY Lazy Prompt ships its pre-built single-file UI (`ui/dist/app.html`) with **zero runtime npm dependencies** — no `npm install`, no `agy` CLI, and no API keys required.\n\n> **Prerequisite**: `node` (`>= 22`) available on your `PATH`.\n\n**macOS / Linux:**\n```bash\nmkdir -p ~/.gemini/config/plugins && \\\n  git clone https://github.com/ShawTim/agy-lazy-prompt.git ~/.gemini/config/plugins/agy-lazy-prompt\n```\n\n**Windows (PowerShell):**\n```powershell\nNew-Item -ItemType Directory -Force \"$HOME\\.gemini\\config\\plugins\" | Out-Null\ngit clone https://github.com/ShawTim/agy-lazy-prompt.git \"$HOME\\.gemini\\config\\plugins\\agy-lazy-prompt\"\n```\n\nThen in the **Google Antigravity App**:\n\n1. **Reload Antigravity once**: Restart Antigravity (or toggle **Lazy Prompt** off and back on in **Customizations > Installed**) so Antigravity loads the plugin and starts its background suggestion service automatically.\n2. **Open & pin**: In any conversation's right-hand **Side Panel**, click **`+`** -> **Lazy Prompt** (right-click the tab -> **Pin Tab** to keep it docked across conversations).\n3. **Optional — enable Auto-Suggest**: **`Auto`** defaults to **OFF** so nothing runs without your consent; toggle **`Auto`** ON in the panel if you want fresh reply suggestions drafted automatically after each completed turn (excluding canceled/error turns and deduplicated stops).\n\n---\n\n## Why Hybrid MCP App + Headless Sidecar?\n\nAGY Lazy Prompt combines the best of Antigravity's **MCP Apps SDK (`@modelcontextprotocol/ext-apps`)** and **Headless Sidecar** architectures:\n\n- **100% Real User Chat Bubbles**: Dispatches prompts via `app.sendMessage({ role: \"user\" })` so every click enters the conversation as a real User turn (never a `\"Message from system\"` wrapper), plus supports `app.updateModelContext()` context pills.\n- **Zero Duplicate Side Pane Entries**: The sidecar runs strictly headless (`\"has_web_ui\": false`), so **Lazy Prompt** appears once in the Side Panel **`+`** menu and left sidebar.\n- **Zero Context Window Bloat**: Exposes **only 1 tiny read-only entry tool** (`open_prompt_deck`) returning a minimal `{ ok: true, opened: true }` acknowledgment; all state, CRUD, and suggestion tools use `_meta.ui.visibility: [\"app\"]` and are invisible to the model.\n- **Follow Active Chat + Optional Pin**: Tracks each conversation's workspace, git status, transcript, and suggestions independently. By default a pinned Side Pane automatically follows whichever chat you are currently working in, and you can click the **Pin** icon (or pick any recent chat from the header dropdown) to lock it to a specific conversation.\n- **Safe, Verified Ephemeral Cleanup & Zero CLI Dependency**: The headless sidecar calls `product.v1.ConversationService` using Antigravity's official model tier aliases (`flash_lite`, `flash`, `pro`) — creating an ephemeral run, polling to completion, reading the reply, and calling metadata-verified `DeleteConversation` in `finally` (plus a startup orphan sweep that verifies `metadata.tags` (`prompt-deck-ephemeral`) and non-project status so user chats are never touched).\n- **Non-Blocking Lifecycle Hook**: `hooks.json` (`SessionStart` + `Stop`) updates `active-session.json` (`0600`, cross-process file-locked) with isolated hook-only ignore guards (`ignored-ids.json`) and triggers observable background suggestion generation without blocking the agent loop.\n\n```mermaid\nflowchart LR\n  UI[\"Lazy Prompt MCP App (ui/dist/app.html)\"] -->|\"app.sendMessage + updateModelContext\"| Chat[\"Active Antigravity Chat (Real User Bubble)\"]\n  UI <-->|\"app-only tools/call\"| MCP[\"MCP Server (server/mcp-server.mjs, 0 runtime deps)\"]\n  Hook[\"SessionStart + Stop Hook (non-blocking)\"] -->|\"active-session.json (0600)\"| Store[(\"~/.config/antigravity-prompt-deck\")]\n  MCP <--> Store\n  Hook -.->|\"202 Auto-Suggest\"| Bridge[\"Headless Sidecar Bridge (127.0.0.1 + X-Bridge-Token)\"]\n  MCP <-->|\"/suggest\"| Bridge\n  Bridge -->|\"Create → Poll → Verified Delete\"| Conv[\"ConversationService (Fast / Balanced / Deep)\"]\n```\n\n---\n\n## Features\n\n- **Simple Speed/Depth Tiers (Zero Hardcoded Models)**: Switch between **`Fast`**, **`Balanced`** *(default)*, and **`Deep`** — mapped directly to Antigravity's official tier aliases using your existing sign-in, with no brittle model version strings to maintain.\n- **Phase-Aware Suggested Replies**: Grounded in your recent chat turns and live `git status` / `git diff --stat`, naturally matching your conversation's language, with live status & error feedback for both manual and Auto-Suggest runs.\n- **5 Senior-Engineer Default Saved Prompts**:\n  1. *Root-cause first (no edits)* — trace exact file:line cause and trade-offs before touching code.\n  2. *Audit uncommitted diff* — staff-level `git diff HEAD` review skipping style nitpicks.\n  3. *Run tests & fix root cause* — minimal fix without weakening assertions or silencing types.\n  4. *Simplify recent changes* — strip dead branches and duplication while keeping interfaces intact.\n  5. *Prep commit & PR summary* — catch leftover debug artifacts and draft a clean commit + PR note.\n- **Drag-to-Reorder & Clean `⋯` Menu**: Reorder Saved Prompts via the left drag grip, click any card body for 1-click send, or open **`⋯`** for **`Edit & send`**, **`Edit & save`**, and **`Delete`** (with instant **`Undo`**).\n- **`{{input}}` Template Guard**: Choosing **`Edit & send`** on a template auto-highlights `{{input}}` in the Quick Composer so typing replaces it immediately, and blocks accidental dispatch of literal `{{input}}`.\n- **1-Click Export & Import JSON**: Share team prompt packs (`.json`) via file picker, clipboard copy, or paste.\n- **Live Host Theme Sync**: Adapts instantaneously to every Antigravity light and dark theme via `applyDocumentTheme` and `applyHostStyleVariables`.\n\n---\n\n## Keyboard Shortcuts\n\n| Shortcut | Action |\n| :--- | :--- |\n| **`1` – `3`** *(outside inputs)* | **Send** Suggested Reply #1–#3 straight to the active chat |\n| **`⇧1` – `⇧3`** (`Shift+1 – 3`) | **`Edit & send`** Suggested Reply #1–#3 in the Quick Composer |\n| **`⌘↵`** / **`Ctrl+Enter`** *(in composer)* | Send Quick Composer text to the active chat |\n| **`/`** *(outside inputs)* | Focus Saved Prompts search filter |\n| **`Esc`** | Close menu/modal, cancel drag or inline `{{input}}`, or clear search |\n\n---\n\n## Repository Layout\n\n```text\nagy-lazy-prompt/\n├── plugin.json                     # Antigravity plugin manifest (v1.0.0)\n├── mcp_config.json                 # MCP App server registration\n├── hooks.json                      # Flat SessionStart + Stop hook (non-blocking)\n├── assets/\n│   ├── logo.png                    # 512x512 transparent-background plugin icon\n│   ├── banner.png                  # 1280x720 README hero banner\n│   └── social-preview.png          # 1280x640 GitHub Social Preview image\n├── server/\n│   ├── core.mjs                    # 0600 atomic storage, transcript parser & verified ConversationService\n│   ├── mcp-server.mjs              # Stdio JSON-RPC 2.0 MCP server (0 runtime deps)\n│   └── session-hook.mjs            # Non-blocking session tracker + isolated ephemeral guards\n├── sidecars/prompt_deck/\n│   ├── sidecar.json                # Headless sidecar manifest (has_web_ui: false)\n│   ├── package.json                # Module marker (0 dependencies)\n│   └── main.mjs                    # Authenticated 127.0.0.1 ConversationService bridge\n├── ui/\n│   ├── src/                        # MCP App UI source (@modelcontextprotocol/ext-apps)\n│   └── dist/app.html               # Pre-built single-file MCP App resource (<500 KB)\n├── scripts/\n│   ├── build-ui.mjs                # esbuild single-file bundler\n│   └── smoke-test.mjs              # End-to-end automated test suite\n├── .github/workflows/ci.yml        # Ubuntu, macOS & Windows Node 22 CI\n├── THIRD_PARTY_NOTICES.md          # Upstream licenses for bundled UI SDK\n└── LICENSE                         # MIT License\n```\n\n---\n\n## Local Development & Verification\n\nRequires Node.js `>= 22`:\n\n```bash\nnpm ci\nnpm run build\nnpm test\n```\n\n---\n\n## License\n\n[MIT](LICENSE). Third-party open-source notices for libraries bundled into `ui/dist/app.html` are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).\n\n*Unofficial community plugin for Google Antigravity — not affiliated with or endorsed by Google.*\n",
+  "latestReleaseNotes": "## AGY Lazy Prompt v1.0.0\r\n\r\nNative right-hand Side Pane (**Lazy Prompt**) for **Google Antigravity** with phase-aware AI reply suggestions, 1-click saved prompts, and an on-demand Quick Composer — zero API keys, zero external CLI, and zero runtime dependencies.\r\n\r\nhttps://github.com/user-attachments/assets/1858c5d4-befe-40ad-9e7d-2d15ca564fa7\r\n\r\n### Highlights\r\n- **1-Click Real User Messages**: Sends prompts via `@modelcontextprotocol/ext-apps` (`app.sendMessage`) + supports `updateModelContext` context pills.\r\n- **Phase-Aware AI Reply Suggestions**: Choose **Fast**, **Balanced**, or **Deep** using Antigravity's official model tier aliases (`flash_lite`, `flash`, `pro`) — no hardcoded model names, no API keys.\r\n- **Follow Active Chat + Pin**: Pinned Side Pane tracks active conversations automatically, with an optional Pin lock and recent-session switcher.\r\n- **On-Demand Quick Composer**: Hidden by default to keep the pane clutter-free; pops open only on **Edit & send** (`⇧1–⇧3`) and tucks away after sending.\r\n- **Saved Prompts Library**: 5 senior-engineer starters, drag-to-reorder, `{{input}}` inline variables, instant Undo delete, and 1-click JSON import/export.\r\n- **Safe Ephemeral Cleanup**: Auto-archives temporary suggestion runs immediately and runs metadata-verified cleanup so user chats are never touched.\r\n\r\n### Install\r\nSee the [README](https://github.com/ShawTim/agy-lazy-prompt#1-line-install-zero-build-zero-api-keys-zero-cli-setup) for 1-line macOS / Linux / Windows install instructions.",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 209,
+        "snippet": "const child = spawn(process.execPath, [SIDECAR_MAIN], { cwd: SIDECAR_DIR, stdio: [\"ignore\", \"pipe\", \"pipe\"], env: { ...process.env, ...env }, });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L209"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 262,
+        "snippet": "this.child = spawn(process.execPath, [MCP_SERVER_PATH], { cwd: ROOT, stdio: [\"pipe\", \"pipe\", \"pipe\"], env: { ...process.env, ...env }, });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L262"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 313,
+        "snippet": "const res = spawnSync(process.execPath, [HOOK_PATH], { cwd: ROOT, input: JSON.stringify(payload), encoding: \"utf8\", env: { ...process.env, ...env }, timeout: 4000, });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L313"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 764,
+        "snippet": "const child = spawn(process.execPath, [HOOK_PATH], { cwd: ROOT, stdio: [\"pipe\", \"pipe\", \"pipe\"], env: { ...process.env, ...testEnv }, });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L764"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/core.mjs",
+        "line": 1440,
+        "snippet": "execFile(cmd, args, { windowsHide: true, ...options }, (error, stdout, stderr) => { resolve({ error, stdout: String(stdout ?? \"\"), stderr: String(stderr ?? \"\") }); });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L1440"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/core.mjs",
+        "line": 2099,
+        "snippet": "const child = execFile( agyBin, args, { cwd: isExistingDir(cwd) ? cwd : os.homedir(), timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true, signal, }, (error, stdout, ",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L2099"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/session-hook.mjs",
+        "line": 291,
+        "snippet": "const child = spawn(process.execPath, [__filename, \"--bg-agy\"], { detached: true, stdio: [\"pipe\", \"ignore\", \"ignore\"], windowsHide: true, env: process.env, });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/session-hook.mjs#L291"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-ui.mjs",
+        "line": 67,
+        "snippet": "fs.writeFileSync(DIST_FILE, outHtml, \"utf8\");",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/build-ui.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 123,
+        "snippet": "fs.writeFileSync(path.join(logDir, \"transcript.jsonl\"), lines.join(\"\\n\") + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L123"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 127,
+        "snippet": "fs.writeFileSync( path.join(logDir, \"transcript.jsonl\"), JSON.stringify({ type: \"USER_INPUT\", status: \"DONE\", content: \"test\" }) + \"\\n\", \"utf8\" );",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L127"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 460,
+        "snippet": "fs.writeFileSync(promptsPath, \"{ broken json !!!\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L460"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 495,
+        "snippet": "fs.rmSync(corruptDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L495"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 505,
+        "snippet": "fs.writeFileSync( path.join(dataDir, \"ephemeral-ids.json\"), JSON.stringify({ ids: [ { id: \"orphan-crash-999\", ts: Date.now() }, { id: \"user-real-conv-777\", ts: Date.now() }, ], pen",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L505"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 522,
+        "snippet": "fs.writeFileSync( mainTranscript, [ JSON.stringify({ step_index: 0, type: \"USER_INPUT\", status: \"DONE\", content: \"<USER_REQUEST>\\nImplement atomic storage in server/core.mjs\\n</USE",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L522"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 588,
+        "snippet": "const unauthBridge = await fetch(`http://127.0.0.1:${sidecar.port}/health`);",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L588"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 665,
+        "snippet": "fs.writeFileSync( devTranscript, [ JSON.stringify({ step_index: 0, type: \"USER_INPUT\", status: \"DONE\", content: \"<USER_REQUEST>\\nHelp me debug this plugin.\\n</USER_REQUEST>\", }), J",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L665"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 740,
+        "snippet": "fs.rmSync(otherWorkspace, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L740"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 836,
+        "snippet": "fs.rmSync(capDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L836"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 873,
+        "snippet": "fs.writeFileSync( subTranscript, JSON.stringify({ step_index: 0, source: \"SYSTEM\", type: \"SYSTEM_MESSAGE\", status: \"DONE\", content: \"<SYSTEM_MESSAGE>Generate an icon</SYSTEM_MESSAG",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L873"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 1071,
+        "snippet": "fs.appendFileSync( mainTranscript, [ JSON.stringify({ step_index: 2, type: \"USER_INPUT\", status: \"DONE\", content: \"Run tests\", }), JSON.stringify({ step_index: 3, type: \"PLANNER_RE",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L1071"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 1130,
+        "snippet": "fs.appendFileSync( mainTranscript, [ JSON.stringify({ step_index: 4, type: \"USER_INPUT\", status: \"DONE\", content: \"Check logs\", }), JSON.stringify({ step_index: 5, type: \"PLANNER_R",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L1130"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 1184,
+        "snippet": "fs.writeFileSync( mockAgyPath, `#!/usr/bin/env node\\nconsole.log(JSON.stringify([{label:\"Verify CLI fallback\",prompt:\"Run npm test via agy fallback.\"}]));\\n`, { mode: 0o755 } );",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L1184"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/smoke-test.mjs",
+        "line": 1214,
+        "snippet": "fs.rmSync(tempRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/scripts/smoke-test.mjs#L1214"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 197,
+        "snippet": "fs.writeFileSync(fd, `${process.pid}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L197"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 204,
+        "snippet": "fs.unlinkSync(lockPath);",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L204"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 226,
+        "snippet": "fs.unlinkSync(lockPath);",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L226"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 237,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + \"\\n\", { encoding: \"utf8\", mode: 0o600, });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L237"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 260,
+        "snippet": "fs.unlinkSync(tmp);",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L260"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/core.mjs",
+        "line": 1735,
+        "snippet": "const res = await fetch(url, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Version\": \"1\", \"x-antigravity-csrf-token\": csrf, }, body: JSON.strin",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L1735"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 1967,
+        "snippet": "fs.unlinkSync(sidecarBridgeFile);",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L1967"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/core.mjs",
+        "line": 1978,
+        "snippet": "const res = await fetch(`http://127.0.0.1:${bridge.port}/health`, { method: \"GET\", headers: { \"X-Bridge-Token\": bridge.token }, signal: AbortSignal.timeout(timeoutMs), });",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L1978"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/core.mjs",
+        "line": 2019,
+        "snippet": "const res = await fetch(`http://127.0.0.1:${bridge.port}/suggest`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"X-Bridge-Token\": bridge.token, }, body: JSON.st",
+        "githubBlobUrl": "https://github.com/ShawTim/agy-lazy-prompt/blob/6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7/server/core.mjs#L2019"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "6ab98bb6bb7c1e62bb92077235b9ed577eefb9f7",
+      "scannedAt": "2026-11-30T12:16:51.381Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

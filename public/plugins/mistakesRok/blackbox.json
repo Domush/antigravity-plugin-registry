@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "id": "mistakesRok/blackbox",
+  "sha": "e9805564edbc29372f6b3168892551a0bc8b3674",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-11-30T12:15:33.746Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "blackbox",
+    "displayName": "Blackbox",
+    "version": "0.1.1",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "blackbox",
+        "slashCommand": "/blackbox",
+        "description": "Parses Google Antigravity JSONL session transcripts into a searchable ledger of user requests, anomaly signals, nearby response context, and final states, then helps the user compare incidents and develop evidence-backed mitigation policies",
+        "disableModelInvocation": false,
+        "file": "skills/blackbox/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/blackbox"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Blackbox\n\n> Blackbox reduces high-volume agent transcripts into high-signal forensic evidence so users can isolate behaviors they want to mitigate, determine whether a specific failure is isolated or symptomatic of a deeper systemic flaw, and formulate appropriately scoped, evidence-backed global policies that address the true cause without overfitting or overcorrecting.\n\nBlackbox is a local forensic policy-engineering system for Antigravity agent transcripts. Conceptually, it acts as a flight-data recorder for agent execution. It uses Python to parse JSONL session logs into compact incident analyses, then stores those analyses—not the original transcripts—in a searchable incident ledger designed to answer one practical question:\n\n**What failure mode does the evidence support, and what policy might prevent it from recurring?**\n\nBlackbox supports Google Antigravity session data exclusively. Another agent can operate the workflow against Antigravity artifacts, but Blackbox does not parse or claim support for that agent's own session format.\n\n## Why Blackbox exists\n\nRaw agent transcripts contain valuable evidence, but that evidence is buried among terminal dumps, source-file reads, repeated metadata, successful tool chatter, background-task output, and internal execution machinery. Reading the complete transcript is expensive and makes recurring behavioral patterns difficult to see.\n\nBlackbox reduces that noise while preserving the evidence needed to:\n\n- isolate a user-selected behavior or failure mode;\n- reconstruct its triggers, consequences, possible recovery attempts, and last captured state;\n- compare related incidents across sessions;\n- determine whether a specific failure is isolated or a symptom of a deeper flaw;\n- distinguish mechanical defects from cognitive or behavioral pathologies; and\n- discuss an appropriately scoped global policy for the identified cause.\n\nThe desired progression is:\n\n```text\nRaw transcripts\n    -> high-signal incident evidence\n    -> target behavior\n    -> cross-session pattern\n    -> root cause\n    -> global mitigation policy\n```\n\nThe resulting policy may be narrow, moderately generalized, or foundational. Its scope should follow the evidence—not the apparent size of the original incident.\n\n## How the methodology emerged\n\nBlackbox did not begin with its final methodology. The first approach moved in the opposite direction:\n\n1. **Begin with a context-conservative entry strategy**\n   Blackbox was conceived to support the formation of effective forensic mitigation policies. Because the source transcripts were enormous, development began with the smallest sessions so evidence-extraction methods could be explored without overwhelming the working context. Context conservation shaped the initial approach while forensic policy formation remained its purpose.\n\n2. **Apply highly forensic filtering immediately**\n   We tried to identify and discard sessions—or large portions of sessions—that appeared to contain no meaningful forensic evidence.\n\n3. **Encounter repeated limitations and pivot several times**\n   Small sessions did not expose enough of the real failure taxonomy. They encouraged rules that worked on simple cases but had not been challenged by complex tool chains, truncated outputs, hidden errors, behavioral failures, and contradictory signals.\n\n4. **Reach the central inversion**\n   Instead of beginning with compression and asking what could be discarded, begin with the richest, messiest sessions and ask what must never be lost.\n\n5. **Loosen filtering and process the largest sessions first**\n   Conservative noise reduction proceeded in batches of ten transcripts, moving from the largest files to the smallest. Early filtering targeted only clearly nonessential material.\n\n6. **Establish qualitative guardrails**\n   Qualitative analysis established guardrails for preserving forensic evidence in scenarios the process had not been explicitly tested against.\n\n7. **Reverse the process and reduce residual noise**\n   Once the guardrails were in place, the process was reversed to reduce residual noise, beginning with the smallest and least forensically significant sessions and working back upward toward the sessions that formed the golden dataset. Refinements were applied cautiously and incrementally.\n\nDuring both passes—from largest to smallest and then from smallest back to largest—the compressed results from each batch were compared with the complete `transcript_full.jsonl` source records to verify the fidelity of the target forensics.\n\n> Starting small was a rational, context-conservative way to enter an enormous corpus, but it also revealed how easily a filter can overfit before it understands the full range of evidence. Largest-first discovery supplied the behavioral diversity needed to define what the filter was never allowed to lose.\n\nDuring development, manually reviewed transcripts established what the filter needed to preserve and what it could safely remove. Those reference examples guided the rules now implemented in `blackbox.py`; the original transcripts and a separate historical validation suite are not included or run automatically here.\n\n## What it produces\n\nBlackbox maintains one `blackbox.json` ledger with an index and incident reports:\n\n- **`index`** — compact searchable metadata: session ID, title, date, and semantic tags; incident entries also include referenced files and metrics.\n- **`reports`** — compressed incident evidence: user intent, anomaly signals, nearby response context, and the last captured response or state.\n\nIncident reports are linked through a SHA-256 hash chain. Clean sessions are listed in a compact `non_problematic` section of the index without a full report block. The ledger stores extracted user requests, grouped anomaly signals, selected traces and nearby response details, and a last-state summary in the `final_resolution` field. It is a compressed forensic representation, not a line-preserving copy of the transcript.\n\nBlackbox is not intended to be a complete dialogue viewer. It intentionally prioritizes evidence useful for forensic diagnosis and policy formation over conversational completeness.\n\nAs a bonus, the compact index also makes Blackbox an efficient transcript query tool. You can search session titles, semantic tags, touched files, stored user requests, and final resolutions, then retrieve a matching incident report or inspect the cited raw transcript steps for more context.\n\n## What it detects\n\n- User messages matching the parser's rebuke patterns\n- Repeated tool invocations and consecutive error events counted as thrashing\n- Recognized nonzero exit codes and error indicators\n- Recognized exception text inside commands that report exit code `0`\n- Errors parsed from recognized background-task completion records\n- `ERROR_MESSAGE` records stored as API errors\n- A nearby planner response that may show an attempted recovery\n- File names extracted from recognized tool arguments and command text\n- Recurring anomalies grouped by normalized tool and extracted error text\n\nThese are rule-based detections and extracts in `blackbox.py`, not an exhaustive classifier. A match is a signal for investigation; the user and agent determine the underlying failure mode from the evidence.\n\n## Workflow\n\n1. **Parse and reduce** a transcript into an incident analysis. The parser reads JSONL records, extracts user requests and anomaly signals, consolidates matching occurrences, and gathers limited nearby response context.\n2. **Record** that analysis—not the transcript itself—in the hash-chained ledger. Sessions with no detected anomalies are stored as compact index metadata.\n3. **Search** the compact index by session title, semantic tags, files, stored user requests, or final resolution. This does not search the full anomaly traces.\n4. **Retrieve** the relevant incident analysis.\n5. **Drill down** into targeted raw transcript steps when the compressed evidence is insufficient.\n6. **Compare** related analyses with the user and examine the underlying transcript when needed.\n7. **Determine together** which failure mode the evidence supports and whether it is local or systemic.\n8. **Discuss** possible mitigation policies and the scope each would require.\n\nSee [SKILL.md](./skills/blackbox/SKILL.md) for the complete agent operating procedure.\n\n## Quick start\n\n### Install in Antigravity\n\n```bash\nagy plugin install https://github.com/mistakesrok/blackbox\n```\n\nStart a new Antigravity conversation and invoke `/blackbox`, or describe the historical Antigravity incident you want to investigate. The plugin requires Python 3.10 or newer and otherwise uses only the Python standard library.\n\n### Run from a source checkout\n\nWhen given a session ID, Blackbox looks for Antigravity data under:\n\n```text\n~/.gemini/antigravity-cli/\n├── brain/<session-id>/.system_generated/logs/\n└── conversation_summaries.db\n```\n\nParse and store a compressed incident analysis from a session ID, prefix, or transcript path:\n\n```bash\npython skills/blackbox/scripts/blackbox.py record <session-id-or-transcript.jsonl>\n```\n\nSearch and retrieve evidence:\n\n```bash\npython skills/blackbox/scripts/blackbox.py search \"ignored user instruction\"\npython skills/blackbox/scripts/blackbox.py get <block-index-or-session-id>\n```\n\nInspect the ledger and verify its chain:\n\n```bash\npython skills/blackbox/scripts/blackbox.py list\npython skills/blackbox/scripts/blackbox.py verify\n```\n\nReplace an oversized stored user request with a concise intent summary (the ledger is re-sealed afterward):\n\n```bash\npython skills/blackbox/scripts/blackbox.py summarize <block-index> --prompt <number> \"<concise intent>\"\n```\n\nRun `python skills/blackbox/scripts/blackbox.py --help` or `<command> --help` for the complete CLI syntax.\n\n## Development-corpus benchmark\n\nDevelopment history reports a calibration of 339 Antigravity sessions. These figures describe that historical run; this repository does not include its transcript corpus or assertion suite for reproduction:\n\n| Metric | Result |\n| --- | ---: |\n| Sessions audited | 339 |\n| Raw transcript corpus | 87.57 MB |\n| Compressed Blackbox corpus | 1.47 MB |\n| Corpus-size reduction | **98.32% (59.5x)** |\n| Historical development checks | **138/138 passing** |\n| Sessions containing detected anomalies | 241/339 (71.1%) |\n| Sessions containing user rebukes | 57/339 (16.8%) |\n| Raw anomaly occurrences | 1,499 |\n\nThese are observed results from one historical corpus, showing the kinds of analytics Blackbox can support; they are not guaranteed values for another corpus. The reported reduction compares raw transcript bytes with serialized incident-record bytes; it is not a tokenizer-measured token reduction. The 138/138 figure records historical development checks, not an analytics metric emitted by a normal run, and the assertion suite is not included in this repository. The 1,499 detected anomaly occurrences were reported under seven failure-mode signals. Those signals are evidence for investigating underlying failure modes; the benchmark does not count the modes themselves. See [BENCHMARKS.md](./skills/blackbox/references/BENCHMARKS.md) for the breakdown, methodology, and limits.\n\n## Privacy and repository hygiene\n\nTranscripts and `blackbox.json` can contain private prompts, local paths, tool output, and failure traces. Review generated evidence before sharing it. The default ignore rules exclude local ledgers and private transcript-evidence exports. A source checkout stores the ledger beside the skill; an installed plugin stores it outside the read-only bundle at `~/.local/share/blackbox/blackbox.json`. Set `BLACKBOX_LEDGER` or `BLACKBOX_DATA_DIR` to choose another private location.\n\n## Project status\n\nBlackbox targets Antigravity JSONL transcripts and optionally reads the local conversation summaries database for session titles, dates, and workspace metadata. Version 0.1.1 packages the CLI and operating workflow as an Antigravity-native plugin. Its public tests cover ledger recording, search, retrieval, and chain verification; the private historical corpus and its original golden validation suite are not distributed.\n",
+  "latestReleaseNotes": "Clarifies Blackbox discovery metadata with concrete inputs and outputs. The flight-data-recorder language remains in the explanatory body as the project metaphor.\n\nInstall with: agy plugin install https://github.com/mistakesrok/blackbox",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/explore_failure_modes.py",
+        "line": 197,
+        "snippet": "args.output.write_text(\"\\n\".join(report), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/scripts/explore_failure_modes.py#L197"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/extract_percentage_stats.py",
+        "line": 95,
+        "snippet": "path.write_text(\"\\n\".join(lines), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/scripts/extract_percentage_stats.py#L95"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/extract_percentage_stats.py",
+        "line": 112,
+        "snippet": "args.json_output.write_text( json.dumps([asdict(item) for item in evidence], indent=2, ensure_ascii=False) + \"\\n\", encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/scripts/extract_percentage_stats.py#L112"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/blackbox/scripts/blackbox.py",
+        "line": 666,
+        "snippet": "with open(file_path, \"r\", encoding=\"utf-8\", errors=\"ignore\") as f:",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/skills/blackbox/scripts/blackbox.py#L666"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/blackbox/scripts/blackbox.py",
+        "line": 1028,
+        "snippet": "with open(ledger_file, \"r\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/skills/blackbox/scripts/blackbox.py#L1028"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/blackbox/scripts/blackbox.py",
+        "line": 1126,
+        "snippet": "with open(tmp_path, \"w\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/skills/blackbox/scripts/blackbox.py#L1126"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/blackbox/scripts/blackbox.py",
+        "line": 235,
+        "snippet": "or \".gemini/antigravity-cli/builtin\" in p_norm",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/skills/blackbox/scripts/blackbox.py#L235"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/blackbox/scripts/blackbox.py",
+        "line": 236,
+        "snippet": "or \".gemini/antigravity/builtin\" in p_norm",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/skills/blackbox/scripts/blackbox.py#L236"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/blackbox/scripts/blackbox.py",
+        "line": 237,
+        "snippet": "or \".gemini/config/skills\" in p_norm",
+        "githubBlobUrl": "https://github.com/mistakesRok/blackbox/blob/e9805564edbc29372f6b3168892551a0bc8b3674/skills/blackbox/scripts/blackbox.py#L237"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.1",
+      "sha": "e9805564edbc29372f6b3168892551a0bc8b3674",
+      "scannedAt": "2026-11-30T12:15:33.746Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace"
+      ]
+    }
+  ]
+}
