@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "royjiang1982/agy-cockpit",
-  "sha": "e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27",
+  "sha": "9f9a5d35d340b2c589032c7f6510e736a867f65f",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-11-29T18:12:22.453Z",
+  "scannedAt": "2026-11-30T00:29:02.465Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-cockpit",
     "displayName": "AGY Cockpit",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -48,8 +48,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# AGY Cockpit\n\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Plugin-4285F4?logo=google&logoColor=white)](https://github.com/royjiang1982/agy-cockpit)\n[![Version](https://img.shields.io/badge/version-1.2.0-0A7EA4)](./plugin.json)\n[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)\n[![License: MIT](https://img.shields.io/badge/License-MIT-2EA44F)](./LICENSE)\n\n**English** | [简体中文](./README.zh-CN.md)\n\n**AGY Cockpit** is a real-time observability cockpit and multi-engine subagent orchestration plugin for **Google Antigravity**. Monitor context window usage, prompt cache hit rate, TPS/TTFT, token spend, and model quotas in the side pane — and centrally manage multi-engine subagent routing, resident execution, and safety guard hooks.\n\n## Preview\n\n<table>\n  <tr>\n    <td align=\"center\" width=\"50%\">\n      <img src=\"./docs/screenshots/cockpit-panel.png\" alt=\"AGY Cockpit Real-Time Panel\" width=\"380\" />\n      <br />\n      <sub><b>Real-Time Cockpit Panel</b> (demo data)</sub>\n    </td>\n    <td align=\"center\" width=\"50%\">\n      <img src=\"./docs/screenshots/dispatch-drawer.png\" alt=\"Subagent Orchestration Settings Drawer\" width=\"380\" />\n      <br />\n      <sub><b>Subagent Orchestration Settings</b> (demo data)</sub>\n    </td>\n  </tr>\n</table>\n\n## Key Features\n\n- **Real-Time Metrics Dashboard**: Tracks context window utilization, prompt cache hit rate, decode speed (TPS), time-to-first-token (TTFT), per-turn trends, model cost breakdown, subagent consumption, and live quota rings.\n- **5-Role Subagent Orchestration**: Ships with the `cockpit-dispatch` skill and a zero-port local policy resolver (`resolve.py`) that routes tasks across 5 general-purpose roles with **AGY Built-in** (`invoke_subagent`: `flash` / `inherit` / `pro`, unified `self` type), **AGY Swarm** (exact AGY models with automatic `allow_swarm` sync), **AGY ACP** (`sa-agy`), and external CLIs (**Codex**, **Droid**, **Grok**, **Pi**). Defaults use **AGY Built-in** (`scout: Flash`, `standard`/`deep`/`expert: Inherit`):\n  - `scout` (read-only fast research)\n  - `standard` (UI, visual & content tasks)\n  - `deep` (backend logic, architecture & data pipelines)\n  - `expert` (debugging, security/billing audit & acceptance)\n  - `panel` (read-only multi-seat review, **blind-isolated by default**: single Swarm seat runs independently, multiple Swarm seats serialize via `add → kill` for zero cross-seat leakage; pass `--no-blind` for shared-board discussion)\n- **Self-Contained Resident Runtime**: Bundles `sa-subagentd` (Unix socket daemon) and engine wrappers (`sa-codex`, `sa-droid`, `sa-grok`, `sa-pi`, plus `sa-agy` when **AGY ACP** is explicitly selected) along with `sa-run.sh` for persistent connection reuse and multi-turn session resume.\n- **Native PreToolUse Safety Guard**: Automatically registers `hooks.json` (`sa-guard.sh agy`) to block recursive subagent spawning and high-risk shell/git commands inside subagent sessions, with a zero-Python fast path when no active subagent markers or live Swarm workers exist.\n\n## Repository Layout\n\n```text\nagy-cockpit/\n├── plugin.json                 # Antigravity plugin manifest\n├── hooks.json                  # Native PreToolUse safety guard hook\n├── install.sh                  # One-way installer with syntax & hash verification\n├── rules/AGENTS.md             # Minimal always-on dispatch trigger rule\n├── skills/cockpit-dispatch/    # 5-role dispatch skill + local policy resolver\n├── runtime/                    # Self-contained resident daemon, wrappers, runner & sa-guard\n└── sidecars/cockpit/           # Sidecar HTTP server, UI & unit tests\n```\n\n## Quickstart\n\n```bash\n# Install / sync into ~/.gemini/config/plugins/agy-cockpit\n./install.sh\n\n# Run Sidecar and all offline runtime suites\nPYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s sidecars/cockpit -p \"test_*.py\"\nPYTHONDONTWRITEBYTECODE=1 python3 -B runtime/tests/run_all.py\n\n# Run only the safety guard\nPYTHONDONTWRITEBYTECODE=1 python3 -B runtime/tests/test-sa-guard.py\n```\n\nAfter installation, reload Antigravity and open the **AGY Cockpit** panel from the sidebar (or click the **Settings** button inside the Subagents section to toggle orchestration takeover and customize per-role routes).\n\n## Runtime Operations\n\n- The bundled `sa-subagentd` uses `/tmp/dev-subagentd-$UID/daemon.sock` by default. Run `sa-subagentd status|restart|stop` from the installed plugin's `runtime/bin/`.\n- For policy debugging, pass `resolve.py --policy-path <path>` and set `SA_DISPATCH_POLICY_PATH=<path>` for the runtime wrappers so they use that same policy. `sa-codex` reads `codex_fast` from the policy; override it per run with `--fast` or `--no-fast`.\n- To enable the guard outside Antigravity, configure the host's PreToolUse hook in `~/.codex/hooks.json` or `~/.grok/config.toml` to invoke `~/.gemini/config/plugins/agy-cockpit/runtime/guard/sa-guard.sh` with the corresponding argument (`codex` or `grok`).\n",
-  "latestReleaseNotes": "## Highlights\n\n- **Removed Automatic Quota Preflight & `quota_fallback`**: Removed runtime `agy -p /usage` preflight probing, `quota_fallback` policy switches, and the drawer threshold UI (legacy `v1` policies are auto-normalized on read/save). The Sidecar quota drawer retains manual on-demand refresh only.\n- **AGY Built-in / Swarm / ACP Split & Blind Panel Default**: Split AGY Built-in, AGY Swarm (serial blind isolation), and AGY ACP engines in dispatch settings, and made `panel` role reviews blind-isolated by default.\n- **Compact Subagent Output & Main-Agent Acceptance**: Compacted `sa-run` view output to prevent host truncation spills and defaulted post-task acceptance reviews to the main agent unless explicitly requested.\n- **Architecture & DAG Governance**: Eliminated module cycles across Sidecar and Runtime, decomposed `subagents` and `daemon`/`handoff`, enforced DAG & symbol contracts, and isolated/deduplicated test suites.\n\n## 更新亮点（简体中文）\n\n- **彻底移除 `quota_fallback` 与自动额度探测**：移除派单前置 `agy -p /usage` 自动探测、策略中的 `quota_fallback` 开关及设置抽屉阈值控件（保留对旧版 `v1` 策略文件的兼容读取与保存自动剥离）；Sidecar 额度面板完整保留手动点开/点击刷新能力。\n- **AGY 三端拆分与 Panel 默认盲审**：在调度设置中拆分 AGY 内置、AGY Swarm 与 AGY ACP 引擎选项，并将 `panel` 会审默认设为串行隔离盲审。\n- **紧凑视图与主代理独立验收**：精简 `sa-run` 卡片输出防止宿主截断，并将任务完成后默认验收交由主代理独立执行。\n- **架构与依赖治理**：消除 Sidecar 与 Runtime 模块环依赖、拆解大文件为内聚叶子模块，并补齐架构 DAG 与符号契约门禁。\n\n## Install / Upgrade\n\n```bash\ngit clone https://github.com/royjiang1982/agy-cockpit.git\ncd agy-cockpit && ./install.sh\n```",
+  "readmeMarkdown": "# AGY Cockpit\n\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Plugin-4285F4?logo=google&logoColor=white)](https://github.com/royjiang1982/agy-cockpit)\n[![Version](https://img.shields.io/badge/version-1.2.1-0A7EA4)](./plugin.json)\n[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)\n[![License: MIT](https://img.shields.io/badge/License-MIT-2EA44F)](./LICENSE)\n\n**English** | [简体中文](./README.zh-CN.md)\n\n**AGY Cockpit** is a real-time observability cockpit and multi-engine subagent orchestration plugin for **Google Antigravity**. Monitor context window usage, prompt cache hit rate, TPS/TTFT, token spend, and model quotas in the side pane — and centrally manage multi-engine subagent routing, resident execution, and safety guard hooks.\n\n## Preview\n\n<table>\n  <tr>\n    <td align=\"center\" width=\"50%\">\n      <img src=\"./docs/screenshots/cockpit-panel.png\" alt=\"AGY Cockpit Real-Time Panel\" width=\"380\" />\n      <br />\n      <sub><b>Real-Time Cockpit Panel</b> (demo data)</sub>\n    </td>\n    <td align=\"center\" width=\"50%\">\n      <img src=\"./docs/screenshots/dispatch-drawer.png\" alt=\"Subagent Orchestration Settings Drawer\" width=\"380\" />\n      <br />\n      <sub><b>Subagent Orchestration Settings</b> (demo data)</sub>\n    </td>\n  </tr>\n</table>\n\n## Key Features\n\n- **Real-Time Metrics Dashboard**: Tracks context window utilization, prompt cache hit rate, decode speed (TPS), time-to-first-token (TTFT), per-turn trends, model cost breakdown, subagent consumption, and live quota rings.\n- **5-Role Subagent Orchestration**: Ships with the `cockpit-dispatch` skill and a zero-port local policy resolver (`resolve.py`) that routes tasks across 5 general-purpose roles with **AGY Built-in** (`invoke_subagent`: `flash` / `inherit` / `pro`, unified `self` type), **AGY Swarm** (exact AGY models with automatic `allow_swarm` sync), **AGY ACP** (`sa-agy`), and external CLIs (**Codex**, **Droid**, **Grok**, **Pi**). Defaults use **AGY Built-in** (`scout: Flash`, `standard`/`deep`/`expert: Inherit`):\n  - `scout` (read-only fast research)\n  - `standard` (UI, visual & content tasks)\n  - `deep` (backend logic, architecture & data pipelines)\n  - `expert` (debugging, security/billing audit & acceptance)\n  - `panel` (read-only multi-seat review, **blind-isolated by default**: single Swarm seat runs independently, multiple Swarm seats serialize via `add → kill` for zero cross-seat leakage; pass `--no-blind` for shared-board discussion)\n- **Self-Contained Resident Runtime**: Bundles `sa-subagentd` (Unix socket daemon) and engine wrappers (`sa-codex`, `sa-droid`, `sa-grok`, `sa-pi`, plus `sa-agy` when **AGY ACP** is explicitly selected) along with `sa-run.sh` for persistent connection reuse and multi-turn session resume.\n- **Native PreToolUse Safety Guard**: Automatically registers `hooks.json` (`sa-guard.sh agy`) to block recursive subagent spawning and high-risk shell/git commands inside subagent sessions, with a zero-Python fast path when no active subagent markers or live Swarm workers exist.\n\n## Repository Layout\n\n```text\nagy-cockpit/\n├── plugin.json                 # Antigravity plugin manifest\n├── hooks.json                  # Native PreToolUse safety guard hook\n├── install.sh                  # One-way installer with syntax & hash verification\n├── rules/AGENTS.md             # Minimal always-on dispatch trigger rule\n├── skills/cockpit-dispatch/    # 5-role dispatch skill + local policy resolver\n├── runtime/                    # Self-contained resident daemon, wrappers, runner & sa-guard\n└── sidecars/cockpit/           # Sidecar HTTP server, UI & unit tests\n```\n\n## Quickstart\n\n```bash\n# Install / sync into ~/.gemini/config/plugins/agy-cockpit\n./install.sh\n\n# Run Sidecar and all offline runtime suites\nPYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s sidecars/cockpit -p \"test_*.py\"\nPYTHONDONTWRITEBYTECODE=1 python3 -B runtime/tests/run_all.py\n\n# Run only the safety guard\nPYTHONDONTWRITEBYTECODE=1 python3 -B runtime/tests/test-sa-guard.py\n```\n\nAfter installation, reload Antigravity and open the **AGY Cockpit** panel from the sidebar (or click the **Settings** button inside the Subagents section to toggle orchestration takeover and customize per-role routes).\n\n## Runtime Operations\n\n- The bundled `sa-subagentd` uses `/tmp/dev-subagentd-$UID/daemon.sock` by default. Run `sa-subagentd status|restart|stop` from the installed plugin's `runtime/bin/`.\n- For policy debugging, pass `resolve.py --policy-path <path>` and set `SA_DISPATCH_POLICY_PATH=<path>` for the runtime wrappers so they use that same policy. `sa-codex` reads `codex_fast` from the policy; override it per run with `--fast` or `--no-fast`.\n- To enable the guard outside Antigravity, configure the host's PreToolUse hook in `~/.codex/hooks.json` or `~/.grok/config.toml` to invoke `~/.gemini/config/plugins/agy-cockpit/runtime/guard/sa-guard.sh` with the corresponding argument (`codex` or `grok`).\n",
+  "latestReleaseNotes": "## Highlights\n\n- **Task-First Subagent Labels**: Built-in `invoke_subagent` panels now prioritize structured prompt titles (`## Title` / `## Goal`) over `Role`, and increased the default clamp width (`16` chars / 320 units) so multi-word English roles are no longer truncated mid-phrase.\n- **Swarm Worker Task Titles**: Swarm worker rows extract structured assignment titles from `board.jsonl` (`<Task Title> (<worker>)`, matching leading `@mention` targets only) and fall back cleanly to `name (role)`.\n- **Main-Agent Default Acceptance**: Dispatch rules and `cockpit-dispatch` default post-task acceptance and review to the main agent unless subagent review is explicitly requested.\n\n## 更新亮点（简体中文）\n\n- **子代理优先显示任务标题**：内置 `invoke_subagent` 面板标签现优先提取任务书中的 `## Title` / `## Goal` 等结构化标题，并将默认截断宽度放宽至 `16`（320 单位），避免长英文 `Role` 被腰斩成半截词组。\n- **Swarm Worker 展示任务名**：从 `board.jsonl` 首个结构化派单（仅匹配开头 `@mention` 目标）提取任务标题，展示为 `任务标题 (worker名)`，无结构化标题时保持原有 `name (role)` 回退。\n- **主代理默认验收与 Review**：更新派发规则与 `cockpit-dispatch`，默认由主代理自行验收与 review，仅在用户明确要求时才派出子代理执行。\n\n## Install / Upgrade\n\n```bash\ngit clone https://github.com/royjiang1982/agy-cockpit.git\ncd agy-cockpit && ./install.sh\n```",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -72,7 +72,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 11,
         "snippet": "'.netrc', '.npmrc', '.pypirc', '.git-credentials', '.docker/config.json',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L11"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L11"
       },
       {
         "id": "CODE_CREDENTIAL_PATH",
@@ -83,7 +83,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 12,
         "snippet": "'.codex/auth.json', '.gemini/oauth_creds.json', '.gemini/google_accounts.json',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L12"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L12"
       },
       {
         "id": "CODE_CREDENTIAL_PATH",
@@ -94,7 +94,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 16,
         "snippet": "_PRIVATE_KEY_NAMES = {'id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa', 'id_ed25519_sk'}",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L16"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L16"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
@@ -105,7 +105,7 @@
         "file": "hooks.json",
         "line": 9,
         "snippet": "./runtime/guard/sa-guard.sh agy",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/hooks.json#L9"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/hooks.json#L9"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -116,7 +116,7 @@
         "file": "runtime/agent_runtime/daemon_client.py",
         "line": 59,
         "snippet": "subprocess.Popen( [sys.executable, \"-m\", \"agent_runtime.daemon\", \"serve\"], cwd=str(Path.home()), env=env, stdin=subprocess.DEVNULL, stdout=log_f, stderr=log_f, start_new_session=Tr",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/agent_runtime/daemon_client.py#L59"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/agent_runtime/daemon_client.py#L59"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -127,7 +127,7 @@
         "file": "sidecars/cockpit/dispatch_drawer.catalog.js",
         "line": 78,
         "snippet": "const effortOf = x => x.effort || (/(?:[-:])(low|medium|high|xhigh|max|ultra)$/i.exec(x.model || '')?.[1]?.toLowerCase() || '');",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/dispatch_drawer.catalog.js#L78"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/dispatch_drawer.catalog.js#L78"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -138,7 +138,7 @@
         "file": "sidecars/cockpit/rpc_quota.py",
         "line": 57,
         "snippet": "proc = subprocess.Popen(*args, **kwargs)",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/rpc_quota.py#L57"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/rpc_quota.py#L57"
       },
       {
         "id": "CODE_OBFUSCATED_ESCAPES",
@@ -149,7 +149,7 @@
         "file": "sidecars/cockpit/rpc_quota.py",
         "line": 314,
         "snippet": "\\xe4\\xbf\\xa1\\xe4\\xbb\\xbb\\xe6\\xad\\xa4\\xe6\\x96\\x87\\xe4\\xbb\\xb6\\xe5\\xa4\\xb9",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/rpc_quota.py#L314"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/rpc_quota.py#L314"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -160,7 +160,7 @@
         "file": "sidecars/cockpit/test_architecture_contracts.py",
         "line": 216,
         "snippet": "result = subprocess.run( [\"bash\", str(REPO / \"install.sh\"), \"--allow-custom-target\", str(target)], env={**os.environ, \"HOME\": str(root / \"home\")}, capture_output=True, text=True, t",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_architecture_contracts.py#L216"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_architecture_contracts.py#L216"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -171,7 +171,7 @@
         "file": "sidecars/cockpit/test_dispatch_api.py",
         "line": 395,
         "snippet": "result = subprocess.run( [\"node\", \"-e\", script, str(assets), json.dumps(policy)], cwd=self.root, env=dict(os.environ, NODE_OPTIONS=\"\"), capture_output=True, text=True, timeout=10, ",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_api.py#L395"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_api.py#L395"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -182,7 +182,7 @@
         "file": "sidecars/cockpit/test_dispatch_models.py",
         "line": 27,
         "snippet": "return subprocess.run([*cmd, *args], cwd=self.root, env=dict(os.environ, PATH=\"\"), capture_output=True, text=True, timeout=10)",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_models.py#L27"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_models.py#L27"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -193,7 +193,7 @@
         "file": "sidecars/cockpit/test_orchestrator_recognition.py",
         "line": 357,
         "snippet": "proc = subprocess.run( [\"node\", \"-e\", _UI_TEST_DRIVER], cwd=tmp, env=dict(os.environ, HOME=tmp, NODE_OPTIONS=\"\"), input=json.dumps(fixture), capture_output=True, text=True, timeout",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_orchestrator_recognition.py#L357"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_orchestrator_recognition.py#L357"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -204,7 +204,7 @@
         "file": "runtime/agent_runtime/daemon.py",
         "line": 269,
         "snippet": "self.pid_path.write_text(str(os.getpid()), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/agent_runtime/daemon.py#L269"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/agent_runtime/daemon.py#L269"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -215,7 +215,7 @@
         "file": "runtime/agent_runtime/daemon_client.py",
         "line": 48,
         "snippet": "with open(lock_file, \"w\") as lf:",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/agent_runtime/daemon_client.py#L48"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/agent_runtime/daemon_client.py#L48"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -226,7 +226,7 @@
         "file": "runtime/agent_runtime/daemon_client.py",
         "line": 58,
         "snippet": "with open(log_path, \"ab\") as log_f:",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/agent_runtime/daemon_client.py#L58"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/agent_runtime/daemon_client.py#L58"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -237,7 +237,7 @@
         "file": "sidecars/cockpit/dispatch_drawer.js",
         "line": 243,
         "snippet": "const res = await fetch(withToken(url), opts), data = await res.json().catch(() => null);",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/dispatch_drawer.js#L243"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/dispatch_drawer.js#L243"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -248,7 +248,7 @@
         "file": "sidecars/cockpit/dispatch_drawer.js",
         "line": 253,
         "snippet": "const res = await fetch(withToken('/'), { cache: 'no-store' });",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/dispatch_drawer.js#L253"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/dispatch_drawer.js#L253"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -259,7 +259,7 @@
         "file": "sidecars/cockpit/test_architecture_contracts.py",
         "line": 206,
         "snippet": "path.write_bytes(original + b\"\\n/* architecture contract */\\n\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_architecture_contracts.py#L206"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_architecture_contracts.py#L206"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -270,7 +270,7 @@
         "file": "sidecars/cockpit/test_architecture_contracts.py",
         "line": 208,
         "snippet": "path.write_bytes(original)",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_architecture_contracts.py#L208"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_architecture_contracts.py#L208"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -281,7 +281,7 @@
         "file": "sidecars/cockpit/test_calendar_model_migration.py",
         "line": 23,
         "snippet": "self.cache.write_text(json.dumps(snapshot))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_model_migration.py#L23"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_model_migration.py#L23"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -292,7 +292,7 @@
         "file": "sidecars/cockpit/test_calendar_model_migration.py",
         "line": 70,
         "snippet": "settings.write_text(json.dumps({\"model\": models[0], \"tokenUsage\": {\"inputTokens\": tokens}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_model_migration.py#L70"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_model_migration.py#L70"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -303,7 +303,7 @@
         "file": "sidecars/cockpit/test_calendar_model_migration.py",
         "line": 137,
         "snippet": "settings.write_text(json.dumps({\"model\": \"claude-opus-5-5\", \"tokenUsage\": {\"inputTokens\": 50}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_model_migration.py#L137"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_model_migration.py#L137"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -314,7 +314,7 @@
         "file": "sidecars/cockpit/test_calendar_model_migration.py",
         "line": 155,
         "snippet": "settings.write_text(json.dumps({\"model\": \"claude-opus-5-5\", \"tokenUsage\": {\"inputTokens\": 100}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_model_migration.py#L155"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_model_migration.py#L155"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -325,7 +325,7 @@
         "file": "sidecars/cockpit/test_calendar_models.py",
         "line": 31,
         "snippet": "path.write_text(\"\".join(json.dumps(row) + \"\\n\" for row in rows), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_models.py#L31"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_models.py#L31"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -336,7 +336,7 @@
         "file": "sidecars/cockpit/test_calendar_models.py",
         "line": 207,
         "snippet": "path.write_text(json.dumps({\"model\": \"claude-opus-5-5\", \"tokenUsage\": {\"inputTokens\": 100}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_models.py#L207"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_models.py#L207"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -347,7 +347,7 @@
         "file": "sidecars/cockpit/test_calendar_models.py",
         "line": 222,
         "snippet": "summary.write_text(json.dumps({\"inputTokens\": 180, \"outputTokens\": 20, \"costUsdTicks\": 3_000_000}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_models.py#L222"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_models.py#L222"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -358,7 +358,7 @@
         "file": "sidecars/cockpit/test_calendar_models.py",
         "line": 227,
         "snippet": "summary.write_text(json.dumps(usage))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_models.py#L227"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_models.py#L227"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -369,7 +369,7 @@
         "file": "sidecars/cockpit/test_calendar_models.py",
         "line": 243,
         "snippet": "summary.write_text(json.dumps(dict(total, modelUsage={regular: placed, fast: extra})))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_models.py#L243"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_models.py#L243"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -380,7 +380,7 @@
         "file": "sidecars/cockpit/test_calendar_models.py",
         "line": 256,
         "snippet": "summary.write_text(json.dumps(total))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_models.py#L256"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_models.py#L256"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -391,7 +391,7 @@
         "file": "sidecars/cockpit/test_calendar_models.py",
         "line": 260,
         "snippet": "complete.write_text(json.dumps(dict(total, modelUsage={**total[\"modelUsage\"], \"grok-4.7\": { \"inputTokens\": 40, \"cacheCreationTokens\": 6, \"cachedReadTokens\": 2, \"outputTokens\": 5, \"",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_calendar_models.py#L260"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_calendar_models.py#L260"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -402,7 +402,7 @@
         "file": "sidecars/cockpit/test_cost_archive.py",
         "line": 41,
         "snippet": "self.cache.write_text(json.dumps(payload), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_cost_archive.py#L41"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_cost_archive.py#L41"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -413,7 +413,7 @@
         "file": "sidecars/cockpit/test_cost_archive.py",
         "line": 150,
         "snippet": "self.cache.write_text('{\"files\":', encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_cost_archive.py#L150"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_cost_archive.py#L150"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -424,7 +424,7 @@
         "file": "sidecars/cockpit/test_cost_archive.py",
         "line": 213,
         "snippet": "probe.write_text(json.dumps({\"model\": \"claude-sonnet-4-6\", \"tokenUsage\": {\"inputTokens\": tokens}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_cost_archive.py#L213"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_cost_archive.py#L213"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -435,7 +435,7 @@
         "file": "sidecars/cockpit/test_dispatch_api.py",
         "line": 21,
         "snippet": "html.write_bytes(b\"<meta content='__CSRF_TOKEN__'><span>__UI_VERSION__</span>\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_api.py#L21"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_api.py#L21"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -446,7 +446,7 @@
         "file": "sidecars/cockpit/test_dispatch_api.py",
         "line": 140,
         "snippet": "self.policy_path.write_text('{\"schema_version\": 2}')",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_api.py#L140"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_api.py#L140"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -457,7 +457,7 @@
         "file": "sidecars/cockpit/test_dispatch_api.py",
         "line": 153,
         "snippet": "self.policy_path.write_text(\"{\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_api.py#L153"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_api.py#L153"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -468,7 +468,7 @@
         "file": "sidecars/cockpit/test_dispatch_api.py",
         "line": 158,
         "snippet": "self.policy_path.write_text(json.dumps(dispatch_policy.default_policy()))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_api.py#L158"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_api.py#L158"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -479,7 +479,7 @@
         "file": "sidecars/cockpit/test_dispatch_api.py",
         "line": 283,
         "snippet": "(self.root / f\"dispatch_drawer.{suffix}\").write_bytes(b\"test asset\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_api.py#L283"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_api.py#L283"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -490,7 +490,7 @@
         "file": "sidecars/cockpit/test_dispatch_models.py",
         "line": 65,
         "snippet": "self.policy_path.write_text(json.dumps(p))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_models.py#L65"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_models.py#L65"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -501,7 +501,7 @@
         "file": "sidecars/cockpit/test_dispatch_models.py",
         "line": 158,
         "snippet": "self.codex_cache.write_text(json.dumps({\"models\": [{\"slug\": \"gpt-6.2-astra\"}, {\"slug\": \"gpt-6.5-astra\"}, {\"slug\": \"gpt-6.4-sol\"}]}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_models.py#L158"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_models.py#L158"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -512,7 +512,7 @@
         "file": "sidecars/cockpit/test_dispatch_models.py",
         "line": 159,
         "snippet": "self.grok_cache.write_text(json.dumps({\"models\": {\"grok-4.7\": {}, \"grok-5.1\": {}, \"grok-5.1-build-fast\": {}}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_models.py#L159"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_models.py#L159"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -523,7 +523,7 @@
         "file": "sidecars/cockpit/test_dispatch_models.py",
         "line": 160,
         "snippet": "self.agy_state.write_text(json.dumps({\"dynamic_models\": {\"1900\": [\"Gemini 4.5 Neon (High)\"], \"1901\": [\"Claude Opus 6.0\"]}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_models.py#L160"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_models.py#L160"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -534,7 +534,7 @@
         "file": "sidecars/cockpit/test_dispatch_models.py",
         "line": 182,
         "snippet": "self.codex_cache.write_text(json.dumps({\"models\": [{\"slug\": \"gpt-6.6-sol\"}]}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_models.py#L182"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_models.py#L182"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -545,7 +545,7 @@
         "file": "sidecars/cockpit/test_dispatch_policy.py",
         "line": 72,
         "snippet": "self.policy_path.write_text(raw)",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_policy.py#L72"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_policy.py#L72"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -556,7 +556,7 @@
         "file": "sidecars/cockpit/test_dispatch_policy.py",
         "line": 120,
         "snippet": "self.policy_path.write_text(\"{\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_policy.py#L120"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_policy.py#L120"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -567,7 +567,7 @@
         "file": "sidecars/cockpit/test_dispatch_policy.py",
         "line": 213,
         "snippet": "self.state_path.write_text(json.dumps({\"dynamic_models\": {\"1\": [\"Gemini 4.5 Neon\"]}}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_policy.py#L213"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_policy.py#L213"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -578,7 +578,7 @@
         "file": "sidecars/cockpit/test_dispatch_policy_locks.py",
         "line": 55,
         "snippet": "self.policy_path.write_text(contents)",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_policy_locks.py#L55"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_policy_locks.py#L55"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -589,7 +589,7 @@
         "file": "sidecars/cockpit/test_dispatch_policy_locks.py",
         "line": 117,
         "snippet": "incoming.write_text(external_contents)",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_dispatch_policy_locks.py#L117"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_dispatch_policy_locks.py#L117"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -600,7 +600,7 @@
         "file": "sidecars/cockpit/test_orchestrator_recognition.py",
         "line": 342,
         "snippet": "tr.write_text(\"\\n\".join(json.dumps(x) for x in lines) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_orchestrator_recognition.py#L342"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_orchestrator_recognition.py#L342"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -611,7 +611,7 @@
         "file": "sidecars/cockpit/test_status_performance.py",
         "line": 303,
         "snippet": "path.write_text(text, encoding='utf-8')",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_status_performance.py#L303"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_status_performance.py#L303"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -622,7 +622,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 82,
         "snippet": "rf1.write_text( json.dumps({\"event\": \"init\", \"agent\": \"agy\", \"conversation_id\": old_sid}) + \"\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L82"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L82"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -633,7 +633,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 87,
         "snippet": "rf2.write_text( json.dumps({\"event\": \"session_handoff\", \"from_session_id\": old_sid}) + \"\\n\" + json.dumps({\"event\": \"init\", \"agent\": \"agy\", \"conversation_id\": new_sid}) + \"\\n\", enco",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L87"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L87"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -644,7 +644,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 94,
         "snippet": "(bdir / \"steps\" / \"1\" / \"output.txt\").write_text(\"■ 完成\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L94"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L94"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -655,7 +655,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 114,
         "snippet": "rf2.write_text( json.dumps({\"event\": \"session_handoff\", \"from_session_id\": old_sid}) + \"\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L114"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L114"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -666,7 +666,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 124,
         "snippet": "rf2.write_text(\"\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L124"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L124"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -677,7 +677,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 152,
         "snippet": "raw.write_bytes(head + bulk + b\"\\xff\\n\" + tail + unfinished)",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L152"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L152"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -688,7 +688,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 203,
         "snippet": "(bdir / \"steps\" / \"1\" / \"output.txt\").write_text( json.dumps({\"conversationId\": sub_a}) + \"\\n\", encoding=\"utf-8\" )",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L203"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L203"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -699,7 +699,7 @@
         "file": "sidecars/cockpit/test_subagent_discovery.py",
         "line": 206,
         "snippet": "(bdir / \"steps\" / \"2\" / \"output.txt\").write_text( json.dumps({\"conversationId\": sub_b}) + \"\\n\", encoding=\"utf-8\" )",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_discovery.py#L206"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_discovery.py#L206"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -708,9 +708,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "sidecars/cockpit/test_subagent_labels.py",
-        "line": 115,
+        "line": 138,
         "snippet": "log.write_text(json.dumps({\"type\": \"thread.started\", \"thread_id\": first}) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_subagent_labels.py#L115"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_subagent_labels.py#L138"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -721,7 +721,7 @@
         "file": "sidecars/cockpit/test_swarm_subagents.py",
         "line": 67,
         "snippet": "self.roster.write_text(json.dumps({\"title\": \"Review\", \"members\": members}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_swarm_subagents.py#L67"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_swarm_subagents.py#L67"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -732,7 +732,7 @@
         "file": "sidecars/cockpit/test_swarm_subagents.py",
         "line": 82,
         "snippet": "step.write_text(json.dumps({\"conversationId\": WORKER}))",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/test_swarm_subagents.py#L82"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/test_swarm_subagents.py#L82"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -741,9 +741,9 @@
         "capability": "prompt_mentions_shell",
         "message": "Prompt guides the agent to execute local shell commands or scripts.",
         "file": "rules/AGENTS.md",
-        "line": 6,
+        "line": 7,
         "snippet": "- **先查接管**：用户禁用则不派；否则接管状态未知、超直做边界或命中高危时，先跑 `python3 ~/.gemini/config/plugins/agy-cockpit/skills/cockpit-dispatch/scripts/resolve.py --role <role>`。`disabled` 退出本规则，恢复用户/项目设置；`degra",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/rules/AGENTS.md#L6"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/rules/AGENTS.md#L7"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -754,7 +754,7 @@
         "file": "runtime/agent_runtime/policy_contract.py",
         "line": 11,
         "snippet": "_DEFAULT_PATH = \".gemini/antigravity/sidecar_data/statusline/dispatch-policy.json\"",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/agent_runtime/policy_contract.py#L11"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/agent_runtime/policy_contract.py#L11"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -765,7 +765,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 12,
         "snippet": "'.codex/auth.json', '.gemini/oauth_creds.json', '.gemini/google_accounts.json',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L12"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L12"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -776,7 +776,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 118,
         "snippet": "'.gemini/config/skills/', '.gemini/antigravity/builtin/', '.gemini/antigravity/brain/',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L118"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L118"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -787,7 +787,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 137,
         "snippet": "'.gemini/config/hooks.json', '.gemini/config/GEMINI.md', '.gemini/GEMINI.md',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L137"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L137"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -798,7 +798,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 139,
         "snippet": "'.gemini/antigravity/sidecar_data/statusline/dispatch-policy.json',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L139"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L139"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -809,7 +809,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 140,
         "snippet": "'.gemini/config/plugins/agy-cockpit/hooks.json',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L140"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L140"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -820,7 +820,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 141,
         "snippet": "'.gemini/config/plugins/agy-cockpit/rules/AGENTS.md',",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L141"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L141"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -831,7 +831,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 145,
         "snippet": "rel == '.gemini/config/rules'",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L145"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L145"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -842,7 +842,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 146,
         "snippet": "or rel.startswith('.gemini/config/rules/')",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L146"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L146"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -853,7 +853,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 147,
         "snippet": "or rel == '.gemini/config/plugins/agy-cockpit/rules'",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L147"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L147"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -864,7 +864,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 148,
         "snippet": "or rel.startswith('.gemini/config/plugins/agy-cockpit/rules/')",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L148"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L148"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -875,7 +875,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 149,
         "snippet": "or rel == '.gemini/config/plugins/agy-cockpit/runtime/guard'",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L149"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L149"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -886,7 +886,7 @@
         "file": "runtime/guard/sa-guard-paths.py",
         "line": 150,
         "snippet": "or rel.startswith('.gemini/config/plugins/agy-cockpit/runtime/guard/')",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/runtime/guard/sa-guard-paths.py#L150"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/runtime/guard/sa-guard-paths.py#L150"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -897,7 +897,7 @@
         "file": "sidecars/cockpit/dispatch_models.py",
         "line": 28,
         "snippet": "_AGY_STATE = Path.home() / \".gemini/antigravity/sidecar_data/statusline/view_state.json\"",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/dispatch_models.py#L28"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/dispatch_models.py#L28"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -908,7 +908,7 @@
         "file": "sidecars/cockpit/dispatch_policy.py",
         "line": 18,
         "snippet": "DATA_DIR = Path.home() / \".gemini/antigravity/sidecar_data/statusline\"",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/dispatch_policy.py#L18"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/dispatch_policy.py#L18"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -919,7 +919,7 @@
         "file": "sidecars/cockpit/dispatch_policy.py",
         "line": 28,
         "snippet": "_EXTRA_WRAPPER_DIRS = (Path.home() / \".gemini/config/bin\", Path.home() / \".local/bin\")",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/dispatch_policy.py#L28"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/dispatch_policy.py#L28"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -930,11 +930,27 @@
         "file": "sidecars/cockpit/theme_config.py",
         "line": 33,
         "snippet": "\"\"\"Read Antigravity userSettings theme seeds from ~/.gemini/config/config.json with mtime_ns caching.\"\"\"",
-        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27/sidecars/cockpit/theme_config.py#L33"
+        "githubBlobUrl": "https://github.com/royjiang1982/agy-cockpit/blob/9f9a5d35d340b2c589032c7f6510e736a867f65f/sidecars/cockpit/theme_config.py#L33"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.2.1",
+      "sha": "9f9a5d35d340b2c589032c7f6510e736a867f65f",
+      "scannedAt": "2026-11-30T00:29:02.465Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "contains_minified",
+        "credential_access",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "1.2.0",
       "sha": "e9b18e513883cf4fc2cba4bd9ad6c4cfec66aa27",
