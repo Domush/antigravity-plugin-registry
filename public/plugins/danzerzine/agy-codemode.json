@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 1,
+  "id": "danzerzine/agy-codemode",
+  "sha": "c9e20a9760c95e7f87462c410300912dfd41c71b",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-01T12:20:21.075Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "codemode",
+    "displayName": "CodeMode",
+    "version": "1.5.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "runtime",
+        "runtimeName": "codemode_runtime",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/mcp-server.mjs",
+          "--data-dir",
+          "${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "codemode-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$",
+        "type": "command",
+        "command": "node ./scripts/hooks-handler.mjs pre-tool",
+        "prompt": null,
+        "timeout": 10
+      },
+      {
+        "group": "codemode-guard",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$",
+        "type": "command",
+        "command": "node ./scripts/hooks-handler.mjs post-tool",
+        "prompt": null,
+        "timeout": 10
+      }
+    ],
+    "skills": [
+      {
+        "name": "codemode-strict",
+        "slashCommand": "/codemode-strict",
+        "description": "Switch CodeMode enforcement mode between hybrid (fast-path single read + enforced batching), strict (100% CodeMode gating), smart (streak nudges), and off, or inspect context-savings telemetry.",
+        "disableModelInvocation": false,
+        "file": "skills/codemode-strict/SKILL.md"
+      },
+      {
+        "name": "codemode",
+        "slashCommand": "/codemode",
+        "description": "Orchestrate multi-file refactors, structural code outlines, Git inspections, shell pipelines, and upstream MCP calls inside a single JavaScript/TypeScript CodeMode execution turn with clear Desktop UI labels.",
+        "disableModelInvocation": false,
+        "file": "skills/codemode/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/codemode",
+      "/codemode-strict"
+    ],
+    "mcpServerNames": [
+      "codemode_runtime"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PostToolUse",
+      "PreInvocation",
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.svg\" width=\"96\" height=\"96\" alt=\"agy-codemode logo\" />\n  <h1>agy-codemode v1.5.0</h1>\n  <p><strong>CodeMode plugin for Google Antigravity</strong> — batch workspace, Git, shell, and MCP calls into one atomic JavaScript/TypeScript turn with clear semantic Desktop UI labels.</p>\n\n  <p>\n    <a href=\"README.md\"><strong>English</strong></a> ·\n    <a href=\"README.ru.md\">Русский</a> ·\n    <a href=\"docs/architecture.md\">Architecture</a> ·\n    <a href=\"skills/codemode/references/api-reference.md\">API Reference</a> ·\n    <a href=\"CHANGELOG.md\">Changelog</a>\n  </p>\n\n  <p><code>Antigravity Plugin v1.5.0</code> · <code>Node.js 18+</code> · <code>0 Dependencies</code> · <code>MIT</code></p>\n</div>\n\n---\n\n## Highlights in v1.4\n\n- **Clear Antigravity Desktop Activity**: Replaces opaque `execute · codemode_runtime` walls with semantic MCP tool aliases (`inspect`, `edit_files`, `run_checks`, `git_ops`, `execute`), `update_focus` phase pairing, single-batch anti-fan-out rules, `title` & `files` auto-inference in `PreToolUse`, live MCP `notifications/progress`, and a first-line `[CodeMode · <title>]` touched-files digest.\n- **`hybrid` Enforcement Mode (Default)**: Permits 1 fast-path read-only call with zero hook denial penalty while gating mutating calls and multi-read chains into `execute`.\n- **Atomic File Transactions & `dryRun` Diffs**: Automatically rolls back modified/created files if an `execute` script throws; `dryRun: true` previews unified diffs in memory without touching disk.\n- **3-Stage Fuzzy `edit()` + Built-in `outline()`, `readMany()`, `git.*`**: Tolerates whitespace/indentation drift, reports closest line numbers on miss, and maps symbols without external LSP overhead.\n- **Leaner Memory & Context**: Binary `Buffer` MCP framing, `server::cwd` multi-worktree pooling with idle TTL reaping, disk tool-schema caching, UTF-8 safe output budgeting, trace deduplication, and `scripts/cli.mjs` (`doctor`, `stats`, `watch`).\n\n---\n\n## Quick Start\n\n```bash\ngit clone https://github.com/danzerzine/agy-codemode.git ~/.gemini/config/plugins/codemode\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs doctor\nnode ~/.gemini/config/plugins/codemode/tests/verify-plugin.mjs\n```\n\nMonitor live Desktop file/shell actions or view cumulative token savings:\n\n```bash\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs watch\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs stats\n```\n\n---\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "## What's New in v1.5.0\n\n### Token Optimizations\n- **Halved Per-Turn System Prompt**: Compressed `rules/AGENTS.md` from 4,873 B (~1,219 tokens) down to 1,881 B (~471 tokens/turn), saving ~750 input tokens on every turn.\n- **Eliminated 3× MCP / Serena Payload Duplication**: Removed the redundant `raw` envelope from `McpBridge.call()` (while preserving optional non-text `image`/`audio`/`resource` blocks in `content`), cutting 50–70% of tokens on every upstream MCP call.\n- **Tighter Output & Shell Hygiene**: Lowered default `maxOutputBytes` from `102,400` to `32,768`, compacted nested JSON output, capped successful compact trace lines to 8 (full 55 lines on errors), slimmed `INSPECT_INPUT_SCHEMA`, and stripped ANSI/OSC VT escape sequences from `shell()` output via `node:util.stripVTControlCharacters` (opt-out: `rawAnsi: true`).\n\n### Read-Only Serena in `inspect` & Token-First Reading Ladder\n- Added `nextCursor` pagination to both stdio and HTTP MCP `listTools()` and atomic post-resolution read-only authorization in `McpBridge.call(..., { readOnly })`.\n- `inspect` (`readOnlyHint: true`) now safely permits read-only upstream MCP tools and Serena symbolic tools (`get_symbols_overview`, `find_symbol`, `find_referencing_symbols`, `search_for_pattern`, `read_memory`, etc.) while blocking mutating tools and respecting explicit `readOnlyHint: false`.\n\n### Benchmarks & Multi-Worker `/swarm` Hardening\n- Added offline benchmark suite [`tests/benchmark.mjs`](tests/benchmark.mjs) (`node tests/benchmark.mjs` / `--json`): 95–99.6% token reduction across multi-file scans, symbol-first reads, and multi-file refactors with 1.7 ms warm VM overhead.\n- Hardened concurrent `/swarm` worktree workers with worktree-scoped `state` fallback (`ws-<hash>`) and increased the per-worktree MCP client LRU pool cap from `3` to `8`.\n",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"codemode-guard\" executes a shell command on PreToolUse (matcher: ^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$).",
+        "file": "hooks.json",
+        "line": 17,
+        "snippet": "node ./scripts/hooks-handler.mjs pre-tool",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/hooks.json#L17"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"codemode-guard\" executes a shell command on PostToolUse (matcher: ^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$).",
+        "file": "hooks.json",
+        "line": 29,
+        "snippet": "node ./scripts/hooks-handler.mjs post-tool",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/hooks.json#L29"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/cli.mjs",
+        "line": 21,
+        "snippet": "const res = spawnSync(cmd, [\"--version\"], { stdio: \"ignore\" });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/cli.mjs#L21"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/hooks-handler.mjs",
+        "line": 154,
+        "snippet": "const grepMatch = /\\bgrep(?:_search)?\\s*\\(\\s*(?:\\{[^}]*?\\b(?:query|Query|pattern)\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]|[\"'`]([^\"'`]+)[\"'`])/.exec( code );",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/hooks-handler.mjs#L154"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/hooks-handler.mjs",
+        "line": 162,
+        "snippet": "const globMatch = /\\b(?:glob|find_by_name)\\s*\\(\\s*(?:\\{[^}]*?\\b(?:pattern|Pattern)\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]|[\"'`]([^\"'`]+)[\"'`])/.exec( code );",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/hooks-handler.mjs#L162"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/hooks-handler.mjs",
+        "line": 176,
+        "snippet": "const shellMatch = /\\b(?:shell|bash|run_command)\\s*\\(\\s*(?:\\{[^}]*?\\b(?:command|CommandLine)\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]|[\"'`]([^\"'`]+)[\"'`])/.exec( code );",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/hooks-handler.mjs#L176"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 198,
+        "snippet": "const toolMatch = /^([A-Za-z0-9_.]+)\\s*(?:\\[(.*)\\])?$/.exec(trace[i]);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L198"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 208,
+        "snippet": "const m2 = /^([A-Za-z0-9_.]+)\\s*(?:\\[(.*)\\])?$/.exec(trace[j]);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L208"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/mcp-bridge.mjs",
+        "line": 219,
+        "snippet": "this.child = spawn(command, args, { cwd: spawnCwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/mcp-bridge.mjs#L219"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/mcp-bridge.mjs",
+        "line": 257,
+        "snippet": "const match = /Content-Length:\\s*(\\d+)/i.exec(headerStr);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/mcp-bridge.mjs#L257"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/mcp-bridge.mjs",
+        "line": 533,
+        "snippet": "const unresolvedMatch = /\\$\\{([A-Za-z0-9_]+)\\}/.exec(serialized);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/mcp-bridge.mjs#L533"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 229,
+        "snippet": "const m = /^[ \\t]*/.exec(l);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L229"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 676,
+        "snippet": "? (/^[ \\t]*/.exec(firstContentLine)?.[0] ?? \"\").slice(0, winIndent)",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L676"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 847,
+        "snippet": "const m = p.re.exec(line);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L847"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 1118,
+        "snippet": "const child = spawn(\"git\", gitArgs, { cwd, stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L1118"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 1247,
+        "snippet": "const child = spawn( isWin ? \"cmd.exe\" : \"bash\", isWin ? [\"/d\", \"/s\", \"/c\", command] : [\"--noprofile\", \"--norc\", \"-c\", command], { cwd, env: childEnv, stdio: [\"ignore\", \"pipe\", \"pi",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L1247"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 1433,
+        "snippet": "child = spawn(\"rg\", args, { stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L1433"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 1467,
+        "snippet": "const match = /^(.+?):(\\d+):(.*)$/.exec(line);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L1467"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/ts-strip.mjs",
+        "line": 241,
+        "snippet": "while ((match = headerRegex.exec(text)) !== null) {",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/ts-strip.mjs#L241"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/mcp-server.mjs",
+        "line": 394,
+        "snippet": "const m = /Content-Length:\\s*(\\d+)/i.exec(headerStr);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/mcp-server.mjs#L394"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/cli.mjs",
+        "line": 132,
+        "snippet": "if (!fs.existsSync(feedPath)) fs.writeFileSync(feedPath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/cli.mjs#L132"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/hooks-handler.mjs",
+        "line": 281,
+        "snippet": "fs.writeFileSync(fp, JSON.stringify(state), \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/hooks-handler.mjs#L281"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/config.mjs",
+        "line": 51,
+        "snippet": "fs.writeFileSync(fp, JSON.stringify(payload), \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/config.mjs#L51"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/config.mjs",
+        "line": 233,
+        "snippet": "fs.writeFileSync(targetPath, JSON.stringify(next, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/config.mjs#L233"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 345,
+        "snippet": "fs.writeFileSync(fp, nextStateJson, \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L345"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 359,
+        "snippet": "fs.unlinkSync(fp);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L359"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 379,
+        "snippet": "fs.appendFileSync(fp, line, \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L379"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 383,
+        "snippet": "fs.writeFileSync(fp, lines.join(\"\\n\") + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L383"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 414,
+        "snippet": "if (fs.existsSync(fp)) fs.unlinkSync(fp);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L414"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 437,
+        "snippet": "fs.writeFileSync(fp, JSON.stringify(next, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/engine.mjs#L437"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/mcp-bridge.mjs",
+        "line": 505,
+        "snippet": "fs.writeFileSync(fp, JSON.stringify(this.diskSchemaCache), \"utf8\");",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/mcp-bridge.mjs#L505"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 171,
+        "snippet": "await fsp.writeFile(tmpPath, strContent, { encoding: \"utf8\", mode });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L171"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 175,
+        "snippet": "if (fs.existsSync(tmpPath)) await fsp.unlink(tmpPath);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L175"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 365,
+        "snippet": "await fsp.unlink(absPath);",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/lib/tools-builtin.mjs#L365"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/mcp-server.mjs",
+        "line": 146,
+        "snippet": "\"Where to persist configuration updates (`workspace` -> `.agents/codemode.json`, `global` -> `~/.gemini/config/codemode.json`).\"",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/c9e20a9760c95e7f87462c410300912dfd41c71b/scripts/mcp-server.mjs#L146"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.5.0",
+      "sha": "c9e20a9760c95e7f87462c410300912dfd41c71b",
+      "scannedAt": "2026-12-01T12:20:21.075Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
