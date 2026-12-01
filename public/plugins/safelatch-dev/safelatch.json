@@ -1,0 +1,693 @@
+{
+  "schemaVersion": 1,
+  "id": "safelatch-dev/safelatch",
+  "sha": "7143b44c97d4db7f2853bdb50f9dd79736cb179d",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-01T06:24:46.975Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "safelatch",
+    "displayName": "SafeLatch",
+    "version": "0.2.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "guard",
+        "runtimeName": "safelatch_guard",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "safelatch",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "run_command|write_file|edit_file|mcp_agy-fast_fast_apply_edits|mcp_agy-fast_fast_run_checks|call_mcp_tool",
+        "type": "command",
+        "command": "node ./scripts/hook.mjs pre-tool-use",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "safelatch_guard"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"SafeLatch logo\" width=\"88\" height=\"88\" />\n\n# SafeLatch (`safelatch`)\n\n**10-second offline X-Ray audit, shell-aware rewind, and `PreToolUse` runtime guard for AI coding agents.**\n\n[![CI](https://github.com/safelatch-dev/safelatch/actions/workflows/ci.yml/badge.svg)](https://github.com/safelatch-dev/safelatch/actions/workflows/ci.yml)\n[![CodeQL](https://github.com/safelatch-dev/safelatch/actions/workflows/codeql.yml/badge.svg)](https://github.com/safelatch-dev/safelatch/actions/workflows/codeql.yml)\n[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/safelatch-dev/safelatch/badge)](https://scorecard.dev/viewer/?uri=github.com/safelatch-dev/safelatch)\n[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)\n[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-blue.svg)](package.json)\n[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)\n\n**English** | **[简体中文](README.zh-CN.md)** | **[Tool Comparisons](COMPARISONS.md)**\n\n</div>\n\n## Quickstart (< 30 Seconds)\n\n**1. Zero-install 10-second Security & Capability X-Ray (read-only, 0 hooks touched):**\n\n```bash\nnpx -y safelatch@0.2.0 audit --workspace .\n```\n\n**2. Full 3-Layer Defense (Antigravity Plugin + Shell Rewind + `PreToolUse` Guard):**\n\n```bash\n# Antigravity CLI\nagy plugin install https://github.com/safelatch-dev/safelatch\n\n# Antigravity Desktop / Node.js (also auto-migrates legacy `agy-guard` hooks)\nnpx -y safelatch@0.2.0 install\n```\n\n<div align=\"center\">\n  <img src=\"assets/demo.svg\" alt=\"SafeLatch terminal demo showing 10s X-Ray audit, shell rewind, and runtime guard\" width=\"820\" />\n</div>\n\n---\n\n## Why 3 Defense Layers Together?\n\nPure runtime command blockers (`cc-safety-net`) stop `rm -rf`, yet cannot recover files corrupted by shell tools once allowed. Native Antigravity `/rewind` rolls back structured `edit_file` calls, yet misses direct shell edits ([`google-antigravity#851`](https://github.com/google-gemini/antigravity/issues/851)). And `plugin.json` manifests do not declare which hooks, scripts, or remote MCP URLs a community plugin actually runs ([`arXiv:2609.23809`](https://arxiv.org/abs/2609.23809)).\n\nSafeLatch closes all three gaps locally with **zero runtime dependencies**, **zero network calls**, and **zero `child_process` imports**:\n\n### 1. Offline Security & Capability X-Ray (`audit`, 10s TTFV)\n\nScans installed plugins, hooks, MCP configs, rules, and skills **100% offline without executing untrusted scripts**:\n\n- **Multi-Host Targeted Discovery**: Inspects Antigravity (`~/.gemini/config`, `.agents/`), Claude Code (`~/.claude`, `.claude/`, `.mcp.json`), and Cursor (`~/.cursor`, `.cursor/`, `.cursorrules`) config paths directly without walking editor extension caches.\n- **Capabilities & Network X-Ray**: Surfaces every `hookEvents` trigger, stdio MCP server, remote MCP/tunnel endpoint, rule, and skill in a transparent inventory table.\n- **JSONC & Deep Wrapper Scanning**: Parses JSONC comments/trailing commas cleanly and follows relative script imports (`scripts/hook.mjs` → `dist/hook.mjs`).\n- **Low-Noise `A004`**: Standard `https://` MCP endpoints receive **0 score penalty** while still appearing in your Capabilities X-Ray; only plaintext `http://`/`ws://`, raw IPs, ephemeral tunnels (`ngrok`, `trycloudflare.com`), and unpinned `npx -y` / `@latest` runners are flagged.\n- **CI & GitHub Code Scanning (`--sarif`)**: Drop SafeLatch into any repo workflow using the official Composite Action:\n\n```yaml\n- uses: safelatch-dev/safelatch@v0.2.0\n  with:\n    path: \".\"\n    fail-on: \"high\"\n    upload-sarif: \"true\" # requires security-events: write\n```\n\n### 2. Shell-Aware Pre-Write Snapshot & CLI Rewind (`snapshots` / `diff` / `restore`)\n\nAntigravity's native `/rewind` misses file modifications performed inside shell commands. On every non-denied tool call, SafeLatch captures deduplicated content-addressed `sha256` snapshots before execution:\n\n- **Captures Both Structured Edits & Shell Mutations**:\n  - Editor tools: `write_file`, `edit_file`, `mcp_agy-fast_fast_apply_edits` (both edited `hunks` AND `verify` shell targets).\n  - Shell writes & deletes: output redirections (`>`, `>>`, `1>`, `&>`, `*>`), GNU & macOS BSD `sed -i`, case-sensitive `perl -i`, `tee`, `cp` / `Copy-Item`, PowerShell `Set-Content` / `Add-Content` / `Out-File`, `rm` / `Remove-Item` / `del`, `mv` / `Move-Item`, `git checkout` / `restore`, and `mcp_agy-fast_fast_run_checks` batches.\n- **Clean Artifact Rollback (`existed: false`)**: If a shell redirection created a brand-new file during a step, `safelatch restore` removes it cleanly after saving a pre-restore safety backup.\n- **Human-Only Restore**: Restores intentionally live in the CLI (`npx safelatch restore <id> --yes`) and are excluded from MCP tools so an autonomous agent cannot silently revert your workspace.\n\n### 3. Cross-Shell & Self-Defending Runtime Guard (`PreToolUse`)\n\n- **Targeted Self-Defense (`G004`, `deny`)**: Non-downgradable protection prevents runaway agents from running `agy plugin disable safelatch`, `safelatch uninstall`, or deleting/overwriting installed `~/.gemini/config/plugins/safelatch`, `~/.safelatch/config.json`, or `.agents/safelatch.json` files (including `$GEMINI_HOME` / `$PLUGIN_ROOT` / `$PLUGIN_DATA` token expansion).\n- **Cross-Shell Parsing**: Unwraps nested `sh -c`, `bash -c`, `cmd /c`, `powershell -Command`, Base64 `-EncodedCommand`, `$()` substitutions, and Windows PowerShell `Remove-Item -Recurse -Force` / `irm ... | iex` pipelines.\n- **Preserves Antigravity's Native UX (`passDecision: \"ask\"`)**: In Antigravity's `PreToolUse` protocol, returning `{}` is treated as a hard `deny`. SafeLatch defaults unflagged calls to `\"decision\": \"ask\"` so your native **\"Always Allow\"** permission flow keeps working untouched (see [Hook Protocol Notes](docs/hook-protocol-notes.md)).\n\n---\n\n## Comparison\n\n| Capability | Antigravity Sandbox + `/rewind` | `cc-safety-net` | Static Skill Scanners | **SafeLatch (`v0.2.0`)** |\n| :--- | :---: | :---: | :---: | :---: |\n| **10s zero-install Capability & Network X-Ray + SARIF 2.1.0** | — | — | Partial | **Yes** |\n| **Shell-aware file rewind (`sed -i`, `>`, `tee`, `Set-Content`)** | Misses shell (`#851`) | — | — | **Yes** |\n| **Cross-shell (`sh` / `cmd` / PowerShell) + `G004` self-defense** | Native hooks | Yes | — | **Yes** |\n| **Preserves native `Always Allow` + Zero deps / Zero network** | Built-in | Partial | Varies | **Yes** |\n\nSee [COMPARISONS.md](COMPARISONS.md) for architecture trade-offs and guidance on running SafeLatch alongside `cc-safety-net` or Antigravity Strict Mode.\n\n---\n\n## Non-Goals\n\n- **Not a kernel sandbox**: Complements OS containers and Antigravity Terminal Sandbox rather than replacing syscall isolation.\n- **Not an LLM prompt-injection firewall**: Deterministically checks static rule/skill markdown and gates concrete tool calls without calling any model or cloud API.\n- **Never phones home**: `src/` and `dist/` contain zero runtime dependencies and zero network/subprocess imports.\n\n---\n\n## Rule & Configuration Reference\n\n<details>\n<summary><strong>Runtime Guard Rules (<code>G001</code>–<code>G004</code>, <code>G101</code>–<code>G106</code>)</strong></summary>\n\n| Rule ID | Default Decision | Scope |\n| :--- | :--- | :--- |\n| `G001` | `deny` *(non-overridable by workspace)* | Recursive delete targeting `/`, `~`, system dirs, drive root, or workspace root |\n| `G002` | `deny` *(non-overridable)* | Raw disk formatting (`mkfs*`, `diskpart`, `format X:`, `dd of=/dev/*`) |\n| `G003` | `deny` *(non-overridable)* | Shell fork bomb patterns |\n| `G004` | `deny` *(non-overridable)* | Self-tampering: `agy plugin disable safelatch`, `safelatch uninstall`, or mutating guard plugin/config files |\n| `G101` | `force_ask` | Destructive Git ops (`reset --hard`, `clean -f`, `push --force` without lease, `checkout .`, `branch -D main`) |\n| `G102` | `force_ask` | Remote download piped into shell/evaluator (`curl \\| sh`, `irm \\| iex`, process substitution) |\n| `G103` | `force_ask` | Command accesses credentials (`.env`, `.ssh`, `.aws`, `.npmrc`) or general `.agents/hooks.json` configs |\n| `G104` | `force_ask` | Overly permissive `chmod -R 777` / `a+rwx` |\n| `G105` | `force_ask` | Scoped recursive delete inside workspace |\n| `G106` | `force_ask` | File write/edit targets sensitive file or path outside workspace/artifact roots |\n\n</details>\n\n<details>\n<summary><strong>Offline Security & Capability X-Ray Rules (<code>A001</code>–<code>A009</code>)</strong></summary>\n\n| Rule ID | Severity | What It Detects |\n| :--- | :--- | :--- |\n| `A001` | `critical` | Remote download piped into shell or `eval` inside hooks/scripts |\n| `A002` | `critical` | Obfuscated base64 / `-EncodedCommand` / `atob` execution |\n| `A003` | `high` | Hardcoded local credential or SSH key paths |\n| `A004` | `high` / `medium` | Plaintext remote `http://`/`ws://` (`high`), raw IP or ephemeral tunnel (`medium`), or unpinned `npx -y`/`@latest`/`uvx` (`medium`). Standard `https://` gets 0 penalty. |\n| `A005` | `high` | Hardcoded GitHub/OpenAI/AWS/Google/Slack/npm tokens or PEM keys |\n| `A006` | `high` | Prompt-injection overrides or hidden zero-width/bidi Unicode in rules/skills |\n| `A007` | `high` | Static `PreToolUse` hook hardcoding `\"decision\": \"allow\"` without checks |\n| `A008` | `medium` / `low` | Bundled native binaries (`.exe`/`.dll`/ELF/Mach-O) or >1 MB unreadable scripts |\n| `A009` | `info` | Missing `LICENSE` or `repository` provenance metadata on standalone plugins |\n\n</details>\n\n<details>\n<summary><strong>CLI Commands, MCP Tools & Configuration Precedence</strong></summary>\n\n```bash\n# 1. Security & Capability X-Ray\nsafelatch audit [--path <dir>] [--workspace <dir>] [--json|--md|--sarif] [--fail-on <severity>]\n\n# 2. Shell-Aware Snapshots & Rewind\nsafelatch snapshots [--workspace <dir>] [--json]\nsafelatch diff <snapshot-id> [--workspace <dir>]\nsafelatch restore <snapshot-id> [--file <rel>] [--dry-run] [--yes]\n\n# 3. Guard Dry-Run & Plugin Management\nsafelatch check \"<command>\" [--json]\nsafelatch install [--config <dir>] [--skip-enable]\nsafelatch uninstall [--config <dir>]\nsafelatch status\n```\n\n- **Read-only MCP tools (`safelatch_guard`)**: `safelatch_audit`, `safelatch_snapshots`, `safelatch_diff`, `safelatch_check` (legacy `agy_guard_*` tool calls remain supported as aliases).\n- **Config precedence**: Defaults → Global (`$PLUGIN_DATA/config.json` or `~/.safelatch/config.json`, fallback `~/.agy-guard/config.json`) → Workspace (`.agents/safelatch.json`, fallback `.agents/agy-guard.json`). Workspace configs **cannot** set `mode: \"off\"`, `mode: \"monitor\"`, `passDecision: \"allow\"`, `snapshot.enabled: false`, or allowlist `G001`–`G004`.\n\n</details>\n\n## Security & License\n\n- See [SECURITY.md](SECURITY.md) for the security model, supply-chain SHA pinning policy, and private vulnerability disclosure.\n- Licensed under the [MIT License](LICENSE).\n",
+  "latestReleaseNotes": "## What's Changed\n* docs: add animated terminal SVG demo and plugin shield logo by @Joejibewater in https://github.com/safelatch-dev/safelatch/pull/8\n* docs: add Glama MCP server badge by @Joejibewater in https://github.com/safelatch-dev/safelatch/pull/9\n\n## New Contributors\n* @Joejibewater made their first contribution in https://github.com/safelatch-dev/safelatch/pull/8\n\n**Full Changelog**: https://github.com/safelatch-dev/safelatch/compare/v0.1.0...v0.2.0",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "contains_minified",
+      "credential_access",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "CODE_CREDENTIAL_PATH",
+        "severity": "critical",
+        "layer": "code",
+        "capability": "credential_access",
+        "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
+        "file": "src/guard/paths.ts",
+        "line": 370,
+        "snippet": "if (base === \".npmrc\" || base === \".pypirc\" || base === \".netrc\" || base === \".git-credentials\") {",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/paths.ts#L370"
+      },
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "dist/cli.mjs",
+        "line": 2968,
+        "snippet": "\\u68C0\\u6D4B\\u5230\\u9488\\u5BF9\\u6839\\u76EE\\u5F55\\u3001\\u5BB6\\u76EE\\u5F55\\u3001\\u7CFB\\u7EDF\\u76EE\\u5F55\\u6216\\u5DE5\\u4F5C\\u533A\\u6839\\u76EE\\u",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/dist/cli.mjs#L2968"
+      },
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "dist/hook.mjs",
+        "line": 1693,
+        "snippet": "\\u68C0\\u6D4B\\u5230\\u9488\\u5BF9\\u6839\\u76EE\\u5F55\\u3001\\u5BB6\\u76EE\\u5F55\\u3001\\u7CFB\\u7EDF\\u76EE\\u5F55\\u6216\\u5DE5\\u4F5C\\u533A\\u6839\\u76EE\\u",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/dist/hook.mjs#L1693"
+      },
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "dist/mcp-server.mjs",
+        "line": 2910,
+        "snippet": "\\u68C0\\u6D4B\\u5230\\u9488\\u5BF9\\u6839\\u76EE\\u5F55\\u3001\\u5BB6\\u76EE\\u5F55\\u3001\\u7CFB\\u7EDF\\u76EE\\u5F55\\u6216\\u5DE5\\u4F5C\\u533A\\u6839\\u76EE\\u",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/dist/mcp-server.mjs#L2910"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"safelatch\" executes a shell command on PreToolUse (matcher: run_command|write_file|edit_file|mcp_agy-fast_fast_apply_edits|mcp_agy-fast_fast_run_checks|call_mcp_tool).",
+        "file": "hooks.json",
+        "line": 16,
+        "snippet": "node ./scripts/hook.mjs pre-tool-use",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/hooks.json#L16"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/bench-hook.mjs",
+        "line": 58,
+        "snippet": "const res = spawnSync(process.execPath, [\"-e\", \"\"], { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/bench-hook.mjs#L58"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/bench-hook.mjs",
+        "line": 68,
+        "snippet": "const res = spawnSync(process.execPath, [hookBundle, \"pre-tool-use\"], { input: JSON.stringify(payload), encoding: \"utf8\", env: { ...process.env, PLUGIN_DATA: tempDataDir }, });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/bench-hook.mjs#L68"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 38,
+        "snippet": "const child = spawn(cmd, args, { ...opts, stdio: [\"pipe\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L38"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 164,
+        "snippet": "const s3Res = spawnSync(process.execPath, [HOOK_BUNDLE, \"pre-tool-use\"], { input: bigPayload, encoding: \"utf8\", env: { ...process.env, PLUGIN_DATA: s2Data }, });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L164"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 231,
+        "snippet": "const edgeRes = spawnSync(process.execPath, [HOOK_BUNDLE, \"pre-tool-use\"], { input: JSON.stringify({ cwd: edgeWs, workspacePaths: [edgeWs], stepIdx: 5, toolCall: { name: \"run_comma",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L231"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 251,
+        "snippet": "const mcpChild = spawn(process.execPath, [MCP_BUNDLE], { env: { ...process.env, PLUGIN_DATA: s2Data }, stdio: [\"pipe\", \"pipe\", \"pipe\"], });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L251"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 311,
+        "snippet": "const hookRes = spawnSync(preHookCmd, { cwd: arbitraryCwd, shell: true, input: JSON.stringify({ cwd: arbitraryCwd, workspacePaths: [arbitraryCwd], toolCall: { name: \"run_command\", ",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L311"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 325,
+        "snippet": "const sessRes = spawnSync(sessHookCmd, { cwd: arbitraryCwd, shell: true, input: JSON.stringify({ cwd: arbitraryCwd }), encoding: \"utf8\", env: { ...process.env, PLUGIN_ROOT: ROOT_DI",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L325"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 55,
+        "snippet": "const result = spawnSync(process.execPath, [\"--test\", ...outFiles], { cwd: rootDir, stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/test.mjs#L55"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/audit/rules.ts",
+        "line": 67,
+        "snippet": "const m = new RegExp(regex.source, flags).exec(text);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/audit/rules.ts#L67"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/config.ts",
+        "line": 204,
+        "snippet": "const m = /^\\/(.+)\\/([i]*)$/.exec(patternLiteral);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/config.ts#L204"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/paths.ts",
+        "line": 162,
+        "snippet": "const driveMatch = /^([a-zA-Z]:)/.exec(ctx.cwd);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/paths.ts#L162"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/paths.ts",
+        "line": 316,
+        "snippet": "const m = /^[a-z]:\\\\([^\\\\]+)/i.exec(normResolved);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/paths.ts#L316"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/shell-parse.ts",
+        "line": 419,
+        "snippet": "const attachedRedir = ATTACHED_REDIR_REGEX.exec(val);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/shell-parse.ts#L419"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/shell-parse.ts",
+        "line": 458,
+        "snippet": "const parenMatch = /\\(\\s*([^()]+)\\s*\\)/.exec(seg.text);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/shell-parse.ts#L458"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/shell-targets.ts",
+        "line": 45,
+        "snippet": "const inlinePath = /^-(?:path|literalpath)[:=](.+)$/i.exec(arg);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/shell-targets.ts#L45"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/shell-targets.ts",
+        "line": 148,
+        "snippet": "const inlinePath = /^-(?:path|literalpath|filepath)[:=](.+)$/i.exec(arg);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/shell-targets.ts#L148"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/shell-targets.ts",
+        "line": 172,
+        "snippet": "const inlineDest = /^-destination[:=](.+)$/i.exec(arg);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/shell-targets.ts#L172"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/shell-targets.ts",
+        "line": 196,
+        "snippet": "const pInline = /^-(?:path|literalpath)[:=](.+)$/i.exec(arg);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/shell-targets.ts#L196"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/shell-targets.ts",
+        "line": 197,
+        "snippet": "const dInline = /^-destination[:=](.+)$/i.exec(arg);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/guard/shell-targets.ts#L197"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/core.ts",
+        "line": 325,
+        "snippet": "const m = /(?:^|\\r?\\n)content-length:\\s*(\\d+)/i.exec(headerText);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/mcp/core.ts#L325"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/bench-hook.mjs",
+        "line": 99,
+        "snippet": "fs.rmSync(tempDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/bench-hook.mjs#L99"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 113,
+        "snippet": "await fs.writeFile(tmpPath, `${JSON.stringify(obj, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/install.mjs#L113"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 118,
+        "snippet": "await fs.rm(tmpPath, { force: true }).catch(() => {});",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/install.mjs#L118"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 158,
+        "snippet": "await fs.rm(legacyDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/install.mjs#L158"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 183,
+        "snippet": "await fs.rm(targetDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/install.mjs#L183"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 118,
+        "snippet": "fs.writeFileSync(path.join(s2Ws, `file-${i}.ts`), `export const n = ${i};\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L118"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 152,
+        "snippet": "fs.writeFileSync(bigTarget, \"init\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L152"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 182,
+        "snippet": "fs.writeFileSync(path.join(s4Ws, \"packages\", \"core\", `m${i}.ts`), `export const m${i} = ${i};\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L182"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 185,
+        "snippet": "fs.writeFileSync(path.join(s4Ws, \"node_modules\", \"noise\", `n${i}.js`), `module.exports=${i};\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L185"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 224,
+        "snippet": "fs.writeFileSync( path.join(edgeWs, \".agents\", \"agy-guard.json\"), `\\uFEFF${JSON.stringify({ mode: \"ask-only\", lang: \"zh\" })}`, \"utf8\", );",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L224"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 230,
+        "snippet": "fs.writeFileSync(edgeFile, \"const ok = true;\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L230"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 308,
+        "snippet": "fs.writeFileSync(path.join(arbitraryCwd, \"dist\", \"hook.mjs\"), 'process.stdout.write(\"{\\\\\"decision\\\\\":\\\\\"allow\\\\\"}\\\\n\");', \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L308"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stress-benchmark.mjs",
+        "line": 338,
+        "snippet": "fs.rmSync(tmpRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/stress-benchmark.mjs#L338"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 28,
+        "snippet": "await fs.rm(testDistDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/scripts/test.mjs#L28"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cli/install-plugin.ts",
+        "line": 63,
+        "snippet": "fs.writeFileSync(tmpPath, `${JSON.stringify(obj, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/cli/install-plugin.ts#L63"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cli/install-plugin.ts",
+        "line": 69,
+        "snippet": "fs.rmSync(tmpPath, { force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/cli/install-plugin.ts#L69"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cli/install-plugin.ts",
+        "line": 156,
+        "snippet": "fs.rmSync(legacyDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/cli/install-plugin.ts#L156"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cli/install-plugin.ts",
+        "line": 185,
+        "snippet": "fs.rmSync(targetDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/cli/install-plugin.ts#L185"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/log.ts",
+        "line": 70,
+        "snippet": "fs.appendFileSync(logFile, `${JSON.stringify(sanitized)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/log.ts#L70"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 91,
+        "snippet": "fs.writeFileSync(tmpPath, data);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L91"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 98,
+        "snippet": "fs.rmSync(tmpPath, { force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L98"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 736,
+        "snippet": "fs.rmSync(absTarget, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L736"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 761,
+        "snippet": "fs.unlinkSync(absTarget);",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L761"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 763,
+        "snippet": "fs.rmSync(absTarget, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L763"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 830,
+        "snippet": "fs.rmSync(snapDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L830"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 854,
+        "snippet": "fs.rmSync(oldest.dirPath, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L854"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 862,
+        "snippet": "fs.rmSync(blobPath, { force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L862"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/snapshot/store.ts",
+        "line": 878,
+        "snippet": "fs.rmSync(path.join(shardDir, blob.name), { force: true });",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/snapshot/store.ts#L878"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/audit/scan.ts",
+        "line": 835,
+        "snippet": "\"global (~/.gemini/config)\",",
+        "githubBlobUrl": "https://github.com/safelatch-dev/safelatch/blob/7143b44c97d4db7f2853bdb50f9dd79736cb179d/src/audit/scan.ts#L835"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.2.0",
+      "sha": "7143b44c97d4db7f2853bdb50f9dd79736cb179d",
+      "scannedAt": "2026-12-01T06:24:46.975Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "contains_minified",
+        "credential_access",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
