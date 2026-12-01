@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "id": "erida34/agy-opencode-swarm",
+  "sha": "6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-01T18:18:08.715Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-opencode-swarm",
+    "displayName": "AGY OpenCode Swarm",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "opencode-swarm",
+        "slashCommand": "/opencode-swarm",
+        "description": "Delegate code generation and multi-file edits to OpenCode CLI (`opencode run`) from Antigravity /swarm workers or subagents, returning a compact summary and git diff so Antigravity spends tokens only on planning, diff review, and testing.",
+        "disableModelInvocation": false,
+        "file": "skills/opencode-swarm/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/opencode-swarm"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.svg\" alt=\"agy-opencode-swarm logo\" width=\"96\" height=\"96\" />\n  <h1>agy-opencode-swarm</h1>\n  <p><strong>Let Antigravity orchestrate &amp; review. Let OpenCode write the code.</strong></p>\n\n  <p>\n    <a href=\"https://github.com/erida34/agy-opencode-swarm/actions/workflows/ci.yml\"><img src=\"https://github.com/erida34/agy-opencode-swarm/actions/workflows/ci.yml/badge.svg\" alt=\"CI\" /></a>\n    <img src=\"https://img.shields.io/badge/dependencies-zero-34D399\" alt=\"Zero Dependencies\" />\n    <img src=\"https://img.shields.io/badge/node-18%2B-38BDF8\" alt=\"Node 18+\" />\n    <img src=\"https://img.shields.io/badge/ToS-100%25%20Compliant-A78BFA\" alt=\"ToS Compliant\" />\n    <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-MIT-blue.svg\" alt=\"MIT License\" /></a>\n  </p>\n</div>\n\n`agy-opencode-swarm` is a zero-dependency **Antigravity plugin** that lets `/swarm` workers and subagents delegate code generation to the official [OpenCode CLI](https://opencode.ai) (`opencode run`).\n\n> **100% ToS-SAFE — DOES NOT VIOLATE TERMS OF SERVICE:** This plugin invokes the official OpenCode CLI using your own OpenCode provider/model configuration (Ollama, DeepSeek, Qwen, OpenAI, etc.). It does **not** extract, proxy, or share Antigravity OAuth credentials.\n\n---\n\n## Why?\n\nWhen running `/swarm` or multi-file tasks, frontier models spend most of their output tokens generating boilerplate. `agy-opencode-swarm` splits **Architect** and **Coder** across tools:\n\n1. **Antigravity** plans the task and writes a crisp, scoped spec.\n2. **OpenCode** generates the code in an isolated workspace.\n3. **Antigravity** receives only a compact summary, `session_id`, and a bounded `git diff` — spending tokens solely on **diff review, running tests, and targeted fixes**.\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n  Coord[\"Antigravity /swarm Coordinator\"] -->|share workspace| W1[\"Worker 1\"]\n  Coord -->|share workspace| W2[\"Worker 2\"]\n  W1 -->|delegate.mjs| OC1[\"opencode run --auto --standalone\"]\n  W2 -->|delegate.mjs| OC2[\"opencode run --auto --standalone\"]\n  OC1 -->|\"summary + session_id + git diff\"| W1\n  OC2 -->|\"summary + session_id + git diff\"| W2\n```\n\n- **Zero npm/pip dependencies**: uses Node.js built-ins (`node:child_process`, `node:fs`, `node:path`).\n- **Parallel-safe**: designed for Antigravity `/swarm` with `workspace: \"share\"` + `opencode run --standalone --archived`.\n- **Context-friendly**: caps `git diff` output (`--max-diff`, default `12000` chars) so workers don't blow up their context window re-reading whole files.\n- **Session continuity**: extracts `session_id` so workers can iterate on OpenCode's work with `--session <id>` if tests fail.\n\n---\n\n## Installation\n\n### Prerequisites\n- [Antigravity](https://antigravity.google)\n- [OpenCode CLI](https://opencode.ai) (`opencode` on `PATH`, configured via `opencode auth`)\n- Node.js 18+ and `git`\n\n### macOS / Linux\n```bash\ngit clone https://github.com/erida34/agy-opencode-swarm.git ~/.gemini/config/plugins/agy-opencode-swarm\n```\n\n### Windows (PowerShell)\n```powershell\ngit clone https://github.com/erida34/agy-opencode-swarm.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\agy-opencode-swarm\"\n```\n\nThe plugin loads automatically — no restart required. You can toggle it anytime on the Antigravity **Customizations** page.\n\n---\n\n## Usage\n\n### With `/swarm`\nRun `/swarm` in Antigravity and tell the coordinator:\n> Use `opencode-swarm` workers (`workspace: \"share\"`) to implement tasks A, B, and C in parallel. Have each worker delegate coding to OpenCode, then review the git diff and run tests.\n\n### With a single agent / subagent\n> Delegate implementing `src/auth.ts` to OpenCode (`--model provider/model`), then review the diff and run the test suite.\n\n### Wrapper CLI Options (`delegate.mjs`)\n\n| Flag | Default | Description |\n| :--- | :--- | :--- |\n| `--prompt` | *(required)* | Scoped coding task, constraints, and acceptance criteria |\n| `--cwd` | current dir | Working directory (e.g. worker's `share` workspace) |\n| `--model` | OpenCode default | Override model as `provider/model` (see `opencode models`) |\n| `--session` | — | Continue a previous OpenCode session (`session_id`) |\n| `--max-diff` | `12000` | Max characters of `git diff` returned to the caller |\n| `--timeout` | `600` | Timeout in seconds |\n| `--set-models` | — | Save comma-separated allowed models to `~/.gemini/opencode-swarm-models.json` |\n| `--default-model` | — | Default model ID saved with `--set-models` |\n| `--show-config` | `false` | Print current `~/.gemini/opencode-swarm-models.json` |\n| `--dry-run` | `false` | Print the resolved `opencode` command without executing |\n\n### Model Configuration (Interactive or CLI)\n\nOn first setup (or when you ask Antigravity *\"Configure which OpenCode models opencode-swarm should use\"*), the agent checks `opencode models`, asks which models you want to enable, and saves them to `~/.gemini/opencode-swarm-models.json`. Workers will only route between your chosen models.\n\n---\n\n## Project Structure\n\n```text\nagy-opencode-swarm/\n├── plugin.json                             # Antigravity plugin manifest\n├── rules/AGENTS.md                         # Delegation & diff-review rules for workers\n├── skills/opencode-swarm/\n│   ├── SKILL.md                            # Coordinator + worker workflow\n│   └── scripts/\n│       ├── delegate.mjs                    # Zero-dependency OpenCode runner + diff summarizer\n│       └── delegate.test.mjs               # Unit self-check\n├── assets/logo.svg                         # Plugin icon\n├── .github/workflows/ci.yml                # GitHub Actions self-check\n└── LICENSE                                 # MIT License\n```\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/opencode-swarm/scripts/delegate.mjs",
+        "line": 91,
+        "snippet": "const res = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });",
+        "githubBlobUrl": "https://github.com/erida34/agy-opencode-swarm/blob/6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d/skills/opencode-swarm/scripts/delegate.mjs#L91"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/opencode-swarm/scripts/delegate.mjs",
+        "line": 139,
+        "snippet": "const res = spawnSync(bin, ocArgs, { cwd: opts.cwd, encoding: 'utf8', timeout: opts.timeout * 1000, shell, windowsHide: true, maxBuffer: 10 * 1024 * 1024, });",
+        "githubBlobUrl": "https://github.com/erida34/agy-opencode-swarm/blob/6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d/skills/opencode-swarm/scripts/delegate.mjs#L139"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/opencode-swarm/scripts/delegate.mjs",
+        "line": 22,
+        "snippet": "writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/erida34/agy-opencode-swarm/blob/6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d/skills/opencode-swarm/scripts/delegate.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/opencode-swarm/scripts/delegate.mjs",
+        "line": 99,
+        "snippet": "appendFileSync(logPath, `${JSON.stringify(entry)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/erida34/agy-opencode-swarm/blob/6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d/skills/opencode-swarm/scripts/delegate.mjs#L99"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/opencode-swarm/scripts/delegate.test.mjs",
+        "line": 29,
+        "snippet": "rmSync(tmpLog, { force: true });",
+        "githubBlobUrl": "https://github.com/erida34/agy-opencode-swarm/blob/6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d/skills/opencode-swarm/scripts/delegate.test.mjs#L29"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/opencode-swarm/scripts/delegate.test.mjs",
+        "line": 36,
+        "snippet": "rmSync(tmpCfg, { force: true });",
+        "githubBlobUrl": "https://github.com/erida34/agy-opencode-swarm/blob/6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d/skills/opencode-swarm/scripts/delegate.test.mjs#L36"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "6a7d7486b9d592b8bb9bd5e88ddfca752d2bf99d",
+      "scannedAt": "2026-12-01T18:18:08.715Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn"
+      ]
+    }
+  ]
+}
