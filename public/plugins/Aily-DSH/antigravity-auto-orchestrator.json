@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "Aily-DSH/antigravity-auto-orchestrator",
+  "sha": "aca121e186bc9a1dd51c5bc561d1fd74f10f68d5",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-02T12:20:47.425Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "auto-orchestrator",
+    "displayName": "Auto Orchestrator (智能编排路由)",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "auto-orchestrator",
+        "slashCommand": "/auto-orchestrator",
+        "description": "Auto-orchestration playbook for choosing between direct execution, invoke_subagent, run_workflow (Python fan-out/pipeline), and Antigravity Swarm, and explicitly authorizing & executing Swarm multi-agent collaboration without requiring the ",
+        "disableModelInvocation": false,
+        "file": "skills/auto-orchestrator/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/auto-orchestrator"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Antigravity Auto Orchestrator (`antigravity-auto-orchestrator`)\n\n全局 Google Antigravity 智能任务编排插件。它借鉴 DeepSeek Super Agent（[deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype)，配套多项目管理插件见 [Aily-DSH/dsh-superagent-manager](https://github.com/Aily-DSH/dsh-superagent-manager)）的门禁、职责分离与线程复用原则，让主代理在**无需每次手动输入 `/swarm`** 的情况下，自动判定任务复杂度并在四个执行层级之间切换。\n\n---\n\n## 四级自动路由矩阵\n\n| 层级 | 执行方式 | 适用场景 | 关键约束 |\n| :--- | :--- | :--- | :--- |\n| **L0** | **主代理直做** | 纯问答、1–2 个强耦合文件小改、单条短命令、或需先澄清设计决策 | 保持轻量，直接交付 |\n| **L1** | **`invoke_subagent`** | 1–2 个独立调研（`research`）、网页交互（`browser`）、批量看图（`research`），或强依赖主会话 MCP 工具的子任务 | `self` / `EnableMCPTools: true` 完整继承主会话 MCP |\n| **L2** | **`run_workflow`** | ≥3 个同类独立条目的程序化扇出/流水线聚合，需要严格 JSON Schema 汇总且无需中途人工确认 | `agent(type_name=\"self\")` 继承 MCP；编写前先读内置 `run-workflow` skill |\n| **L3** | **`swarm`** | 方向已定的多路并行工程（≥2 个独立模块/角色），需要隔离工作区并发写/构建（`share`/`branch`）、共享看板协作或独立 `verifier` 交叉验收（不依赖主会话 MCP） | 由常驻规则引导读取 `auto-orchestrator` skill，以官方合法授权触发 `swarm` |\n\n---\n\n## 核心设计原则\n\n1. **注意力与影响门禁（Stop by Impact, Not by Effort）**：不为琐碎操作或未定案的设计争论拉起蜂群；需要人类拍板时停下来只提 1 个具体问题。\n2. **三事实预检**：进入 L2 / L3 前先确认“目标明确、方向已定、边界可拆”，不凭关键词或文件数拍脑袋。\n3. **全量 MCP 混合编排**：凡直接依赖任意 MCP（如 `unityMCP`、`chrome-devtools`、`agy-dsh-subagent` 等）或单实例有状态宿主的环节留在 L0 / L1（`self` / `EnableMCPTools: true`） / L2（`type_name=\"self\"`）；Swarm 仅承接可脱离 MCP 并行开发与验证的正交切片，合并后再由主代理用 MCP 统一联调验收。\n4. **上下文继承优先（`fork: \"coordinator\"`）**：依赖当前对话已确认结论或排查上下文的任务，派发 Swarm 工人优先传 `fork: \"coordinator\"` 直接继承完整上下文，避免从零重扫。\n5. **线程所有权复用 & 零阻塞等待**：对已派发子任务的追问直接回到原代理或原 Swarm 工人；严禁 `sleep` 或轮询空等，利用系统异步唤醒推进。\n\n---\n\n## 安装与使用\n\n### macOS / Linux\n\n```bash\ngit clone https://github.com/Aily-DSH/antigravity-auto-orchestrator.git ~/.gemini/config/plugins/auto-orchestrator\n```\n\n### Windows (PowerShell)\n\n```powershell\ngit clone https://github.com/Aily-DSH/antigravity-auto-orchestrator.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\auto-orchestrator\"\n```\n\n克隆完成后 Antigravity 会自动发现并加载该插件（无需手动修改 `config.json`）。你可以在 Antigravity 的 **Customizations → Auto Orchestrator** 中随时一键启用或停用。\n\n---\n\n## 仓库结构\n\n```text\nauto-orchestrator/\n├── plugin.json                         # 插件清单\n├── README.md                           # 说明文档\n├── LICENSE                             # MIT License\n├── .gitignore\n├── assets/\n│   └── logo.svg                        # 插件图标\n├── rules/\n│   └── AGENTS.md                       # 全局常驻四级路由规则与 DSH 门禁\n└── skills/\n    └── auto-orchestrator/\n        └── SKILL.md                    # 显式授权 swarm 与 L1/L2/L3 编排手册\n```\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_rules_only"
+    ],
+    "findings": []
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "aca121e186bc9a1dd51c5bc561d1fd74f10f68d5",
+      "scannedAt": "2026-12-02T12:20:47.425Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_rules_only"
+      ]
+    }
+  ]
+}

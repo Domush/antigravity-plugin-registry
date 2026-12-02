@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "id": "YONAGIE/antigravity-token-pulse",
+  "sha": "76367d56b95e6df0f0975dba07fbfa6b10432eb5",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-02T12:22:42.691Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "token-pulse",
+    "displayName": "Token Pulse",
+    "version": "1.0.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "token-pulse",
+        "runtimeName": "token-pulse_token-pulse",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/server/mcp-server.js",
+          "--data_dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "token-pulse",
+        "slashCommand": "/token-pulse",
+        "description": "Query and visualize cumulative and daily Antigravity token usage via an append-only local ledger (zero-patch, zero-restart, never overwritten by client updates). Use when the user asks how many tokens they used today/recently/in total, asks",
+        "disableModelInvocation": false,
+        "file": "skills/token-pulse/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/token-pulse"
+    ],
+    "mcpServerNames": [
+      "token-pulse_token-pulse"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"./assets/logo.svg\" width=\"84\" height=\"84\" alt=\"Token Pulse Logo\" />\n</p>\n\n<h1 align=\"center\">Token Pulse</h1>\n\n<p align=\"center\">\n  <strong>Zero-patch, zero-restart, never-overwritten Token Telemetry for Google Antigravity.</strong><br/>\n  Native Antigravity Plugin + MCP App with an append-only local ledger and Precision UI dashboard.\n</p>\n\n<p align=\"center\">\n  <a href=\"./README.md\">English</a> · <a href=\"./README.zh-CN.md\">简体中文</a>\n</p>\n\n<p align=\"center\">\n  <img alt=\"License: MIT\" src=\"https://img.shields.io/badge/license-MIT-blue.svg\" />\n  <img alt=\"Node.js >= 22.5\" src=\"https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg\" />\n  <img alt=\"Zero Patch\" src=\"https://img.shields.io/badge/app.asar-untouched-success.svg\" />\n  <img alt=\"MCP App\" src=\"https://img.shields.io/badge/MCP%20App-native-6c8cff.svg\" />\n</p>\n\n<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"./assets/preview-dark.png\" />\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"./assets/preview-light.png\" />\n    <img src=\"./assets/preview-dark.png\" alt=\"Token Pulse Dashboard Preview\" width=\"100%\" />\n  </picture>\n</p>\n\n---\n\n## Why Token Pulse?\n\nMost Antigravity 2.x token monitors patch `app.asar` directly — which breaks every time Antigravity auto-updates and requires restarting the desktop client.\n\n**Token Pulse** takes the official native path (**Antigravity Plugin + MCP App**):\n\n| Capability | ASAR Patch Monitors | **Token Pulse (Native Plugin)** |\n| :--- | :---: | :---: |\n| Survives Antigravity auto-updates | ❌ Overwritten on update | ✅ **Never overwritten** |\n| Restart required to install | ❌ Full restart required | ✅ **Zero-restart live discovery** |\n| Modifies host binary / `app.asar` | ⚠️ Modifies app bundle | ✅ **100% read-only & non-invasive** |\n| Survives deleted conversations | ⚠️ Depends on active DB | ✅ **Append-only persistent ledger** |\n| Runtime dependencies | Often Python / native binaries | ✅ **Zero `npm install` (uses Node `node:sqlite`)** |\n\n---\n\n## Features\n\n- **Daily Distribution Chart**: Interactive stacked bar chart breaking down **Cache Hit**, **Input**, and **Output** tokens per day, with hover/click focus and `7d / 30d / All` sliding range switch.\n- **Append-Only Local Ledger**: Reads `~/.gemini/antigravity/conversations/*.db` in read-only mode, deduplicates every model call by `cascadeId#stepIndex`, `callId`, and `responseId`, and appends to `${PLUGIN_DATA}/ledger.json`. Deleting old chats will never erase your historical stats.\n- **Per-Model Breakdown**: Automatically learns model labels from local conversation metadata and ranks usage across Gemini / Claude models.\n- **Precision UI**: Inspired by Linear & Apple HIG — adaptive light/dark theme synced with Antigravity, hairline surfaces, tabular numerals, and spring micro-interactions.\n- **Multi-Surface Access**: Open full-page from the **Left Sidebar**, dock in the **Side Pane (`+` menu)**, or simply ask the agent *\"How many tokens have I used today?\"*.\n\n---\n\n## Quick Install\n\n### Prerequisites\n- **Google Antigravity 2.x**\n- **Node.js >= 22.5** (uses built-in `node:sqlite`, zero external dependencies required at runtime)\n\n### Option 1: Install via Antigravity CLI\n```bash\nagy plugin install https://github.com/YONAGIE/antigravity-token-pulse\n```\n\n### Option 2: Clone directly into the plugins directory (Zero Restart)\n\n**macOS / Linux:**\n```bash\ngit clone https://github.com/YONAGIE/antigravity-token-pulse.git ~/.gemini/config/plugins/token-pulse\n```\n\n**Windows (PowerShell):**\n```powershell\ngit clone https://github.com/YONAGIE/antigravity-token-pulse.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\token-pulse\"\n```\n\nAntigravity automatically discovers new plugins without restarting. Click **Token Pulse** under **Plugins** in the left sidebar (or `+ → Token Pulse` in the side pane).\n\n---\n\n## How It Works\n\n1. Antigravity natively writes per-step token metadata (`inputTokens`, `outputTokens`, `cacheReadTokens`, `thinkingTokens`, `modelEnum`, and timestamps) into local SQLite files under `~/.gemini/antigravity/conversations/*.db`.\n2. When you open **Token Pulse**, click **Sync**, or query stats in chat, `server/ledger.js` scans only modified `.db` / `-wal` files in read-only mode (`idx > maxIdx`), decodes the protobuf wire fields directly in pure JavaScript, and appends newly discovered calls to `${PLUGIN_DATA}/ledger.json`.\n3. `server/mcp-server.js` exposes:\n   - `open_token_ledger` — Launches the interactive MCP App (`ui://token-ledger/app.html`) in the sidebar or side pane.\n   - `get_token_stats` — Returns structured + plain-text daily stats for agent chat responses.\n   - `sync_token_ledger` — App-only tool used by the UI's Sync button and time-range switcher.\n\n---\n\n## Development\n\nThe repository ships with a pre-bundled single-file `ui/app.html`, so end users never need to build anything.\n\nIf you want to customize the frontend UI:\n```bash\ncd web\nnpm install\nnpm run build\n```\nThis bundles `web/src/app.js` + `@modelcontextprotocol/ext-apps` into `ui/app.html`.\n\n---\n\n## Privacy & Security\n\n- **100% Local**: Zero telemetry, zero external network requests.\n- **Read-Only Access**: Conversation databases are opened strictly with `{ readOnly: true }`.\n- **Safe Persistence**: All aggregated data lives locally in `${PLUGIN_DATA}/ledger.json`.\n\n## License\n\n[MIT](./LICENSE) © 2026 [YONAGIE](https://github.com/YONAGIE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/ledger.js",
+        "line": 205,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');",
+        "githubBlobUrl": "https://github.com/YONAGIE/antigravity-token-pulse/blob/76367d56b95e6df0f0975dba07fbfa6b10432eb5/server/ledger.js#L205"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "web/build.js",
+        "line": 439,
+        "snippet": "fs.writeFileSync(outHtml, html, 'utf8');",
+        "githubBlobUrl": "https://github.com/YONAGIE/antigravity-token-pulse/blob/76367d56b95e6df0f0975dba07fbfa6b10432eb5/web/build.js#L439"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "76367d56b95e6df0f0975dba07fbfa6b10432eb5",
+      "scannedAt": "2026-12-02T12:22:42.691Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec"
+      ]
+    }
+  ]
+}

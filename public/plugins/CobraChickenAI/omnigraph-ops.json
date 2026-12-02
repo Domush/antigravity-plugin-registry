@@ -1,0 +1,365 @@
+{
+  "schemaVersion": 1,
+  "id": "CobraChickenAI/omnigraph-ops",
+  "sha": "5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-02T12:22:06.372Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "omnigraph-ops",
+    "displayName": "Omnigraph Ops",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "run-omnigraph-ingest",
+        "slashCommand": "/run-omnigraph-ingest",
+        "description": "Execute an end-to-end cost-gated, main-anchored Omnigraph ingestion pipeline: Stage 0 preflight, schema-compiled extraction, pilot-to-corpus USD cost gate, sharded parallel embedding, batched Union-Find wave deduplication, and @card-safe re",
+        "disableModelInvocation": false,
+        "file": "skills/run-omnigraph-ingest/SKILL.md"
+      },
+      {
+        "name": "scaffold-omnigraph-cluster",
+        "slashCommand": "/scaffold-omnigraph-cluster",
+        "description": "Scaffold a Cedar branch-protected Omnigraph cluster, loopback HTTPS TLS gateway, decoupled source manifest contract, and Stage 0 preflight checks. Use when initializing a new Omnigraph project, hardening an unauthenticated server with Cedar",
+        "disableModelInvocation": false,
+        "file": "skills/scaffold-omnigraph-cluster/SKILL.md"
+      },
+      {
+        "name": "verify-omnigraph-build",
+        "slashCommand": "/verify-omnigraph-build",
+        "description": "Run fail-closed GraphPolicy queries, constant-RAM streaming vector/quote/schema verification, R8 idempotency snapshot drift checks, and synthetic negative gate tests before merging an Omnigraph branch to main. Use after loading data onto a ",
+        "disableModelInvocation": false,
+        "file": "skills/verify-omnigraph-build/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/run-omnigraph-ingest",
+      "/scaffold-omnigraph-cluster",
+      "/verify-omnigraph-build"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"Omnigraph Ops logo\" width=\"72\" height=\"72\" />\n\n# Omnigraph Ops\n\n**Fail-closed ingestion, cost-gated LLM extraction, wave deduplication, Cedar branch guardrails, and streaming verification for [ModernRelay Omnigraph](https://github.com/ModernRelay/omnigraph) (`0.16.0`–`0.17.x`).**\n\n[![CI](https://img.shields.io/github/actions/workflow/status/CobraChickenAI/omnigraph-ops/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/CobraChickenAI/omnigraph-ops/actions/workflows/ci.yml)\n[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square)](pyproject.toml)\n[![Zero Core Deps](https://img.shields.io/badge/core%20deps-0-10b981?style=flat-square)](pyproject.toml)\n[![MIT License](https://img.shields.io/badge/license-MIT-5a6580?style=flat-square)](LICENSE)\n\n[Why This Exists](#why-this-exists) · [Pipeline](#end-to-end-pipeline) · [Cedar Guardrails](#branch-safety--cedar-guardrails) · [Quick Start](#quick-start) · [Antigravity Plugin](#antigravity-plugin) · [Sharp Edges](#omnigraph-sharp-edges-field-guide)\n\n</div>\n\n---\n\nEvery script in `omnigraph-ops` reads your `.pg` schema directly as its single source of truth—no hardcoded domain types, no core runtime dependencies outside Python `3.11+` stdlib, and nonzero exit codes on every gate. Ships both as a standalone `uv` CLI toolkit and as an [Antigravity](https://github.com/CobraChickenAI/omnigraph-ops) agent plugin.\n\n## Why This Exists\n\nScaling Omnigraph beyond a small notebook runs into sharp operational walls:\n\n- **Batch & cardinality ceilings:** `omnigraph load` caps atomic batches at `8,192` entities and `32 MiB` Arrow memory, and requires outgoing `@card(1..)` edges to land in the same batch as their source nodes.\n- **Runaway LLM & embedding spend:** Running full-corpus extraction or deduplication without projecting pilot token counts—including thinking tokens and prompt overhead—burns budget before the first merge.\n- **Unprotected `main` writes & TLS rules:** Automated pipelines should write to review branches (`ingest/<batch_id>`), never `main`, and `omnigraph` `0.17.1+` refuses `http://` endpoints on bearer-token targets.\n- **Cross-wave entity drift:** Re-ingesting incremental document waves creates duplicate nodes and `@key` edge collisions unless deduplication anchors against existing `main` state.\n- **Memory spikes on validation:** Loading full graph exports into memory for post-ingest QA breaks on larger graphs unless verification streams row by row.\n\n## End-to-End Pipeline\n\n<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/diagrams/pipeline-overview-dark.png\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/diagrams/pipeline-overview-light.png\">\n    <img src=\"assets/diagrams/pipeline-overview-light.png\" alt=\"Omnigraph Ops pipeline architecture from schema.pg through preflight, extraction, embedding, batch load, and streaming verification\" width=\"900\">\n  </picture>\n</p>\n\n<p align=\"center\">\n  <sub>Interactive HTML sources: <a href=\"docs/diagrams/pipeline-overview.html\">light</a> · <a href=\"docs/diagrams/pipeline-overview-dark.html\">dark</a></sub>\n</p>\n\n| Stage | Module / Script | What It Enforces |\n| :--- | :--- | :--- |\n| **Schema IR** | [schema_ir.py](src/omnigraph_ops/schema_ir.py) | Compiles `.pg` nodes, interfaces, `@card`, `@key`, `@embed`, `@range`, `@check`, and inline enums into JSON Schemas and embed specs |\n| **Preflight & Manifest** | [preflight.py](scripts/preflight.py) · [manifest_check.py](scripts/manifest_check.py) | Verifies CLI/server versions, hyphenated `graph_id`, `.pg`/`.gq` lint, `cluster validate`, `https://` TLS + Cedar `main`-write protection, and source coverage |\n| **Cost Gate & Extract** | [estimate_cost.py](scripts/estimate_cost.py) · [extract_from_schema.py](scripts/extract_from_schema.py) | Projects USD/tokens from pilot runs (including thinking tokens & warm-cache credits), enforces `--batch-api` safety, and extracts schema-valid nodes with verbatim quote checks |\n| **Parallel Embed** | [embed_parallel.py](scripts/embed_parallel.py) · [rate_limit.py](src/omnigraph_ops/rate_limit.py) | Shards `omnigraph embed` with verified `.meta.json` caches, incremental `--prior-embeddings` reuse, `Retry-After` backoff, and L2/finite checks |\n| **Dedupe & Citations** | [wave_dedupe.py](scripts/wave_dedupe.py) · [screen_citations.py](scripts/screen_citations.py) | Anchors incremental waves to `main` via batched Union-Find, emits high-precision review queues, and screens pairwise vectors (`numpy` + exact float64) |\n| **`@card`-Safe Load** | [load_batches.py](scripts/load_batches.py) | Packs `<8,192` entities & `<32 MiB` Arrow batches, keeps backward `@card(1..)` edges atomic with their source nodes, and checks cluster admission locks safely |\n| **Streaming Verify** | [verify_stream.py](scripts/verify_stream.py) | Scans exports in constant RAM (vectors, schema rules, hygiene, verbatim quotes), runs `.gq` `GraphPolicy` assertions, and checks idempotent rebuild snapshots |\n\n## Branch Safety & Cedar Guardrails\n\n<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/diagrams/cedar-branch-guardrails-dark.png\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/diagrams/cedar-branch-guardrails-light.png\">\n    <img src=\"assets/diagrams/cedar-branch-guardrails-light.png\" alt=\"Secure paved road showing HTTPS bearer auth through local TLS gateway and Cedar policy gate blocking direct main writes\" width=\"900\">\n  </picture>\n</p>\n\n<p align=\"center\">\n  <sub>Interactive HTML sources: <a href=\"docs/diagrams/cedar-branch-guardrails.html\">light</a> · <a href=\"docs/diagrams/cedar-branch-guardrails-dark.html\">dark</a></sub>\n</p>\n\n- **Loopback HTTPS for local servers:** [local_tls_gateway.py](scripts/local_tls_gateway.py) terminates TLS (`https://127.0.0.1:8443/` → `http://127.0.0.1:8081/`) so `omnigraph` `0.17.1+` sends bearer tokens cleanly without relaxing CLI transport checks.\n- **Cedar `main` protection:** Starter [graph.policy.yaml](resources/cedar/graph.policy.yaml) and [server.policy.yaml](resources/cedar/server.policy.yaml) restrict automated `pipelines` tokens to unprotected branches (`ingest/<batch_id>`).\n- **Pre-flight proof:** [preflight.py](scripts/preflight.py) verifies `omnigraph access --json` (protocol 2 `actions | graph_wide`) actually refuses `main` writes for the pipeline actor before ingestion starts.\n\n## Quick Start\n\n### Zero-Clone CLI (`uvx`)\n\n```bash\nuvx --from git+https://github.com/CobraChickenAI/omnigraph-ops@v0.1.0 omnigraph-ops --help\n```\n\n### Local Development Checkout (`uv`)\n\n```bash\ngit clone https://github.com/CobraChickenAI/omnigraph-ops.git\ncd omnigraph-ops\nuv sync --dev\nuv run omnigraph-ops schema-inspect --schema path/to/schema.pg\n```\n\nAll core scripts under `scripts/` include PEP 723 inline headers with zero third-party runtime dependencies, so they run standalone via `uv run scripts/<name>.py` or directly on Python `3.11+`.\n\n### Optional Extras\n\n| Extra | Package | Unlocks | Install |\n| :--- | :--- | :--- | :--- |\n| `gemini` | `google-genai>=3.5.0` | Live Gemini extraction (`extract_from_schema.py` without `--mock-llm`) | `uv sync --extra gemini` |\n| `fast` | `numpy>=1.26` | Batched float32 cosine matmul in `screen_citations.py` | `uv sync --extra fast` |\n| `yaml` | `pyyaml>=6.0` | Richer YAML policy/config inspection | `uv sync --extra yaml` |\n| `sdk` | `omnigraph>=0.16.0` | Python Omnigraph SDK bindings alongside the CLI bridge | `uv sync --extra sdk` |\n\n### Verified `schema-inspect` Output\n\nGiven a `.pg` schema defining interfaces, `@embed`, `@key`, and `@card`:\n\n```text\ninterface Searchable {\n    search_text: String @index\n    embedding: Vector(768)? @embed(\"search_text\") @index\n}\n\nnode SourceItem {\n    slug: String @key\n    title: String @index\n}\n\nnode Claim implements Searchable {\n    slug: String @key\n    statement: String @index\n}\n\nedge DerivedFrom: Claim -> SourceItem @card(1..) {\n    @key(@src, @dst)\n}\n```\n\nRunning `uv run omnigraph-ops schema-inspect --schema sample.pg` compiles the Schema IR directly:\n\n```json\n{\n  \"status\": \"PASS\",\n  \"interfaces\": [\n    \"Searchable\"\n  ],\n  \"node_count\": 2,\n  \"edge_count\": 1,\n  \"nodes\": [\n    \"Claim\",\n    \"SourceItem\"\n  ],\n  \"edges\": {\n    \"DerivedFrom\": [\n      \"Claim\",\n      \"SourceItem\",\n      1,\n      null\n    ]\n  },\n  \"vector_columns\": {\n    \"Claim\": [\n      [\n        \"embedding\",\n        768\n      ]\n    ]\n  }\n}\n```\n\n## Antigravity Plugin\n\n`omnigraph-ops` is packaged as a progressive-disclosure Antigravity plugin ([plugin.json](plugin.json)):\n\n- [rules/AGENTS.md](rules/AGENTS.md) — lean always-on guardrails, skill router, and engine invariants\n- `skills/` — focused workflows loaded on demand:\n  - [scaffold-omnigraph-cluster](skills/scaffold-omnigraph-cluster/SKILL.md) — Cedar policies, `cluster.yaml`, TLS gateway, manifest checks, Stage 0 preflight\n  - [run-omnigraph-ingest](skills/run-omnigraph-ingest/SKILL.md) — cost projection, schema-driven extraction, sharded embeddings, wave dedupe, batch load\n  - [verify-omnigraph-build](skills/verify-omnigraph-build/SKILL.md) — streaming verification, `.gq` `GraphPolicy` assertions, negative gates\n- `references/` — deep dives ([cedar-branch-workflow.md](references/cedar-branch-workflow.md), [cost-and-rate-limits.md](references/cost-and-rate-limits.md), [entity-resolution.md](references/entity-resolution.md), [source-manifest-contract.md](references/source-manifest-contract.md))\n- `resources/` — copyable [cluster.template.yaml](resources/schemas/cluster.template.yaml), Cedar policies, [governance_template.gq](resources/queries/governance_template.gq), and [test_gates_template.py](resources/tests/test_gates_template.py)\n\nBuilt-in starter prompts from `plugin.json`:\n\n- *\"Scaffold a Cedar branch-protected cluster.yaml and run preflight auth checks\"*\n- *\"Project LLM extraction costs from a pilot and run schema-driven ingest onto a review branch\"*\n- *\"Run streaming verification, GraphPolicy checks, and synthetic negative gate tests before merging to main\"*\n\n## Omnigraph Sharp Edges Field Guide\n\nEven if you do not install the CLI, [references/omnigraph-sharp-edges.md](references/omnigraph-sharp-edges.md) documents a tested compatibility matrix (`0.16.0` → `0.17.1` → `0.17.2-edge`) and 11 concrete engine traps—including `cluster apply --config <dir>` directory semantics, `query --as` direct-target refusals, BM25 alphanumeric token fusion, `DateTime` fractional precision rules, and protocol-2 `access --json` fields.\n\n## Qualification & Checks\n\n```bash\nuv run ruff check .\nuv run mypy src tests scripts\nuv run pytest -v\nuv run scripts/validate_plugin.py\n```\n\nThe test suite covers unit checks, synthetic negative-gate tests, and live qualification against real `omnigraph` + `omnigraph-server` + loopback HTTPS TLS + Cedar policy refusals on ephemeral temp ports.\n\n## License\n\nLicensed under the [MIT License](LICENSE).\n",
+  "latestReleaseNotes": "Initial public release of **Omnigraph Ops** (`omnigraph-ops`) — a zero-dependency Python 3.11+ CLI toolkit and Antigravity agent plugin for [ModernRelay Omnigraph](https://github.com/ModernRelay/omnigraph) (`0.16.0`–`0.17.x`).\n\n### Highlights\n- **Single source of truth (`schema.pg`):** Compiles `.pg` interfaces, node/edge contracts, `@card`, `@key`, `@embed`, `@range`, `@check`, and inline enums dynamically without hardcoded domain schemas.\n- **Stage 0 preflight & Cedar branch guardrails:** Verifies CLI/server compatibility, `graph_id` rules, loopback HTTPS (`local_tls_gateway.py`), and protocol-2 Cedar `main`-write refusal before ingestion starts.\n- **Cost-gated extraction & sharded embedding:** Pilot token/USD cost projection (including thinking tokens and warm-cache credits), verbatim quote checks, verified shard caching, and incremental `--prior-embeddings` reuse.\n- **Main-anchored deduplication & `@card`-safe batch loading:** Batched Union-Find anchored to `main`, pairwise vector/citation screening, and atomic `<8,192`-entity / `<32 MiB` Arrow batches with backward `@card(1..)` edge budgeting.\n- **Streaming verification:** Constant-RAM export scanning, `.gq` `GraphPolicy` assertions, and idempotency/negative-gate test coverage including live Omnigraph `0.17.1` qualification.\n\n### Zero-Clone Install\n```bash\nuvx --from git+https://github.com/CobraChickenAI/omnigraph-ops@v0.1.0 omnigraph-ops --help\n```",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/validate_plugin.py",
+        "line": 220,
+        "snippet": "proc = subprocess.run([agy, \"plugin\", \"validate\", \"--strict\", str(ROOT)], capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/scripts/validate_plugin.py#L220"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/batch_loader.py",
+        "line": 311,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/batch_loader.py#L311"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/batch_loader.py",
+        "line": 338,
+        "snippet": "iproc = subprocess.run(icmd, capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/batch_loader.py#L338"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 64,
+        "snippet": "proc = subprocess.run([bin_path, \"version\"], capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L64"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 75,
+        "snippet": "proc = subprocess.run([bin_path, \"--version\"], capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L75"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 115,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L115"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 135,
+        "snippet": "return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L135"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 139,
+        "snippet": "proc = subprocess.run( [bin_path, \"cluster\", \"status\", \"--target\", target, \"--json\"], capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L139"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 153,
+        "snippet": "proc = subprocess.run( [bin_path, \"cluster\", \"force-unlock\", lock_id, \"--target\", target, \"--yes\", \"--json\"], capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L153"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 199,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L199"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 209,
+        "snippet": "proc = subprocess.run([bin_path, \"target\", \"list\", \"--json\"], capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L209"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/cli_bridge.py",
+        "line": 229,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/cli_bridge.py#L229"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/embed_runner.py",
+        "line": 73,
+        "snippet": "return subprocess.run(cmd, env=env, capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/embed_runner.py#L73"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/local_tls.py",
+        "line": 17,
+        "snippet": "result = subprocess.run( [\"openssl\", \"verify\", \"-x509_strict\", \"-CAfile\", str(ca), str(cert)], capture_output=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/local_tls.py#L17"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/local_tls.py",
+        "line": 33,
+        "snippet": "proc = subprocess.run([\"openssl\", *args], capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/local_tls.py#L33"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/preflight.py",
+        "line": 37,
+        "snippet": "p = subprocess.run( [\"git\", \"-C\", str(repo_root), \"check-ignore\", \"-q\", f\"{rel}/.probe\"], capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/preflight.py#L37"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/preflight.py",
+        "line": 45,
+        "snippet": "st = subprocess.run( [\"git\", \"-C\", str(repo_root), \"status\", \"--porcelain\", \"--untracked-files=all\"], capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/preflight.py#L45"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/preflight.py",
+        "line": 70,
+        "snippet": "ig = subprocess.run( [\"git\", \"-C\", str(repo_root), \"check-ignore\", \"-q\", probe], capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/preflight.py#L70"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/preflight.py",
+        "line": 99,
+        "snippet": "p = subprocess.run( [bin_path, \"lint\", \"--schema\", str(schema_path), \"--query\", str(qfile)], capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/preflight.py#L99"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/omnigraph_ops/preflight.py",
+        "line": 120,
+        "snippet": "cv = subprocess.run( [bin_path, \"cluster\", \"validate\", \"--config\", str(config_dir)], capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/preflight.py#L120"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/omnigraph_ops/batch_loader.py",
+        "line": 296,
+        "snippet": "b_path.write_text(payload, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/batch_loader.py#L296"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/omnigraph_ops/batch_loader.py",
+        "line": 355,
+        "snippet": "shutil.rmtree(wdir, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/batch_loader.py#L355"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/omnigraph_ops/config_io.py",
+        "line": 32,
+        "snippet": "tmp_path.write_text(text, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/config_io.py#L32"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/omnigraph_ops/embed_runner.py",
+        "line": 123,
+        "snippet": "shard_in.write_bytes(payload_bytes)",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/embed_runner.py#L123"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/omnigraph_ops/extract_schema.py",
+        "line": 104,
+        "snippet": "with urllib.request.urlopen(req, timeout=timeout_s) as resp:",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/extract_schema.py#L104"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/omnigraph_ops/local_tls.py",
+        "line": 48,
+        "snippet": "ext.write_text( \"basicConstraints=critical,CA:FALSE\\n\" \"keyUsage=critical,digitalSignature\\n\" \"extendedKeyUsage=serverAuth\\n\" \"subjectKeyIdentifier=hash\\n\" \"authorityKeyIdentifier=",
+        "githubBlobUrl": "https://github.com/CobraChickenAI/omnigraph-ops/blob/5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0/src/omnigraph_ops/local_tls.py#L48"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "5892cb5f5fca82c549a9fa52d3eb2e3a35775fb0",
+      "scannedAt": "2026-12-02T12:22:06.372Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

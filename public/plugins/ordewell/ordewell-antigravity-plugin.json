@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "id": "ordewell/ordewell-antigravity-plugin",
+  "sha": "4b178caee847bfce75e1d0d37561ab48621833cc",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-02T12:20:45.008Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "ordewell",
+    "displayName": "Ordewell",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "ordewell-plan",
+        "slashCommand": "/ordewell-plan",
+        "description": "Turn one goal into an Ordewell plan the user reviews before anything runs. Its tasks go to Claude Code, Codex, OpenCode or another coding agent Ordewell supports. Use only when the user types /ordewell-plan.",
+        "disableModelInvocation": true,
+        "file": "skills/ordewell-plan/SKILL.md"
+      },
+      {
+        "name": "ordewell-run",
+        "slashCommand": "/ordewell-run",
+        "description": "Run the Ordewell plan the user reviewed. Tasks run side by side, each in its own agent session on its own git worktree, and nothing is merged. Use only when the user types /ordewell-run.",
+        "disableModelInvocation": true,
+        "file": "skills/ordewell-run/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/ordewell-plan",
+      "/ordewell-run"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Ordewell for Antigravity CLI\n\nPlan one goal from inside `agy`, then run its tasks on Claude Code, Codex, OpenCode and the other agents [Ordewell](https://ordewell.ai) supports.\n\n`/ordewell-plan` with a goal has Ordewell read your repository and write a plan: tasks, what each waits for, and the agent and model for each. You read it and change it before anything runs. `/ordewell-run` then runs the tasks side by side, each in its own agent session on its own git branch and worktree. A task passes only when its agent reports it done, or its script exits cleanly. In a git repository your branch stays as it is until you merge the run yourself. In a folder that isn't one, the tasks edit its files directly.\n\n## One limit: Antigravity is not a worker\n\nOrdewell can't use Antigravity as a worker or as a planner today. `agy` is where you drive Ordewell; the work is done by other agents. You need at least one of them installed and signed in: Claude Code, Codex, OpenCode, Pi, GitHub Copilot CLI, Qwen Code, Cline, Cursor or another one [Ordewell supports](https://ordewell.ai/docs#runners). A provider API key works too, with Ordewell's built-in runner.\n\nOne reason is terms: Ordewell's maintainers [recorded a risk](https://github.com/ordewell/ordewell/blob/main/docs/adr/runners/0025-structured-only-runners.md) that [Antigravity's terms](https://www.antigravity.google/terms) restrict third-party software that accesses the service.\n\n## Install\n\n```\nagy plugin install https://github.com/ordewell/ordewell-antigravity-plugin\n```\n\nOr from a local clone:\n\n```\ngit clone https://github.com/ordewell/ordewell-antigravity-plugin\nagy plugin install ./ordewell-antigravity-plugin\n```\n\nThen start a new conversation, or run `/skills reload`. To remove it: `agy plugin uninstall ordewell`.\n\nThe plugin drives the `ordewell` command-line tool, version 0.14.12 or later, which you install yourself: follow [Ordewell's install instructions](https://ordewell.ai/docs#install). The plugin never installs or upgrades it.\n\n## Use\n\nFrom your project's folder:\n\n```\n/ordewell-plan add a multiply function to math.js, with a test\n```\n\n```\n/ordewell-plan add a subtract function to math.js, and use Codex to write its test\n```\n\nRead the plan. Ask for changes (\"give task 2 to Codex\", \"task 3 doesn't need task 1\"), then:\n\n```\n/ordewell-run\n```\n\nWhen the run ends, `agy` summarises the diff. You land it with `ordewell merge`, or drop it with `ordewell merge discard`, in your own terminal. For a long goal, write it in a file and plan with a short goal that names it.\n\n## What it runs on your machine\n\nThe plugin is two skills: text instructions that the agent follows. It has no hooks, no MCP server and no code of its own. The agent runs:\n\n- `command -v ordewell`, `test -x ~/.local/bin/ordewell`, `ordewell --version` and `git rev-parse --is-inside-work-tree`;\n- `ordewell planner`, `ordewell runners`, `ordewell status`, and `ordewell status --output` to a file in `.ordewell/`;\n- `ordewell plan --no-chat`, which starts a planner session that reads your repository;\n- `ordewell run --unattended`, which starts agent sessions on your own logins, and `--stash` only if you agree;\n- `ordewell merge review`, which only reads;\n- only when you ask or agree: choosing a planner, turning on an agent, plan edits, and answers to a waiting or failed run.\n\nThe first command that needs it starts Ordewell's local server (127.0.0.1), which stays running. `ordewell stop --server` stops it.\n\nThe skills tell the agent never to pass `--yes`, never to turn on Full mode, autorun, automerge or the supervisor, never to install or upgrade Ordewell, and never to merge. They are instructions, not a lock: Antigravity's permissions decide what actually runs. Don't use `--dangerously-skip-permissions` or an always-proceed setting with them if you want to see each command first. If you set Ordewell's supervisor to Act yourself, Ordewell answers a run's waits on its own.\n\nOrdewell doesn't run inside Antigravity's terminal sandbox: it starts agent sessions on your logins and talks to its own local server. If the sandbox blocks a command, the skills say so and stop.\n\nOrdewell's server passes its environment to the agent sessions it starts, and it does not yet remove the variables Antigravity sets for the commands it runs. To keep them out, run `ordewell status` in your own terminal first, so the server starts outside `agy`.\n\nWhat the `ordewell` tool itself sends, and how to turn it off, is in [What Ordewell sends](https://github.com/ordewell/ordewell#what-ordewell-sends).\n\n## Status\n\nVersion 0.1.0. Checked with `agy plugin validate --strict` and installed from a local path with `agy` 1.5.22. It has not yet been used in a signed-in `agy` session, so [tell us](https://github.com/ordewell/ordewell-antigravity-plugin/issues) what breaks.\n\n## License\n\n[Apache License 2.0](LICENSE). The name \"Ordewell\" and the Ordewell logos, including `assets/logo.png`, are not licensed under Apache-2.0: see [NOTICE](NOTICE). Not affiliated with or endorsed by Google. Antigravity is a Google product.\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/ordewell-plan/SKILL.md",
+        "line": 21,
+        "snippet": "- Never set `BypassSandbox` on a command, and never ask to run one outside the sandbox. If a command fails because the sandbox blocks it (it can't write to `~/.ordewell`, can't rea",
+        "githubBlobUrl": "https://github.com/ordewell/ordewell-antigravity-plugin/blob/4b178caee847bfce75e1d0d37561ab48621833cc/skills/ordewell-plan/SKILL.md#L21"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/ordewell-run/SKILL.md",
+        "line": 19,
+        "snippet": "- Never set `BypassSandbox` on a command, and never ask to run one outside the sandbox. If a command fails because the sandbox blocks it (it can't write to `~/.ordewell`, can't rea",
+        "githubBlobUrl": "https://github.com/ordewell/ordewell-antigravity-plugin/blob/4b178caee847bfce75e1d0d37561ab48621833cc/skills/ordewell-run/SKILL.md#L19"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "4b178caee847bfce75e1d0d37561ab48621833cc",
+      "scannedAt": "2026-12-02T12:20:45.008Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
