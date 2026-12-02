@@ -55,7 +55,7 @@ const state = {
   drawer: {
     open: false,
     pluginId: null,
-    tab: "install", // "install" | "audit" | "readme"
+    tab: "readme", // "readme" | "install" | "audit"
     loading: false,
     detail: null,
     error: null,
@@ -216,7 +216,7 @@ function renderDrawer() {
 // ---------------------------------------------------------------------------
 // Slide-Over Drawer Lifecycle
 // ---------------------------------------------------------------------------
-async function openDrawer(pluginId, { pushHistory = true, tab = "install" } = {}) {
+async function openDrawer(pluginId, { pushHistory = true, tab = "readme" } = {}) {
   const plugin = (state.index.plugins || []).find(
     (p) => p.id.toLowerCase() === pluginId.toLowerCase()
   );
@@ -353,7 +353,7 @@ function bindEvents() {
     if (!el) return;
     if (el.dataset.openPlugin) {
       const requestedTab = el.dataset.openTab;
-      const tab = requestedTab === "audit" || requestedTab === "readme" ? requestedTab : "install";
+      const tab = requestedTab === "install" || requestedTab === "audit" ? requestedTab : "readme";
       openDrawer(el.dataset.openPlugin, { tab });
     } else if (el.dataset.bookmark) {
       const id = el.dataset.bookmark;

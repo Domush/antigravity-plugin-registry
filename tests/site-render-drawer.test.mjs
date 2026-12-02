@@ -154,12 +154,12 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
 
     // SVG star button and btn-details contract.
     assert.match(cardHtml, /class="star-btn is-saved"[\s\S]*aria-pressed="true"[\s\S]*<svg viewBox="0 0 24 24"[\s\S]*fill="currentColor"[\s\S]*<polygon points=/);
-    assert.match(cardHtml, /class="btn btn-details"[\s\S]*data-open-tab="install"/);
+    assert.match(cardHtml, /class="btn btn-details"[\s\S]*data-open-tab="readme"[\s\S]*>\s*Details\s*<\/button>/);
 
     // Malicious repoUrl disables Copy CLI and replaces GitHub link with unavailable span.
     assert.match(cardHtml, /class="btn btn-secondary"[\s\S]*disabled title="CLI install command unavailable"/);
     assert.doesNotMatch(cardHtml, /data-copy=/);
-    assert.match(cardHtml, /<span class="muted" style="font-size:12px">GitHub unavailable<\/span>/);
+    assert.match(cardHtml, /<span class="muted card-github-link">GitHub unavailable<\/span>/);
 
     // Description toggle boundary: <= 95 chars omits button; > 95 toggles Read more / Show less.
     const exact95 = renderCard(makePlugin({ summary: "x".repeat(95) }), makeCardState());
@@ -348,11 +348,15 @@ describe("site/drawer.js — detail drawer rendering, null safety, and XSS/URL g
     assert.match(drawerContainer.innerHTML, /&lt;script&gt;alert\(&#39;msg&#39;\)&lt;\/script&gt;/);
     assert.match(drawerContainer.innerHTML, /<button[\s\S]*disabled[\s\S]*title="GitHub source URL unavailable for this finding"[\s\S]*Inspect Line &nearr;/);
 
-    // 3. Readme tab
+    // 3. Readme tab (also default leftmost tab)
     renderDrawerContent(makeDrawerState([maliciousPlugin], { tab: "readme", detail }), unsafeLinks);
     assert.doesNotMatch(drawerContainer.innerHTML, /<script>/i);
     assert.doesNotMatch(drawerContainer.innerHTML, /href="(?:javascript|data|vbscript):/i);
     assert.match(drawerContainer.innerHTML, /<a href="https:\/\/example\.com\/" target="_blank" rel="noopener noreferrer">Safe<\/a>/);
+    assert.match(
+      drawerContainer.innerHTML,
+      /data-drawer-tab="readme"[\s\S]*README &amp; Notes[\s\S]*data-drawer-tab="install"[\s\S]*Install &amp; Overview[\s\S]*data-drawer-tab="audit"[\s\S]*Security Audit/
+    );
   });
 
   it("renders loading and escaped error states cleanly", () => {

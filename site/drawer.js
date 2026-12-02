@@ -288,14 +288,14 @@ export function renderDrawerContent(state, { registryGithubRepo, clientPluginRep
     </div>
 
     <div class="drawer-tabs">
+      <button type="button" class="drawer-tab ${state.drawer.tab !== "install" && state.drawer.tab !== "audit" ? "is-active" : ""}" data-drawer-tab="readme" title="Read the plugin README and release notes">
+        README &amp; Notes
+      </button>
       <button type="button" class="drawer-tab ${state.drawer.tab === "install" ? "is-active" : ""}" data-drawer-tab="install" title="View CLI install command, verified commit provenance, and capabilities">
         Install &amp; Overview
       </button>
       <button type="button" class="drawer-tab ${state.drawer.tab === "audit" ? "is-active" : ""}" data-drawer-tab="audit" title="Inspect static security scan findings and version audit history">
         Security Audit (${findings.length})
-      </button>
-      <button type="button" class="drawer-tab ${state.drawer.tab === "readme" ? "is-active" : ""}" data-drawer-tab="readme" title="Read the plugin README and release notes">
-        README &amp; Notes
       </button>
     </div>
 

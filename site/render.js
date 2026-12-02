@@ -220,8 +220,8 @@ export function renderCard(p, state) {
             type="button"
             class="card-title-btn"
             data-open-plugin="${esc(p.id)}"
-            data-open-tab="install"
-            title="${esc(`Open ${p.name} install & overview`)}"
+            data-open-tab="readme"
+            title="${esc(`Open ${p.name} details and README`)}"
           >
             <span class="card-name">${esc(p.name)}</span>
             <span class="card-sub">
@@ -271,10 +271,10 @@ export function renderCard(p, state) {
             type="button"
             class="btn btn-details"
             data-open-plugin="${esc(p.id)}"
-            data-open-tab="install"
-            title="Inspect release provenance, permissions, and install instructions"
+            data-open-tab="readme"
+            title="View README, install instructions, and security audit"
           >
-            Audit &amp; Install
+            Details
           </button>
           <button
             type="button"
@@ -287,8 +287,7 @@ export function renderCard(p, state) {
         ${
           repoHref
             ? `<a
-          class="muted"
-          style="font-size:12px"
+          class="muted card-github-link"
           href="${esc(repoHref)}"
           target="_blank"
           rel="noopener noreferrer"
@@ -296,7 +295,7 @@ export function renderCard(p, state) {
         >
           GitHub &nearr;
         </a>`
-            : `<span class="muted" style="font-size:12px">GitHub unavailable</span>`
+            : `<span class="muted card-github-link">GitHub unavailable</span>`
         }
       </div>
     </article>

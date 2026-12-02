@@ -2,6 +2,12 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [1.0.3] - 2026-12-01
+
+### Improved
+- **Single-Row Card Actions:** Refined card footer spacing with a concise **Details** button so **Details**, **Copy CLI**, and **GitHub** stay cleanly aligned on a single row across desktop and mobile screens.
+- **README-First Plugin Details:** Positioned **README & Notes** as the leftmost tab and default view when opening any plugin's details drawer so documentation is immediately visible.
+
 ## [1.0.2] - 2026-12-01
 
 ### Improved
