@@ -2,6 +2,14 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [1.0.4] - 2026-12-01
+
+### Added
+- **Portal Usage Analytics:** Added Google Analytics integration to the registry web portal to help measure catalog visits and plugin discovery engagement.
+
+### Improved
+- **Rich README Rendering (Images, Badges & Tables):** Plugin READMEs and release notes display formatted tables, status badges, task lists, nested lists, and verified images with strict sanitization and smooth horizontal table scrolling on mobile screens.
+
 ## [1.0.3] - 2026-12-01
 
 ### Improved

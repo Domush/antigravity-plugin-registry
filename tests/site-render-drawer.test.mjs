@@ -13,6 +13,7 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_INDEX_PATH = path.resolve(__dirname, "../site/index.html");
+const SITE_ANALYTICS_PATH = path.resolve(__dirname, "../site/analytics.js");
 
 function makePlugin(overrides = {}) {
   return {
@@ -352,7 +353,7 @@ describe("site/drawer.js — detail drawer rendering, null safety, and XSS/URL g
     renderDrawerContent(makeDrawerState([maliciousPlugin], { tab: "readme", detail }), unsafeLinks);
     assert.doesNotMatch(drawerContainer.innerHTML, /<script>/i);
     assert.doesNotMatch(drawerContainer.innerHTML, /href="(?:javascript|data|vbscript):/i);
-    assert.match(drawerContainer.innerHTML, /<a href="https:\/\/example\.com\/" target="_blank" rel="noopener noreferrer">Safe<\/a>/);
+    assert.match(drawerContainer.innerHTML, /<a href="https:\/\/example\.com\/" target="_blank" rel="noopener noreferrer" class="md-link">Safe<\/a>/);
     assert.match(
       drawerContainer.innerHTML,
       /data-drawer-tab="readme"[\s\S]*README &amp; Notes[\s\S]*data-drawer-tab="install"[\s\S]*Install &amp; Overview[\s\S]*data-drawer-tab="audit"[\s\S]*Security Audit/
@@ -391,5 +392,15 @@ describe("site/index.html — structural hooks and accessibility contract", () =
     const detailDrawerMatch = html.match(/<aside\b[^>]*\bid="detail-drawer"[^>]*>/);
     assert.ok(detailDrawerMatch, "Expected #detail-drawer aside in site/index.html");
     assert.match(detailDrawerMatch[0], /\baria-label="[^"]+"/);
+
+    assert.match(
+      html,
+      /<script\b[^>]*\basync\b[^>]*\bsrc="https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-8G4WJTR906"[^>]*><\/script>/
+    );
+    assert.match(html, /<script\b[^>]*\bsrc="\.\/analytics\.js"[^>]*><\/script>/);
+
+    const analyticsJs = fs.readFileSync(SITE_ANALYTICS_PATH, "utf8");
+    assert.match(analyticsJs, /window\.dataLayer\s*=/);
+    assert.match(analyticsJs, /gtag\("config",\s*"G-8G4WJTR906"\)/);
   });
 });

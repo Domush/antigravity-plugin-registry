@@ -197,18 +197,18 @@ function renderReadmeTab(p, detail) {
     : "";
   const readmeHtml = detail?.readmeMarkdown
     ? renderMarkdown(detail.readmeMarkdown, mdOpts)
-    : `<p class="muted" style="margin:0">No README available.</p>`;
+    : "";
 
   const notesTitle = release.ref ? `Release Notes (${esc(release.ref)})` : "Release Notes";
   return `
     ${
       releaseNotesHtml
-        ? `<section class="panel"><h3>${notesTitle}</h3><div class="md-body">${releaseNotesHtml}</div></section>`
+        ? `<section class="panel"><h3>${notesTitle}</h3>${releaseNotesHtml}</section>`
         : ""
     }
     <section class="panel">
       <h3>README</h3>
-      <div class="md-body">${readmeHtml}</div>
+      ${readmeHtml || `<p class="muted" style="margin:0">No README available.</p>`}
     </section>
   `;
 }
