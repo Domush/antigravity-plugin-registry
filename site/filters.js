@@ -1,0 +1,132 @@
+/**
+ * Pure filter-state, URL synchronization, description truncation, and async sequence helpers
+ * for the Antigravity Community Plugin Registry web portal.
+ */
+
+export const DESCRIPTION_TRUNCATE_LIMIT = 95;
+
+const VALID_SURFACES = new Set([
+  "all",
+  "sidebar_ui",
+  "prompt_only",
+  "mcp_stdio",
+  "mcp_remote",
+  "hooks",
+]);
+const VALID_RISKS = new Set(["all", "low", "elevated"]);
+const VALID_SORTS = new Set(["stars", "updated", "risk", "name"]);
+
+function assertStateObject(state, fnName) {
+  if (!state || typeof state !== "object") {
+    throw new TypeError(`${fnName} requires a state object.`);
+  }
+}
+
+/**
+ * Count the number of active collapsible-drawer filters (category, surface, risk, noCreds).
+ * Sort order is excluded so default/non-default sorting does not inflate the filter badge count.
+ */
+export function getActiveFilterCount(state) {
+  assertStateObject(state, "getActiveFilterCount");
+  let count = 0;
+  if (state.cat && state.cat !== "all") count += 1;
+  if (state.surface && state.surface !== "all") count += 1;
+  if (state.risk && state.risk !== "all") count += 1;
+  if (Boolean(state.noCreds)) count += 1;
+  return count;
+}
+
+/**
+ * Return true when any search, filter, sort, or bookmark toggle differs from default state.
+ */
+export function hasActiveResettableFilters(state) {
+  assertStateObject(state, "hasActiveResettableFilters");
+  return (
+    getActiveFilterCount(state) > 0 ||
+    Boolean(typeof state.q === "string" && state.q.trim()) ||
+    Boolean(state.sort && state.sort !== "stars") ||
+    Boolean(state.bookmarksOnly)
+  );
+}
+
+/**
+ * Format the toggle button label for the collapsible mobile filter drawer.
+ */
+export function formatFilterToggleLabel(activeCount) {
+  if (!Number.isInteger(activeCount) || activeCount < 0) {
+    throw new TypeError("formatFilterToggleLabel requires a non-negative integer activeCount.");
+  }
+  return activeCount > 0 ? `Filters (${activeCount})` : "Filters";
+}
+
+/**
+ * Determine whether a plugin card description exceeds the compact preview threshold.
+ */
+export function shouldTruncateDescription(summaryText) {
+  if (typeof summaryText !== "string") return false;
+  return summaryText.trim().length > DESCRIPTION_TRUNCATE_LIMIT;
+}
+
+/**
+ * Parse URL query parameters into validated filter and deep-link state.
+ */
+export function parseFilterParams(search = "") {
+  if (typeof search !== "string") {
+    throw new TypeError("parseFilterParams requires a string query.");
+  }
+  const params = new URLSearchParams(search);
+  const rawSurface = params.get("surface") || "all";
+  const rawRisk = params.get("risk") || "all";
+  const rawSort = params.get("sort") || "stars";
+
+  return {
+    q: params.get("q") || "",
+    cat: params.get("cat") || "all",
+    surface: VALID_SURFACES.has(rawSurface) ? rawSurface : "all",
+    risk: VALID_RISKS.has(rawRisk) ? rawRisk : "all",
+    sort: VALID_SORTS.has(rawSort) ? rawSort : "stars",
+    noCreds: params.get("nocreds") === "1",
+    bookmarksOnly: params.get("saved") === "1",
+    plugin: params.get("plugin") || null,
+  };
+}
+
+/**
+ * Build URLSearchParams representing the current non-default filter and drawer state.
+ */
+export function buildFilterSearchParams(state) {
+  assertStateObject(state, "buildFilterSearchParams");
+  const params = new URLSearchParams();
+  if (typeof state.q === "string" && state.q.trim()) params.set("q", state.q.trim());
+  if (state.cat && state.cat !== "all") params.set("cat", state.cat);
+  if (state.surface && state.surface !== "all") params.set("surface", state.surface);
+  if (state.risk && state.risk !== "all") params.set("risk", state.risk);
+  if (state.sort && state.sort !== "stars") params.set("sort", state.sort);
+  if (state.noCreds) params.set("nocreds", "1");
+  if (state.bookmarksOnly) params.set("saved", "1");
+  if (state.drawer?.open && state.drawer?.pluginId) params.set("plugin", state.drawer.pluginId);
+  return params;
+}
+
+/**
+ * Create a monotonic sequence guard for async drawer fetches to discard stale responses.
+ */
+export function createSequenceGuard() {
+  let currentSeq = 0;
+  let hasActiveToken = false;
+  return {
+    next() {
+      currentSeq += 1;
+      hasActiveToken = true;
+      return currentSeq;
+    },
+    isCurrent(seq) {
+      return hasActiveToken && Number.isInteger(seq) && seq > 0 && seq === currentSeq;
+    },
+    invalidate() {
+      currentSeq += 1;
+      hasActiveToken = false;
+      return currentSeq;
+    },
+  };
+}

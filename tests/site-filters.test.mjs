@@ -1,0 +1,285 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  DESCRIPTION_TRUNCATE_LIMIT,
+  buildFilterSearchParams,
+  createSequenceGuard,
+  formatFilterToggleLabel,
+  getActiveFilterCount,
+  hasActiveResettableFilters,
+  parseFilterParams,
+  shouldTruncateDescription,
+} from "../site/filters.js";
+
+function makeDefaultState(overrides = {}) {
+  return {
+    q: "",
+    cat: "all",
+    surface: "all",
+    risk: "all",
+    sort: "stars",
+    noCreds: false,
+    bookmarksOnly: false,
+    drawer: { open: false, pluginId: null },
+    ...overrides,
+  };
+}
+
+describe("site/filters.js — filter state, truncation, URL sync, and sequence guard", () => {
+  it("getActiveFilterCount counts only collapsible drawer filters and rejects non-object state", () => {
+    assert.equal(getActiveFilterCount(makeDefaultState()), 0);
+    assert.equal(getActiveFilterCount({}), 0);
+
+    // Sort, search query, and bookmarksOnly are intentionally excluded from drawer badge count.
+    assert.equal(
+      getActiveFilterCount(
+        makeDefaultState({ q: "agent", sort: "updated", bookmarksOnly: true })
+      ),
+      0
+    );
+
+    assert.equal(getActiveFilterCount(makeDefaultState({ cat: "productivity" })), 1);
+    assert.equal(
+      getActiveFilterCount(makeDefaultState({ cat: "productivity", surface: "mcp_stdio" })),
+      2
+    );
+    assert.equal(
+      getActiveFilterCount(
+        makeDefaultState({ cat: "productivity", surface: "mcp_stdio", risk: "low" })
+      ),
+      3
+    );
+    assert.equal(
+      getActiveFilterCount(
+        makeDefaultState({
+          cat: "productivity",
+          surface: "hooks",
+          risk: "elevated",
+          noCreds: true,
+          sort: "name",
+        })
+      ),
+      4
+    );
+
+    for (const invalid of [null, undefined, "all", 42, true]) {
+      assert.throws(() => getActiveFilterCount(invalid), {
+        name: "TypeError",
+        message: /getActiveFilterCount requires a state object/,
+      });
+    }
+  });
+
+  it("hasActiveResettableFilters detects any non-default query, filter, sort, or saved state", () => {
+    assert.equal(hasActiveResettableFilters(makeDefaultState()), false);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ q: "   \t\n  " })), false);
+
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ q: "mcp" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ cat: "devops" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ surface: "sidebar_ui" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ risk: "low" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ noCreds: true })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ sort: "updated" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ sort: "risk" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ sort: "name" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ bookmarksOnly: true })), true);
+
+    for (const invalid of [null, undefined, "default", 0]) {
+      assert.throws(() => hasActiveResettableFilters(invalid), {
+        name: "TypeError",
+        message: /hasActiveResettableFilters requires a state object/,
+      });
+    }
+  });
+
+  it("formatFilterToggleLabel formats zero and positive counts and rejects invalid inputs", () => {
+    assert.equal(formatFilterToggleLabel(0), "Filters");
+    assert.equal(formatFilterToggleLabel(1), "Filters (1)");
+    assert.equal(formatFilterToggleLabel(4), "Filters (4)");
+
+    for (const invalid of [-1, -100, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "2", null, undefined]) {
+      assert.throws(() => formatFilterToggleLabel(invalid), {
+        name: "TypeError",
+        message: /formatFilterToggleLabel requires a non-negative integer activeCount/,
+      });
+    }
+  });
+
+  it("shouldTruncateDescription enforces exact 95-char trimmed boundary and non-string safety", () => {
+    assert.equal(DESCRIPTION_TRUNCATE_LIMIT, 95);
+
+    assert.equal(shouldTruncateDescription("a".repeat(95)), false);
+    assert.equal(shouldTruncateDescription("a".repeat(96)), true);
+    assert.equal(shouldTruncateDescription(`   ${"b".repeat(95)}   `), false);
+    assert.equal(shouldTruncateDescription(`   ${"b".repeat(96)}   `), true);
+
+    for (const emptyOrInvalid of ["", "     ", null, undefined, 123, {}, []]) {
+      assert.equal(shouldTruncateDescription(emptyOrInvalid), false);
+    }
+  });
+
+  it("parseFilterParams hydrates defaults, validates enums, and rejects non-string queries", () => {
+    assert.deepEqual(parseFilterParams(), {
+      q: "",
+      cat: "all",
+      surface: "all",
+      risk: "all",
+      sort: "stars",
+      noCreds: false,
+      bookmarksOnly: false,
+      plugin: null,
+    });
+    assert.deepEqual(parseFilterParams(""), {
+      q: "",
+      cat: "all",
+      surface: "all",
+      risk: "all",
+      sort: "stars",
+      noCreds: false,
+      bookmarksOnly: false,
+      plugin: null,
+    });
+
+    assert.deepEqual(
+      parseFilterParams(
+        "?q=git%20helper&cat=developer-tools&surface=mcp_stdio&risk=elevated&sort=updated&nocreds=1&saved=1&plugin=acme%2Fgit-helper"
+      ),
+      {
+        q: "git helper",
+        cat: "developer-tools",
+        surface: "mcp_stdio",
+        risk: "elevated",
+        sort: "updated",
+        noCreds: true,
+        bookmarksOnly: true,
+        plugin: "acme/git-helper",
+      }
+    );
+
+    // Invalid enum values fall back safely; non-"1" boolean flags stay false.
+    assert.deepEqual(
+      parseFilterParams("surface=evil&risk=high&sort=arbitrary&nocreds=true&saved=0"),
+      {
+        q: "",
+        cat: "all",
+        surface: "all",
+        risk: "all",
+        sort: "stars",
+        noCreds: false,
+        bookmarksOnly: false,
+        plugin: null,
+      }
+    );
+
+    for (const surface of ["all", "sidebar_ui", "prompt_only", "mcp_stdio", "mcp_remote", "hooks"]) {
+      assert.equal(parseFilterParams(`surface=${surface}`).surface, surface);
+    }
+    for (const risk of ["all", "low", "elevated"]) {
+      assert.equal(parseFilterParams(`risk=${risk}`).risk, risk);
+    }
+    for (const sort of ["stars", "updated", "risk", "name"]) {
+      assert.equal(parseFilterParams(`sort=${sort}`).sort, sort);
+    }
+
+    for (const invalid of [null, 42, {}, []]) {
+      assert.throws(() => parseFilterParams(invalid), {
+        name: "TypeError",
+        message: /parseFilterParams requires a string query/,
+      });
+    }
+  });
+
+  it("buildFilterSearchParams omits defaults, trims q, gates deep-link plugin, and round-trips", () => {
+    assert.equal(buildFilterSearchParams(makeDefaultState()).toString(), "");
+    assert.equal(
+      buildFilterSearchParams(
+        makeDefaultState({
+          q: "   ",
+          drawer: { open: false, pluginId: "acme/closed" },
+        })
+      ).toString(),
+      ""
+    );
+    assert.equal(
+      buildFilterSearchParams(
+        makeDefaultState({
+          drawer: { open: true, pluginId: "" },
+        })
+      ).toString(),
+      ""
+    );
+
+    const activeState = makeDefaultState({
+      q: "  vector search  ",
+      cat: "ai",
+      surface: "mcp_remote",
+      risk: "low",
+      sort: "name",
+      noCreds: true,
+      bookmarksOnly: true,
+      drawer: { open: true, pluginId: "acme/vector-search" },
+    });
+
+    const params = buildFilterSearchParams(activeState);
+    assert.equal(params.get("q"), "vector search");
+    assert.equal(params.get("cat"), "ai");
+    assert.equal(params.get("surface"), "mcp_remote");
+    assert.equal(params.get("risk"), "low");
+    assert.equal(params.get("sort"), "name");
+    assert.equal(params.get("nocreds"), "1");
+    assert.equal(params.get("saved"), "1");
+    assert.equal(params.get("plugin"), "acme/vector-search");
+
+    const hydrated = parseFilterParams(params.toString());
+    assert.deepEqual(hydrated, {
+      q: "vector search",
+      cat: "ai",
+      surface: "mcp_remote",
+      risk: "low",
+      sort: "name",
+      noCreds: true,
+      bookmarksOnly: true,
+      plugin: "acme/vector-search",
+    });
+
+    for (const invalid of [null, undefined, "state", 99]) {
+      assert.throws(() => buildFilterSearchParams(invalid), {
+        name: "TypeError",
+        message: /buildFilterSearchParams requires a state object/,
+      });
+    }
+  });
+
+  it("createSequenceGuard generates monotonic tokens and rejects stale or invalidated tokens", () => {
+    const guardA = createSequenceGuard();
+    const guardB = createSequenceGuard();
+
+    assert.equal(guardA.isCurrent(0), false);
+    assert.equal(guardA.isCurrent(-1), false);
+    assert.equal(guardA.isCurrent(null), false);
+    assert.equal(guardA.isCurrent(undefined), false);
+
+    const t1 = guardA.next();
+    assert.equal(t1, 1);
+    assert.equal(guardA.isCurrent(t1), true);
+
+    const t2 = guardA.next();
+    assert.equal(t2, 2);
+    assert.equal(guardA.isCurrent(t1), false);
+    assert.equal(guardA.isCurrent(t2), true);
+
+    // Independent sequence guard remains at its own counter.
+    assert.equal(guardB.next(), 1);
+    assert.equal(guardA.isCurrent(t2), true);
+
+    const inv = guardA.invalidate();
+    assert.equal(inv, 3);
+    assert.equal(guardA.isCurrent(t1), false);
+    assert.equal(guardA.isCurrent(t2), false);
+
+    const t3 = guardA.next();
+    assert.equal(t3, 4);
+    assert.equal(guardA.isCurrent(inv), false);
+    assert.equal(guardA.isCurrent(t3), true);
+  });
+});

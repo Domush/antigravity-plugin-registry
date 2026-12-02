@@ -1,7 +1,7 @@
-import { renderMarkdown } from "./markdown.js";
+import { shouldTruncateDescription } from "./filters.js";
 
 // ---------------------------------------------------------------------------
-// Formatting & HTML Escaping Helpers + DOM Rendering
+// Formatting, Icon, Stat & Card DOM Rendering Helpers
 // ---------------------------------------------------------------------------
 export const CAPABILITY_LABELS = {
   runs_shell_hooks: "Shell Lifecycle Hooks",
@@ -60,7 +60,8 @@ export function esc(value) {
 }
 
 export function capLabel(key) {
-  return CAPABILITY_LABELS[key] || key.replaceAll("_", " ");
+  const safeKey = String(key ?? "");
+  return CAPABILITY_LABELS[safeKey] || safeKey.replaceAll("_", " ");
 }
 
 export function capTooltip(key) {
@@ -69,6 +70,28 @@ export function capTooltip(key) {
 
 export function riskTooltip(risk) {
   return RISK_TOOLTIPS[risk] || RISK_TOOLTIPS.unverified;
+}
+
+/**
+ * Validate a URL string and allow only http: or https: schemes; return "" otherwise.
+ */
+export function safeHttpUrl(rawUrl) {
+  if (typeof rawUrl !== "string") return "";
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
+
+export function starIconSvg(isSaved) {
+  if (isSaved) {
+    return `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
 }
 
 function safeHttpsImageUrl(rawUrl) {
@@ -180,10 +203,13 @@ export function renderStats(state) {
 
 export function renderCard(p, state) {
   const risk = p.security?.riskTier || "unverified";
-  const isSaved = state.bookmarks.has(p.id);
+  const isSaved = Boolean(state.bookmarks?.has?.(p.id));
+  const isExpanded = Boolean(state.expandedIds?.has?.(p.id));
   const caps = (p.security?.capabilities || []).slice(0, 3);
-  const cliCmd = `agy plugin install ${p.repoUrl}`;
+  const repoHref = safeHttpUrl(p?.repoUrl);
+  const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
   const summaryText = p.summary || "No description provided.";
+  const showDescToggle = shouldTruncateDescription(summaryText);
 
   return `
     <article class="card">
@@ -207,14 +233,22 @@ export function renderCard(p, state) {
           type="button"
           class="star-btn ${isSaved ? "is-saved" : ""}"
           data-bookmark="${esc(p.id)}"
-          title="${isSaved ? "Remove from saved" : "Save plugin"}"
-          aria-label="${isSaved ? "Remove from saved" : "Save plugin"}"
+          aria-pressed="${isSaved}"
+          title="${isSaved ? "Remove from saved plugins" : "Save plugin locally"}"
+          aria-label="${isSaved ? "Remove from saved plugins" : "Save plugin locally"}"
         >
-          ${isSaved ? "&#9733;" : "&#9734;"}
+          ${starIconSvg(isSaved)}
         </button>
       </div>
 
-      <p class="card-summary" title="${esc(summaryText)}">${esc(summaryText)}</p>
+      <div class="desc-wrap">
+        <p class="card-summary ${isExpanded ? "is-expanded" : ""}" title="${esc(summaryText)}">${esc(summaryText)}</p>
+        ${
+          showDescToggle
+            ? `<button type="button" class="desc-toggle" data-toggle-desc="${esc(p.id)}" aria-expanded="${isExpanded}" title="${isExpanded ? "Collapse description" : "Expand full description"}">${isExpanded ? "Show less" : "Read more"}</button>`
+            : ""
+        }
+      </div>
 
       <div class="pill-row">
         <button
@@ -235,7 +269,7 @@ export function renderCard(p, state) {
         <div class="card-actions">
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn btn-details"
             data-open-plugin="${esc(p.id)}"
             data-open-tab="install"
             title="Inspect release provenance, permissions, and install instructions"
@@ -245,227 +279,26 @@ export function renderCard(p, state) {
           <button
             type="button"
             class="btn btn-secondary"
-            data-copy="${esc(cliCmd)}"
-            title="${esc(`Copy CLI install command: ${cliCmd}`)}"
+            ${cliCmd ? `data-copy="${esc(cliCmd)}" title="${esc(`Copy CLI install command: ${cliCmd}`)}"` : `disabled title="CLI install command unavailable"`}
           >
             Copy CLI
           </button>
         </div>
-        <a
+        ${
+          repoHref
+            ? `<a
           class="muted"
           style="font-size:12px"
-          href="${esc(p.repoUrl)}"
+          href="${esc(repoHref)}"
           target="_blank"
           rel="noopener noreferrer"
           title="Open repository on GitHub"
         >
           GitHub &nearr;
-        </a>
+        </a>`
+            : `<span class="muted" style="font-size:12px">GitHub unavailable</span>`
+        }
       </div>
     </article>
-  `;
-}
-
-export function renderDrawerContent(state, { registryGithubRepo, clientPluginRepo }) {
-  if (!state.drawer.open) return;
-  const container = document.getElementById("drawer-inner");
-  const p = (state.index.plugins || []).find((x) => x.id === state.drawer.pluginId);
-  if (!p) return;
-
-  const detail = state.drawer.detail;
-  const findings = detail?.securityReport?.findings || [];
-  const caps = detail?.securityReport?.capabilities || p.security?.capabilities || [];
-  const cliCmd = `agy plugin install ${p.repoUrl}`;
-  const shareUrl = `${window.location.origin}${window.location.pathname}?plugin=${encodeURIComponent(p.id)}`;
-  const reportUrl =
-    `${registryGithubRepo}/issues/new?title=${encodeURIComponent(`Report plugin: ${p.id}`)}` +
-    `&body=${encodeURIComponent(`Plugin: ${p.id}\nPinned SHA: ${p.release.sha}\nReason:\n`)}`;
-
-  let bodyHtml = "";
-  if (state.drawer.loading) {
-    bodyHtml = `<p class="muted">Loading security audit report and README...</p>`;
-  } else if (state.drawer.error) {
-    bodyHtml = `<div class="alert alert-danger">${esc(state.drawer.error)}</div>`;
-  } else if (state.drawer.tab === "install") {
-    const envVars = detail?.credentials?.envVars || [];
-    const oauth = detail?.credentials?.oauthProviders || [];
-    const slashCmds = detail?.collisions?.slashCommands || [];
-    const mcpNames = detail?.collisions?.mcpServerNames || [];
-
-    bodyHtml = `
-      <section class="panel">
-        <h3>Install via Antigravity CLI</h3>
-        <div class="cmd-row">
-          <code>${esc(cliCmd)}</code>
-          <button type="button" class="btn btn-secondary" data-copy="${esc(cliCmd)}">Copy</button>
-        </div>
-        <p class="muted" style="margin:0;font-size:12px">
-          Want 1-click GUI installs with automatic <code>contentTreeSha256</code> verification, permission diffs, and update alerts?
-          Install the <a href="${esc(clientPluginRepo)}" target="_blank" rel="noopener noreferrer">Community Marketplace sidebar plugin</a>.
-        </p>
-      </section>
-
-      <section class="panel">
-        <h3>Verified Release Provenance</h3>
-        <ul class="kv-list">
-          <li><strong>Pinned Commit:</strong> <a href="${esc(p.repoUrl)}/commit/${esc(p.release.sha)}" target="_blank" rel="noopener noreferrer"><code>${esc(p.release.sha)}</code></a> (${esc(p.release.ref)})</li>
-          <li><strong>Tree SHA-256:</strong> <code>${esc(p.release.contentTreeSha256)}</code></li>
-          <li><strong>Pinned Archive:</strong> <a href="${esc(p.release.tarballUrl)}" target="_blank" rel="noopener noreferrer">Download audited tarball</a> (${Math.round((p.release.archiveBytes || 0) / 1024)} KB)</li>
-          ${p.minAppVersion ? `<li><strong>Minimum Antigravity App:</strong> v${esc(p.minAppVersion)}</li>` : ""}
-        </ul>
-      </section>
-
-      <section class="panel">
-        <h3>Capabilities &amp; Components</h3>
-        <div class="pill-row">
-          ${caps.map((c) => `<span class="badge" title="${esc(capTooltip(c))}">${esc(capLabel(c))}</span>`).join("")}
-        </div>
-        ${slashCmds.length ? `<div style="font-size:12px"><strong>Slash Commands:</strong> ${slashCmds.map((c) => `<code>${esc(c)}</code>`).join(", ")}</div>` : ""}
-        ${mcpNames.length ? `<div style="font-size:12px"><strong>MCP Servers:</strong> ${mcpNames.map((n) => `<code>${esc(n)}</code>`).join(", ")}</div>` : ""}
-      </section>
-
-      ${
-        envVars.length > 0 || oauth.length > 0
-          ? `
-        <section class="panel">
-          <h3>Required Credentials</h3>
-          <ul class="kv-list">
-            ${envVars.map((e) => `<li><code>${esc(e.name)}</code> (${e.required ? "required" : "optional"}) &mdash; ${esc(e.description)}</li>`).join("")}
-            ${oauth.map((o) => `<li>OAuth Provider: <strong>${esc(o)}</strong></li>`).join("")}
-          </ul>
-        </section>
-      `
-          : ""
-      }
-    `;
-  } else if (state.drawer.tab === "audit") {
-    const history = detail?.history || [];
-    bodyHtml = `
-      <section class="panel">
-        <h3>Static Security Findings (${findings.length})</h3>
-        ${
-          findings.length === 0
-            ? `<p class="muted" style="margin:0">No code, manifest, or prompt-injection warnings flagged at this commit.</p>`
-            : findings
-                .map((f) => {
-                  const badgeClass =
-                    f.severity === "critical" || f.severity === "high"
-                      ? "risk-high"
-                      : f.severity === "medium"
-                        ? "risk-elevated"
-                        : "risk-low";
-                  return `
-                  <div class="finding">
-                    <div class="finding-head">
-                      <span>
-                        <span class="badge ${badgeClass}">${esc(f.severity)}</span>
-                        <strong>${esc(f.id)}</strong> <span class="muted">(${esc(f.layer)})</span>
-                      </span>
-                      <a class="btn btn-secondary" style="padding:4px 8px;font-size:12px" href="${esc(f.githubBlobUrl)}" target="_blank" rel="noopener noreferrer">
-                        Inspect Line &nearr;
-                      </a>
-                    </div>
-                    <div style="font-size:13px">${esc(f.message)}</div>
-                    <div class="muted" style="font-size:12px">${esc(f.file)}:${esc(f.line)}</div>
-                    ${f.snippet ? `<pre class="code-block">${esc(f.snippet)}</pre>` : ""}
-                  </div>
-                `;
-                })
-                .join("")
-        }
-      </section>
-
-      ${
-        history.length > 0
-          ? `
-        <section class="panel">
-          <h3>Scanned Version History</h3>
-          <ul class="kv-list">
-            ${history
-              .map(
-                (h) => `
-              <li>
-                <strong>v${esc(h.version)}</strong> (<code>${esc(h.sha.slice(0, 10))}</code>) &middot;
-                <span class="badge risk-${esc(h.riskTier)}">${esc(h.riskTier)}</span> &middot;
-                <span class="muted">${esc((h.capabilities || []).join(", "))}</span>
-              </li>
-            `
-              )
-              .join("")}
-          </ul>
-        </section>
-      `
-          : ""
-      }
-    `;
-  } else {
-    const mdOpts = {
-      linkMode: "anchor",
-      repoUrl: p.repoUrl || "",
-      sha: p.release?.sha || "",
-    };
-    const releaseNotesHtml = detail?.latestReleaseNotes
-      ? renderMarkdown(detail.latestReleaseNotes, mdOpts)
-      : "";
-    const readmeHtml = detail?.readmeMarkdown
-      ? renderMarkdown(detail.readmeMarkdown, mdOpts)
-      : `<p class="muted" style="margin:0">No README available.</p>`;
-    bodyHtml = `
-      ${
-        releaseNotesHtml
-          ? `<section class="panel"><h3>Release Notes (${esc(p.release.ref)})</h3><div class="md-body">${releaseNotesHtml}</div></section>`
-          : ""
-      }
-      <section class="panel">
-        <h3>README</h3>
-        <div class="md-body">${readmeHtml}</div>
-      </section>
-    `;
-  }
-
-  const risk = p.security?.riskTier || "unverified";
-  container.innerHTML = `
-    <div class="drawer-head">
-      <div class="drawer-identity">
-        ${renderPluginIcon(p, { size: 40 })}
-        <div>
-          <h2 style="margin:0;font-size:18px">${esc(p.name)}</h2>
-          <div class="muted" style="font-size:12px">
-            ${esc(p.id)} &middot; v${esc(p.version)} &middot; ${esc(p.license)} &middot; Updated ${esc(formatDate(p.stats?.pushedAt))}
-          </div>
-        </div>
-      </div>
-      <button type="button" class="btn btn-secondary" data-close-drawer title="Close plugin details (Esc)">Close</button>
-    </div>
-
-    <div class="drawer-tabs">
-      <button type="button" class="drawer-tab ${state.drawer.tab === "install" ? "is-active" : ""}" data-drawer-tab="install">
-        Install &amp; Overview
-      </button>
-      <button type="button" class="drawer-tab ${state.drawer.tab === "audit" ? "is-active" : ""}" data-drawer-tab="audit">
-        Security Audit (${findings.length})
-      </button>
-      <button type="button" class="drawer-tab ${state.drawer.tab === "readme" ? "is-active" : ""}" data-drawer-tab="readme">
-        README &amp; Notes
-      </button>
-    </div>
-
-    <div class="drawer-body">${bodyHtml}</div>
-
-    <div class="drawer-foot">
-      <button
-        type="button"
-        class="badge risk-${esc(risk)}"
-        data-drawer-tab="audit"
-        title="${esc(riskTooltip(risk))}"
-      >
-        Risk: ${esc(risk)}
-      </button>
-      <div class="card-actions">
-        <button type="button" class="btn btn-secondary" data-copy="${esc(shareUrl)}" title="Copy direct link to this plugin">Copy Link</button>
-        <a class="btn btn-secondary" href="${esc(p.repoUrl)}" target="_blank" rel="noopener noreferrer" title="Open repository on GitHub">GitHub &nearr;</a>
-        <a class="btn btn-danger" href="${esc(reportUrl)}" target="_blank" rel="noopener noreferrer" title="Report security or policy issue on GitHub">Report</a>
-      </div>
-    </div>
   `;
 }

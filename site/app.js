@@ -3,11 +3,19 @@ import {
   filterAndSortPlugins,
   loadVerifiedRegistry,
 } from "./catalog.js";
+import { renderDrawerContent } from "./drawer.js";
+import {
+  buildFilterSearchParams,
+  createSequenceGuard,
+  formatFilterToggleLabel,
+  getActiveFilterCount,
+  hasActiveResettableFilters,
+  parseFilterParams,
+} from "./filters.js";
 import {
   esc,
   populateCategories,
   renderCard,
-  renderDrawerContent,
   renderStats,
   swapBrokenIcon,
 } from "./render.js";
@@ -30,7 +38,9 @@ const state = {
   sigState: "pending", // "verified" | "unconfigured" | "unsupported" | "invalid"
   sigWarning: "",
   bookmarks: new Set(loadJsonStorage(STORAGE_BOOKMARKS, [])),
+  expandedIds: new Set(),
   bookmarksOnly: false,
+  filtersOpen: false,
   error: "",
 
   // URL-synced filters
@@ -52,6 +62,8 @@ const state = {
   },
   detailCache: new Map(),
 };
+
+const drawerGuard = createSequenceGuard();
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -97,14 +109,14 @@ function applyTheme(theme) {
 // URL State Sync (Shareable Filtered Views & Deep-Linked Plugin Drawers)
 // ---------------------------------------------------------------------------
 function readUrlState() {
-  const params = new URLSearchParams(window.location.search);
-  state.q = params.get("q") || "";
-  state.cat = params.get("cat") || "all";
-  state.surface = params.get("surface") || "all";
-  state.risk = params.get("risk") || "all";
-  state.sort = params.get("sort") || "stars";
-  state.noCreds = params.get("nocreds") === "1";
-  state.bookmarksOnly = params.get("saved") === "1";
+  const parsed = parseFilterParams(window.location.search);
+  state.q = parsed.q;
+  state.cat = parsed.cat;
+  state.surface = parsed.surface;
+  state.risk = parsed.risk;
+  state.sort = parsed.sort;
+  state.noCreds = parsed.noCreds;
+  state.bookmarksOnly = parsed.bookmarksOnly;
 
   document.getElementById("search-input").value = state.q;
   const catSelect = document.getElementById("filter-category");
@@ -118,20 +130,11 @@ function readUrlState() {
   document.getElementById("sort-select").value = state.sort;
   document.getElementById("chk-no-creds").checked = state.noCreds;
 
-  return params.get("plugin");
+  return parsed.plugin;
 }
 
 function syncUrlState({ push = false } = {}) {
-  const params = new URLSearchParams();
-  if (state.q.trim()) params.set("q", state.q.trim());
-  if (state.cat !== "all") params.set("cat", state.cat);
-  if (state.surface !== "all") params.set("surface", state.surface);
-  if (state.risk !== "all") params.set("risk", state.risk);
-  if (state.sort !== "stars") params.set("sort", state.sort);
-  if (state.noCreds) params.set("nocreds", "1");
-  if (state.bookmarksOnly) params.set("saved", "1");
-  if (state.drawer.open && state.drawer.pluginId) params.set("plugin", state.drawer.pluginId);
-
+  const params = buildFilterSearchParams(state);
   const qs = params.toString();
   const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
   if (push) window.history.pushState(null, "", nextUrl);
@@ -141,6 +144,32 @@ function syncUrlState({ push = false } = {}) {
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
+function updateFilterControls() {
+  const activeCount = getActiveFilterCount(state);
+  const toggleBtn = document.getElementById("btn-toggle-filters");
+  const labelEl = document.getElementById("filter-toggle-label");
+  const drawerEl = document.getElementById("filter-drawer");
+  const clearBtn = document.getElementById("btn-clear-filters");
+
+  if (labelEl) {
+    labelEl.textContent = formatFilterToggleLabel(activeCount);
+  }
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-expanded", String(Boolean(state.filtersOpen)));
+    toggleBtn.classList.toggle("is-active", Boolean(state.filtersOpen || activeCount > 0));
+    toggleBtn.title =
+      activeCount > 0
+        ? `Show or hide filters (${activeCount} active)`
+        : "Show or hide category, surface, risk, and sort filters";
+  }
+  if (drawerEl) {
+    drawerEl.classList.toggle("is-open", Boolean(state.filtersOpen));
+  }
+  if (clearBtn) {
+    clearBtn.hidden = !hasActiveResettableFilters(state);
+  }
+}
+
 function render() {
   const alertsEl = document.getElementById("site-alerts");
   const alertParts = [];
@@ -155,19 +184,19 @@ function render() {
   document.getElementById("bookmark-count").textContent = String(state.bookmarks.size);
   document.getElementById("btn-bookmarks").setAttribute("aria-pressed", String(state.bookmarksOnly));
 
-  const hasActiveFilter =
-    Boolean(state.q.trim()) ||
-    state.cat !== "all" ||
-    state.surface !== "all" ||
-    state.risk !== "all" ||
-    state.noCreds ||
-    state.bookmarksOnly;
-  document.getElementById("btn-clear-filters").hidden = !hasActiveFilter;
+  updateFilterControls();
 
   const filtered = filterAndSortPlugins(state);
   const total = (state.index.plugins || []).length;
   document.getElementById("results-count").textContent =
     `Showing ${filtered.length} of ${total} plugin${total === 1 ? "" : "s"}`;
+
+  const activeHintEl = document.getElementById("active-filter-hint");
+  if (activeHintEl) {
+    const activeCount = getActiveFilterCount(state);
+    activeHintEl.textContent =
+      activeCount > 0 ? `${activeCount} filter${activeCount === 1 ? "" : "s"} active` : "";
+  }
 
   const grid = document.getElementById("plugin-grid");
   if (filtered.length === 0) {
@@ -193,6 +222,7 @@ async function openDrawer(pluginId, { pushHistory = true, tab = "install" } = {}
   );
   if (!plugin) return;
 
+  const seq = drawerGuard.next();
   state.drawer = {
     open: true,
     pluginId: plugin.id,
@@ -210,16 +240,22 @@ async function openDrawer(pluginId, { pushHistory = true, tab = "install" } = {}
   renderDrawer();
 
   try {
-    state.drawer.detail = await fetchVerifiedPluginDetail(plugin, state.detailCache);
+    const detail = await fetchVerifiedPluginDetail(plugin, state.detailCache);
+    if (!drawerGuard.isCurrent(seq) || !state.drawer.open) return;
+    state.drawer.detail = detail;
   } catch (err) {
-    state.drawer.error = err.message;
+    if (!drawerGuard.isCurrent(seq) || !state.drawer.open) return;
+    state.drawer.error = err?.message || String(err);
   } finally {
-    state.drawer.loading = false;
-    renderDrawer();
+    if (drawerGuard.isCurrent(seq) && state.drawer.open) {
+      state.drawer.loading = false;
+      renderDrawer();
+    }
   }
 }
 
 function closeDrawer() {
+  drawerGuard.invalidate();
   state.drawer.open = false;
   state.drawer.pluginId = null;
   document.getElementById("drawer-backdrop").hidden = true;
@@ -266,6 +302,11 @@ function bindEvents() {
     updateFilter(() => { state.bookmarksOnly = !state.bookmarksOnly; })
   );
 
+  document.getElementById("btn-toggle-filters").addEventListener("click", () => {
+    state.filtersOpen = !state.filtersOpen;
+    updateFilterControls();
+  });
+
   const resetAll = () => {
     state.q = "";
     state.cat = "all";
@@ -308,7 +349,7 @@ function bindEvents() {
   drawerEl.addEventListener("error", swapBrokenIcon, true);
 
   gridEl.addEventListener("click", (e) => {
-    const el = e.target.closest("[data-open-plugin], [data-bookmark], [data-copy]");
+    const el = e.target.closest("[data-open-plugin], [data-bookmark], [data-copy], [data-toggle-desc]");
     if (!el) return;
     if (el.dataset.openPlugin) {
       const requestedTab = el.dataset.openTab;
@@ -319,6 +360,11 @@ function bindEvents() {
       if (state.bookmarks.has(id)) state.bookmarks.delete(id);
       else state.bookmarks.add(id);
       localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify([...state.bookmarks]));
+      render();
+    } else if (el.dataset.toggleDesc) {
+      const id = el.dataset.toggleDesc;
+      if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+      else state.expandedIds.add(id);
       render();
     } else if (el.dataset.copy) {
       copyText(el.dataset.copy, "CLI install command copied");
@@ -339,11 +385,24 @@ function bindEvents() {
     }
   });
 
-  // Keyboard shortcuts: "/" focuses search, "Escape" closes drawer
+  // Keyboard shortcuts: "/" focuses search, "Escape" closes detail drawer or mobile filter drawer
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.drawer.open) {
-      closeDrawer();
-    } else if (e.key === "/" && !e.metaKey && !e.ctrlKey && document.activeElement?.tagName !== "INPUT") {
+    if (e.key === "Escape") {
+      if (state.drawer.open) {
+        closeDrawer();
+      } else if (state.filtersOpen) {
+        state.filtersOpen = false;
+        updateFilterControls();
+      }
+    } else if (
+      e.key === "/" &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      document.activeElement?.tagName !== "INPUT" &&
+      document.activeElement?.tagName !== "TEXTAREA" &&
+      !document.activeElement?.isContentEditable
+    ) {
       e.preventDefault();
       document.getElementById("search-input").focus();
     }
