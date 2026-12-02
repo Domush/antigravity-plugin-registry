@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "id": "joshua-cislini/agy-discord-rpc",
+  "sha": "c875482adef93c8056109b1986da7a41b4c4ec5a",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-02T00:32:07.637Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "discord-rpc",
+    "displayName": "Discord Rich Presence",
+    "version": "1.0.1",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "discord-rpc",
+        "runtimeName": "discord-rpc_discord-rpc",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "discord-rpc-activity",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "*",
+        "type": "command",
+        "command": "node ./scripts/hook-report.mjs",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "discord-rpc",
+        "slashCommand": "/discord-rpc",
+        "description": "Configure, preview, lint, and control Antigravity's Discord Rich Presence plugin. Use when the user wants to set up their Discord Application Client ID, customize Rich Presence templates, presets, activity types, status display modes, click",
+        "disableModelInvocation": false,
+        "file": "skills/discord-rpc/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/discord-rpc"
+    ],
+    "mcpServerNames": [
+      "discord-rpc_discord-rpc"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PostInvocation",
+      "PostToolUse",
+      "PreInvocation",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"Antigravity Discord Rich Presence logo\" width=\"88\" />\n\n# Antigravity Discord Rich Presence\n\n**Zero-config, zero-dependency Discord Rich Presence plugin (`discord-rpc`) for [Google Antigravity](https://antigravity.google).**\n\nWorks out of the box with Discord Desktop, customize templates, presets, activity verbs, member-list display modes, clickable links, buttons, artwork URLs, party counters, focus timers, and privacy filters.\n\n[Installation](#installation) · [Quick Start](#quick-start) · [Features](#features) · [Customization](#customization) · [MCP Tools](#mcp-tools) · [Updating](#updating) · [Troubleshooting](#troubleshooting) · [Development](#development)\n\n</div>\n\n---\n\n## Installation\n\nMake sure **Discord Desktop** (Stable, PTB, or Canary) is running locally—web browser Discord does not expose local IPC pipes/sockets.\n\n### Option 1: Ask Your Agent Directly (Recommended)\n\nPaste this prompt directly into Antigravity:\n\n```text\nInstall the Antigravity Discord Rich Presence plugin from https://github.com/joshua-cislini/agy-discord-rpc.\n```\n\n### Option 2: Antigravity CLI\n\n```bash\nagy plugin install https://github.com/joshua-cislini/agy-discord-rpc\n```\n\n### Option 3: Release Archive (`.zip`)\n\n1. Download the latest `.zip` archive from [GitHub Releases](https://github.com/joshua-cislini/agy-discord-rpc/releases/latest).\n2. Extract its contents into your Antigravity plugins directory (so `plugin.json` lives directly inside `discord-rpc/`):\n   - **Windows:** `%USERPROFILE%\\.gemini\\config\\plugins\\discord-rpc\\`\n   - **macOS / Linux:** `~/.gemini/config/plugins/discord-rpc/`\n\n### Option 4: Clone from Source\n\n```bash\n# macOS / Linux\ngit clone https://github.com/joshua-cislini/agy-discord-rpc.git ~/.gemini/config/plugins/discord-rpc\n```\n\n```powershell\n# Windows (PowerShell)\ngit clone https://github.com/joshua-cislini/agy-discord-rpc.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\discord-rpc\"\n```\n\n**Restart Antigravity** after installing so the plugin's MCP server and lifecycle hooks load cleanly.\n\n---\n\n## Quick Start\n\n### Zero-Config Out of the Box\n\nThis plugin ships with a built-in public Discord Application ID (`1577406606923010170`, configured in [`src/constants.mjs`](src/constants.mjs)), so you do **not** need to create a Discord Developer Portal application before broadcasting activity.\n\nOnce installed with Discord Desktop running, try asking Antigravity:\n\n- *\"Show my live Discord Rich Presence preview, status, and Best Practices audit\"*\n- *\"Switch my Discord Rich Presence to the showcase preset\"*\n- *\"Start a 25-minute Focus Sprint timer on Discord Rich Presence\"*\n- *\"Enable Discord Rich Presence privacy mode\"*\n- *\"Set a 30-minute custom status override: Live coding / Building a plugin\"*\n\n### Optional: Use Your Own Discord App & Custom Artwork\n\nIf you want a custom application name on Discord or your own uploaded art assets:\n\n1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications) and copy its 17–20 digit **Application ID**.\n2. Ask Antigravity to set `clientId` via `discord_rpc_configure` (or export `DISCORD_CLIENT_ID` in your environment).\n3. For artwork, either upload **1024×1024** assets under **Rich Presence → Art Assets** and reference their keys, **or** set `assets.largeImage`, `assets.smallImage`, `assets.languageImages`, or `assets.phaseImages` directly to external `https://` image URLs (static or animated GIF, WebP, or AVIF).\n\n---\n\n## Features\n\n- **Zero External Dependencies:** Pure Node.js ESM implementation with no `node_modules` required.\n- **5 Built-in Presets + Custom Presets:** Save and switch presets anytime via `discord_rpc_apply_preset` and `discord_rpc_manage_presets`:\n\n  | Preset | Display Behavior |\n  | --- | --- |\n  | `detailed` | Shows `{phaseVerb} {file}` and `{workspace} • {branch}` (with per-phase templates), elapsed session timer, and phase/language artwork. |\n  | `minimal` | Clean two-line `{phase}` / `{workspace}` status without file names, small images, or buttons. |\n  | `privacy` | Redacts file names, workspaces, Git branches, model names, repo URLs, and prompt/conversation titles (`{phase}` / `Private session`). |\n  | `showcase` | Surfaces `details` in Discord member lists (`statusDisplayType: 2`), enables clickable repo links, repo button, and subagent party counters. |\n  | `focus` | **Focus Sprint** mode with a countdown timer (`timestamps.mode: \"countdown\"`) and `statusDisplayType: 1` (`State`). |\n\n- **Rich Discord SDK Capabilities:** Supports `activityType` (`0` Playing, `2` Listening, `3` Watching, `5` Competing), `statusDisplayType` (`0` App Name, `1` State, `2` Details), clickable `detailsUrl` / `stateUrl` / `assets.largeUrl` / `assets.smallUrl`, up to `2` custom buttons (1–32 char labels, `http://`/`https://` URLs), and party counters (`subagents` or custom `size` / `max`).\n- **6 Timer Modes:** `session`, `workspace`, `file`, `turn`, `countdown` (Focus Sprint), or `none` (sent in Unix epoch seconds).\n- **Privacy & Idle Controls:** One-click `privacyMode`, per-field toggles (`hideFilenames`, `hideWorkspace`, `hideBranch`, `hideModel`), opt-in flags (`allowConversationTitle`, `allowPromptPreview`, `allowRepoLinks`), `hiddenWorkspaces` glob/substring matching (`mask` or `clear`), configurable idle timeout (`idle.timeoutSec`, default `300`s) with `idle_status` / `clear` / `keep` actions, and timed or permanent manual overrides.\n- **Built-in Best Practices Linter:** Validates Client ID format, `2–128` character limits, `<48` character mini-profile conciseness, app-name repetition when `statusDisplayType` is `0`, URL schemes and lengths, button limits, Unix-second timestamps, and IPC cadence (`>= 15000` ms recommended).\n- **Resilient Local IPC:** Connects over `\\\\.\\pipe\\discord-ipc-0..9` on Windows and `XDG_RUNTIME_DIR` / `TMPDIR` / `/tmp` sockets (including Linux Snap `snap.discord` and Flatpak `app/com.discordapp.Discord`) on macOS/Linux. Deduplicates identical payloads, enforces rate limits, elects a single leader across multiple windows, and automatically falls back without extended fields if an older Discord client rejects them.\n\n---\n\n## Customization\n\n### Activity Types & Member-List Display Modes\n\n| Setting | Values |\n| --- | --- |\n| `activityType` | `0` (Playing), `2` (Listening), `3` (Watching), `5` (Competing) |\n| `statusDisplayType` | `0` (App Name), `1` (State line), `2` (Details line) |\n\n### Per-Phase Templates & 17 Placeholders\n\nCustomize `templates.active` and `templates.idle` globally or override any of the 10 agent phases: `thinking`, `editing`, `reading`, `running`, `researching`, `browsing`, `orchestrating`, `using_mcp`, `working`, and `idle`.\n\n| Placeholder | Description | Example |\n| --- | --- | --- |\n| `{phase}` | Human-readable agent phase label | `Editing` |\n| `{phaseVerb}` | Action verb for the current phase | `Editing` |\n| `{workspace}` | Current workspace folder name | `my-app` |\n| `{file}` | Active file basename | `server.ts` |\n| `{ext}` | Active file extension | `.ts` |\n| `{language}` | Detected programming language | `TypeScript` |\n| `{branch}` | Current Git branch name | `main` |\n| `{repo}` | Git `origin` repository name | `acme/my-app` |\n| `{repoUrl}` | Normalized HTTPS repository URL *(opt-in: `privacy.allowRepoLinks`)* | `https://github.com/acme/my-app` |\n| `{model}` | Humanized active model name | `Gemini 4 Neon` |\n| `{tool}` | Current or last executed tool label | `edit_file` |\n| `{conversation}` | Active conversation title/summary *(opt-in: `privacy.allowConversationTitle`)* | `Refactor auth` |\n| `{prompt}` | Sanitized prompt preview *(opt-in: `privacy.allowPromptPreview`)* | `Fix failing test` |\n| `{filesCount}` | Unique files touched in this session | `7` |\n| `{toolsCount}` | Total tool calls in this session | `24` |\n| `{invocations}` | Total model turns in this session | `6` |\n| `{subagents}` | Subagent delegations in this session | `2` |\n\n---\n\n## MCP Tools\n\nThe MCP server ([`mcp_config.json`](mcp_config.json) → [`scripts/mcp-server.mjs`](scripts/mcp-server.mjs)) exposes 8 tools:\n\n| Tool | Purpose |\n| --- | --- |\n| `discord_rpc_get_status` | Inspect live IPC connection state, Discord user, rendered preview, raw `SET_ACTIVITY` payload, config, and Best Practices audit |\n| `discord_rpc_preview` | Dry-run preview and lint any config patch or simulated activity state without saving |\n| `discord_rpc_configure` | Update and persist any setting and sync immediately to Discord |\n| `discord_rpc_apply_preset` | Switch to a built-in or custom preset, or omit `presetName` to list presets and placeholders |\n| `discord_rpc_manage_presets` | Save or delete custom presets, or reset configuration to defaults (preserving `clientId`) |\n| `discord_rpc_set_override` | Pin a custom Rich Presence override with optional `durationMinutes` expiry, or clear an active override |\n| `discord_rpc_control` | Runtime actions: `pause`, `resume`, `clear`, `reconnect`, `sync`, `reset_timer`, `start_focus_timer` |\n| `discord_rpc_update` | Check GitHub Releases for a newer version (`check`) or install the latest release safely (`install`) |\n\n---\n\n## Updating\n\n### Option 1: Ask Your Agent Directly\n\nPaste either prompt into Antigravity:\n\n- *\"Check if there's an update for Discord Rich Presence\"*\n- *\"Update my Discord Rich Presence plugin to the latest release\"*\n\nAntigravity calls `discord_rpc_update`, preserves your configuration in `${PLUGIN_DATA}` and any Windows `hook-report.cmd` setting in [`hooks.json`](hooks.json), and reminds you to restart Antigravity if an update was installed.\n\n### Option 2: CLI\n\n```bash\n# Check for a newer GitHub Release\nnpm run check-update\n\n# Download and install the latest release (or fast-forward a clean git install)\nnpm run update\n\n# Or reinstall via Antigravity CLI\nagy plugin install https://github.com/joshua-cislini/agy-discord-rpc\n```\n\n**Restart Antigravity** after updating so the new MCP server and hooks reload.\n\n---\n\n## How It Works\n\n1. **Lifecycle Hooks:** [`hooks.json`](hooks.json) invokes [`scripts/hook-report.mjs`](scripts/hook-report.mjs) on `SessionStart`, `PreInvocation`, `PostToolUse`, `PostInvocation`, and `Stop`, recording the current phase, file, language, Git branch/remote, model, and session counters in `activity-state.json`.\n2. **Background MCP Service:** [`scripts/mcp-server.mjs`](scripts/mcp-server.mjs) watches the plugin data directory, renders the activity payload according to your config and privacy rules, elects a single leader across open Antigravity windows, and sends `SET_ACTIVITY` updates over Discord's local IPC socket.\n3. **Plugin Knowledge & Guardrails:** [`skills/discord-rpc/SKILL.md`](skills/discord-rpc/SKILL.md) and [`rules/AGENTS.md`](rules/AGENTS.md) guide Antigravity to use the `discord_rpc_*` tools, respect privacy filters, and follow Discord Rich Presence best practices.\n\n### Persistent Data Location\n\nConfiguration (`config.json`), live state (`activity-state.json`), and leader lock (`leader.lock.json`) are stored in:\n\n- **Windows:** `%USERPROFILE%\\.gemini\\antigravity\\plugin_data\\discord-rpc\\`\n- **macOS / Linux:** `~/.gemini/antigravity/plugin_data/discord-rpc/`\n\nYou can override this location with the `DISCORD_RPC_PLUGIN_DATA` (or `PLUGIN_DATA`) environment variable.\n\n---\n\n## Troubleshooting\n\n- **Discord not detected:** Make sure Discord Desktop (Stable, PTB, or Canary) is running on the same machine. Web browser Discord does not expose local IPC pipes. Linux Snap and Flatpak socket paths are scanned automatically.\n- **Windows without global `node` on `PATH`:** [`hooks.json`](hooks.json) runs `\"node ./scripts/hook-report.mjs\"` by default. If `node` is not installed globally on Windows, change the hook command in [`hooks.json`](hooks.json) to `\".\\\\scripts\\\\hook-report.cmd\"` ([`scripts/hook-report.cmd`](scripts/hook-report.cmd)) to fall back to Antigravity's bundled Node runtime (`ELECTRON_RUN_AS_NODE=1`).\n- **Buttons aren't clickable when I test them myself:** Discord disables clicking your *own* Rich Presence buttons by design, have a friend or second account verify button links.\n- **Custom Client ID rejected:** Confirm you copied the 17–20 digit numeric **Application ID** from the Discord Developer Portal (`General Information`), not a bot token or client secret.\n- **Older Discord client rejects extended fields:** If Discord rejects `status_display_type`, `details_url`, `state_url`, `large_url`, or `small_url`, the IPC client automatically strips those fields and retries with classic Rich Presence so your status still appears.\n\n---\n\n## Development\n\nZero npm dependencies, pure Node.js (`>= 20`):\n\n```bash\n# Validate the Antigravity plugin manifest\nagy plugin validate --strict .\n\n# Run all test suites\nnpm test\n# or directly:\nnode --test\n```\n\n---\n\n## License\n\n[MIT](LICENSE) © Joshua Cislini\n",
+  "latestReleaseNotes": "Adds a zero-dependency update checker and installer so you can check for new GitHub Releases and update the plugin directly from Antigravity or the CLI.\r\n\r\n## What's New\r\n\r\n- **Ask Antigravity to Check or Update (`discord_rpc_update`):**\r\n  - Check for updates: *\"Check if there's an update for Discord Rich Presence\"*\r\n  - Install the latest release: *\"Update my Discord Rich Presence plugin to the latest release\"*\r\n- **CLI Updater (`scripts/update.mjs`):**\r\n  - Added `npm run check-update` (`node scripts/update.mjs --check`) and `npm run update` (`node scripts/update.mjs`).\r\n- **Safe, Non-Destructive Upgrades:**\r\n  - Supports both **directory/archive installs** (downloads from trusted `https://` GitHub hosts, validates `plugin.json`, and restores `0o755` script permissions on Unix) and **Git clone installs** (fetches tags and fast-forwards clean working trees, refusing on uncommitted changes unless `force` is set).\r\n  - Preserves your configuration in `${PLUGIN_DATA}` and automatically keeps any Windows `.\\scripts\\hook-report.cmd` override in `hooks.json`.\r\n\r\n## Tests & Validation\r\n\r\n- Added `test/updater.test.mjs` covering semantic version comparison, trusted GitHub URL checks, release/tag lookup fallback, archive upgrades with Windows `hooks.json` preservation, and dirty Git working tree protection (27/27 tests passing).",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"discord-rpc-activity\" executes a shell command on PostToolUse (matcher: *).",
+        "file": "hooks.json",
+        "line": 6,
+        "snippet": "node ./scripts/hook-report.mjs",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/hooks.json#L6"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/config.mjs",
+        "line": 53,
+        "snippet": "fs.writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\\n`, { encoding: 'utf8', mode: 0o600, });",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/src/config.mjs#L53"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/ls-poller.mjs",
+        "line": 19,
+        "snippet": "const resp = await fetch( `http://${lsAddress}/product.v1.ConversationService/GetConversation`, { method: 'POST', headers, body: JSON.stringify({ conversationId }), signal: AbortSi",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/src/ls-poller.mjs#L19"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/ls-poller.mjs",
+        "line": 40,
+        "snippet": "const resp = await fetch( `http://${lsAddress}/product.v1.ConversationService/ListConversations`, { method: 'POST', headers, body: JSON.stringify({ pageSize: 1, includeArchived: fa",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/src/ls-poller.mjs#L40"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/service.mjs",
+        "line": 159,
+        "snippet": "fs.unlinkSync(this.lockPath);",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/src/service.mjs#L159"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/updater.mjs",
+        "line": 167,
+        "snippet": "fs.writeFileSync(hooksPath, updated, 'utf8');",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/src/updater.mjs#L167"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/updater.mjs",
+        "line": 337,
+        "snippet": "fs.writeFileSync(archivePath, archiveBytes);",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/src/updater.mjs#L337"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/updater.mjs",
+        "line": 380,
+        "snippet": "fs.rmSync(tmpRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/joshua-cislini/agy-discord-rpc/blob/c875482adef93c8056109b1986da7a41b4c4ec5a/src/updater.mjs#L380"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.1",
+      "sha": "c875482adef93c8056109b1986da7a41b4c4ec5a",
+      "scannedAt": "2026-12-02T00:32:07.637Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
