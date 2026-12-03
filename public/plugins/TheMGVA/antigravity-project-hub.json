@@ -1,0 +1,571 @@
+{
+  "schemaVersion": 1,
+  "id": "TheMGVA/antigravity-project-hub",
+  "sha": "fb778d7a8d8f201d58e9400a70fa270ff2bfb210",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-03T18:17:03.186Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "project-hub",
+    "displayName": "Project Hub",
+    "version": "1.1.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "hub",
+        "runtimeName": "project-hub_hub",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "project-hub",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "ask_question|ask_user_question|notify_user",
+        "type": "command",
+        "command": "node ./src/hooks/handler.mjs",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "project-coordinator",
+        "slashCommand": "/project-coordinator",
+        "description": "Act as a Claude-style Project Coordinator using Project Hub tools to initialize projects, maintain dual-tier MEMORY.md + topic files, dispatch parallel threads with model routing, update live interactive dashboards, and wake up automaticall",
+        "disableModelInvocation": false,
+        "file": "skills/project-coordinator/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/project-coordinator"
+    ],
+    "mcpServerNames": [
+      "project-hub_hub"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "PreToolUse",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Project Hub (`antigravity-project-hub`)\n\n适用于 **Google Antigravity** 的 **Claude 风格协调者项目工作台（Coordinator Project Workspace）** 插件——在本地完整复刻「常驻协调者 + 并行独立讨论串 + 自动唤醒回调 + 双层共享记忆 + 多目录上下文 + 本地定时巡查 + 交互式总览看板」一体化协作体验。\n\n**零外部依赖、开箱即用**：内置预编译的单文件 MCP App（`dist/app.html`）与单文件 MCP Server（`dist/server.mjs`），Hook 与守护进程完全基于 Antigravity 自带的 Node.js 运行时（`node:sqlite` 等内置模块），**安装后无需 `npm install`**，支持 **Windows / macOS / Linux**（Windows 额外提供原生任务栏托盘徽标、任务栏闪烁与 Toast 弹窗）。\n\n[界面预览](#界面预览) · [核心特性](#核心特性) · [安装步骤](#安装步骤零依赖安装即用) · [**📖 详细使用教程**](docs/GUIDE.md) · [English Overview](#english-overview)\n\n---\n\n## 界面预览\n\n> 以下均为插件真实界面截图（使用脱敏开源示例数据）。\n\n### 1. 讨论串主控台（等待处理 / 并行运行 / 待验收 / Artifacts）\n![讨论串主控台](docs/screenshots/01-threads-overview.png)\n\n### 2. 实时交互式总览看板（里程碑倒计时 / 卡片打勾自动回调协调者 / `×` 关闭与 `＋` 重开标签）\n![实时交互式总览看板](docs/screenshots/02-live-dashboard.png)\n\n### 3. 多目录上下文、置顶文件与资料库 Artifacts\n![多目录上下文与资料库](docs/screenshots/03-context-library.png)\n\n### 4. 双层共享记忆（`MEMORY.md` 水位条 + `topics/` 专题）与常驻项目指令\n![双层共享记忆与项目指令](docs/screenshots/04-memory-and-instructions.png)\n\n### 5. 本地 5 字段 Cron 定时巡查（唤醒协调者 / 拉起新讨论串 / 一键试跑）\n![定时巡查例程](docs/screenshots/05-routines.png)\n\n### 6. 精确模型路由（协调者轻量高速 + 讨论串专用编排器）\n![精确模型路由](docs/screenshots/06-models-routing.png)\n\n---\n\n## 核心特性\n\n1. **常驻协调者 + 并行独立讨论串（防上下文膨胀）**\n   - 每个原生 Antigravity 项目可绑定并置顶 1 条**常驻协调者（Coordinator）**对话：轻量问答直接回复，重型编码/调研/文档/排障任务通过 `hub_dispatch_thread` 派发给独立持久化**讨论串（Thread）**并行执行。\n   - 讨论串完工或卡住时，由生命周期 `Stop` Hook 自动解析结果摘要、Token 用量与等待项，经后台守护进程 `hub-daemon` **串行排队唤醒协调者**（内置防冲突冷却与长达 ~29 分钟自适应忙等待队列），无需人工复制粘贴。\n   - 标记为「已解决」的讨论串支持自动归档原生会话，保持左侧列表清爽；在面板点击「重新打开」即可自动取消归档继续对话。\n\n2. **精确模型路由（支持全部 Antigravity 原生模型 + 讨论串专用编排器）**\n   - 按 Antigravity 原生模型菜单分组提供全部服务端实测精确命中的模型（`Gemini 4 Neon`、`Gemini 4 Carbon`、`Gemini 4 Hydrogen`、`Claude Opus 5.5`、`Claude Sonnet 5.5` 等），同时支持保存自定义模型 ID。\n   - **协调者与讨论串分工**：协调者推荐轻量高速模型（默认屏蔽编排器，避免套娃拖慢路由），重型讨论串可选用 `编排器 · Gemini 4 Neon / Carbon / Argon`；已打开会话也可随时通过 Antigravity 底部原生选择器切换任意模型。\n\n3. **双层共享记忆（`MEMORY.md` + `memory/topics/`）与行级 Diff 热同步**\n   - **常驻索引层（`MEMORY.md`）**：新建讨论串自动注入；内置 12 KB 提醒 / 16 KB 软上限水位监测，防止记忆膨胀。\n   - **按需专题层（`memory/topics/*.md`）**：长明细、排障日志与决策归档拆至专题文件，索引层只留一行摘要。\n   - **跨轮增量 Diff 热同步（`PreInvocation` Hook）**：讨论串或协调者处于多轮对话中，若其他并行讨论串修改了 `MEMORY.md`，下一轮调用前仅自动注入行级增量 Diff，大幅节省 Token。\n\n4. **多标签控制面板（MCP App 侧边栏 + 全屏双视图）**\n   - **讨论串**：按「等待您处理 / 运行中 / 待查收 / 已解决」分组追踪，支持一键复制 `conversation://` 直达链接、搜索、状态流转与新建派发。\n   - **上下文**：支持挂载多个本地关联文件夹，浏览目录、固定（Pin）常用文件、安全预览并挂载至当前上下文（内置二进制文件防护与越权路径拦截）、以及持久化登记项目 Artifacts。\n   - **记忆与设置**：内嵌 `MEMORY.md` / 专题 / `instructions.md` 编辑器、本地 5 字段 Cron **定时巡查**（支持唤醒协调者或按指定模型拉起新讨论串 + 同分钟 `last_slot` 防重 + 一键「立即试跑」）、项目暂停、跨项目只读授权白名单与安全取消接入（不删本地文件）。\n   - **实时交互式总览看板**：可同时固定多个看板标签页，支持点 **`×`** 关闭标签页（不删数据）与 **`＋`** 菜单随时重开或新建；卡片勾选框点击即持久化并自动回传 `［总览打勾］` 通知协调者。\n\n5. **一键升级已有旧项目（Claude 同款历史收编）**\n   - 对 Antigravity 左侧已有的老项目，直接发送「用 Project Hub 升级当前旧项目」或在面板勾选/点击 **`🔄 同步旧对话`**：自动幂等收编该项目下既有历史对话为受追踪讨论串，只读扫描现有 `README.md` / `AGENTS.md` 并汇总至 `memory/topics/legacy-history.md`，由协调者自动提炼初始 `MEMORY.md` 与进度总览看板。\n\n6. **强提醒系统、内置版本检测与一键热更新**\n   - **Windows**：常驻系统任务栏通知区动态数字徽标图标（空闲灰 `P` / 运行蓝 / 待查绿 / 待处理橙色脉冲）+ 原生 Toast / 托盘气泡 + 提示音 + 任务栏闪烁（`FlashWindowEx`），点击托盘图标直切回 Antigravity；内置「发送测试提醒」一键自检。\n   - **macOS / Linux**：自动使用 `osascript` / `notify-send` 弹出原生系统通知。\n   - **内置在线热更新**：自动检测 GitHub 最新 Release；发现新版时顶栏显示 **`⬆️ vX.Y.Z`**，支持 Git fast-forward 或 Release ZIP 安全下载校验（`node --check` 语法自检 + 全量备份 + 异常自动回滚）并一键热重载，也支持开启自动下载安装。\n\n---\n\n## 架构概览\n\n```text\nAntigravity App\n├── Project Hub MCP App UI (dist/app.html) ──▶ MCP Server (dist/server.mjs, 53 tools)\n│                                                    │\n│                                     (no-CSRF proxy via atomic file queue)\n│                                                    ▼\n├── Lifecycle Hooks (src/hooks/handler.mjs) ──▶ Sidecar Daemon (src/sidecar/daemon.mjs)\n│   • SessionStart: 注入指令 + 双层记忆           • 代理 ConversationService CRUD\n│   • PreInvocation: MEMORY.md 增量 Diff 热同步    • 串行唤醒协调者 (agentapi send-message)\n│   • PreToolUse: 捕获 ask_question 强提醒         • 15s 轮询本地 5 字段 Cron 定时巡查\n│   • Stop: 解析摘要/Token + 排队唤醒协调者        • OS 通知 + Windows 任务栏托盘/闪烁\n│\n└── 项目本地隐藏目录 (<defaultDir>/.project-hub/)\n    ├── project.json          # 项目配置、关联目录、模型默认路由、白名单\n    ├── instructions.md       # 常驻项目指令（不修改项目根 AGENTS.md）\n    ├── state.db              # SQLite WAL（讨论串、定时巡查、活动日志）\n    ├── memory/               # MEMORY.md + topics/*.md\n    ├── library/              # pinned.json + artifacts-index.json + artifacts/\n    └── dashboards/*.json     # 实时交互式总览看板数据\n```\n\n---\n\n## 安装步骤（零依赖，安装即用）\n\n> **前置要求**：Google Antigravity 桌面端（内置 Node.js 24+ 运行时，无需本机额外安装 Node 或运行 `npm install`）。\n\n### 方式 A：命令行克隆安装（推荐，后续可 `git pull` 更新）\n\n**Windows (PowerShell)**：\n```powershell\ngit clone https://github.com/TheMGVA/antigravity-project-hub.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\project-hub\"\n```\n\n**macOS / Linux**：\n```bash\ngit clone https://github.com/TheMGVA/antigravity-project-hub.git ~/.gemini/config/plugins/project-hub\n```\n\n### 方式 B：下载 Release ZIP 解压安装\n\n前往 [Releases](https://github.com/TheMGVA/antigravity-project-hub/releases/latest) 下载最新版 `project-hub-v*.zip`，解压出 `project-hub` 文件夹（确保 `plugin.json` 直接位于 `project-hub/` 根目录下），放入对应目录后重启 Antigravity 即可自动发现加载：\n- **Windows**：`%USERPROFILE%\\.gemini\\config\\plugins\\project-hub`\n- **macOS / Linux**：`~/.gemini/config/plugins/project-hub`\n\n---\n\n## 快速上手与详细教程\n\n> 📘 **完整从零到高阶图文教程请阅读**：[**Project Hub 详细使用教程 (`docs/GUIDE.md`)**](docs/GUIDE.md)\n> （包含：与原生 Antigravity 界面及 Usage Monitor 的关系、协调者 vs 讨论串分工模板、模型与编排器最佳实践、双层记忆瘦身、总览看板互动、定时巡查 Cron 速查表、跨项目授权与常见问题 FAQ。）\n\n**3 步极速体验**：\n1. 在 Antigravity 左侧新建或打开一个本地项目，开启一条新对话作为**项目协调者**（建议选用 `Gemini 4 Neon · Low` 或 `Gemini 4 Hydrogen · Medium`）。\n2. 发送一句话即可一键接入：\n   > 请用 Project Hub 接入当前项目并绑定为协调者，然后打开右侧 Project Hub 面板。\n3. 随后直接向协调者布置目标、并行派发讨论串，并在右侧面板实时查看进展、勾选看板与管理记忆。\n\n---\n\n## 数据与隐私说明\n\n- **100% 本地离线存储**：项目数据保存在各自工作目录的 `.project-hub/` 中；轻量全局索引与事件队列位于 `~/.gemini/antigravity/project-hub-data/`（自动定时清理历史队列与过期会话快照）。\n- **零外部上传**：所有通信仅限本机 Antigravity `ConversationService` 与本地文件系统，不向任何第三方服务器发送数据。\n- **权限边界保护**：文件浏览与预览严格限定在已授权的关联文件夹内，阻止越权路径遍历；跨项目只读查询默认关闭，需目标项目在白名单显式授权。\n\n---\n\n## 本地开发与测试\n\n```bash\nnpm install\nnpm run build        # 编译 dist/app.html 与零依赖 dist/server.mjs\nnpm run deploy       # 构建并部署到 ~/.gemini/config/plugins/project-hub\nnpm run package      # 打包零依赖 Release ZIP -> release/project-hub-v1.0.0.zip\n\n# 运行测试套件\nnpm run test:core\nnpm run test:hooks\nnpm run test:smoke\n```\n\n---\n\n## English Overview\n\n**Project Hub** brings a Claude-style **Coordinator Project Workspace** natively to **Google Antigravity** — with a persistent Project Coordinator, parallel persistent worker threads, automatic serialized coordinator wakeup, dual-tier memory (`MEMORY.md` + `memory/topics/*.md`) with `PreInvocation` line-diff hot-sync, multi-folder context & artifacts, local 5-field cron routines, live interactive overview dashboards, and native OS alerts (including a dynamic Windows taskbar tray badge, flash, and toast notifications).\n\n### Zero-Dependency Install\nNo `npm install` needed — both `dist/app.html` and `dist/server.mjs` are pre-bundled and hooks/sidecars use Antigravity's built-in Node.js runtime (`node:sqlite`, etc.):\n\n- **macOS / Linux**: `git clone https://github.com/TheMGVA/antigravity-project-hub.git ~/.gemini/config/plugins/project-hub`\n- **Windows (PowerShell)**: `git clone https://github.com/TheMGVA/antigravity-project-hub.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\project-hub\"`\n- Or extract `project-hub-v1.0.0.zip` from [Releases](https://github.com/TheMGVA/antigravity-project-hub/releases/latest) into your Antigravity plugins directory and restart Antigravity.\n\nOpen any Antigravity project conversation and ask: *\"Attach this project to Project Hub as Coordinator and open the Project Hub panel.\"* See [`docs/GUIDE.md`](docs/GUIDE.md) for the complete walkthrough.\n\n---\n\n## License\n\nReleased under the [MIT License](LICENSE).\n",
+  "latestReleaseNotes": "## Project Hub v1.1.0 — 旧项目一键升级 + 内置在线热更新\n\n### 核心新增功能\n1. **Claude 同款「一键升级已有旧项目」与历史对话收编**\n   - 新增协调者工具 **`hub_upgrade_project`** 与 **`hub_sync_native_threads`**，并在面板「接入项目」抽屉、讨论串工具栏（**`🔄 同步旧对话`**）与「高级与提醒」提供一键入口。\n   - 幂等拉取原生项目下既有历史对话转为受追踪讨论串（自动排除协调者、自动提取原模型与 Token 用量、按运行/归档/活跃时间分配状态），后续追问即可自动享受 `PreInvocation` 记忆 Diff 热同步与完工唤醒回调。\n   - 只读扫描旧项目 `README.md` / `AGENTS.md`（不改原文件）并将历史摘要归档至 `memory/topics/legacy-history.md`，支持一键交由协调者冷启动初始 `MEMORY.md`、项目指令与「项目进度总览」看板。\n2. **内置 GitHub 版本检测与一键安全热更新**\n   - 后台守护进程定时检测 GitHub 最新版本，发现新版时顶栏显示 **`⬆️ vX.Y.Z`**，并在 **`记忆与设置` → `高级与提醒`** 提供「检查更新 / 一键热更新 / 自动下载安装开关」。\n   - 支持双更新通道（干净 `git clone` 走 fast-forward；ZIP 安装走安全暂存下载 → `PK` 魔数校验 → `node --check` 语法自检 → 全量备份 → 覆盖清理 → 异常自动回滚），更新后自动热重启 `hub-daemon`。\n   - 内置 Windows / macOS / Linux 系统代理自动回退（Windows 走 `System.Net.WebClient` 继承系统代理与根证书，macOS/Linux 回退 `curl`），本地代理环境下也能稳定检测与下载更新。\n3. **文档与实机截图补全**\n   - 新增 6 张高清实机界面截图与 9 章节图文教程 [`docs/GUIDE.md`](https://github.com/TheMGVA/antigravity-project-hub/blob/main/docs/GUIDE.md)。\n\n### 升级方式\n- **已有 `v1.0.0` 用户**：`git pull` 或下载下方 **`project-hub-v1.1.0.zip`** 覆盖解压至插件目录并重启 Antigravity（升级到 `v1.1.0` 后，之后所有版本均可直接在面板内一键热更新）。\n\n---\n\n### English Highlights\n- **One-Click Existing Project Upgrade (`hub_upgrade_project` / `hub_sync_native_threads`)**: Idempotently imports existing Antigravity project conversations as tracked Project Hub threads, scans `README.md`/`AGENTS.md` read-only into `memory/topics/legacy-history.md`, and lets the Coordinator bootstrap initial `MEMORY.md` and overview dashboards.\n- **Built-in GitHub Version Check & Safe One-Click Hot Update**: Supports clean `git pull --ff-only` and validated Release ZIP staging (`node --check` + full backup + automatic rollback + sidecar hot-restart), with automatic OS system-proxy fallback for Windows/macOS/Linux.\n",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "contains_minified",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "dist/server.mjs",
+        "line": 12160,
+        "snippet": "\\u041D\\u0435\\u0440\\u0430\\u0441\\u043F\\u0430\\u0437\\u043D\\u0430\\u043D\\u044B",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/dist/server.mjs#L12160"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"project-hub\" executes a shell command on PreToolUse (matcher: ask_question|ask_user_question|notify_user).",
+        "file": "hooks.json",
+        "line": 6,
+        "snippet": "node ./src/hooks/handler.mjs",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/hooks.json#L6"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/package_release.mjs",
+        "line": 72,
+        "snippet": "const ps = spawnSync( \"powershell.exe\", [ \"-NoProfile\", \"-NonInteractive\", \"-Command\", `Compress-Archive -Path \"${stageRoot}\" -DestinationPath \"${zipPath}\" -Force` ], { encoding: \"",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/package_release.mjs#L72"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/package_release.mjs",
+        "line": 86,
+        "snippet": "const z = spawnSync(\"zip\", [\"-r\", zipPath, \"project-hub\"], { cwd: path.join(releaseDir, \"stage\"), encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/package_release.mjs#L86"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.mjs",
+        "line": 25,
+        "snippet": "db.exec(\"PRAGMA busy_timeout = 8000;\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/db.mjs#L25"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.mjs",
+        "line": 28,
+        "snippet": "db.exec(` PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS threads ( id TEXT PRIMARY KEY, conversation_id TEXT UNIQUE, title TEXT NOT NULL, brief TEXT DEFAULT '', model TEXT D",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/db.mjs#L28"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.mjs",
+        "line": 79,
+        "snippet": "db.exec(\"ALTER TABLE routines ADD COLUMN model TEXT NOT NULL DEFAULT 'inherit'\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/db.mjs#L79"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.mjs",
+        "line": 82,
+        "snippet": "db.exec(\"ALTER TABLE routines ADD COLUMN last_slot TEXT DEFAULT ''\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/db.mjs#L82"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/updater.mjs",
+        "line": 131,
+        "snippet": "execFile(cmd, args, { windowsHide: true, timeout: 30_000, ...opts }, (err, stdout, stderr) => { if (err) { const detail = String(stderr || stdout || err.message || \"\").trim(); reje",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L131"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/sidecar/daemon.mjs",
+        "line": 49,
+        "snippet": "const res = spawnSync(cmd, [\"agentapi\"], { encoding: \"utf8\", timeout: 5000 });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/sidecar/daemon.mjs#L49"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/sidecar/daemon.mjs",
+        "line": 61,
+        "snippet": "const res = spawnSync(exe, fullArgs, { encoding: \"utf8\", timeout: timeoutMs, shell: isBatch, windowsHide: true });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/sidecar/daemon.mjs#L61"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/sidecar/daemon.mjs",
+        "line": 120,
+        "snippet": "const child = spawn(powershellExe, args, { detached: true, stdio: [\"ignore\", \"ignore\", \"pipe\"], windowsHide: true });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/sidecar/daemon.mjs#L120"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/sidecar/daemon.mjs",
+        "line": 135,
+        "snippet": "const child = spawn(\"osascript\", [\"-e\", script], { detached: true, stdio: \"ignore\" });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/sidecar/daemon.mjs#L135"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/sidecar/daemon.mjs",
+        "line": 142,
+        "snippet": "const child = spawn(\"notify-send\", [safeTitle, safeBody], { detached: true, stdio: \"ignore\" });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/sidecar/daemon.mjs#L142"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/sidecar/daemon.mjs",
+        "line": 149,
+        "snippet": "const child = spawn( powershellExe, [ \"-NoProfile\", \"-NonInteractive\", \"-WindowStyle\", \"Hidden\", \"-ExecutionPolicy\", \"Bypass\", \"-File\", flashScript, \"-Count\", String(count) ], { de",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/sidecar/daemon.mjs#L149"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/sidecar/daemon.mjs",
+        "line": 184,
+        "snippet": "const child = spawn( powershellExe, [ \"-NoProfile\", \"-NonInteractive\", \"-STA\", \"-ExecutionPolicy\", \"Bypass\", \"-File\", overlayScript, \"-DataDir\", globalDataDir ], { detached: false,",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/sidecar/daemon.mjs#L184"
+      },
+      {
+        "id": "CODE_MINIFIED_BLOB",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Source file appears minified or bundled, which reduces static-analysis visibility.",
+        "file": "dist/server.mjs",
+        "line": 6023,
+        "snippet": "}, cuidRegex = /^c[^\\s-]{8,}$/i, cuid2Regex = /^[0-9a-z]+$/, ulidRegex = /^[0-9A-HJKMNP-TV-Z]{26}$/i, uuidRegex = /^[0-9a-fA-F]{8}\\b-[0-9a-f",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/dist/server.mjs#L6023"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build_ui.mjs",
+        "line": 42,
+        "snippet": "fs.writeFileSync(outPath, html, \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/build_ui.mjs#L42"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/deploy.mjs",
+        "line": 21,
+        "snippet": "fs.writeFileSync(d, \"\\uFEFF\" + content, \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/deploy.mjs#L21"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/deploy.mjs",
+        "line": 50,
+        "snippet": "fs.writeFileSync(path.join(targetDir, \"package.json\"), JSON.stringify(runtimePkg, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/deploy.mjs#L50"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/deploy.mjs",
+        "line": 73,
+        "snippet": "fs.writeFileSync(path.join(sidecarDir, \"sidecar.json\"), JSON.stringify(deployedSidecarJson, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/deploy.mjs#L73"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/deploy.mjs",
+        "line": 83,
+        "snippet": "fs.rmSync(oldModules, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/deploy.mjs#L83"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/package_release.mjs",
+        "line": 20,
+        "snippet": "fs.writeFileSync(d, \"\\uFEFF\" + content, \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/package_release.mjs#L20"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/package_release.mjs",
+        "line": 35,
+        "snippet": "fs.rmSync(path.join(releaseDir, \"stage\"), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/package_release.mjs#L35"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/package_release.mjs",
+        "line": 37,
+        "snippet": "if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/package_release.mjs#L37"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/package_release.mjs",
+        "line": 43,
+        "snippet": "fs.writeFileSync( path.join(stageRoot, \"package.json\"), JSON.stringify( { name: \"antigravity-project-hub\", version, private: true, type: \"module\" }, null, 2 ) + \"\\n\", \"utf8\" );",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/scripts/package_release.mjs#L43"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/core/conversation_client.mjs",
+        "line": 20,
+        "snippet": "const resp = await fetch(`http://${address}/product.v1.ConversationService/${method}`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Version\": ",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/conversation_client.mjs#L20"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/memory.mjs",
+        "line": 136,
+        "snippet": "fs.unlinkSync(full);",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/memory.mjs#L136"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/paths.mjs",
+        "line": 49,
+        "snippet": "fs.writeFileSync(tmp, content, \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/paths.mjs#L49"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/paths.mjs",
+        "line": 66,
+        "snippet": "fs.writeFileSync(filePath, content, \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/paths.mjs#L66"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/paths.mjs",
+        "line": 67,
+        "snippet": "try { fs.unlinkSync(tmp); } catch {}",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/paths.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/paths.mjs",
+        "line": 70,
+        "snippet": "try { fs.unlinkSync(tmp); } catch {}",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/paths.mjs#L70"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/queue.mjs",
+        "line": 74,
+        "snippet": "fs.unlinkSync(filePath);",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/queue.mjs#L74"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/queue.mjs",
+        "line": 112,
+        "snippet": "fs.unlinkSync(path.join(dir, f));",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/queue.mjs#L112"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/queue.mjs",
+        "line": 132,
+        "snippet": "fs.unlinkSync(full);",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/queue.mjs#L132"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/queue.mjs",
+        "line": 151,
+        "snippet": "fs.unlinkSync(full);",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/queue.mjs#L151"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/core/updater.mjs",
+        "line": 147,
+        "snippet": "const res = await fetch(url, { headers: { \"User-Agent\": \"antigravity-project-hub-updater\", ...headers }, cache: \"no-store\", signal: ctrl.signal });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L147"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/core/updater.mjs",
+        "line": 195,
+        "snippet": "const res = await fetch(url, { headers: { \"User-Agent\": \"antigravity-project-hub-updater\" }, redirect: \"follow\", cache: \"no-store\", signal: ctrl.signal });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L195"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/updater.mjs",
+        "line": 231,
+        "snippet": "try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch {}",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L231"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/updater.mjs",
+        "line": 471,
+        "snippet": "fs.writeFileSync(scPath, JSON.stringify(parsed, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L471"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/updater.mjs",
+        "line": 594,
+        "snippet": "fs.writeFileSync(zipPath, buf);",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L594"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/updater.mjs",
+        "line": 629,
+        "snippet": "fs.rmSync(path.join(targetRoot, ...oldRel.split(\"/\")), { force: true });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L629"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/core/updater.mjs",
+        "line": 671,
+        "snippet": "fs.rmSync(stageDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/TheMGVA/antigravity-project-hub/blob/fb778d7a8d8f201d58e9400a70fa270ff2bfb210/src/core/updater.mjs#L671"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.1.0",
+      "sha": "fb778d7a8d8f201d58e9400a70fa270ff2bfb210",
+      "scannedAt": "2026-12-03T18:17:03.186Z",
+      "riskTier": "high",
+      "capabilities": [
+        "contains_minified",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

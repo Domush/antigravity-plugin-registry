@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "cxgit12138/codex-supervisor",
-  "sha": "c51f7722fb8a95da33e11650815aa789bc341c33",
+  "sha": "198d112546d34b4de8a012854b6248e585e3513e",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-01T18:19:32.413Z",
+  "scannedAt": "2026-12-03T18:17:58.410Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "codex-supervisor",
     "displayName": "Codex Supervisor",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [],
@@ -38,8 +38,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# Codex Supervisor for Antigravity\n\n[![Release](https://img.shields.io/github/v/release/cxgit12138/codex-supervisor?color=blue)](https://github.com/cxgit12138/codex-supervisor/releases)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.13-green.svg)](https://nodejs.org/)\n[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen.svg)](#)\n\n[中文文档](#中文文档) | [English](#english) | [更新日志 / Changelog](CHANGELOG.md)\n\n让 **Google Antigravity** 把你本机的 **OpenAI Codex** 当作原生子代理来派活、监工、实时插队纠偏与验收——基于官方 `codex app-server` JSON-RPC 协议构建，**零外部依赖、零轮询低 Token 消耗**，并自带 Antigravity 原生右侧**实时双边聊天气泡面板**。\n\n![Codex Supervisor 实时监工与双边对话演示](assets/demo.gif)\n\n---\n\n## 中文文档\n\n### 核心特性\n\n- **原生本地 Sidecar 侧栏实时对话面板（`127.0.0.1` 秒开，零外网沙箱白屏）**\n  - 左 Codex / 右 Antigravity 双边气泡流，实时同步派单、插队、主动汇报、审批问答、执行出错与最终回复，支持 Markdown / Diff / JSON 富文本渲染、点击本地文件路径直达编辑器 `fileView`、长气泡折叠与丝滑增量更新；\n  - 纯本地 `127.0.0.1` Sidecar 渲染，冷启动直接从本地日志与设置秒出主页、最近会话、三级会话树与年度用量，**不阻塞等待 `bridge-daemon` 启动**，守护进程上线后自动无缝切换实时流；\n  - 内置**右侧滑出三级会话树抽屉（`项目 → 主会话 → 子代理`）**：按项目分组管理所有监管会话，实时挂载并展示 Codex 派生的只读/执行子代理（支持点击直接查看子代理完整对话与工具轨迹，且严格隔离子代理事件，绝不污染监工 `wait` / `Hook` / `inbox` 通知）；支持关键字筛选、手动折叠记忆与完整键盘导航；\n  - 支持 **三档详略切换**（`简洁` 仅核心对话 / `默认` 含过程说明、计划与系统状态 / `详细` 展开全部读取文件、搜索代码、列出目录、执行命令、修改文件、查看图片、网页搜索、MCP 工具、协作子代理等工具调用与可折叠输出）；\n  - 顶部显示工作区目录、模型名与沙箱标签，每条 Codex 气泡自动标注当前回合的模型名与思考深度（`model · effort`）；\n  - 自动跟随 Antigravity 宿主亮/暗色主题，采用 ETag 增量轮询与磁盘缓存，查看面板 **零 LLM Token 消耗**。\n  - 用量页按本地日期汇总本机全部已记录的监管会话（含旧版历史日志），显示近一年热力图和按输入 Token 加权的缓存命中率。\n- **零轮询事件唤醒（Reactive Wait）+ 工具轮次间隙自动通知（Lifecycle Hooks）**\n  - 常驻本地桥接守护进程 `bridge-daemon.mjs` 维持 `codex app-server --stdio` 长连接；\n  - Antigravity 挂起后台 `wait` 后仅在关键节点（主动汇报/请示、审批请求、回合完成、出错或**智能静默卡死检测**：连续 10 分钟无桥接层活动才触发 `stall`，单次等待硬上限 30 分钟防活锁，健康长任务零多余唤醒）唤醒，大幅节省 Token；\n  - 即使 Antigravity **未挂 `wait`、正在忙其他任务**，插件自带的 `hooks.json`（`PreInvocation` 与条件启用的 `Stop`）也会在下一轮工具间隙注入精简固定模板系统提醒（防 Prompt Injection 提权），引导通过 `codex-ctl.mjs inbox` 按普通工具权限分页读取正文（含后台卡死/超限去重告警 `turn_watchdog`，单页 ≤16 KiB，存在 `hasMore` 时继续拉取；内存保留随当前 daemon 实例最长 60 分钟，确认边界为 CLI 完整写出 stdout）；在支持 `Stop` 停机原因与 `continuationActive: false` 字段的客户端上，准备彻底停机而 Codex 仍在跑且未挂 `wait` 时会自动兜底提醒一次（完全空闲的会话无法由外部主动推醒）。\n- **原生双向通信工具 `message_supervisor`**\n  - 新建会话时自动向 Codex 注入动态工具 `message_supervisor(message, wait_for_reply)`：\n    - `wait_for_reply: false`：Codex 边干活边向 Antigravity 发送阶段汇报或风险提示；\n    - `wait_for_reply: true`：遇到方案分歧或关键决策时暂停等待 Antigravity 拍板回复。\n- **中途插队纠偏（`turn/steer`）与审批接管**\n  - 不用等当前回合结束，随时给运行中的 Codex 注入纠偏指令（`steer`）或立即喊停（`interrupt`）；\n  - 完整接管 Codex 的命令执行审批、文件补丁审批、额外权限审批与用户提问（`requestApproval` / `requestUserInput`）。\n- **接管与分叉现有会话（`resume` / `fork`）**\n  - 自动复用本机 `~/.codex` 登录态、配置与历史记录，**无需打开 Codex Desktop App 即可工作**；\n  - 若 Codex Desktop App 正占用某会话写锁，可使用 `fork` 无冲突分叉续聊。\n- **开箱即用 & 安全隔离**\n  - **0 外部 npm 依赖**，仅依赖 Node.js 内置模块与随包打包的 `markdown-it`；\n  - 桥接服务与 Sidecar 面板均仅监听 `127.0.0.1`（随机 Token 鉴权），运行态与日志统一落在 `~/.gemini/cache/codex-supervisor/`（Windows 自动收紧 NTFS DACL，macOS/Linux 为 `0o700` / `0o600`），不污染任何项目仓库；\n  - 面板严格按当前对话隔离写操作、当前对话绑定与通知路由，同时支持跨对话只读浏览本机全部已记录的监管会话、子代理与年度用量。\n\n---\n\n### 环境要求\n\n- **Antigravity**（支持插件与本地 Sidecar 侧栏）\n- **Node.js >= 22.13**\n- 本机已安装并登录 **OpenAI Codex**（以下任一即可）：\n  - **Codex Desktop App**（Windows 自动发现 `%LOCALAPPDATA%\\OpenAI\\Codex\\bin\\*\\codex.exe`，macOS 自动发现 `/Applications/Codex.app/Contents/Resources/codex`）\n  - **Codex CLI**（`codex` 已加入系统 `PATH`，或通过环境变量 `CODEX_BIN` 手动指定可执行文件路径）\n\n---\n\n### 安装与升级\n\n#### 方式一：使用 Antigravity CLI 一键安装（推荐）\n\n```bash\nagy plugin install https://github.com/cxgit12138/codex-supervisor\n```\n\n#### 方式二：手动克隆到全局插件目录（支持锁定 Release 版本）\n\n**Windows（PowerShell）：**\n\n```powershell\n# 安装最新主分支（如需锁定稳定 Release 版本，追加 --branch v1.5.0）\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-supervisor\"\n```\n\n**macOS / Linux：**\n\n```bash\n# 安装最新主分支（如需锁定稳定 Release 版本，追加 --branch v1.5.0）\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$HOME/.gemini/config/plugins/codex-supervisor\"\n```\n\n也可以直接从 [GitHub Releases](https://github.com/cxgit12138/codex-supervisor/releases) 下载正式标签的 `codex-supervisor.zip` 和 `codex-supervisor.zip.sha256`，核对散列后解压到上述 `codex-supervisor` 插件目录中。\n\n#### 升级插件\n\n- 面板的更新提示提供发布说明、下载与升级指引，也可忽略该版本。\n- **通过 `git clone` 安装**：在插件目录执行 `git pull`（或 `git fetch --tags && git checkout v1.5.0`）；\n- **通过 CLI 安装**：重新运行安装命令或拉取最新 Release；\n- 升级完成后，若已有旧版桥接进程在运行，待当前任务结束执行一次 `codex-ctl.mjs stop`，然后**重启一次 Antigravity 客户端**（使新版 MCP 面板与 `hooks.json` 生效）。\n\n安装完成后：\n1. 在 Antigravity 的 **Plugins / Customizations** 页面确认 **Codex Supervisor** 已启用（首次安装或升级后建议重启一次客户端）；\n2. 在对话右侧点击 **`+` → Codex Supervisor**。侧栏会连接当前对话，当前 Bridge 已绑定线程时直接显示该会话。\n\n---\n\n### 快速上手\n\n草稿侧栏会在对话建立后自动连接。即使 `bridge-daemon` 尚未启动，侧栏也能直接从本地秒开主页、最近会话、三级会话树与年度用量，并自动恢复当前对话已保存归属的绑定；守护进程启动后自动无缝切入实时流。如需在当前对话接管旧版会话的控制权与自动通知路由，运行一次 `node $CTL resume <threadId> --claim` 确认归属即可。派单前即可在主页选择模型和思考强度。\n\n启用插件后，直接在 Antigravity 对话中用自然语言指挥即可：\n\n- **派活并全程监工**：\n  > 派 Codex 在当前仓库里实现 XXX 功能，你来全程监工验收\n- **指定模型 / 思考深度 / 权限模式**：\n  > 用 Codex 的最高思考深度帮我只读审查这个 PR 的边界问题\n- **中途插队纠偏**：\n  > 给正在干活的 Codex 发一条插队指令：不要改公共接口签名，先补单测\n- **查看本地模型与会话 / 接管或分叉历史会话**：\n  > 列出我本地 Codex 可用的模型和最近 10 个会话，分叉最近的那个继续改\n\n---\n\n### 工作原理与目录结构\n\n```text\ncodex-supervisor/\n├── plugin.json                         # Antigravity 插件清单\n├── hooks.json                          # 插件级生命周期钩子（PreInvocation + Stop）\n├── CHANGELOG.md                        # 版本更新日志\n├── hooks/\n│   └── codex-hook.mjs                  # 零依赖快路径 Hook（独立 hook-daemon.json 鉴权 + 固定模板提醒）\n├── assets/\n│   ├── logo.svg                        # 插件图标\n│   └── demo.gif                        # 实时监工与双边对话演示动图\n├── sidecars/codex_panel/               # 原生本地 127.0.0.1 Sidecar 面板（三级会话树、聊天流、设置、用量热力图、markdown-it）\n├── skills/codex-supervisor/            # 渐进式披露 Skill（低上下文开销）\n│   ├── SKILL.md                        # Antigravity 监工操作协议\n│   └── scripts/\n│       ├── bridge-daemon.mjs           # 本地 127.0.0.1 桥接守护进程 + codex app-server 客户端 + 子代理准入隔离\n│       ├── session-source.mjs          # 会话/子代理来源解析器（app-server + SQLite 共用）\n│       ├── watchdog-core.mjs           # 纯函数单调时钟卡死看门狗与有界变更摘要模块\n│       └── codex-ctl.mjs               # 精简 CLI 控制端\n└── tests/                              # 可移植 E2E 回归测试（仅开发验证，不被宿主加载）\n    ├── verify-hooks-e2e.mjs            # `node tests/verify-hooks-e2e.mjs` 一键跑 26 组 Hook/Inbox 测试\n    ├── verify-watchdog.mjs             # `node tests/verify-watchdog.mjs` 一键跑 11 组卡死看门狗测试\n    ├── verify-session-tree.mjs         # `node tests/verify-session-tree.mjs` 一键跑 12 组会话树与子代理隔离测试\n    └── fixtures/app-server             # 模拟 codex app-server --stdio 测试桩\n```\n\n核心 CLI 子命令（由 Antigravity 按需调用 `skills/codex-supervisor/scripts/codex-ctl.mjs`）：\n\n| 命令 | 说明 |\n| :--- | :--- |\n| `panel [threadId]` | 为所属对话申请面板授权 |\n| `models` / `threads` | 列出本地 Codex 可用模型、历史会话与默认配置 |\n| `start` / `send` | 新建会话并派发任务，或在原线程继续追问/返工（支持 `--model` / `--effort` / `--mode plan\\|default` / `--sandbox` / `--approval`） |\n| `resume` / `fork` | 接管或无冲突分叉本地已有 Codex 会话（支持 `resume --claim` 对干净线程显式转移自动通知路由） |\n| `steer` / `interrupt` | 向运行中的回合中途插队纠偏，或请求立即中断 |\n| `wait` / `respond` | 零轮询阻塞等待关键事件；显式回复审批、提问或 `message_supervisor` 请示 |\n| `inbox` / `inbox ack` | 非阻塞读取本会话未确认关键通知与存活阻塞请求（默认完整写出 stdout 后自动 ACK，可选 `--no-ack`） |\n| `status` / `history` / `stop` | 查看实时状态快照、拉取分页历史、清理停止常驻桥接进程 |\n\n---\n\n### 注意事项与常见问题（避坑指南）\n\n1. **Codex Desktop App 的会话写锁（`already has an active writer`）**\n   - 在 Windows 上，Codex Desktop App 只要在**本次启动后打开或切到过某个会话**，即便后来切去了其他会话，底层文件写锁（`~/.codex/thread-writer-locks/*.lock`）也会一直保持到 **Codex Desktop App 完全退出**。\n   - **解决方式**：\n     - **推荐**：直接让 Antigravity 用 `fork` 从该会话分叉续聊（保留完整历史且与桌面端互不冲突，无需关闭桌面端）；\n     - 或者完全退出 Codex Desktop App 后再使用 `resume` 续聊原会话。\n   - 另外，日常派发新任务**不需要打开 Codex Desktop App**——关闭桌面端也能正常复用 `~/.codex` 登录态与历史记录。\n\n2. **为什么右侧会话抽屉里看不到我在 Codex Desktop App 里聊过的旧会话？**\n   - 侧边栏会话树**仅展示通过 Codex Supervisor 派发、接管（`resume`）或分叉（`fork`）过的监管主会话，以及这些主会话派生的子代理**（日志存放在 `~/.gemini/cache/codex-supervisor/logs/`），不会把你桌面端所有的私人历史会话混进来。\n   - 如果想在右侧面板跟进某个桌面端旧会话，先让 Antigravity 列出本地会话并对它执行一次 `resume` 或 `fork` 即可出现在会话树中。\n\n3. **旧会话与新会话的功能差异（`message_supervisor`）**\n   - `codex app-server` 协议仅支持在新建线程（`start`）时注册动态工具，因此只有通过本插件**新建的会话**才会自动拥有原生 `message_supervisor`（主动阶段汇报 / 阻塞请示）工具；\n   - 通过 `resume` / `fork` 接管的桌面端旧会话仍完整支持派单追问、中途 `steer` 插队、`interrupt` 喊停、审批与提问接管以及侧边栏实时展示。\n\n4. **安装或更新插件后侧边栏空白 / 入口未出现 / Hook 未生效**\n   - MCP 服务、前端缓存与根目录 `hooks.json` 均在客户端启动时初始化（部分 Antigravity 版本热重载插件时不会重新注册 Hook 或重启 MCP 服务）；首次安装或升级后，请**重启一次 Antigravity 客户端**。\n   - 若升级前已有旧版 `bridge-daemon.mjs` 在运行，旧实例仍兼容现有 `wait` 流程；待当前任务结束后执行 `codex-ctl.mjs stop` 即可平滑切换到支持 Hook 与 `inbox` 的新版守护进程。\n\n5. **常驻桥接进程与写锁释放**\n   - 桥接进程 `bridge-daemon.mjs` 会在空闲 **60 分钟后自动退出**；如果结束后想立刻切回 Codex Desktop App 编辑同一会话，可让 Antigravity 执行 `stop`（或运行 `codex-ctl.mjs stop`）立即释放线程写锁。\n\n6. **权限与模型默认行为**\n   - 新线程依次使用显式参数、主页选型、插件默认值和 Codex 本机配置。续聊无显式参数且无主页选型时，沿用线程设置。\n   - 全局默认值保存在 `~/.gemini/config/codex-supervisor/settings.json`。桌面唤起默认关闭。\n   - 权限模式由 Antigravity 根据任务风险自动选择（可信仓库开发 / 需审批 / 只读审查），你也可以在对话中随时明确指定（例如「只读模式审查」「改文件前先让我审批」）。\n\n7. **如何自定义 `codex` 可执行文件路径？**\n   - 如果你的 `codex` 不在系统 `PATH` 或默认安装路径下，设置环境变量 `CODEX_BIN` 指向 `codex` / `codex.exe` 即可覆盖自动发现逻辑。\n\n---\n\n## English\n\n**Codex Supervisor** is a zero-dependency **Antigravity** plugin that lets Antigravity dispatch, supervise, mid-turn steer, approve, and review local **OpenAI Codex** sessions over the official `codex app-server` JSON-RPC protocol — paired with a native live side-pane chat viewer.\n\n### Highlights\n\n- **Native Local Sidecar Chat Viewer & Slide-Out Session Tree (`sidecars/codex_panel`)**: 100% local `127.0.0.1` rendering (instant open with zero remote sandbox latency and offline-first startup from local logs/settings, upgrading seamlessly when the live bridge connects) with a **right-side slide-out 3-level Session Tree drawer (`Project → Main Session → Subagent`)**, paged navigation & full-index search, Markdown/Diff/JSON reply formatting with clickable `fileView` file links, yearly token usage heatmap, per-conversation model/effort controls, Antigravity light/dark theme sync, and ETag polling at **zero LLM token cost**.\n- **Zero-Polling Reactive Supervision + Activity-Aware Stall Watchdog + Hook Notifications**: A local `127.0.0.1` bridge daemon (`bridge-daemon.mjs`) holds the `codex app-server --stdio` session (verified against `codex-cli 0.169.1`) and wakes background `wait` calls only on milestones, requests, completion, errors, or genuine turn silence (default 10 min stall watchdog + 30 min per-request hard ceiling, eliminating spurious wakeups on healthy long runs; graceful fallback to 600s fixed wait on older daemons). Even when Antigravity is busy without an active `wait`, bundled `hooks.json` (`PreInvocation` and conditional `Stop` on clients emitting `NO_TOOL_CALL` + `continuationActive: false`) injects fixed-template reminders between tool turns — including deduplicated `turn_watchdog` inbox alerts when an owned running turn stalls or hits the 30 min no-contact ceiling — so Antigravity can safely inspect paginated untrusted Codex payloads (≤16 KiB/page, auto-ACK on complete CLI stdout) via `codex-ctl.mjs inbox` and arm `wait` before going idle.\n- **Native Bidirectional `message_supervisor` Tool**: Codex can proactively push non-blocking progress updates (`wait_for_reply: false`) or pause to ask the supervisor for decisions (`wait_for_reply: true`).\n- **Mid-Turn Steering (`turn/steer`), Approvals & Thread Forking**: Inject corrections while Codex is still working, handle command/patch/permission approvals explicitly, and `fork` Codex Desktop threads cleanly without writer-lock conflicts.\n- **Secure & Self-Contained**: Zero npm dependencies, loopback-only bridge with random Bearer token, owner-only state/logs under `~/.gemini/cache/codex-supervisor/` (NTFS DACL hardening on Windows, `0o700`/`0o600` on POSIX), and conversation-scoped panel tickets (strict per-conversation write/binding isolation with local read-only history & usage across all supervised logs).\n\n### Requirements\n\n- **Antigravity** with plugin and local Sidecar side-pane support\n- **Node.js >= 22.13**\n- Local **OpenAI Codex** installed and authenticated (Codex Desktop App or `codex` CLI on `PATH`, or `CODEX_BIN` env var)\n\n### Install & Upgrade\n\n```bash\nagy plugin install https://github.com/cxgit12138/codex-supervisor\n```\n\nOr clone manually into Antigravity's global plugins directory (append `--branch v1.5.0` to pin a stable release, or download the plugin ZIP and checksum from [GitHub Releases](https://github.com/cxgit12138/codex-supervisor/releases)):\n\n```powershell\n# Windows (PowerShell)\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-supervisor\"\n```\n\n```bash\n# macOS / Linux\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$HOME/.gemini/config/plugins/codex-supervisor\"\n```\n\nTo upgrade, run `git pull` (or check out the latest release tag), stop any older running bridge daemon via `codex-ctl.mjs stop` after active tasks finish, and restart **Antigravity** once so `hooks.json` and the Sidecar panel reload cleanly.\n\nOpen **`+` → Codex Supervisor** in the conversation's side pane to view its supervised thread or configure its first dispatch. See [CHANGELOG.md](CHANGELOG.md) for release history, and run `node tests/verify-hooks-e2e.mjs` / `node tests/verify-watchdog.mjs` / `node tests/verify-session-tree.mjs` to execute all portable E2E suites.\n\n### Notes & Troubleshooting\n\n- **Codex Desktop writer locks (`already has an active writer`)**: On Windows, once Codex Desktop App opens a thread during a run, it holds the file writer lock until the Desktop App exits. Use **`fork`** to branch the thread cleanly without closing Desktop App, or exit Desktop App before calling `resume`. New sessions do not require Codex Desktop App to be running.\n- **Why older Desktop threads aren't in the side-pane session tree**: The panel only lists sessions supervised via this plugin and subagents spawned by them (`~/.gemini/cache/codex-supervisor/logs/`). `resume` or `fork` any Desktop thread once to bring it into the panel.\n- **`message_supervisor` availability**: Dynamic tools are registered on `thread/start`, so native `message_supervisor` pings/questions apply to newly started threads (resumed/forked threads still support full `send`, `steer`, `interrupt`, approvals, and live side-pane viewing).\n- **Panel missing or Hooks didn't activate after install/update**: Restart **Antigravity** so the hooks and Sidecar panel reload. If an older daemon was running, run `codex-ctl.mjs stop` after current tasks finish.\n- **Releasing locks after supervision**: The bridge daemon auto-exits after 60 minutes of idle time, or run `codex-ctl.mjs stop` to release thread locks immediately.\n\n---\n\n## License\n\n[MIT](LICENSE) © 2026 cxgit12138\n",
-  "latestReleaseNotes": "## 中文更新说明\n\n### 本地侧栏与自动重连\n\n- 从 Antigravity 对话右侧的 **+ → Codex Supervisor** 打开。1.5.0 通过本机 `127.0.0.1` 直接渲染 Sidecar。此前 PR #2 引入的 MCP App 需要加载 Antigravity 的远端 `*.scf.usercontent.goog` 沙箱，实际使用中曾出现超过 20 秒的启动白屏。这次回迁移除了 MCP App 入口和运行时依赖。\n- Bridge 尚未启动时，可以先查看主页、最近会话、会话树、历史聊天和用量。侧栏从本地日志和设置恢复画面，Bridge 可用后自动切到实时状态。\n- 侧栏从当前 Antigravity 对话识别绑定的 Codex 会话，新绑定会自动跟随。在草稿发出首条消息后自动连接，Bridge 重启后恢复授权历史。修复了多个对话共用 Sidecar 进程时合法会话凭据被拒绝的问题。\n\n### 主页、全局设置与模型切换\n\n- 主页显示当前绑定会话和最近监管会话。派单前可预选模型和思考强度，已绑定会话的修改在下一轮生效。面板同步显示 Codex 当前使用的模型和强度。\n- 设置页可保存全局默认模型与思考强度，以及「派单后打开 Codex 桌面会话」开关。桌面唤起默认关闭。\n- 新建会话依次使用显式 CLI 参数、主页选型、插件全局默认值和本机 Codex 配置。续聊时，显式参数优先于当前对话的下一轮选型，两者都未设置时沿用原会话配置。切换模型时会校验目标模型支持的强度，清除不兼容的旧选项。\n- 冷启动时优先使用缓存模型目录。缓存为空时，界面先打开并显示「正在加载模型列表…」，后台按需启动 Bridge，目录就绪后主页和设置页自动恢复可选。并发加载共用一次启动，失败后间隔 30 秒重试。\n\n### 三级会话树与历史权限\n\n- 右侧抽屉继续按 **项目 → 主会话 → 子代理** 展示。新增主会话分页和全索引搜索，可直接检索其他页的会话。翻页时保持列表顺序，历史索引更新或分页快照失效后会恢复到可用页面。\n- 主页最近会话、会话树和用量可查看本机已记录的监管历史，包括 1.5.0 前的日志。子代理对话和工具轨迹保持只读。当前会话绑定、模型设置写入和自动通知路由仍按所属 Antigravity 对话隔离。\n- 本地 Sidecar 与 Bridge 通过跨进程锁串行写入会话偏好，并用原子写入保存设置。针对网络结果不明的写操作，面板会提示刷新确认，避免重复写入。需要显式转移旧会话的控制权与通知归属时，使用 `resume <threadId> --claim`。\n\n### 用量统计\n\n- 用量页显示**今天、本周、本月、近一年**的 Token 总量和按输入 Token 加权的缓存命中率。365 天热力图可查看每天的输入、缓存读取、输出和推理 Token 明细。\n- 统计按本地日期汇总监管日志，离线可查。恢复会话后沿用用量基线，相同的实时和完成快照只计一次。旧会话缺少累计基线时，页面会标明覆盖不完整，并计入已有的增量数据。\n\n### 回复格式化与本地文件\n\n- 完整回复支持 Markdown 标题、表格、列表、引用、链接及带复制按钮的代码块。能识别完整的 JSON 对象、数组和统一 diff，分别高亮 JSON 键值及 diff 的增删行。\n- 回复中带行号的本地文件链接可打开 Antigravity 的 `fileView` 并定位到对应行。独立浏览器预览会复制文件路径。长回复检测经过优化，避免长 diff 扫描拖慢面板。\n\n### 更新检查、下载与升级\n\n- 面板可自动发现更高的稳定版，也支持在设置里手动检查。提示提供发布说明和下载链接，可忽略单个版本。安装由用户触发。\n- 稳定标签由 GitHub Actions 打包插件，Release 附带 **`codex-supervisor.zip`** 和 **`codex-supervisor.zip.sha256`**。运行环境要求 **Node.js 22.13 或更高版本**，Markdown 渲染器已随插件打包。\n- 通过 Git 安装的用户可拉取更新或切换到 `v1.5.0`。也可以下载发布包并校验 SHA-256 后升级。若旧 Bridge 正在运行，等当前任务结束后执行 `codex-ctl.mjs stop`，再重启 Antigravity 载入新版 Sidecar。 [安装与升级说明](https://github.com/cxgit12138/codex-supervisor/blob/v1.5.0/README.md#升级插件)\n\n---\n\n## English Release Notes\n\n### Native Sidecar and reconnect\n\n- Open the panel from **+ → Codex Supervisor** in the Antigravity conversation. The Sidecar renders locally on `127.0.0.1`. The MCP App introduced in PR #2 loaded through Antigravity’s remote `*.scf.usercontent.goog` sandbox, where users reported blank startup screens lasting over 20 seconds. This release removes the MCP App entry point and its runtime dependencies.\n- Home, recent sessions, the session tree, chat history, and usage are available from local logs and settings while Bridge is offline. The panel switches to live state when Bridge becomes available.\n- The panel follows the Codex thread bound to the current Antigravity conversation, connects when a draft conversation starts, and restores authorized history after a Bridge restart. This release also fixes rejected conversation credentials when several conversations share the Sidecar host.\n\n### Home, global settings, and model selection\n\n- Home shows the current binding and recent supervised sessions. Choose a model and reasoning effort before dispatch, or change them for the next turn of an existing session. The controls reflect the model and effort in use by Codex.\n- Settings stores global model and effort defaults and an opt-in switch to open the session in Codex Desktop after dispatch. New sessions resolve defaults in the following order. Explicit CLI flags take precedence, followed by Home choices, plugin defaults, and local Codex configuration. With no explicit flags or pending Home choices, a continued session keeps its existing configuration.\n- Effort options follow the selected model. Switching models clears incompatible choices. On cold start, cached choices are immediately available. An empty cache displays a loading state, starts Bridge in the background, and enables the controls when the catalog arrives. Concurrent requests share a single startup attempt, with a 30-second cooldown after failure.\n\n### Session tree, history, and write isolation\n\n- The **Project → Main Session → Subagent** tree now supports root pagination and full-index search across pages. Page snapshots keep the order stable while browsing and recover to an available page when the snapshot expires.\n- Recent sessions, the session tree, and usage can include locally supervised history from before 1.5.0. Subagent timelines and tool traces are read-only. Bindings, session preference writes, and automatic notification routing remain scoped to the owning Antigravity conversation.\n- Cross-process locks and atomic writes protect preference updates from the Sidecar and Bridge. When a write outcome is uncertain, the panel prompts the user to refresh before trying again. Use `resume <threadId> --claim` to explicitly transfer control and notification routing for a previous session.\n\n### Token usage\n\n- The Usage page shows Token totals and input-weighted cache hit rates for **today, this week, this month, and the past year**. Its 365-day heatmap exposes daily input, cached input, output, and reasoning counts.\n- Usage is available offline and grouped by local date. It preserves the baseline across resume, counts duplicate live and completed snapshots once, and marks partial coverage when older sessions supply only known deltas.\n\n### Rich replies and local file links\n\n- Completed replies render Markdown tables, lists, headings, quotations, links, and copyable code blocks. Complete JSON objects and arrays receive syntax highlighting. Unified diffs distinguish added and removed lines.\n- Local file links open Antigravity’s `fileView` at the referenced line. The standalone browser view copies the path. Long diff detection avoids slowing the panel on large replies.\n\n### Updates, downloads, and upgrade\n\n- The panel checks for newer stable releases and offers a manual check in Settings. Users can open the notes, download the package, or ignore a specific version.\n- Stable tags build **`codex-supervisor.zip`** and the matching **`codex-supervisor.zip.sha256`** through GitHub Actions. This release requires **Node.js 22.13 or newer** and bundles its Markdown renderer.\n- Upgrade from Git or the verified release ZIP. If an older Bridge is running, finish active tasks, run `codex-ctl.mjs stop`, and restart Antigravity to load the new Sidecar. [Installation and upgrade instructions](https://github.com/cxgit12138/codex-supervisor/blob/v1.5.0/README.md#english)\n\n### 验证 / Verification\n\nWindows 严格插件校验通过。Sidecar 9/9、回复格式 8/8、功能回归 35/35、会话树 12/12、watchdog 11/11、Hooks 26/26。GitHub Actions 打包通过，发布 ZIP 与 SHA-256 校验文件已核对。\n\nStrict plugin validation and all 101 Windows regression checks passed. The release package passed its GitHub Actions workflow, and its SHA-256 checksum was verified against the published ZIP.\n\n### 致谢 / Credits\n\n感谢 [MaLinYu](https://github.com/MaLinYu) 带来的统一侧栏、主页与模型同步、用量热力图、更新检查、重连和回复格式化。  \nThanks to [MaLinYu](https://github.com/MaLinYu) for the unified panel, Home and model sync, the usage heatmap, update checks, reconnect, and reply formatting. [#2](https://github.com/cxgit12138/codex-supervisor/pull/2) · [#3](https://github.com/cxgit12138/codex-supervisor/pull/3) · [#4](https://github.com/cxgit12138/codex-supervisor/pull/4) · [#5](https://github.com/cxgit12138/codex-supervisor/pull/5) · [#7](https://github.com/cxgit12138/codex-supervisor/pull/7) · [#8](https://github.com/cxgit12138/codex-supervisor/pull/8)\n\n[完整变更 / Full comparison (v1.4.2…v1.5.0)](https://github.com/cxgit12138/codex-supervisor/compare/v1.4.2...v1.5.0)\n",
+  "readmeMarkdown": "# Codex Supervisor for Antigravity\n\n[![Release](https://img.shields.io/github/v/release/cxgit12138/codex-supervisor?color=blue)](https://github.com/cxgit12138/codex-supervisor/releases)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.13-green.svg)](https://nodejs.org/)\n[![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen.svg)](#)\n\n[中文文档](#中文文档) | [English](#english) | [更新日志 / Changelog](CHANGELOG.md)\n\n让 **Google Antigravity** 把你本机的 **OpenAI Codex** 当作原生子代理来派活、监工、实时插队纠偏与验收——基于官方 `codex app-server` JSON-RPC 协议构建，**零外部依赖、零轮询低 Token 消耗**，并自带 Antigravity 原生右侧**实时双边聊天气泡面板**。\n\n![Codex Supervisor 实时监工与双边对话演示](assets/demo.gif)\n\n---\n\n## 中文文档\n\n### 核心特性\n\n- **原生本地 Sidecar 侧栏实时对话面板（`127.0.0.1` 秒开，零外网沙箱白屏）**\n  - 左 Codex / 右 Antigravity 双边气泡流，实时同步派单、插队、主动汇报、审批问答、执行出错与最终回复，支持 Markdown / Diff / JSON 富文本渲染、点击本地文件路径直达编辑器 `fileView`、长气泡折叠与丝滑增量更新；\n  - 纯本地 `127.0.0.1` Sidecar 渲染，冷启动直接从本地日志与设置秒出主页、最近会话、三级会话树与年度用量，**不阻塞等待 `bridge-daemon` 启动**，守护进程上线后自动无缝切换实时流；\n  - 内置**右侧滑出三级会话树抽屉（`项目 → 主会话 → 子代理`）**：按项目分组管理所有监管会话，实时挂载并展示 Codex 派生的只读/执行子代理（支持点击直接查看子代理完整对话与工具轨迹，且严格隔离子代理事件，绝不污染监工 `wait` / `Hook` / `inbox` 通知）；支持关键字筛选、手动折叠记忆与完整键盘导航；\n  - 支持 **三档详略切换**（`简洁` 仅核心对话 / `默认` 含过程说明、计划与系统状态 / `详细` 展开全部读取文件、搜索代码、列出目录、执行命令、修改文件、查看图片、网页搜索、MCP 工具、协作子代理等工具调用与可折叠输出）；\n  - 顶部显示工作区目录、模型名与沙箱标签，每条 Codex 气泡自动标注当前回合的模型名与思考深度（`model · effort`）；\n  - 自动跟随 Antigravity 宿主亮/暗色主题，采用 ETag 增量轮询与磁盘缓存，查看面板 **零 LLM Token 消耗**。\n  - 用量页按本地日期汇总本机全部已记录的监管会话（含旧版历史日志），显示近一年热力图和按输入 Token 加权的缓存命中率。\n- **零轮询事件唤醒（Reactive Wait）+ 工具轮次间隙自动通知（Lifecycle Hooks）**\n  - 常驻本地桥接守护进程 `bridge-daemon.mjs` 维持 `codex app-server --stdio` 长连接；\n  - Antigravity 挂起后台 `wait` 后仅在关键节点（主动汇报/请示、审批请求、回合完成、出错或**智能静默卡死检测**：连续 10 分钟无桥接层活动才触发 `stall`，单次等待硬上限 30 分钟防活锁，健康长任务零多余唤醒）唤醒，大幅节省 Token；\n  - 即使 Antigravity **未挂 `wait`、正在忙其他任务**，插件自带的 `hooks.json`（`PreInvocation` 与条件启用的 `Stop`）也会在下一轮工具间隙注入精简固定模板系统提醒（防 Prompt Injection 提权），引导通过 `codex-ctl.mjs inbox` 按普通工具权限分页读取正文（含后台卡死/超限去重告警 `turn_watchdog`，单页 ≤16 KiB，存在 `hasMore` 时继续拉取；内存保留随当前 daemon 实例最长 60 分钟，确认边界为 CLI 完整写出 stdout）；在支持 `Stop` 停机原因与 `continuationActive: false` 字段的客户端上，准备彻底停机而 Codex 仍在跑且未挂 `wait` 时会自动兜底提醒一次（完全空闲的会话无法由外部主动推醒）。\n- **原生双向通信工具 `message_supervisor`**\n  - 新建会话时自动向 Codex 注入动态工具 `message_supervisor(message, wait_for_reply)`：\n    - `wait_for_reply: false`：Codex 边干活边向 Antigravity 发送阶段汇报或风险提示；\n    - `wait_for_reply: true`：遇到方案分歧或关键决策时暂停等待 Antigravity 拍板回复。\n- **中途插队纠偏（`turn/steer`）与审批接管**\n  - 不用等当前回合结束，随时给运行中的 Codex 注入纠偏指令（`steer`）或立即喊停（`interrupt`）；\n  - 完整接管 Codex 的命令执行审批、文件补丁审批、额外权限审批与用户提问（`requestApproval` / `requestUserInput`）。\n- **接管与分叉现有会话（`resume` / `fork`）**\n  - 自动复用本机 `~/.codex` 登录态、配置与历史记录，**无需打开 Codex Desktop App 即可工作**；\n  - 若 Codex Desktop App 正占用某会话写锁，可使用 `fork` 无冲突分叉续聊。\n- **开箱即用 & 安全隔离**\n  - **0 外部 npm 依赖**，仅依赖 Node.js 内置模块与随包打包的 `markdown-it`；\n  - 桥接服务与 Sidecar 面板均仅监听 `127.0.0.1`（随机 Token 鉴权），运行态与日志统一落在 `~/.gemini/cache/codex-supervisor/`（Windows 自动收紧 NTFS DACL，macOS/Linux 为 `0o700` / `0o600`），不污染任何项目仓库；\n  - 面板严格按当前对话隔离写操作、当前对话绑定与通知路由，同时支持跨对话只读浏览本机全部已记录的监管会话、子代理与年度用量。\n\n---\n\n### 环境要求\n\n- **Antigravity**（支持插件与本地 Sidecar 侧栏）\n- **Node.js >= 22.13**\n- 本机已安装并登录 **OpenAI Codex**（以下任一即可）：\n  - **Codex Desktop App**（Windows 自动发现 `%LOCALAPPDATA%\\OpenAI\\Codex\\bin\\*\\codex.exe`，macOS 自动发现 `/Applications/Codex.app/Contents/Resources/codex`）\n  - **Codex CLI**（`codex` 已加入系统 `PATH`，或通过环境变量 `CODEX_BIN` 手动指定可执行文件路径）\n\n---\n\n### 安装与升级\n\n#### 方式一：使用 Antigravity CLI 一键安装（推荐）\n\n```bash\nagy plugin install https://github.com/cxgit12138/codex-supervisor\n```\n\n#### 方式二：手动克隆到全局插件目录（支持锁定 Release 版本）\n\n**Windows（PowerShell）：**\n\n```powershell\n# 安装最新主分支（如需锁定稳定 Release 版本，追加 --branch v1.5.0）\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-supervisor\"\n```\n\n**macOS / Linux：**\n\n```bash\n# 安装最新主分支（如需锁定稳定 Release 版本，追加 --branch v1.5.0）\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$HOME/.gemini/config/plugins/codex-supervisor\"\n```\n\n也可以直接从 [GitHub Releases](https://github.com/cxgit12138/codex-supervisor/releases) 下载正式标签的 `codex-supervisor.zip` 和 `codex-supervisor.zip.sha256`，核对散列后解压到上述 `codex-supervisor` 插件目录中。\n\n#### 升级插件\n\n- 面板的更新提示提供发布说明、下载与升级指引，也可忽略该版本。\n- **通过 `git clone` 安装**：在插件目录执行 `git pull`（或 `git fetch --tags && git checkout v1.5.0`）；\n- **通过 CLI 安装**：重新运行安装命令或拉取最新 Release；\n- 升级完成后，若已有旧版桥接进程在运行，待当前任务结束执行一次 `codex-ctl.mjs stop`，然后**重启一次 Antigravity 客户端**（使新版 MCP 面板与 `hooks.json` 生效）。\n\n安装完成后：\n1. 在 Antigravity 的 **Plugins / Customizations** 页面确认 **Codex Supervisor** 已启用（首次安装或升级后建议重启一次客户端）；\n2. 在对话右侧点击 **`+` → Codex Supervisor**。侧栏会连接当前对话，当前 Bridge 已绑定线程时直接显示该会话。\n\n---\n\n### 快速上手\n\n草稿侧栏会在对话建立后自动连接。即使 `bridge-daemon` 尚未启动，侧栏也能直接从本地秒开主页、最近会话、三级会话树与年度用量，并自动恢复当前对话已保存归属的绑定；守护进程启动后自动无缝切入实时流。如需在当前对话接管旧版会话的控制权与自动通知路由，运行一次 `node $CTL resume <threadId> --claim` 确认归属即可。主页可为当前对话选择下一轮的模型、思考强度和速度档位，设置页可指定新会话的全局默认值。速度列表取自当前模型目录。选择「标准」可覆盖全局 Fast，选择「跟随当前」沿用已绑定线程的确认值。顶部标签与回合气泡仅展示服务端已确认的加速档位。\n\n`start`、`resume`、`fork` 和 `send` 支持 `--service-tier <default|fast|...>`，`default` 表示标准速度。显式选择对新启动的本轮及该线程后续轮次持续生效。若指令追加到已经运行的回合，该轮保留原档位，新设置用于后续轮次。普通 `steer` 保持活动轮配置，只有搭配 `--fallback-send` 并实际转为新轮时才应用速度参数。\n\n启用插件后，直接在 Antigravity 对话中用自然语言指挥即可：\n\n- **派活并全程监工**：\n  > 派 Codex 在当前仓库里实现 XXX 功能，你来全程监工验收\n- **指定模型 / 思考深度 / 权限模式**：\n  > 用 Codex 的最高思考深度帮我只读审查这个 PR 的边界问题\n- **中途插队纠偏**：\n  > 给正在干活的 Codex 发一条插队指令：不要改公共接口签名，先补单测\n- **查看本地模型与会话 / 接管或分叉历史会话**：\n  > 列出我本地 Codex 可用的模型和最近 10 个会话，分叉最近的那个继续改\n\n---\n\n### 工作原理与目录结构\n\n```text\ncodex-supervisor/\n├── plugin.json                         # Antigravity 插件清单\n├── hooks.json                          # 插件级生命周期钩子（PreInvocation + Stop）\n├── CHANGELOG.md                        # 版本更新日志\n├── hooks/\n│   └── codex-hook.mjs                  # 零依赖快路径 Hook（独立 hook-daemon.json 鉴权 + 固定模板提醒）\n├── assets/\n│   ├── logo.svg                        # 插件图标\n│   └── demo.gif                        # 实时监工与双边对话演示动图\n├── sidecars/codex_panel/               # 原生本地 127.0.0.1 Sidecar 面板（三级会话树、聊天流、设置、用量热力图、markdown-it）\n├── skills/codex-supervisor/            # 渐进式披露 Skill（低上下文开销）\n│   ├── SKILL.md                        # Antigravity 监工操作协议\n│   └── scripts/\n│       ├── bridge-daemon.mjs           # 本地 127.0.0.1 桥接守护进程 + codex app-server 客户端 + 子代理准入隔离\n│       ├── session-source.mjs          # 会话/子代理来源解析器（app-server + SQLite 共用）\n│       ├── watchdog-core.mjs           # 纯函数单调时钟卡死看门狗与有界变更摘要模块\n│       └── codex-ctl.mjs               # 精简 CLI 控制端\n└── tests/                              # 可移植 E2E 回归测试（仅开发验证，不被宿主加载）\n    ├── verify-hooks-e2e.mjs            # `node tests/verify-hooks-e2e.mjs` 一键跑 26 组 Hook/Inbox 测试\n    ├── verify-watchdog.mjs             # `node tests/verify-watchdog.mjs` 一键跑 11 组卡死看门狗测试\n    ├── verify-session-tree.mjs         # `node tests/verify-session-tree.mjs` 一键跑 12 组会话树与子代理隔离测试\n    └── fixtures/app-server             # 模拟 codex app-server --stdio 测试桩\n```\n\n核心 CLI 子命令（由 Antigravity 按需调用 `skills/codex-supervisor/scripts/codex-ctl.mjs`）：\n\n| 命令 | 说明 |\n| :--- | :--- |\n| `panel [threadId]` | 为所属对话申请面板授权 |\n| `models` / `threads` | 列出本地 Codex 可用模型、历史会话与默认配置 |\n| `start` / `send` | 新建会话并派发任务，或在原线程继续追问/返工（支持 `--model` / `--effort` / `--mode plan\\|default` / `--sandbox` / `--approval`） |\n| `resume` / `fork` | 接管或无冲突分叉本地已有 Codex 会话（支持 `resume --claim` 对干净线程显式转移自动通知路由） |\n| `steer` / `interrupt` | 向运行中的回合中途插队纠偏，或请求立即中断 |\n| `wait` / `respond` | 零轮询阻塞等待关键事件；显式回复审批、提问或 `message_supervisor` 请示 |\n| `inbox` / `inbox ack` | 非阻塞读取本会话未确认关键通知与存活阻塞请求（默认完整写出 stdout 后自动 ACK，可选 `--no-ack`） |\n| `status` / `history` / `stop` | 查看实时状态快照、拉取分页历史、清理停止常驻桥接进程 |\n\n---\n\n### 注意事项与常见问题（避坑指南）\n\n1. **Codex Desktop App 的会话写锁（`already has an active writer`）**\n   - 在 Windows 上，Codex Desktop App 只要在**本次启动后打开或切到过某个会话**，即便后来切去了其他会话，底层文件写锁（`~/.codex/thread-writer-locks/*.lock`）也会一直保持到 **Codex Desktop App 完全退出**。\n   - **解决方式**：\n     - **推荐**：直接让 Antigravity 用 `fork` 从该会话分叉续聊（保留完整历史且与桌面端互不冲突，无需关闭桌面端）；\n     - 或者完全退出 Codex Desktop App 后再使用 `resume` 续聊原会话。\n   - 另外，日常派发新任务**不需要打开 Codex Desktop App**——关闭桌面端也能正常复用 `~/.codex` 登录态与历史记录。\n\n2. **为什么右侧会话抽屉里看不到我在 Codex Desktop App 里聊过的旧会话？**\n   - 侧边栏会话树**仅展示通过 Codex Supervisor 派发、接管（`resume`）或分叉（`fork`）过的监管主会话，以及这些主会话派生的子代理**（日志存放在 `~/.gemini/cache/codex-supervisor/logs/`），不会把你桌面端所有的私人历史会话混进来。\n   - 如果想在右侧面板跟进某个桌面端旧会话，先让 Antigravity 列出本地会话并对它执行一次 `resume` 或 `fork` 即可出现在会话树中。\n\n3. **旧会话与新会话的功能差异（`message_supervisor`）**\n   - `codex app-server` 协议仅支持在新建线程（`start`）时注册动态工具，因此只有通过本插件**新建的会话**才会自动拥有原生 `message_supervisor`（主动阶段汇报 / 阻塞请示）工具；\n   - 通过 `resume` / `fork` 接管的桌面端旧会话仍完整支持派单追问、中途 `steer` 插队、`interrupt` 喊停、审批与提问接管以及侧边栏实时展示。\n\n4. **安装或更新插件后侧边栏空白 / 入口未出现 / Hook 未生效**\n   - MCP 服务、前端缓存与根目录 `hooks.json` 均在客户端启动时初始化（部分 Antigravity 版本热重载插件时不会重新注册 Hook 或重启 MCP 服务）；首次安装或升级后，请**重启一次 Antigravity 客户端**。\n   - 若升级前已有旧版 `bridge-daemon.mjs` 在运行，旧实例仍兼容现有 `wait` 流程；待当前任务结束后执行 `codex-ctl.mjs stop` 即可平滑切换到支持 Hook 与 `inbox` 的新版守护进程。\n\n5. **常驻桥接进程与写锁释放**\n   - 桥接进程 `bridge-daemon.mjs` 会在空闲 **60 分钟后自动退出**；如果结束后想立刻切回 Codex Desktop App 编辑同一会话，可让 Antigravity 执行 `stop`（或运行 `codex-ctl.mjs stop`）立即释放线程写锁。\n\n6. **权限与模型默认行为**\n   - 新线程依次使用显式参数、主页选型、插件默认值和 Codex 本机配置。续聊无显式参数且无主页选型时，沿用线程设置。\n   - 全局默认值保存在 `~/.gemini/config/codex-supervisor/settings.json`。桌面唤起默认关闭。\n   - 权限模式由 Antigravity 根据任务风险自动选择（可信仓库开发 / 需审批 / 只读审查），你也可以在对话中随时明确指定（例如「只读模式审查」「改文件前先让我审批」）。\n\n7. **如何自定义 `codex` 可执行文件路径？**\n   - 如果你的 `codex` 不在系统 `PATH` 或默认安装路径下，设置环境变量 `CODEX_BIN` 指向 `codex` / `codex.exe` 即可覆盖自动发现逻辑。\n\n---\n\n## English\n\n**Codex Supervisor** is a zero-dependency **Antigravity** plugin that lets Antigravity dispatch, supervise, mid-turn steer, approve, and review local **OpenAI Codex** sessions over the official `codex app-server` JSON-RPC protocol — paired with a native live side-pane chat viewer.\n\n### Highlights\n\n- **Native Local Sidecar Chat Viewer & Slide-Out Session Tree (`sidecars/codex_panel`)**: 100% local `127.0.0.1` rendering (instant open with zero remote sandbox latency and offline-first startup from local logs/settings, upgrading seamlessly when the live bridge connects) with a **right-side slide-out 3-level Session Tree drawer (`Project → Main Session → Subagent`)**, paged navigation & full-index search, Markdown/Diff/JSON reply formatting with clickable `fileView` file links, yearly token usage heatmap, per-conversation model, effort and service tier controls, Antigravity light/dark theme sync, and ETag polling at **zero LLM token cost**.\n- **Zero-Polling Reactive Supervision + Activity-Aware Stall Watchdog + Hook Notifications**: A local `127.0.0.1` bridge daemon (`bridge-daemon.mjs`) holds the `codex app-server --stdio` session (verified against `codex-cli 0.169.1`) and wakes background `wait` calls only on milestones, requests, completion, errors, or genuine turn silence (default 10 min stall watchdog + 30 min per-request hard ceiling, eliminating spurious wakeups on healthy long runs; graceful fallback to 600s fixed wait on older daemons). Even when Antigravity is busy without an active `wait`, bundled `hooks.json` (`PreInvocation` and conditional `Stop` on clients emitting `NO_TOOL_CALL` + `continuationActive: false`) injects fixed-template reminders between tool turns — including deduplicated `turn_watchdog` inbox alerts when an owned running turn stalls or hits the 30 min no-contact ceiling — so Antigravity can safely inspect paginated untrusted Codex payloads (≤16 KiB/page, auto-ACK on complete CLI stdout) via `codex-ctl.mjs inbox` and arm `wait` before going idle.\n- **Native Bidirectional `message_supervisor` Tool**: Codex can proactively push non-blocking progress updates (`wait_for_reply: false`) or pause to ask the supervisor for decisions (`wait_for_reply: true`).\n- **Mid-Turn Steering (`turn/steer`), Approvals & Thread Forking**: Inject corrections while Codex is still working, handle command/patch/permission approvals explicitly, and `fork` Codex Desktop threads cleanly without writer-lock conflicts.\n- **Secure & Self-Contained**: Zero npm dependencies, loopback-only bridge with random Bearer token, owner-only state/logs under `~/.gemini/cache/codex-supervisor/` (NTFS DACL hardening on Windows, `0o700`/`0o600` on POSIX), and conversation-scoped panel tickets (strict per-conversation write/binding isolation with local read-only history & usage across all supervised logs).\n\n### Requirements\n\n- **Antigravity** with plugin and local Sidecar side-pane support\n- **Node.js >= 22.13**\n- Local **OpenAI Codex** installed and authenticated (Codex Desktop App or `codex` CLI on `PATH`, or `CODEX_BIN` env var)\n\n### Install & Upgrade\n\n```bash\nagy plugin install https://github.com/cxgit12138/codex-supervisor\n```\n\nOr clone manually into Antigravity's global plugins directory (append `--branch v1.5.0` to pin a stable release, or download the plugin ZIP and checksum from [GitHub Releases](https://github.com/cxgit12138/codex-supervisor/releases)):\n\n```powershell\n# Windows (PowerShell)\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-supervisor\"\n```\n\n```bash\n# macOS / Linux\ngit clone https://github.com/cxgit12138/codex-supervisor.git \"$HOME/.gemini/config/plugins/codex-supervisor\"\n```\n\nTo upgrade, run `git pull` (or check out the latest release tag), stop any older running bridge daemon via `codex-ctl.mjs stop` after active tasks finish, and restart **Antigravity** once so `hooks.json` and the Sidecar panel reload cleanly.\n\nOpen **`+` → Codex Supervisor** in the conversation's side pane to view its supervised thread or configure its first dispatch. See [CHANGELOG.md](CHANGELOG.md) for release history, and run `node tests/verify-hooks-e2e.mjs` / `node tests/verify-watchdog.mjs` / `node tests/verify-session-tree.mjs` to execute all portable E2E suites.\n\n### Notes & Troubleshooting\n\n- **Codex Desktop writer locks (`already has an active writer`)**: On Windows, once Codex Desktop App opens a thread during a run, it holds the file writer lock until the Desktop App exits. Use **`fork`** to branch the thread cleanly without closing Desktop App, or exit Desktop App before calling `resume`. New sessions do not require Codex Desktop App to be running.\n- **Why older Desktop threads aren't in the side-pane session tree**: The panel only lists sessions supervised via this plugin and subagents spawned by them (`~/.gemini/cache/codex-supervisor/logs/`). `resume` or `fork` any Desktop thread once to bring it into the panel.\n- **`message_supervisor` availability**: Dynamic tools are registered on `thread/start`, so native `message_supervisor` pings/questions apply to newly started threads (resumed/forked threads still support full `send`, `steer`, `interrupt`, approvals, and live side-pane viewing).\n- **Panel missing or Hooks didn't activate after install/update**: Restart **Antigravity** so the hooks and Sidecar panel reload. If an older daemon was running, run `codex-ctl.mjs stop` after current tasks finish.\n- **Releasing locks after supervision**: The bridge daemon auto-exits after 60 minutes of idle time, or run `codex-ctl.mjs stop` to release thread locks immediately.\n\n---\n\n## License\n\n[MIT](LICENSE) © 2026 cxgit12138\n",
+  "latestReleaseNotes": "## 中文更新说明\n\n### 速度档位控制（Fast / Ultra Fast 及后续加速档位）\n\n- **数据驱动的下拉选型**：在 Sidecar **主页**（按 Antigravity 对话独立隔离，修改后下一轮生效）与 **设置**（新建线程的全局默认）新增「速度档位」下拉框。选项直接由模型目录返回的 `serviceTiers` 动态渲染（兼容旧版 `additionalSpeedTiers`），支持 Fast、Ultra Fast 及未来新增档位，不写死档位 ID。\n- **跨对话独立覆盖与安全降级**：不同对话可各自开启加速档位，或显式选择标准速度（`default`）覆盖全局 Fast 默认。切换到不支持当前加速档位的模型时，面板会提前预览并在派单时自动降级，不会改写用户的原始偏好。\n- **CLI 支持与线程粘性**：`codex-ctl.mjs` 的 `start`、`resume`、`fork`、`send` 及 `steer --fallback-send` 新增 `--service-tier <default|fast|...>` 参数，与 `--model` / `--effort` 一致具备线程粘性；向正在运行的 turn 追加消息时保持当前 turn 原档位不变。\n- **确认态与请求态分离**：在 `thread/start|resume|fork`、`turn/start`、`thread/settings/updated`、RPC 超时/断连与离线日志冷回放（`scopedSettingsFormat: 2`）中严格区分「请求档位」与「上游确认档位」——顶部标签、主页卡片与单轮气泡仅展示上游确认的加速状态，绝不虚报 Fast。\n- **离线目录缓存升级**：本地模型目录缓存升级至 `schemaVersion: 2`，引入跨进程 SQLite 写锁（`catalog-writer.sqlite`）、按 Bridge 实例区分的 ETag 刷新与安全的离线到在线偏好写交接。\n\n### 线程顶栏 2 行紧凑布局\n\n- **3 行压至 2 行**：在线程视图中将原本独立占行的会话切换栏合并进顶部工具栏，隐藏与 Antigravity 原生标签重复的 `Codex Supervisor` 标题，显著释放对话正文可视高度。\n- **视觉与窄屏优化**：线程视图下「主页」按钮收紧为纯图标按钮（设置与用量页保留「图标 + 文字」），顶栏按钮统一为 `28×28` 并在导航区前增加细分隔线；沙箱标签缩短显示（`danger-full-access` → `full-access`、`workspace-write` → `workspace`），悬停提示保留完整原值。\n- **单行元数据栏与无障碍完善**：`<= 480px` 窄屏下第二行元数据栏保持单行不折行，`#meta-chips` 支持键盘聚焦横向滚动，子代理「返回主会话」按钮固定在滚动区外不裁切焦点轮廓；窄屏模态会话树抽屉同步隔离合并后的顶栏与底栏并保证焦点安全进出，宽屏（`>= 720px`）钉住抽屉在浅/深色主题下均显示清晰的 1px 顶分隔线。\n\n### 超长消息自动折叠稳定性修复\n\n- 修复切换到其他 Antigravity 对话或 Sidecar 视图（主页 / 设置 / 用量）、再以相同面板宽度切回时，超长气泡未能重新触发自动折叠的问题。\n- 隐藏或零尺寸状态下保持既有折叠状态并延迟测量与滚动，重新可见后自动补测折叠，同时完整保留用户已手动展开的气泡与历史阅读滚动位置。\n\n### 升级说明\n\n- 如当前有旧版 Bridge 在运行，待在途任务完成后执行 `codex-ctl.mjs stop`，再重启 Antigravity（或重载插件），即可加载 v1.5.1 Bridge（`capabilities.serviceTier: true`）与新版 Sidecar 面板。\n\n---\n\n## English Release Notes\n\n### Per-Conversation & Global Service Tier Controls (Fast / Ultra Fast / Future Speed Tiers)\n\n- **Data-driven speed selectors**: Added **Service Tier** dropdowns in Sidecar **Home** (isolated per Antigravity conversation, taking effect on the next turn) and **Settings** (global default for new threads), dynamically populated from each model's `serviceTiers` catalog (with legacy `additionalSpeedTiers` fallback) without hardcoding tier IDs.\n- **Independent per-conversation overrides & safe downgrade**: Different conversations can independently enable Fast/Ultra Fast or explicitly select standard speed (`default`) to override a global Fast default. Switching to a model that does not support the current acceleration tier previews and automatically downgrades at dispatch time without overwriting saved preferences.\n- **CLI support**: Added `--service-tier <default|fast|...>` to `codex-ctl.mjs` (`start`, `resume`, `fork`, `send`, and `steer --fallback-send`), persisting across subsequent turns on the thread (matching `--model` / `--effort` semantics). Appending to an in-flight turn preserves that turn's original tier.\n- **Confirmed vs. requested tier separation**: Separates requested and upstream-confirmed tiers across `thread/start|resume|fork`, `turn/start`, `thread/settings/updated`, RPC timeout/disconnect handling, and offline cold replay (`scopedSettingsFormat: 2`). Header chips, session cards, and turn bubbles display confirmed acceleration only.\n- **Offline catalog cache v2**: Upgraded the offline model catalog cache to `schemaVersion: 2` with cross-process SQLite locking (`catalog-writer.sqlite`), Bridge instance-aware ETag refreshes, and safe offline-to-online write handoff.\n\n### Compact Two-Row Sidecar Thread Header\n\n- **Condensed from 3 rows to 2**: Merged the session switcher row into the top header on the thread view and hid duplicate `Codex Supervisor` branding (already shown in Antigravity's native sidecar tab), freeing vertical space for the chat stream.\n- **Cleaner chrome & concise chips**: Turned the Home button into a compact icon button on the thread view (while keeping icon + label on Settings and Usage), unified header button sizing (`28×28`) with a subtle divider before navigation buttons, and shortened sandbox chips (`danger-full-access` → `full-access`, `workspace-write` → `workspace`) while preserving full values in tooltips.\n- **Single-line narrow layout & accessibility**: Keeps the metadata bar single-line at narrow widths (`<= 480px`) with keyboard-scrollable chips (`#meta-chips`) and a fixed unclipped **Back to Main Session** button; isolates the merged header/footer during modal drawer sessions with safe focus handoff on open, Escape, view switch, reset, and error states; restores crisp 1px top borders on wide (`>= 720px`) pinned drawers in both light and dark themes.\n\n### Sidecar Auto-Collapse Reliability Fix\n\n- Fixed long chat bubbles failing to auto-collapse after switching to another Antigravity conversation or Sidecar view and returning at the same panel width.\n- Hidden/zero-size renders preserve collapse state and defer measurement and scrolling until visible again, keeping manually expanded bubbles and reading scroll positions intact.\n\n### Upgrade Notes\n\n- Finish active tasks and run `codex-ctl.mjs stop` so the local Bridge daemon restarts with v1.5.1 (`capabilities.serviceTier: true`), then restart Antigravity (or reload the plugin) to load the updated Sidecar panel.\n\n---\n\n### 验证 / Verification\n\nWindows 串行全量回归 **141/141** 全部通过（Sidecar 含真实 headless Chromium/Edge DOM 与计算样式断言 34/34、回复格式 8/8、功能回归 50/50、会话树 12/12、Hooks E2E 26/26、Watchdog 11/11），本地真实 `codex app-server` E2E 与面板实测通过；GitHub Actions 自动打包发布 `codex-supervisor.zip` 与 `codex-supervisor.zip.sha256`。\n\nAll **141/141** Windows serial regression checks passed (Sidecar including real headless Chromium/Edge DOM & computed-style assertions 34/34, reply formatting 8/8, feature regression 50/50, session tree 12/12, Hooks E2E 26/26, Watchdog 11/11), alongside live `codex app-server` E2E and Sidecar UI verification. `codex-supervisor.zip` and `codex-supervisor.zip.sha256` are built and attached by GitHub Actions.\n\n[完整变更 / Full comparison (v1.5.0…v1.5.1)](https://github.com/cxgit12138/codex-supervisor/compare/v1.5.0...v1.5.1)\n",
   "securityReport": {
     "riskTier": "elevated",
     "capabilities": [
@@ -57,7 +57,7 @@
         "file": "lib/fs-security.mjs",
         "line": 177,
         "snippet": "const res = spawnSync(psBin, [\"-NoProfile\", \"-NonInteractive\", \"-EncodedCommand\", WINDOWS_ACL_ENCODED], { encoding: \"utf8\", env: childEnv, windowsHide: true, timeout: 15_000, });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/fs-security.mjs#L177"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/fs-security.mjs#L177"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -66,9 +66,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "lib/preferences.mjs",
-        "line": 88,
+        "line": 96,
         "snippet": "db.exec(\"BEGIN IMMEDIATE\");",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/preferences.mjs#L88"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/preferences.mjs#L96"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -77,20 +77,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "lib/preferences.mjs",
-        "line": 125,
+        "line": 130,
         "snippet": "db.exec(\"BEGIN IMMEDIATE\");",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/preferences.mjs#L125"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process.",
-        "file": "lib/preferences.mjs",
-        "line": 128,
-        "snippet": "db.exec(\"COMMIT\");",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/preferences.mjs#L128"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/preferences.mjs#L130"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -100,8 +89,8 @@
         "message": "Spawns an external OS process via node:child_process.",
         "file": "lib/preferences.mjs",
         "line": 133,
-        "snippet": "try { db.exec(\"ROLLBACK\"); } catch {}",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/preferences.mjs#L133"
+        "snippet": "db.exec(\"COMMIT\");",
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/preferences.mjs#L133"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -110,9 +99,20 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "lib/preferences.mjs",
-        "line": 168,
+        "line": 138,
+        "snippet": "try { db.exec(\"ROLLBACK\"); } catch {}",
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/preferences.mjs#L138"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/preferences.mjs",
+        "line": 173,
         "snippet": "const child = spawn(command, [\"codex://threads/\" + encodeURIComponent(threadId)], { cwd: os.homedir(), detached: true, stdio: \"ignore\", windowsHide: true, });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/preferences.mjs#L168"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/preferences.mjs#L173"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -123,7 +123,7 @@
         "file": "lib/update.mjs",
         "line": 4,
         "snippet": "const repository = /^https:\\/\\/github\\.com\\/([a-z\\d-]+\\/[a-z\\d_.-]+?)(?:\\.git)?\\/?$/i.exec(manifest.repository)?.[1] ||",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/update.mjs#L4"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/update.mjs#L4"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -134,7 +134,7 @@
         "file": "lib/update.mjs",
         "line": 9,
         "snippet": "const parts = value => /^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$/.exec(value)?.slice(1).map(BigInt);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/lib/update.mjs#L9"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/lib/update.mjs#L9"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -143,9 +143,31 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "sidecars/codex_panel/main.mjs",
-        "line": 199,
+        "line": 215,
+        "snippet": "db.exec(\"BEGIN IMMEDIATE\");",
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/main.mjs#L215"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/codex_panel/main.mjs",
+        "line": 218,
+        "snippet": "db.exec(\"COMMIT\");",
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/main.mjs#L218"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/codex_panel/main.mjs",
+        "line": 265,
         "snippet": "execFile(process.execPath, [bridgeCli, \"health\"], { windowsHide: true, timeout: 20_000 }, err => { if (err) reject(err); else resolve(); });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/main.mjs#L199"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/main.mjs#L265"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -156,7 +178,7 @@
         "file": "sidecars/codex_panel/reply.js",
         "line": 10,
         "snippet": "const task = /^\\[([ xX])\\][ \\t\\n]+/.exec(token.content);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/reply.js#L10"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/reply.js#L10"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -167,7 +189,7 @@
         "file": "sidecars/codex_panel/reply.js",
         "line": 30,
         "snippet": "const file = /^file:\\/\\/(?:localhost)?(\\/.*)$/i.exec(href);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/reply.js#L30"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/reply.js#L30"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -178,7 +200,7 @@
         "file": "sidecars/codex_panel/reply.js",
         "line": 34,
         "snippet": "const location = /(?:#L([1-9]\\d*)|:([1-9]\\d*)(?::[1-9]\\d*)?)$/i.exec(href);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/reply.js#L34"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/reply.js#L34"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -189,7 +211,7 @@
         "file": "sidecars/codex_panel/reply.js",
         "line": 72,
         "snippet": "while ((hunk = /^@@ -\\d+(?:,(\\d+))? \\+\\d+(?:,(\\d+))? @@(?: |$)/.exec(lines[index]))) {",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/reply.js#L72"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/reply.js#L72"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -200,7 +222,7 @@
         "file": "sidecars/codex_panel/reply.js",
         "line": 290,
         "snippet": "const alignment = /^text-align:(left|center|right)$/.exec(token.attrGet(\"style\"));",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/reply.js#L290"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/reply.js#L290"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -209,9 +231,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 4908,
+        "line": 4971,
         "snippet": "codexProc = spawn(codexBin, [\"app-server\", \"--stdio\"], { stdio: [\"pipe\", \"pipe\", \"pipe\"], windowsHide: true, });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L4908"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L4971"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -220,9 +242,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 7416,
+        "line": 7635,
         "snippet": "const tk = spawnSync(\"taskkill\", [\"/T\", \"/F\", \"/PID\", String(codexProc.pid)], { stdio: \"ignore\", windowsHide: true, timeout: 4000, });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7416"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7635"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -231,9 +253,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "skills/codex-supervisor/scripts/codex-ctl.mjs",
-        "line": 311,
+        "line": 313,
         "snippet": "const child = spawn(process.execPath, [DAEMON_SCRIPT], { detached: true, stdio: [\"ignore\", \"pipe\", \"pipe\"], windowsHide: true, env: process.env, });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/codex-ctl.mjs#L311"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/codex-ctl.mjs#L313"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -244,7 +266,7 @@
         "file": "hooks/codex-hook.mjs",
         "line": 130,
         "snippet": "req = http.request( { host: \"127.0.0.1\", port: state.port, method: \"POST\", path: \"/hook/poll\", headers: { Authorization: `Bearer ${state.hookToken}`, \"Content-Type\": \"application/j",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/hooks/codex-hook.mjs#L130"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/hooks/codex-hook.mjs#L130"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -253,9 +275,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "sidecars/codex_panel/main.mjs",
-        "line": 112,
+        "line": 117,
         "snippet": "fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + \"\\n\", { encoding: \"utf8\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/main.mjs#L112"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/main.mjs#L117"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -264,9 +286,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "sidecars/codex_panel/main.mjs",
-        "line": 115,
+        "line": 120,
         "snippet": "try { fs.unlinkSync(tmp); } catch {}",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/main.mjs#L115"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/main.mjs#L120"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -275,9 +297,20 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "sidecars/codex_panel/main.mjs",
-        "line": 346,
+        "line": 225,
+        "snippet": "const response = await fetch(`http://127.0.0.1:${daemon.port}/health`, { redirect: \"error\", signal: AbortSignal.timeout(4000), });",
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/main.mjs#L225"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/codex_panel/main.mjs",
+        "line": 401,
         "snippet": "response = await fetch(`http://127.0.0.1:${daemon.port}${route}`, { method: \"POST\", headers: { Authorization: authHeader, \"Content-Type\": \"application/json\" }, body: JSON.stringify",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/sidecars/codex_panel/main.mjs#L346"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/sidecars/codex_panel/main.mjs#L401"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -286,9 +319,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 112,
+        "line": 114,
         "snippet": "fs.appendFileSync(DAEMON_LOG, line, \"utf8\");",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L112"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L114"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -297,9 +330,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 160,
+        "line": 162,
         "snippet": "fs.writeFileSync( fd, JSON.stringify({ pid: process.pid, instanceId: INSTANCE_ID, startedAt: new Date().toISOString() }), \"utf8\" );",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L160"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L162"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -308,9 +341,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 171,
+        "line": 173,
         "snippet": "try { fs.unlinkSync(LOCK_FILE); } catch {}",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L171"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L173"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -319,9 +352,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 281,
+        "line": 283,
         "snippet": "fs.writeFileSync(rfd, JSON.stringify({ pid: process.pid, instanceId: INSTANCE_ID }), \"utf8\");",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L281"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L283"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -330,9 +363,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 296,
+        "line": 298,
         "snippet": "fs.unlinkSync(LOCK_FILE);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L296"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L298"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -341,9 +374,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 312,
+        "line": 314,
         "snippet": "try { fs.unlinkSync(RECLAIM_LOCK_FILE); } catch {}",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L312"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L314"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -352,9 +385,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 373,
+        "line": 375,
         "snippet": "fs.rmSync(full, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L373"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L375"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -363,9 +396,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 874,
+        "line": 876,
         "snippet": "fs.writeFileSync(filePath, \"\", { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L874"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L876"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -374,9 +407,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 877,
+        "line": 879,
         "snippet": "fs.unlinkSync(filePath);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L877"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L879"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -385,9 +418,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 1801,
+        "line": 1808,
         "snippet": "fs.appendFileSync(st.logPath, JSON.stringify({ ts: new Date().toISOString(), ...record }) + \"\\n\", \"utf8\");",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L1801"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L1808"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -396,9 +429,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 3177,
+        "line": 3203,
         "snippet": "fs.appendFileSync( logPath, JSON.stringify({ ts: new Date().toISOString(), kind: \"thread_meta\", action: \"revoke_provisional_root\", ...meta }) + \"\\n\", { encoding: \"utf8\", mode: 0o60",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L3177"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L3203"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -407,9 +440,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 3190,
+        "line": 3216,
         "snippet": "fs.appendFileSync( logPath, JSON.stringify({ ts: new Date().toISOString(), kind: \"thread_meta\", action: \"verify_root\", classification: \"root\", sourceVerified: true, sourceKind, }) ",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L3190"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L3216"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -418,9 +451,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 7441,
+        "line": 7660,
         "snippet": "fs.writeFileSync(fd, JSON.stringify(obj, null, 2), \"utf8\");",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7441"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7660"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -429,9 +462,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 7455,
+        "line": 7674,
         "snippet": "fs.unlinkSync(tmpFile);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7455"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7674"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -440,9 +473,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 7466,
+        "line": 7685,
         "snippet": "fs.unlinkSync(filePath);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7466"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7685"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -451,9 +484,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 7481,
+        "line": 7700,
         "snippet": "fs.rmSync(INSTANCE_HOOKS_DIR, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7481"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7700"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -462,9 +495,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "skills/codex-supervisor/scripts/bridge-daemon.mjs",
-        "line": 7499,
+        "line": 7718,
         "snippet": "fs.unlinkSync(LOCK_FILE);",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7499"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/bridge-daemon.mjs#L7718"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -473,13 +506,24 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "skills/codex-supervisor/scripts/codex-ctl.mjs",
-        "line": 186,
+        "line": 188,
         "snippet": "req = http.request( { host: \"127.0.0.1\", port, method, path: route, headers: reqHeaders }, (res) => { const chunks = []; res.on(\"data\", (c) => chunks.push(Buffer.isBuffer(c) ? c : ",
-        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/c51f7722fb8a95da33e11650815aa789bc341c33/skills/codex-supervisor/scripts/codex-ctl.mjs#L186"
+        "githubBlobUrl": "https://github.com/cxgit12138/codex-supervisor/blob/198d112546d34b4de8a012854b6248e585e3513e/skills/codex-supervisor/scripts/codex-ctl.mjs#L188"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.5.1",
+      "sha": "198d112546d34b4de8a012854b6248e585e3513e",
+      "scannedAt": "2026-12-03T18:17:58.410Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    },
     {
       "version": "1.5.0",
       "sha": "c51f7722fb8a95da33e11650815aa789bc341c33",
