@@ -1,0 +1,525 @@
+{
+  "schemaVersion": 1,
+  "id": "kittors/agy-memory-guard",
+  "sha": "f9dc8790bb60d3001e4899fa074de449cf822595",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-03T06:24:44.459Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-memory-guard",
+    "displayName": "Memory Guard",
+    "version": "0.2.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "memory-guard",
+        "slashCommand": "/memory-guard",
+        "description": "Diagnose and remediate Antigravity memory bloat, file-descriptor exhaustion, RPC polling storms, orphan sidecars, and Renderer JS heap growth without interrupting running sessions. Use when the user asks to check Antigravity memory/FD healt",
+        "disableModelInvocation": false,
+        "file": "skills/memory-guard/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/memory-guard"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"./assets/logo.svg\" width=\"80\" height=\"80\" alt=\"Memory Guard logo\" />\n</p>\n\n<h1 align=\"center\">Memory Guard (<code>agy-memory-guard</code>)</h1>\n\n<p align=\"center\">\n  <strong>Real-time memory and file-descriptor leak prevention plugin for Antigravity 2.0 on macOS.</strong>\n</p>\n\n<p align=\"center\">\n  <strong>English</strong> · <a href=\"./README_ZH.md\">简体中文</a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/kittors/agy-memory-guard/actions/workflows/ci.yml\">\n    <img src=\"https://github.com/kittors/agy-memory-guard/actions/workflows/ci.yml/badge.svg\" alt=\"CI\" />\n  </a>\n  <a href=\"https://github.com/kittors/agy-memory-guard/releases\">\n    <img src=\"https://img.shields.io/github/v/release/kittors/agy-memory-guard?include_prereleases&sort=semver&color=2f75c3\" alt=\"Latest Release\" />\n  </a>\n  <a href=\"./LICENSE\">\n    <img src=\"https://img.shields.io/badge/license-MIT-3f3f46.svg\" alt=\"MIT License\" />\n  </a>\n  <img src=\"https://img.shields.io/badge/node-%3E%3D20.0.0-2f75c3.svg\" alt=\"Node.js >= 20\" />\n  <img src=\"https://img.shields.io/badge/platform-macOS-0a0a0c.svg\" alt=\"Platform macOS\" />\n</p>\n\n---\n\n## Why Memory Guard?\n\nLong-running **Antigravity 2.0** sessions on macOS can gradually accumulate swap pressure, balloon past 10+ GB RAM, or hit the macOS 10,240 file-descriptor (FD) ceiling. Memory Guard is not a cosmetic dashboard; it directly targets the four verified root causes behind real Antigravity leaks without interrupting active conversations:\n\n| Root Cause | Observed Failure Mode | How Memory Guard Fixes It |\n| :--- | :--- | :--- |\n| **Go `language_server` unbounded heap** | Go runtime retains gigabytes of heap and climbs to 10+ GB under long sessions | Injects and preserves `GOMEMLIMIT` (default `3072MiB`) and `GOGC=50` into the macOS launcher so Go aggressively collects and returns pages to macOS |\n| **Idle PNG & CLI SQLite FD floods** | Thousands of screenshots in idle `brain/` folders and stale `antigravity-cli/*.db` files exhaust `kqueue` FDs (10,240 limit) | Losslessly compresses idle PNG dumps (>6h idle) and stale CLI DBs (>48h idle) into `~/.gemini/archive/` with integrity verification and one-click restore |\n| **Electron Renderer V8 heap retention** | Detached closures and large UI buffers stay resident across open windows | Triggers native Chromium `HeapProfiler.collectGarbage` via local Electron CDP (`DevToolsActivePort`) with zero page reloads and zero session disruption |\n| **Leaking third-party sidecars & orphans** | Stray `PPID=1` sidecars or polling loops (`ListConversations` RPC storms) drain RAM and CPU | Automatically reaps stale `PPID=1` orphans, tracks per-sidecar memory and RPC rates, and allows safe isolated single-sidecar restarts |\n| **Heavy session-spawned child tasks** | Local AI models (MLX/PyTorch), `go test`, or long-lived `vite` servers under `language_server` push total process-tree RAM past 15+ GB | Recursively attributes the full Antigravity descendant process tree into a dedicated **Session Tasks** breakdown (matching macOS Activity Monitor), alerts by exact culprit, and offers safe two-step manual stop |\n\n## Architecture\n\nMemory Guard integrates directly into Antigravity's native workspace chrome while maintaining strict zero-dependency discipline:\n\n```text\nAntigravity Hub (Native Chrome)\n ├── Titlebar Quick Toggle   ──▶ Opens / collapses the Memory Guard aux pane\n ├── Native Settings Menu    ──▶ Settings -> Memory Guard (below Browser)\n └── Auxiliary Monitor Pane  ──▶ Real-time total RAM, composition bar, trend chart, process list\n             │\n             ▼  (Token-authenticated loopback HTTP + official plugin:// protocol)\nZero-Dependency Node.js Sidecar (pure Node >= 20, zero npm runtime deps)\n ├── Collector   : Zero-intrusion ps / top / lsof / sysctl / log tailing (never runs vmmap)\n ├── Healer      : Lossless tar.gz archiving & restore, launcher GOMEMLIMIT guard, orphan reaper\n ├── CDP GC      : Gentle per-window and global V8 garbage collection via DevToolsActivePort\n └── Shared State: ~/.gemini/antigravity/memory-guard/{config.json, metrics.jsonl}\n             ▲\n             │  (Shared config & history)\nManaged macOS LaunchAgent (Optional System-Level Fallback Daemon)\n └── Low-priority background inspection even when the sidecar UI is closed\n```\n\n## Key Capabilities\n\n- **Native Dual-Surface UX**:\n  - **Auxiliary Monitor Pane (`Monitor` / `Processes`)**: Real-time total memory with animated number transitions, interactive 4-segment breakdown bar (hover linkage and click-to-highlight), dual-series memory/FD trend sparkline, and a strictly aligned process and page heap table with humanized names and stripped protocol tokens.\n  - **Native `Settings -> Memory Guard` View**: Mounted directly inside Antigravity's Settings modal with Balanced / Compact presets, `GOMEMLIMIT` and `GOGC` segmented controls, alert thresholds, automatic protection toggles, LaunchAgent management, and hotspot archive/restore controls.\n  - **Automatic Host Theme Sync**: Inherits Antigravity's light and dark theme CSS variables automatically with zero manual theme toggles.\n- **Lossless Archiving & Instant Restore**: Archives are created atomically with archive verification before removing scattered source files. Every archived session can be restored cleanly from Settings.\n- **Zero-Refresh Gentle V8 GC**: Reclaim idle JS heap globally or per open window/panel without losing scroll position, unsent drafts, or running agent tasks.\n- **Built-in Agent Skill (`skills/memory-guard`)**: Enables Antigravity agents to diagnose memory/FD trends, verify `GOMEMLIMIT`, archive idle hotspots, or trigger gentle V8 GC directly via natural language.\n\n## Non-Negotiable Safety Boundaries\n\nMemory Guard is engineered around four hard invariants:\n\n1. **Never interrupts active sessions**: Never kills `Antigravity` main process, `language_server`, Electron Renderers, or running task subprocesses.\n2. **Never runs `vmmap` against `language_server`**: Avoids macOS process-suspension watchdog restarts under swap pressure by relying solely on zero-intrusion system inspection (`ps`, `top -l 1`, `lsof`, `sysctl`).\n3. **Never deletes user history destructively**: Idle media and stale CLI databases are always losslessly archived to `~/.gemini/archive/` with verification and one-click restore.\n4. **Zero self-bloat**: Pure Node.js with zero third-party runtime dependencies, zero `ListConversations` RPC calls, zero SQLite opens, and automatic polling pause when the panel is hidden.\n\n## Installation (Antigravity 2.0)\n\n### Requirements\n\n- **OS**: macOS (Apple Silicon or Intel)\n- **Runtime**: Node.js `>= 20.0.0`\n- **Host**: Antigravity 2.0 (installed and launched at least once)\n\n### Option 1: Send to Antigravity Agent for Automatic Install (Recommended)\n\nPaste the following prompt directly into an **Antigravity** conversation:\n\n> Please install Memory Guard (`agy-memory-guard`) from https://github.com/kittors/agy-memory-guard . Download the latest GitHub Release archive, verify its SHA-256 checksum, install it into `~/.gemini/config/plugins/agy-memory-guard`, and validate it with `agy plugin validate ~/.gemini/config/plugins/agy-memory-guard --strict`. Preserve all existing plugins, settings, and conversations, do not force-quit Antigravity, and share the `[Memory Guard](customization://agy-memory-guard)` management link once done.\n\n### Option 2: Install via Official `agy` CLI or `install.sh`\n\nClone the repository (or unzip a package from [Releases](https://github.com/kittors/agy-memory-guard/releases)) and install into Antigravity:\n\n```bash\ngit clone https://github.com/kittors/agy-memory-guard.git\ncd agy-memory-guard\n\n# Recommended: install via Antigravity's official CLI\nagy plugin install .\n\n# Or run the bundled zero-dependency installer (copies into ~/.gemini/config/plugins/agy-memory-guard)\nsh ./install.sh\n```\n\nFor plugin contributors who want live edits from their checkout, symlink instead of copying:\n\n```bash\nsh ./install.sh --link\n```\n\n### Option 3: One-Line Install from GitHub Release (No Git Required)\n\n```bash\nPLUGIN_DIR=\"$HOME/.gemini/config/plugins/agy-memory-guard\"\nmkdir -p \"$PLUGIN_DIR\"\n\nLATEST_TAG=$(curl -fsSL https://api.github.com/repos/kittors/agy-memory-guard/releases/latest \\\n  | node -e 'const d = JSON.parse(require(\"fs\").readFileSync(0, \"utf8\")); console.log(d.tag_name);')\n\ncurl -fsSL \"https://github.com/kittors/agy-memory-guard/releases/download/${LATEST_TAG}/agy-memory-guard-${LATEST_TAG}.tar.gz\" \\\n  | tar -xz -C \"$PLUGIN_DIR\" --strip-components=1\n\nagy plugin validate \"$PLUGIN_DIR\" --strict\n```\n\n### Enabling & Opening in Antigravity\n\n1. **Verify discovery**: Open **Customizations** in the left sidebar of Antigravity (or run `agy plugin list`) and confirm **Memory Guard** (`agy-memory-guard`) is enabled.\n2. **Load the Sidecar**: After finishing your active task, restart Antigravity once so the `memory-guard` sidecar starts automatically.\n3. **Where to use it**:\n   - **Titlebar quick toggle**: Click the chip-pulse icon to the left of `⋮` in the conversation titlebar to open or collapse the right-hand **Memory Guard** pane.\n   - **Native Settings menu**: Open Antigravity **Settings -> Memory Guard** (directly below **Browser**), or click the gear icon inside the right-hand pane.\n   - **Agent Skill**: Ask Antigravity directly in chat (for example, *\"Check Antigravity memory and FD health\"* or *\"Run gentle Renderer V8 GC\"*).\n\n> **Note on CDP Debugging Port**: Core memory/FD telemetry, lossless idle archiving & restore, `GOMEMLIMIT` launcher protection, orphan cleanup, and the auxiliary sidecar pane work out of the box. Per-window gentle V8 GC, the native titlebar button, and native **Settings -> Memory Guard** menu integration additionally connect to Antigravity's local Electron CDP port (`DevToolsActivePort`), which is automatically enabled when launching via Powertools or with `--remote-debugging-port`.\n\n### Upgrading & Uninstalling\n\n- **Upgrade**: Re-run Option 1 or Option 3 (or `git pull` when symlinked). All settings (`~/.gemini/antigravity/memory-guard/config.json`) and lossless archives (`~/.gemini/archive/`) are stored outside the plugin directory and are always preserved.\n- **Uninstall**: Remove **Memory Guard** from Antigravity **Customizations** (or run `agy plugin uninstall agy-memory-guard` / `sh ./uninstall.sh --keep-config`). Uninstalling never touches your conversations, archives, or other plugins.\n\n## Configuration\n\nAll settings are stored atomically in `~/.gemini/antigravity/memory-guard/config.json` and shared between the sidecar UI and the macOS `LaunchAgent`:\n\n| Key | Default | Description |\n| :--- | :--- | :--- |\n| `default_gomemlimit` | `\"3072MiB\"` | Go runtime soft memory limit injected into the launcher (`2048MiB` / `2560MiB` / `3072MiB` / `4096MiB`) |\n| `default_gogc` | `\"50\"` | Go garbage collector target percentage (`35` / `50` / `75` / `100`) |\n| `ls_mem_warn_mb` | `3200` | Core engine memory warning threshold (MB) |\n| `ls_mem_crit_mb` | `4500` | Core engine critical memory threshold (MB) |\n| `task_mem_warn_mb` / `task_mem_crit_mb` | `2500` / `6000` | Session-spawned child task group warning and critical memory thresholds (MB) |\n| `ls_fds_warn` / `ls_fds_crit` | `3000` / `4500` | Core engine open file-descriptor warning and critical thresholds |\n| `brain_idle_hours` | `6` | Minimum idle duration (hours) before a session's PNG dump becomes eligible for lossless archiving |\n| `brain_png_archive_threshold` | `250` | Minimum PNG file count in an idle session folder to trigger lossless archiving |\n| `cli_db_keep_newest` | `20` | Number of newest `antigravity-cli` conversation SQLite databases always preserved unarchived |\n| `cli_db_min_age_hours` | `48` | Minimum idle age (hours) before older CLI databases are losslessly archived |\n| `auto_archive_idle_brain_pngs` | `true` | Automatically archive high-density PNG dumps in idle sessions |\n| `auto_archive_stale_cli_dbs` | `true` | Automatically archive stale CLI conversation databases |\n| `auto_cleanup_orphan_sidecars` | `true` | Automatically terminate orphaned `PPID=1` sidecar processes |\n| `auto_heal_launcher_mem_limit` | `true` | Automatically restore `GOMEMLIMIT` / `GOGC` after launcher updates |\n| `enable_notifications` | `true` | Emit macOS notifications on critical memory or FD pressure |\n\n## Development, CI/CD & Automated Releases\n\n### Local Commands\n\n```bash\nnpm test            # Run full Node.js test suite (node --test)\nnpm run verify      # Validate manifest versions, syntax, and zero hardcoded local paths\nnpm run pack:plugin # Build distributable .tar.gz, .zip, and SHA256SUMS.txt into dist/\nnpm run release:dry # Preview a patch version bump without modifying git state\n```\n\n### Continuous Integration (`.github/workflows/ci.yml`)\n\nEvery push to `main` and pull request automatically runs:\n\n1. **Cross-platform verification matrix** (`ubuntu-latest` + `macos-latest`, Node.js `20` & `22`): runs `npm run verify` and `npm test`.\n2. **Distributable packaging verification**: builds `.tar.gz`, `.zip`, and `SHA256SUMS.txt` and verifies archive integrity and manifest completeness.\n\n### Automated Releases (`.github/workflows/release.yml`)\n\nTwo ways to cut a new release automatically:\n\n1. **One-click GitHub Actions Release (`workflow_dispatch`)**:\n   - Open **Actions -> Release -> Run workflow**.\n   - Pick bump level (`patch`, `minor`, or `major`) or an explicit semver version.\n   - CI automatically updates `package.json`, `plugin.json`, and `sidecars/memory-guard/sidecar.json`, commits and pushes the version bump to `main`, creates tag `vX.Y.Z`, verifies tests, builds `.tar.gz` + `.zip` + `SHA256SUMS.txt`, and publishes a GitHub Release with generated changelog notes.\n2. **Tag-driven Release from CLI**:\n   ```bash\n   npm run release:patch   # Updates all manifests, commits, and creates vX.Y.Z tag\n   git push origin main --follow-tags\n   ```\n\n## Project Structure\n\n```text\nagy-memory-guard/\n├── .github/workflows/\n│   ├── ci.yml                     # Cross-platform CI matrix & packaging verification\n│   └── release.yml                # Automated version bump, packaging & GitHub Release\n├── assets/\n│   └── logo.svg                   # Pure vector monochrome/brand icon\n├── lib/\n│   ├── cdp-gc.mjs                 # Electron CDP heap inspection & gentle V8 GC\n│   ├── collector.mjs              # Zero-intrusion process, FD, swap & RPC collector\n│   ├── config.mjs                 # Atomic config persistence & bounds validation\n│   ├── guard-service.mjs          # Orchestrator & periodic state/auto-heal loop\n│   ├── healer.mjs                 # Lossless archiving/restore, launcher guard & orphan reaper\n│   ├── launchd.mjs                # macOS LaunchAgent status, toggle & manual trigger\n│   ├── panel-ui.mjs               # Token-protected HTTP server & auxiliary monitor UI\n│   ├── paths.mjs                  # Cross-platform Antigravity path resolution\n│   ├── settings-view.mjs          # Native Antigravity Settings -> Memory Guard view\n│   ├── titlebar-bridge.mjs        # Titlebar quick toggle & Settings menu bridge\n│   └── ui-foundation.mjs          # Shared design tokens, Solar icons & Satin loaders\n├── scripts/\n│   ├── pack-plugin.mjs            # Builds dist/*.tar.gz, dist/*.zip & SHA256SUMS.txt\n│   ├── release.mjs                # Semver bump helper syncing all 3 manifest files\n│   └── verify-release.mjs         # Manifest consistency, syntax & privacy verifier\n├── sidecars/memory-guard/\n│   ├── main.mjs                   # Sidecar entrypoint\n│   └── sidecar.json               # Antigravity sidecar manifest\n├── skills/memory-guard/\n│   └── SKILL.md                   # Bundled Antigravity Agent Skill\n├── test/                          # Unit & integration tests (node:test)\n├── CHANGELOG.md\n├── LICENSE\n├── install.sh                     # Zero-dependency macOS installer (--copy / --link)\n├── uninstall.sh                   # Clean uninstaller (--keep-config supported)\n├── package.json\n└── plugin.json\n```\n\n## License\n\n[MIT](./LICENSE) © 2026 kittors\n",
+  "latestReleaseNotes": "## Memory Guard v0.2.0\n\nReal-time memory and file-descriptor leak prevention plugin for Antigravity 2.0 on macOS.\n\n### Quick Install (macOS)\n\n```bash\nPLUGIN_DIR=\"$HOME/.gemini/config/plugins/agy-memory-guard\"\nmkdir -p \"$PLUGIN_DIR\"\ncurl -fsSL \"https://github.com/kittors/agy-memory-guard/releases/download/v0.2.0/agy-memory-guard-v0.2.0.tar.gz\" | tar -xz -C \"$PLUGIN_DIR\" --strip-components=1\n```\n\n### Changes\n\n- chore(release): v0.2.0 (f9dc879)\n- feat(tasks): track full Antigravity process tree, alert heavy session tasks, and support safe manual stop (b97e5b4)\n- docs: add complete Antigravity install guides and install/uninstall scripts (b65198d)\n- fix(ci): expand repository slug in generated release install command (2ea9065)\n\n### Checksums (SHA-256)\n\n```text\n588dc3ccd4f8b02322165e86f594c0a420172dc1096903a56d0c5b1d923ff6e9  agy-memory-guard-v0.2.0.tar.gz\n63839f7dfec5772b15c3e587c23b5f84e8cb7a74a974574436163965149883a8  agy-memory-guard-v0.2.0.zip\n```\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/collector.mjs",
+        "line": 316,
+        "snippet": "const m = /\\/([^/\\s]+)\\/node_modules\\b/i.exec(args);",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/collector.mjs#L316"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/collector.mjs",
+        "line": 338,
+        "snippet": "const tool = /\\b(cargo|rustc|tsc|esbuild|swc|clang|gcc|swiftc|xcodebuild|gradle|mvn)\\b/i.exec(s)?.[1] || '编译器';",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/collector.mjs#L338"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/collector.mjs",
+        "line": 348,
+        "snippet": "const script = /([^/\\s]+\\.py)\\b/i.exec(s)?.[1];",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/collector.mjs#L348"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/collector.mjs",
+        "line": 353,
+        "snippet": "const script = /([^/\\s]+\\.(?:mjs|cjs|js|ts))\\b/i.exec(s)?.[1];",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/collector.mjs#L353"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/guard-service.mjs",
+        "line": 72,
+        "snippet": "execFile('osascript', ['-e', `display notification \"${sBody}\" with title \"${sTitle}\" subtitle \"${sSub}\"`], { timeout: 5000 }, () => {});",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/guard-service.mjs#L72"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/ui-foundation.mjs",
+        "line": 67,
+        "snippet": "const pluginMatch = /^plugin:\\/\\/([^/?#]+)/i.exec(rawLabel);",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/ui-foundation.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/ui-foundation.mjs",
+        "line": 85,
+        "snippet": "const localMatch = /^(?:https?:\\/\\/)?(?:127\\.0\\.0\\.1|localhost):(\\d+)/i.exec(rawLabel);",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/ui-foundation.mjs#L85"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 53,
+        "snippet": "execFileSync('tar', ['-czf', tarFile, '-C', stageRoot, bundleName], { stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L53"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 54,
+        "snippet": "execFileSync('zip', ['-rq', zipFile, bundleName], { cwd: stageRoot, stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L54"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 57,
+        "snippet": "const tarList = execFileSync('tar', ['-tzf', tarFile], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L57"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/release.mjs",
+        "line": 31,
+        "snippet": "const m = SEMVER_RE.exec(current);",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L31"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/release.mjs",
+        "line": 45,
+        "snippet": "return execFileSync('git', cmdArgs, { cwd: ROOT, encoding: 'utf8', ...opts }).trim();",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L45"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/release.mjs",
+        "line": 108,
+        "snippet": "execFileSync(process.execPath, [join(ROOT, 'scripts/verify-release.mjs'), '--tag', tag], { cwd: ROOT, stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L108"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/release.mjs",
+        "line": 109,
+        "snippet": "execFileSync(process.execPath, ['--test', 'test/collector.test.mjs', 'test/healer.test.mjs', 'test/panel-ui.test.mjs', 'test/titlebar-bridge.test.mjs'], { cwd: ROOT, stdio: 'inheri",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L109"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/verify-release.mjs",
+        "line": 104,
+        "snippet": "execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/verify-release.mjs#L104"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "lib/cdp-gc.mjs",
+        "line": 20,
+        "snippet": "const ws = new WebSocket(wsUrl);",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/cdp-gc.mjs#L20"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/config.mjs",
+        "line": 119,
+        "snippet": "writeFileSync(tmp, `${JSON.stringify(configObj, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/config.mjs#L119"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/guard-service.mjs",
+        "line": 38,
+        "snippet": "appendFileSync(paths.alertsPath, `[${new Date().toISOString()}] [${level}] [plugin] ${message}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/guard-service.mjs#L38"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/guard-service.mjs",
+        "line": 56,
+        "snippet": "writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/guard-service.mjs#L56"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/guard-service.mjs",
+        "line": 95,
+        "snippet": "appendFileSync(paths.metricsPath, `${JSON.stringify(slim)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/guard-service.mjs#L95"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/guard-service.mjs",
+        "line": 105,
+        "snippet": "writeFileSync(paths.metricsPath, kept.length ? `${kept.join('\\n')}\\n` : '', 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/guard-service.mjs#L105"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 207,
+        "snippet": "writeFileSync(backupPath, original, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L207"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 208,
+        "snippet": "writeFileSync(scriptPath, updated, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L208"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 212,
+        "snippet": "try { writeFileSync(scriptPath, original, 'utf8'); } catch {}",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L212"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 329,
+        "snippet": "writeFileSync(listFile, `${pngs.map(x => x.rel).join('\\n')}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L329"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 334,
+        "snippet": "try { unlinkSync(tarPath); } catch {}",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L334"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 339,
+        "snippet": "try { unlinkSync(item.full); } catch {}",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L339"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 348,
+        "snippet": "appendFileSync( readme, `\\n[${new Date(nowMs).toISOString()}] Archived ${pngs.length} PNG files (${(totalBytes / 1024 / 1024).toFixed(1)} MB)\\nArchive: ${tarPath}\\nRestore: tar -xz",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L348"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 362,
+        "snippet": "try { unlinkSync(tarPath); } catch {}",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L362"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 364,
+        "snippet": "try { unlinkSync(listFile); } catch {}",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L364"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/healer.mjs",
+        "line": 526,
+        "snippet": "unlinkSync(full);",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/healer.mjs#L526"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "lib/titlebar-bridge.mjs",
+        "line": 594,
+        "snippet": "const ws = new WebSocket(wsUrl);",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/titlebar-bridge.mjs#L594"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "lib/titlebar-bridge.mjs",
+        "line": 650,
+        "snippet": "const res = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: controller.signal });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/lib/titlebar-bridge.mjs#L650"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 36,
+        "snippet": "rmSync(stageRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L36"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 38,
+        "snippet": "rmSync(tarFile, { force: true });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L38"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 39,
+        "snippet": "rmSync(zipFile, { force: true });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L39"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 70,
+        "snippet": "writeFileSync(sumsFile, sumsContent, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L70"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-plugin.mjs",
+        "line": 72,
+        "snippet": "rmSync(stageRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/pack-plugin.mjs#L72"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/release.mjs",
+        "line": 92,
+        "snippet": "writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L92"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/release.mjs",
+        "line": 93,
+        "snippet": "writeFileSync(pluginPath, `${JSON.stringify(plugin, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L93"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/release.mjs",
+        "line": 94,
+        "snippet": "writeFileSync(sidecarPath, `${JSON.stringify(sidecar, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L94"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/release.mjs",
+        "line": 103,
+        "snippet": "writeFileSync(changelogPath, updated, 'utf8');",
+        "githubBlobUrl": "https://github.com/kittors/agy-memory-guard/blob/f9dc8790bb60d3001e4899fa074de449cf822595/scripts/release.mjs#L103"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.2.0",
+      "sha": "f9dc8790bb60d3001e4899fa074de449cf822595",
+      "scannedAt": "2026-12-03T06:24:44.459Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

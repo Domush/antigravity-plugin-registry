@@ -1,0 +1,966 @@
+{
+  "schemaVersion": 1,
+  "id": "gjellerup1857/skill-dock",
+  "sha": "9ad92082f2dbbc264fcb6e850bb970e937ecfebb",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-03T06:23:46.725Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "skill-dock",
+    "displayName": "Skill Dock",
+    "version": "1.1.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "skill-dock-server",
+        "runtimeName": "skill-dock_skill-dock-server",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/server.mjs",
+          "--data-dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "skill-dock-assistant",
+        "slashCommand": "/skill-dock-assistant",
+        "description": "Use when the user wants to open the Skill Dock floating panel, inspect active workspace skills/rules, search the full local skill library (Chinese or English) for an unloaded skill, copy a skill on demand into the current project, or diff/s",
+        "disableModelInvocation": false,
+        "file": "skills/skill-dock-assistant/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/skill-dock-assistant"
+    ],
+    "mcpServerNames": [
+      "skill-dock_skill-dock-server"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Skill Dock\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n[![Node.js >= 18](https://img.shields.io/badge/Node.js-%3E%3D18-339933.svg)](https://nodejs.org/)\n[![Platform: macOS | Windows | Linux](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-6e56cf.svg)](#installation)\n\n> **跨平台、零執行期依賴的 Antigravity 原生 MCP App 外掛** — 讓你在側邊面板直覺管理每個專案實際生效的 **Skills、Rules、Agents、MCP 與專案級外掛套件**，支援繁中／英文雙語 BM25 搜尋、即時開關、MCP 總庫與全域 MCP 降載、異動差異比對回寫總庫，以及 **Skill Mixer** 總庫去重與合併分析。\n>\n> **A cross-platform, zero-runtime-dependency native MCP App plugin for Google Antigravity** to visually inspect, search, toggle, diff/sync, offload global MCP servers, and deduplicate your workspace Skills, Rules, Agents, MCPs, and project-scoped plugins — 100% locally.\n\n---\n\n## 為什麼需要 Skill Dock？Why Skill Dock?\n\n在未安裝 Skill Dock 前，由於 Antigravity 全域設定的載入機制，所有專案與專案外純對話（Conversations）都會被迫載入同一包膨脹的全域 Skills 與 MCP，容易消耗完 `20,000`-token 預算並互相搶觸發。安裝 **Skill Dock** 後，所有常用技能與重型 MCP 統一收進本機總庫、**按單一專案按需掛載**——如下圖實測，每個專案與純對話皆擁有獨立精瘦的 Usage Breakdown：\n\n![Before vs. After Skill Dock — Antigravity Customizations Token Usage Breakdown](./assets/screenshots/01-before-after-usage.png)\n\n---\n\n## 介面預覽 Screenshots\n\n| 當前專案全景（Skills · Rules · Agents · 即時開關） | 專案與全域 MCP 管理（密鑰脫敏 · 一鍵移至總庫降載） |\n| :---: | :---: |\n| ![Current Project Overview](./assets/screenshots/02-project-overview.png) | ![MCP Management & Offload](./assets/screenshots/03-mcp-management.png) |\n\n| 總庫三軌按需掛載（雙語 BM25 搜尋 · 批次啟用） | Skill Mixer（1,900+ 技能毫秒級去重與合併分析） |\n| :---: | :---: |\n| ![Master Library BM25 Search](./assets/screenshots/04-master-library.png) | ![Skill Mixer Deduplication](./assets/screenshots/05-skill-mixer.png) |\n\n---\n\n## 核心功能 Highlights\n\n- **當前專案全景透視（Current Project）**：\n  - 單一面板檢視該專案實際載入的所有 **Skills、Rules、Agents、MCP**，以來源分層篩選（`全部｜專案｜全域｜系統`）並即時顯示各項與總計預估 Token 消耗。\n  - 原生開關即時啟用／停用：支援專案內項目、全域個人規則檔、**全域獨立 MCP（無損封存還原）** 以及透過 `agy plugin` 整包啟停外掛，停用項目安全封存於 `.skill-dock-disabled/` 並可隨時無損還原。\n  - **全域 MCP 降載（Move to Library）**：所有介面嚴格脫敏（絕不顯示 `env`／`headers` 密鑰值），可一鍵將重型全域 MCP 安全移至總庫，改為單專案按需掛載。\n  - **專案優化一鍵健檢**：靜態掃描過胖 `SKILL.md`、壞鏈結、專案與全域重複項（含同名重複 MCP 與重型全域常駐 MCP 工具數提醒）、觸發衝突風險，自動組裝精煉審計提示詞送至對話視窗。\n- **本機總庫與三軌按需掛載（Master Library：Skills · MCP · 外掛套件）**：\n  - 內建繁體中文／英文雙語 **BM25** 排序引擎與自動雙語分類標籤，上千個 Skills 也能毫秒級檢索，支援跨頁多選與一鍵批量「啟用至專案」。\n  - **MCP 總庫（`~/.skill-dock/mcp-library/mcp_library.json`）**：支援直接貼上標準 `mcpServers` JSON 新增單筆或多筆 MCP，按需以官方合規專案級外掛包裝（`.agents/plugins/sd-mcp-<name>/`）嚴格僅掛載於單一專案，並自動動態綁定 `WORKSPACE_ROOT`。\n  - 支援 **外掛套件總庫（`~/.skill-dock/plugin-library/`）**：將複合型外掛按需掛載到單一專案，不再拖慢全域環境。\n- **Skill Mixer（總庫去重與合併分析器）**：\n  - 透過高速倒排索引與 Union-Find 聚類，毫秒級找出總庫中名稱或語意高度重疊的 Skill 群組、多總庫重複副本與弱描述項目，支援針對「已勾選」或「總庫全部」產出精煉分析報告並一鍵傳送至左側對話視窗進行整併。\n- **收尾／差異檢查與回寫總庫（Diff & Sync）**：\n  - 透過 0 Model Token 開銷的 `SessionStart` 與 `PreInvocation` Hook 自動追蹤作用中專案，在專案結束前比對專案與總庫的逐檔差異，自由選擇回寫總庫或清理專案副本。\n- **多語系介面與日／夜間模式設定選單**：\n  - 標題列右側內建 **`···`** 功能選單，整合**日／夜間模式 Switch**、**5 語系即時切換**（預設 **English**，支援 **繁體中文、简体中文、日本語、한국어**，自動持久化偏好）與**贊助作者**彈窗。\n- **100% 本機運行、零雲端傳輸**：\n  - 預先打包為零執行期依賴的單檔 Node.js ESM（無需 `node_modules`），所有讀寫皆嚴格限定於本機目錄並內建路徑穿越防禦。\n\n---\n\n## 系統需求 Requirements\n\n- **Google Antigravity**（支援 MCP Apps 與外掛系統之桌面版或 CLI）\n- **Node.js ≥ 18.0.0**（macOS / Windows / Linux 皆支援）\n\n---\n\n## 安裝方式 Installation\n\n### 方式一：透過 Antigravity CLI 直接從 GitHub 安裝（推薦）\n\n本倉庫已內含預先打包的零依賴成品（`dist/` 與 `scripts/`），無須手動 `npm install`：\n\n```bash\nagy plugin install https://github.com/gjellerup1857/skill-dock\n```\n\n### 方式二：下載 Release 壓縮包執行一鍵腳本（免 Git、免 npm）\n\n前往 [Releases](https://github.com/gjellerup1857/skill-dock/releases) 下載 `skill-dock-v1.1.0.zip` 解壓縮後執行：\n\n**macOS / Linux：**\n```bash\nchmod +x ./install.sh\n./install.sh\n```\n\n**Windows (PowerShell)：**\n```powershell\nSet-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass\n.\\install.ps1\n```\n\n> 安裝腳本會將外掛複製至 `~/.gemini/config/plugins/skill-dock/`（Windows 為 `%USERPROFILE%\\.gemini\\config\\plugins\\skill-dock\\`），自動綁定偵測到的 `node` 路徑以避免 GUI 應用程式找不到 `nvm`／Homebrew PATH 的問題，並自動建立本機總庫目錄 `~/.skill-dock/library`、`~/.skill-dock/mcp-library` 與 `~/.skill-dock/plugin-library`。\n\n### 方式三：從原始碼自行建置（開發者）\n\n```bash\ngit clone https://github.com/gjellerup1857/skill-dock.git\ncd skill-dock\nnpm ci\nnpm run build\nnpm test\n```\n\n安裝完成後重啟 Antigravity（或重新整理外掛），在右側面板點擊 **`+` → `Skill Dock`**，或直接在對話中輸入「打開 Skill Dock」即可使用。\n\n---\n\n## 本機總庫目錄結構 Master Library Layout\n\n首次啟動 Skill Dock 會自動建立以下本機目錄（完全不影響既有檔案）：\n\n```text\n~/.skill-dock/\n├── library/                # 你的 Skills 總庫（每個子資料夾內含 SKILL.md）\n│   ├── my-react-skill/\n│   │   ├── SKILL.md\n│   │   └── references/\n│   └── ...\n├── mcp-library/            # 你的 MCP 伺服器總庫（透過面板貼上 JSON 或從全域 MCP 移入）\n│   └── mcp_library.json\n└── plugin-library/         # 選用：專案級外掛套件總庫（每個子資料夾內含 plugin.json）\n    └── ...\n```\n\n- 只要將現有的 Skill 資料夾放入 `~/.skill-dock/library/`，再點擊面板內的「**重新整理**」，即可立即搜尋、預覽、貼標、按需複製至專案或用 **Skill Mixer** 分析整理。\n- 如需掛載多個額外本機 Skill 總庫目錄，可於外掛資料目錄的 `settings.json`（`libraries` 陣列）中自由擴充。\n\n---\n\n## 開發與測試 Development\n\n| 指令 | 說明 |\n| --- | --- |\n| `npm run build` | 使用 `esbuild` 打包零依賴的 `dist/app.html`、`dist/server.mjs`、`scripts/session-check.mjs`、`scripts/track-workspace.mjs` |\n| `npm test` | 執行 Node.js 原生單元與安全回歸測試（`tests/core.test.mjs`） |\n| `agy plugin validate .` | 使用官方 Antigravity CLI 驗證外掛清單、Skills、MCP Server 與 Hooks 規格 |\n\n---\n\n## Dock 系列外掛生態 Dock Plugin Family\n\n| Plugin | Focus | Install Command |\n| :--- | :--- | :--- |\n| **[Skill Dock](https://github.com/gjellerup1857/skill-dock)** | Per-project Skills, Rules, Agents & MCP library manager + Skill Mixer | `agy plugin install https://github.com/gjellerup1857/skill-dock` |\n| **[Agent Dock](https://github.com/gjellerup1857/agent-dock)** | Inline `/new-agent` builder, live Subagent Radar (`/save-agent`), and `@rules:agent-` mention bridge | `agy plugin install https://github.com/gjellerup1857/agent-dock` |\n| **[MCP Dock](https://github.com/gjellerup1857/mcp-dock)** | Inline `/new-mcp` builder & JSON importer, live Stdio/HTTP connection probe, and 3-scope MCP manager | `agy plugin install https://github.com/gjellerup1857/mcp-dock` |\n\n---\n\n## Support\n\n如果 Skill Dock 有幫你節省時間，歡迎請作者喝一杯咖啡支持持續維護與開源更新！  \nIf Skill Dock saves you time, consider buying the author a coffee:\n\n| Channel | Network / Type | Address / Account |\n| --- | --- | --- |\n| **PayPal** | Email | `rebeccajessica1989@gmail.com` |\n| **USDT** | TRC20 | `TGmHUpqyizzhMwMpudJQct7hY89KA9uYqg` |\n| **BNB** | BEP20 / BSC | `0x2e527bcd84549e3e1eecbfe612273f8fb1a2ef84` |\n| **BTC** | Bitcoin | `1DXG7P7SEvHzK38Aa8E3mhjkkq7tDpPNyg` |\n| **ETH** | ERC20 | `0x2e527bcd84549e3e1eecbfe612273f8fb1a2ef84` |\n\n> 轉帳加密貨幣前請再次確認網路類型。Please double-check the transfer network before sending crypto.\n\n---\n\n## 作者與授權 Author & License\n\n- **Author**: [gjellerup1857](https://github.com/gjellerup1857)\n- **Email**: [gjellerup1857@gmail.com](mailto:gjellerup1857@gmail.com)\n- **LinkedIn**: [linkedin.com/in/gjellerup1857](https://www.linkedin.com/in/gjellerup1857)\n- **License**: Released under the [MIT License](./LICENSE).\n",
+  "latestReleaseNotes": "## What's New in v1.1.0\n\n### MCP Management & On-Demand Library\n- **Project `MCP` Sub-Tab**: Inspect workspace plugin MCPs (`.agents/plugins/*/mcp_config.json`), global standalone MCPs, and global plugin MCPs with strict secret masking and cached tool counts.\n- **Global MCP Offload (`Move to Library`)**: Safely archive heavy global MCP servers into your local MCP library and mount them strictly per project via validated `sd-mcp-*` wrappers with automatic `WORKSPACE_ROOT` binding.\n- **Multi-Source MCP Discovery**: Automatically discovers native global MCPs and disabled native plugin MCPs inside the Master Library `MCP` tab.\n\n### UX, Accessibility & Documentation\n- Batch-enable multiple selected library skills in one click.\n- Upgraded dark-mode contrast to WCAG AAA and aligned `plugin.json` with Antigravity Marketplace metadata.\n- Added Before/After Usage Breakdown comparison and 2x Retina UI screenshots to README.\n\n### Install (Zero Runtime Dependencies)\n```bash\n# Recommended: Antigravity CLI\nagy plugin install https://github.com/gjellerup1857/skill-dock\n```\nOr download `skill-dock-v1.1.0.zip` below, extract, and run `./install.sh` (macOS/Linux) or `.\\install.ps1` (Windows).",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "contains_minified",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "dist/server.mjs",
+        "line": 60,
+        "snippet": "\\u041D\\u0435\\u0440\\u0430\\u0441\\u043F\\u0430\\u0437\\u043D\\u0430\\u043D\\u044B",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/dist/server.mjs#L60"
+      },
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "scripts/session-check.mjs",
+        "line": 2,
+        "snippet": "\\u884C\\uFF09\\uFF0C\\u5EFA\\u8B70\\u5C07\\u8A73\\u7D30\\u898F\\u7BC4\\u6216\\u7BC4\\u4F8B\\u62BD\\u96E2\\u81F3",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L2"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/session-check.mjs",
+        "line": 2,
+        "snippet": "import ye from\"node:fs\";import gt from\"node:os\";import Le from\"node:path\";import{execFileSync as Re}from\"node:child_process\";import X from\"node:crypto\";import a from\"node:fs\";impor",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L2"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/session-check.mjs",
+        "line": 19,
+        "snippet": "`,\"utf8\"),a.renameSync(n,s)}_safeMovePath(t,e){a.mkdirSync(c.dirname(e),{recursive:!0});try{a.renameSync(t,e)}catch(s){if(s&&s.code===\"EXDEV\")a.cpSync(t,e,{recursive:!0,dereference",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L19"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/auditor.mjs",
+        "line": 77,
+        "snippet": "while ((m = linkRe.exec(proseOnly)) !== null) {",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/auditor.mjs#L77"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/core.mjs",
+        "line": 2775,
+        "snippet": "execFileSync(process.env.ComSpec || \"cmd.exe\", [\"/d\", \"/s\", \"/c\", bin, \"plugin\", cmd, safePlugin], { encoding: \"utf8\", stdio: [\"ignore\", \"pipe\", \"pipe\"], timeout: 15000, windowsHid",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2775"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/core.mjs",
+        "line": 2782,
+        "snippet": "execFileSync(bin, [\"plugin\", cmd, safePlugin], { encoding: \"utf8\", stdio: [\"ignore\", \"pipe\", \"pipe\"], timeout: 15000, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2782"
+      },
+      {
+        "id": "CODE_MINIFIED_BLOB",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Source file appears minified or bundled, which reduces static-analysis visibility.",
+        "file": "dist/server.mjs",
+        "line": 5,
+        "snippet": "var zj=Object.create;var wp=Object.defineProperty;var Pj=Object.getOwnPropertyDescriptor;var jj=Object.getOwnPropertyNames;var Tj=Object.get",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/dist/server.mjs#L5"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build.mjs",
+        "line": 42,
+        "snippet": "fs.writeFileSync(outHtml, finalHtml, \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/build.mjs#L42"
+      },
+      {
+        "id": "CODE_MINIFIED_BLOB",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Source file appears minified or bundled, which reduces static-analysis visibility.",
+        "file": "scripts/session-check.mjs",
+        "line": 2,
+        "snippet": "import ye from\"node:fs\";import gt from\"node:os\";import Le from\"node:path\";import{execFileSync as Re}from\"node:child_process\";import X from\"n",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L2"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 3,
+        "snippet": "`)}import Oe from\"node:crypto\";import Pe from\"node:fs\";import st from\"node:path\";var nt=new Set([\"the\",\"and\",\"for\",\"with\",\"when\",\"use\",\"this\",\"that\",\"from\",\"into\",\"your\",\"you\",\"are",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L3"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 14,
+        "snippet": "`)}function me(v,t){let e=c.extname(v).toLowerCase();if(at.has(e))return!0;try{let s=a.openSync(t,\"r\");try{let n=Buffer.alloc(512),p=a.readSync(s,n,0,n.length,0);for(let d=0;d<p;d+",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L14"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 15,
+        "snippet": "`,\"utf8\"),a.renameSync(s,t)}readHookActiveWorkspace(){try{if(!a.existsSync(this.hookWorkspacePath))return null;let t=JSON.parse(a.readFileSync(this.hookWorkspacePath,\"utf8\"));if(t?",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L15"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 16,
+        "snippet": "`,\"utf8\"),a.renameSync(e,this.settingsPath)}_pickInitialWorkspace(){let t=process.env.ANTIGRAVITY_WORKSPACE||process.env.WORKSPACE_ROOT;if(t&&a.existsSync(J(t)))return J(t);let e=t",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L16"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 17,
+        "snippet": "`,\"utf8\"),{ok:!0,skillName:p,workspacePath:l,sourcePath:h.path,fileCount:m.fileCount}}enableSkillsBatchInWorkspace({workspace:t=this.activeWorkspace,items:e=[]}){let s=J(t),n=Array",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L17"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 18,
+        "snippet": "`,\"utf8\")}return{ok:!0,skillName:d,syncedTo:m,removedFromWorkspace:w}}_deleteWorkspaceSkillVerified(t,e){let s=c.join(t,e.relBase);K(e.path,s);let n=a.existsSync(c.join(e.path,\"SKI",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L18"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 19,
+        "snippet": "`,\"utf8\"),a.renameSync(n,s)}_safeMovePath(t,e){a.mkdirSync(c.dirname(e),{recursive:!0});try{a.renameSync(t,e)}catch(s){if(s&&s.code===\"EXDEV\")a.cpSync(t,e,{recursive:!0,dereference",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L19"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 20,
+        "snippet": "`,\"utf8\"),a.renameSync(e,this.baselinesPath)}_safeFlatAssetFileName(t){let e=String(t||\"\").replace(/\\\\/g,\"/\").replace(/^\\/+/,\"\"),n=c.basename(e).replace(/[^a-zA-Z0-9._-]/g,\"_\");if(",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L20"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 21,
+        "snippet": "`,\"utf8\")}catch{}return{ok:!0,mounted:!0,pluginDir:n,workspacePath:h}}unmountPluginFromWorkspace({workspace:t=this.activeWorkspace,pluginDir:e}){let s=J(t),n=B(e),p=c.join(s,\".agen",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L21"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 22,
+        "snippet": "`,\"utf8\"),a.writeFileSync(c.join(y,\"mcp_config.json\"),JSON.stringify(w,null,2)+` `,\"utf8\"),a.renameSync(y,m)}finally{a.existsSync(y)&&a.rmSync(y,{recursive:!0,force:!0})}return{ok:",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 23,
+        "snippet": "`,\"utf8\"),a.renameSync(y,m)}finally{a.existsSync(y)&&a.rmSync(y,{recursive:!0,force:!0})}return{ok:!0,mounted:!0,serverName:d,sourceType:h.resolvedSourceType,sourcePluginDir:h.sour",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L23"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/session-check.mjs",
+        "line": 25,
+        "snippet": "`);return}let s=process.env.PLUGIN_DATA||Le.join(gt.homedir(),\".gemini\",\"antigravity\",\"plugin_data\",\"skill-dock\");try{ye.mkdirSync(s,{recursive:!0});let l=Le.join(s,\"active-workspa",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L25"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/track-workspace.mjs",
+        "line": 3,
+        "snippet": "`);return}let n=Array.isArray(t.workspacePaths)&&t.workspacePaths[0]||t.cwd||\"\";if(n&&o.existsSync(n)){let r=process.env.PLUGIN_DATA||s.join(c.homedir(),\".gemini\",\"antigravity\",\"pl",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/track-workspace.mjs#L3"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 769,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L769"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 904,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(settings, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L904"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2302,
+        "snippet": "fs.writeFileSync(path.join(destDir, META_FILENAME), JSON.stringify(meta, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2302"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2558,
+        "snippet": "fs.rmSync(backupDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2558"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2562,
+        "snippet": "fs.rmSync(stageDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2562"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2587,
+        "snippet": "fs.writeFileSync(path.join(skill.path, META_FILENAME), JSON.stringify(meta, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2587"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2607,
+        "snippet": "fs.rmSync(skill.path, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2607"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2694,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(manifest, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2694"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2705,
+        "snippet": "fs.rmSync(src, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2705"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 2833,
+        "snippet": "if (fs.existsSync(storedAbs)) fs.rmSync(storedAbs, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2833"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3060,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3060"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3275,
+        "snippet": "fs.writeFileSync(tmp, content, \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3275"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3285,
+        "snippet": "fs.unlinkSync(wsFile);",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3285"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3300,
+        "snippet": "fs.writeFileSync(tmp, origContent, \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3300"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3637,
+        "snippet": "if (fs.existsSync(oldBackup)) fs.rmSync(oldBackup, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3637"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3661,
+        "snippet": "fs.writeFileSync(mcpPath, JSON.stringify(parsed, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3661"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3686,
+        "snippet": "fs.rmSync(destDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3686"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 3698,
+        "snippet": "fs.rmSync(storedAbs, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3698"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 4071,
+        "snippet": "fs.rmSync(oldBackup, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L4071"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 4103,
+        "snippet": "fs.writeFileSync(path.join(stageDir, \"plugin.json\"), JSON.stringify(pluginMeta, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L4103"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 4104,
+        "snippet": "fs.writeFileSync(path.join(stageDir, \"mcp_config.json\"), JSON.stringify(mcpConfig, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L4104"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/core.mjs",
+        "line": 4108,
+        "snippet": "fs.rmSync(stageDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L4108"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/index.mjs",
+        "line": 78,
+        "snippet": "const res = await fetch( `http://${addr}/product.v1.ConversationService/ListConversations`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Versi",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/index.mjs#L78"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/mixer.mjs",
+        "line": 408,
+        "snippet": "fs.writeFileSync(reportPath, repLines.join(\"\\n\") + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/mixer.mjs#L408"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/session-check.mjs",
+        "line": 44,
+        "snippet": "fs.writeFileSync( tmp, JSON.stringify( { workspace: path.resolve(ws), conversationId: payload.conversationId || \"\", hookEvent: \"SessionStart\", updatedAt: new Date().toISOString(), ",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/session-check.mjs#L44"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/track-workspace.mjs",
+        "line": 34,
+        "snippet": "fs.writeFileSync( tmp, JSON.stringify( { workspace: path.resolve(ws), conversationId: payload.conversationId || \"\", hookEvent: payload.hookEventName || \"PreInvocation\", updatedAt: ",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/track-workspace.mjs#L34"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "ui/build.mjs",
+        "line": 31,
+        "snippet": "fs.writeFileSync(outPath, finalHtml, \"utf8\");",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/build.mjs#L31"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/session-check.mjs",
+        "line": 16,
+        "snippet": "`,\"utf8\"),a.renameSync(e,this.settingsPath)}_pickInitialWorkspace(){let t=process.env.ANTIGRAVITY_WORKSPACE||process.env.WORKSPACE_ROOT;if(t&&a.existsSync(J(t)))return J(t);let e=t",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/scripts/session-check.mjs#L16"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1629,
+        "snippet": "* - Global Skills: ~/.gemini/config/skills, ~/.agents/skills, ~/.gemini/config/skills.json,",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1629"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1630,
+        "snippet": "* enabled plugins under ~/.gemini/config/plugins, and builtin skills.",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1630"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1631,
+        "snippet": "* - Global Rules: ~/.gemini/GEMINI.md, ~/.gemini/AGENTS.md, ~/.gemini/config/rules/*.md,",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1631"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1633,
+        "snippet": "* - Global Agents: ~/.gemini/config/agents/*.md and enabled plugin agents/*.md.",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1633"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1855,
+        "snippet": "// 1. Global personal skills (~/.gemini/config/skills & ~/.agents/skills when using real home)",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1855"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1856,
+        "snippet": "scanFlatSkillDir(path.join(cfgDir, \"skills\"), { sourceKind: \"global-dir\", sourceLabel: \"全域個人 (~/.gemini/config/skills)\" });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1856"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1877,
+        "snippet": "addGlobalRule(path.join(gRoot, \"GEMINI.md\"), { sourceKind: \"global-rule\", sourceLabel: \"全域規則\", displayName: \"~/.gemini/GEMINI.md\" });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1877"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1878,
+        "snippet": "addGlobalRule(path.join(gRoot, \"AGENTS.md\"), { sourceKind: \"global-rule\", sourceLabel: \"全域規則\", displayName: \"~/.gemini/AGENTS.md\" });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1878"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1879,
+        "snippet": "addGlobalRule(path.join(cfgDir, \"GEMINI.md\"), { sourceKind: \"global-rule\", sourceLabel: \"全域規則\", displayName: \"~/.gemini/config/GEMINI.md\" });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1879"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1880,
+        "snippet": "addGlobalRule(path.join(cfgDir, \"AGENTS.md\"), { sourceKind: \"global-rule\", sourceLabel: \"全域規則\", displayName: \"~/.gemini/config/AGENTS.md\" });",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1880"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 1889,
+        "snippet": "displayName: `~/.gemini/config/rules/${ent.name}`,",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L1889"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 2097,
+        "snippet": "// 4c. Global standalone MCP servers (~/.gemini/config/mcp_config.json + temporarily disabled stash)",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2097"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 2870,
+        "snippet": "// 0b. Global standalone MCP toggle (~/.gemini/config/mcp_config.json <-> disabled-global/mcp_disabled.json)",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L2870"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 3711,
+        "snippet": "* 2. Global standalone MCPs (~/.gemini/config/mcp_config.json + disabled stash)",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3711"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 3712,
+        "snippet": "* 3. All installed native global plugins' MCPs (~/.gemini/config/plugins/*, including disabled plugins!)",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3712"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 3803,
+        "snippet": "// 2. Native global standalone MCPs (~/.gemini/config/mcp_config.json + disabled stash)",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3803"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 3844,
+        "snippet": "// 3. All installed native global plugins' MCPs (~/.gemini/config/plugins/*, including disabled plugins!)",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L3844"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "server/core.mjs",
+        "line": 4143,
+        "snippet": "* Move a global standalone MCP server (~/.gemini/config/mcp_config.json or disabled stash) into the MCP library,",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/server/core.mjs#L4143"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/app.js",
+        "line": 1122,
+        "snippet": "? \"~/.gemini/config/mcp_config.json\"",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/app.js#L1122"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/app.js",
+        "line": 1123,
+        "snippet": ": `~/.gemini/config/plugins/${m.sourcePluginDir}/mcp_config.json`;",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/app.js#L1123"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 446,
+        "snippet": "mcpMoveDialogBody: \"Move <strong>{name}</strong> out of global <code>~/.gemini/config/mcp_config.json</code> into your MCP library? Its full config (including env/headers) is prese",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L446"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 741,
+        "snippet": "mcpMoveDialogBody: \"確定將 <strong>{name}</strong> 從全域 <code>~/.gemini/config/mcp_config.json</code> 搬移至 MCP 總庫？完整設定（含環境變數／標頭）會無損保存，之後不再於每個專案常駐消耗上下文。\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L741"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 1036,
+        "snippet": "mcpMoveDialogBody: \"确定将 <strong>{name}</strong> 从全局 <code>~/.gemini/config/mcp_config.json</code> 搬移至 MCP 总库？完整配置（含环境变量／请求头）会无损保存，之后不再在每个项目常驻消耗上下文。\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L1036"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 1331,
+        "snippet": "mcpMoveDialogBody: \"<strong>{name}</strong> をグローバル <code>~/.gemini/config/mcp_config.json</code> から MCP ライブラリへ移動しますか？環境変数やヘッダーを含む完全な設定は安全に保持され、全プロジェクトでの常駐読み込みが解除されます。\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L1331"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 1626,
+        "snippet": "mcpMoveDialogBody: \"<strong>{name}</strong>을(를) 전역 <code>~/.gemini/config/mcp_config.json</code>에서 MCP 라이브러리로 이동하시겠습니까? 환경 변수와 헤더를 포함한 전체 설정은 안전하게 보관되며, 모든 프로젝트에 상시 로드되지 않습니다.\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L1626"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 1678,
+        "snippet": "\"全域個人 (~/.gemini/config/skills)\": \"Personal (~/.gemini/config/skills)\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L1678"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 1696,
+        "snippet": "\"全域個人 (~/.gemini/config/skills)\": \"全局个人 (~/.gemini/config/skills)\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L1696"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 1710,
+        "snippet": "\"全域個人 (~/.gemini/config/skills)\": \"個人グローバル (~/.gemini/config/skills)\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L1710"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "ui/src/i18n.js",
+        "line": 1724,
+        "snippet": "\"全域個人 (~/.gemini/config/skills)\": \"개인 전역 (~/.gemini/config/skills)\",",
+        "githubBlobUrl": "https://github.com/gjellerup1857/skill-dock/blob/9ad92082f2dbbc264fcb6e850bb970e937ecfebb/ui/src/i18n.js#L1724"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.1.0",
+      "sha": "9ad92082f2dbbc264fcb6e850bb970e937ecfebb",
+      "scannedAt": "2026-12-03T06:23:46.725Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "contains_minified",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
