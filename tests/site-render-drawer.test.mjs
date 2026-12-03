@@ -13,7 +13,6 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_INDEX_PATH = path.resolve(__dirname, "../site/index.html");
-const SITE_ANALYTICS_PATH = path.resolve(__dirname, "../site/analytics.js");
 
 function makePlugin(overrides = {}) {
   return {
@@ -395,12 +394,9 @@ describe("site/index.html — structural hooks and accessibility contract", () =
 
     assert.match(
       html,
-      /<script\b[^>]*\basync\b[^>]*\bsrc="https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-8G4WJTR906"[^>]*><\/script>/
+      /<script\b[^>]*\basync\b[^>]*\bsrc="https:\/\/www\.googletagmanager\.com\/gtm\.js\?id=G-8G4WJTR906"[^>]*><\/script>/
     );
-    assert.match(html, /<script\b[^>]*\bsrc="\.\/analytics\.js"[^>]*><\/script>/);
-
-    const analyticsJs = fs.readFileSync(SITE_ANALYTICS_PATH, "utf8");
-    assert.match(analyticsJs, /window\.dataLayer\s*=/);
-    assert.match(analyticsJs, /gtag\("config",\s*"G-8G4WJTR906"\)/);
+    assert.match(html, /window\.dataLayer\s*=/);
+    assert.match(html, /gtag\(\s*['"]js['"]\s*,\s*new Date\(\)\s*\)/);
   });
 });
