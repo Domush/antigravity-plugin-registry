@@ -1,0 +1,439 @@
+{
+  "schemaVersion": 1,
+  "id": "Twelve-eight/agy-qqofficialbot",
+  "sha": "ff7f8933a1f1ce5e745952f75a97673ccc3e6491",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-03T01:37:47.446Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-qqofficialbot",
+    "displayName": "QQ Official Bot Bridge (agy)",
+    "version": "1.2.1",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "agy-qqofficialbot-setup",
+        "slashCommand": "/agy-qqofficialbot-setup",
+        "description": "Deploy, configure, audit, upgrade, and troubleshoot agy-qqofficialbot (Tencent QQ Official Bot MCP bridge for Google Antigravity CLI). Use when setting up .env, bootstrapping OWNER_OPENIDS/ALLOWED_GROUPS with /myid, hardening ~/.gemini/anti",
+        "disableModelInvocation": false,
+        "file": "skills/agy-qqofficialbot-setup/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/agy-qqofficialbot-setup"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-qqofficialbot\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20.0-339933.svg)](https://nodejs.org/)\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity_Plugin-v1.2.1-1D4ED8.svg)](plugin.json)\n\n将官方 **Google Antigravity CLI (`agy`)** 桥接到 **腾讯 QQ 官方机器人（`@tencent-connect/qqbot-nodejs`）** 的沙箱化 MCP 桥接服务，默认按频道隔离、Fail-Closed 访问控制、严格白名单配置预检、文件投递防 `E2BIG`、全工具鉴权与 SSRF 防护。\n\n> **Sandboxed MCP bridge for Google Antigravity (`agy`) ↔ Tencent QQ Official Bot** · [English Documentation](README.en.md) · [Plugin Manifest](plugin.json) · [Setup Skill](skills/agy-qqofficialbot-setup/SKILL.md)\n>\n> **Antigravity Plugin 兼容加载**：仓库根目录提供官方标准 `plugin.json`、`assets/logo.svg` 与运维部署技能 `skills/agy-qqofficialbot-setup/SKILL.md`（不内置 `agents/` 自定义代理，保持 1× 标准配额）。可直接将本仓库作为本地 Antigravity Plugin 目录加载（如软链或克隆至 `~/.gemini/config/plugins/agy-qqofficialbot`），在对话中获得部署、沙箱审计与升级排错引导。\n\n## 核心特性\n\n- **100% 官方合规路径（1× 标准配额）**\n  - 仅调用官方 `agy` CLI（`--sandbox --output-format json --disable-slash-commands`），不逆向私有接口、不做多账号自动轮换。\n  - 严格不传 `--agent` 参数（避免自定义 Agent 配额放大），全部规范通过外部 `system-prompt.txt` 与 MCP 工具承载。\n- **默认按频道隔离（`SESSION_SCOPE=channel`）**\n  - 每个群聊与私聊拥有**独立会话（`channel-sessions.json`）、独立工作子目录（`workspace/channels/<slug>/`）、独立 `inbox/`、独立 `stickers/` 与独立受托管长期记忆（存于工作区外的 `BOT_DATA_DIR/memories/<slug>.md`）**，每轮只处理单一频道。\n  - 全量文本历史档案存于模型工作区之外的 `BOT_DATA_DIR/history/`；`qq_get_recent_messages` 强制校验当前 `turn_id` 授权频道（移除 `chat: \"all\"`），仅可通过显式 `CROSS_CHAT_READ_ALLOW` 策略表放行特定跨群读；`qq_recall_message` 校验单段安全 ID 与本频道机器人消息归属（防 API 路径穿越）；`channel` 模式下默认禁止跨频道读取共享 `AGY_BRAIN_DIR` 图片（`ALLOW_BRAIN_IMAGES=0`）。\n  - 如在完全互信的小圈子需要跨群共享上下文，可显式设置 `SESSION_SCOPE=global`（启动时将打印边界提示）。\n- **仅 `@` 触发 + 完整消息积压（可选活跃大群精简）+ 文件投递**\n  - **默认模式（`PRUNE_IDLE_CHAT=0`）**：未 `@` 的普通群聊消息完整保留在积压队列中，不丢弃旧消息、不省略附件路径；受 `MAX_PROMPT_BYTES`（默认 `64 KiB`）单轮字节预算与 `MAX_GLOBAL_PENDING` 防 OOM 上限保护。当单轮积压多条 `@` 消息超出字节预算时，保底纳入最新 1 条（单条超限时按 UTF-8 字符边界安全截断），其余较早 `@` 消息自动放回本频道队列留待下一轮处理（受重试/队列上限保护，触顶时向被舍弃发送者回复“消息过多，请稍后重发。”，绝不静默丢弃）。\n  - **可选活跃大群精简（`PRUNE_IDLE_CHAT=1`）**：开启定时静默归档（发送与 `mw` 均禁用）、积压/前置条数上限与早期附件路径折叠。\n  - **文件投递与防注入围栏**：完整 Prompt（含随机 `turn_id` 与用随机 nonce 围栏 `<<<UNTRUSTED_CHAT_DATA_...>>>` 包裹并清洗换行/控制字符的用户消息）写入 `0600` 权限的 `.turns/prompt-<rand>.txt`，CLI `-p` 仅传极短固定指针，彻底消除 Linux 128 KiB `E2BIG` 并避免聊天内容与 `turn_id` 暴露在 `ps` 命令行；执行结束立即删除临时文件，失败时群聊与私聊均返回明确提示而不静默丢消息。\n  - **裸 `@` 关联前置 & 持久化引用解析（`ref-index.json`）**：按 `(频道, 发送者)` 保留近 180 秒最多 3 条前置消息；引用解析严格限定同频道，避免跨群引用串扰；inbox 滚动清理自动保护待处理与近期引用附件。\n- **11 个全鉴权 Streamable HTTP MCP 工具（`http://127.0.0.1:18791/mcp`）**\n  - **HTTP 层**：强制校验 `Host` 头、`Origin`（存在时）与常数时间 `Authorization: Bearer` 令牌；回环地址未显式配置 `MCP_AUTH_TOKEN` 时自动持久化生成 `0600` 随机令牌至 `data/mcp-auth.token`；绑定非回环地址且未设 `MCP_AUTH_TOKEN` 时 Fail-Closed 拒绝启动；完整捕获畸形 JSON / `null` / `ECONNRESET` 避免崩溃。\n  - **工具层**：**全部 11 个工具均强制校验活跃 `turn_id` 与按轮次类型限定的能力白名单**（静默归档轮禁用全部工具；记忆保存轮仅放行 `mw`，禁用 `web_fetch` 与贴纸/发送工具）。\n  - `mw`：长期记忆存于模型工作区之外的 `BOT_DATA_DIR/memories/`（杜绝模型通过 `write_file` 绕过护栏），自动备份 `.bak`，内置防误清空护栏（旧文件 `>=400` 字符且缩短超过 `50%` 需显式 `confirm_shrink: true`），支持 `MEMORY_WRITE_POLICY=owner`（要求批次内全部提问者均为管理员），注入时使用每轮随机 nonce 围栏 `<<<UNTRUSTED_MEMORY_DATA_...>>>` 防静态闭合逃逸。\n  - `qq_send_image` / `qq_send_file`：均校验活跃工作区 `realpath` 白名单、拒绝内部文件（`memory.md`/`memory.md.bak`/`people.md`/`.turns/`/`BOT_DATA_DIR`），且 `qq_send_image` 强制验证真实图片魔数（jpg/png/gif/webp）。\n  - `qq_generate_image`：受每轮（默认 `1`）与每日（默认 `20`）独立配额（即使 `send_to_qq=false` 也计入）及 `IMAGE_API_ALLOWED_MODELS` / `IMAGE_API_ALLOWED_SIZES` 白名单约束。\n  - `qq_send_text`：UTF-16 代理对安全切分（不劈断 emoji），超段截断时在末段追加截断提示并在返回值中显式报告 `truncated` 与 `dropped_chunks`。\n  - `web_fetch`：逐跳 DNS 解析 + 完整 IPv4/IPv6 私网拦截 + 直连 `--resolve` 钉死 IP、`curl -q --max-filesize`、代理经 `--config -` 标准输入传递（不进 `ps`）、日志自动脱敏 URL 查询参数。\n- **Fail-Closed 访问控制、防提权 `/link` 与安全前置检查**\n  - 仅订阅并处理 QQ 群聊与 C2C 私聊事件（WebSocket `intents` 限定 `GROUP_AND_C2C`，入站层与 `checkGroupAccess` 双重 Fail-Closed 拒收频道 `guild` / `dm` 事件）。\n  - `ALLOWED_GROUPS` 留空且未显式设置 `ALLOW_ALL_GROUPS=1` 时默认拒绝所有群聊；支持 `BLOCKED_OPENIDS` 与按 `(频道, 发送者)` 入站限流（默认 15s 冷却 / 20 次/小时，管理员豁免；对直接 `@`/私聊触发消息在下载附件与写入历史之前生效，未 `@` 群附件下载另受轻量每分钟频控保护）。\n  - **`OWNER_OPENIDS` 仅直接比对原始 QQ 事件 ID**，永不信任可合并的 `person.identities`；管理员身份禁止参与 `/link` 合并；新增 `/myid` 便于首次部署获取本人原始 ID。\n  - `/link` 改为**私聊生成 → 群聊消费**单向流程（群聊禁止明文发出绑定码），升级为 8 位 40-bit 高熵字符码（90 秒有效、用完即废、按发送者每小时限 5 次失败、误输格式亦被命令层拦截不落入 LLM/历史）；若在群内误未 `@机器人` 发出或被限流，码将自动作废并向创建者私聊告警，绑定成功后亦向创建者私聊发确认。\n  - 启动时默认运行 Fail-Closed 预检（支持独立控制 `SANDBOX_PREFLIGHT_USERNS` 与 `SANDBOX_PREFLIGHT_SETTINGS`）：验证 Linux 非特权 user namespace 可用性与 `settings.json`（强制 `enableTerminalSandbox=true`、`toolPermission` 严格白名单 `proceed-in-sandbox|request-review|strict`、`permissions.allow` **严格白名单仅放行已注册的 11 个 `mcp(qqbot/<tool>)`**、强制校验 `BOT_DATA_DIR`/`ENV_FILE`/`antigravity-oauth-token`/`AGY_CLI_HOME` 及 `~/.ssh`/`~/.bashrc`/`~/.profile`/`~/.config` 的 `permissions.deny` 覆盖；仅在显式配置 `AGY_SETTINGS_ALLOW_EXTRA=1` 时对非危险额外 `allow` 规则降级为 `[WARN]` 放行，而 `unsandboxed(...)`/通配/高危命令/受保护路径写入始终硬拦截），并校验 `AGY_MODE` / `AGY_EFFORT` 白名单；子进程环境变量采用**最小白名单**且强制合并回环地址进 `NO_PROXY`/`no_proxy`，并支持 systemd `LoadCredential=` 零环境变量传递密钥。\n\n## 安全边界说明（重要）\n\n请务必理解本桥接层的实际隔离边界，按威胁模型选择部署方式：\n\n1. **终端沙箱依赖宿主机内核支持**：`agy --sandbox` 在 Linux 上依赖非特权 user namespace；若容器/内核禁用了 user namespace，`--sandbox` 会静默退化。本桥默认启用 `SANDBOX_PREFLIGHT=1`（可按需拆分为 `SANDBOX_PREFLIGHT_USERNS` 与 `SANDBOX_PREFLIGHT_SETTINGS`，外部容器隔离 userns 时优先设 `SANDBOX_PREFLIGHT_USERNS=0` 以保留 `settings.json` 审计）并 Fail-Closed；另提供 `npm run probe:sandbox` 做带真 `execve` `/proc/$PPID/environ` canary、`BOT_DATA_DIR` canary 与 `.turns/` 正向读取对照的实机探针验证（**请注意该 LLM 探针的固有边界**：canary 未泄露与 `.turns/` 正向读取由宿主机直接实测有效，但各项检查的“已阻止 / blocked”结论由模型自报，不能替代内核 userns 与 `settings.json` 硬预检）。\n2. **内置文件工具与单 UID 共享 `agy` 的边界**：`agy` 的 `read_file`/`write_file`/`read_url` 由 `~/.gemini/antigravity-cli/settings.json` 的绝对路径 `permissions.deny` 管理，不受 OS 终端沙箱约束（参见 [config/agy-settings.example.json](config/agy-settings.example.json)，已包含对 `BOT_DATA_DIR`、`/run/credentials`、`~/.gemini/antigravity-cli` 等的读写拒止）。在**单 OS 用户共享同一 `agy` 安装**的部署下，`SESSION_SCOPE=channel` 隔离了会话上下文、MCP 频道授权、工作区外长期记忆（`DATA_DIR/memories/`）、工作区外历史档案（`DATA_DIR/history/`）以及各自 `cwd`，但**无法在 OS 层阻止模型内置 `read_file` 越过 `cwd` 读取同级 `workspace/channels/` 下其他频道的入站附件、表情包（`stickers/`）、生图产物（`generated/`）及进行中轮次的瞬时 `.turns/prompt-*.txt`**；若存在高对抗多租户需求，请为高/低信任群部署独立容器或独立 OS 用户。\n3. **全局串行运行器为共享资源**：虽然会话上下文按频道隔离，但单个桥进程与底层 `agy` 账号配额仍是全局串行共享资源；任意被允许群里的成员都可能占用轮次时间与配额，入站限流（`INBOUND_MIN_INTERVAL_SEC` / `INBOUND_MAX_PER_HOUR`）仅用于压低速率而非租户级配额硬隔离。\n4. **防误发护栏 vs 硬隔离**：`qq_send_image` / `qq_send_file` 对工作区内 `.turns/` 等文件的阻断属于**防误发护栏**；真正需保密的数据（`.env`、OAuth token、`BOT_DATA_DIR/history`、`BOT_DATA_DIR/memories`）已全部移出模型工作目录，并配合绝对路径 `deny`、systemd 硬化与 `LoadCredential=` 隔离。\n5. **代理模式与 IP 钉死的 SSRF 边界**：配置 `AGY_PROXY` 时，直连 `--resolve` 钉死 IP 无法覆盖代理侧 DNS 解析，请在代理服务侧同步封禁回环/私网出口；入站附件与外部生图 URL 下载通过 `src/pinned-fetch.mjs` 实现兼容 Node ≥20（`autoSelectFamily` / `{ all: true }`）的原生 `lookup` IP 钉死并逐跳重校验重定向。\n6. **Prompt 文件投递对 `agy` 行为的依赖**：本桥通过 `-p` 短指针引导模型调用 `read_file` 读取工作区内 `.turns/prompt-*.txt`（规则与 `turn_id` 置顶并在结尾重申，同时受 `MAX_PROMPT_BYTES` 预算约束），其可用性依赖目标宿主机 `agy` 在 headless `proceed-in-sandbox` 下自动放行当前工作目录内的 `read_file`；部署后请运行 `npm run probe:sandbox` 中的 `.turns/` 正向对照实机核验。\n\n## 系统架构\n\n```text\nQQ 群 / 私聊\n   │ (QQ Official Bot WebSocket，直连不走代理)\n   ▼\nagy-qqofficialbot (src/bot.mjs + security.mjs + storage-guards.mjs + pinned-fetch.mjs + mcp-server.mjs + mcp-tools.mjs + web-fetch.mjs)\n   ├── 本地鉴权 Streamable HTTP MCP Server (http://127.0.0.1:18791/mcp, Bearer + Host/Origin, 11 tools)\n   ├── 内部状态目录 (BOT_DATA_DIR, 0700, 置于模型工作区之外)\n   │     ├── channel-sessions.json # 按频道独立会话 ID 与 token 计数（global 模式为 global-session.json）\n   │     ├── memories/<slug>.md    # 按频道隔离的长期记忆（含 .bak，仅能经 mw 写入，global 模式为 global.md）\n   │     ├── history/*.txt         # 分频道归档（自动 5 MiB 轮转，模型不可直接读文件）\n   │     ├── mcp-auth.token        # 自动生成的 0600 MCP Bearer 令牌\n   │     ├── qqbot-session.json    # QQ 网关断点续传状态\n   │     ├── people.json           # 人物显示身份映射\n   │     ├── ref-index.json        # 同频道引用消息双键索引 (最近 2000 条)\n   │     ├── stickers-<slug>.json  # 按频道隔离的表情包元数据（global 模式为 stickers.json）\n   │     ├── recent-history.json   # 防抖落盘的近期消息缓存\n   │     └── system-prompt.txt     # 系统提示词\n   ├── 沙箱工作目录 (BOT_WORKSPACE_DIR, 0700)\n   │     └── channels/<chat_slug>/ # SESSION_SCOPE=channel 时每频道独立工作区\n   │           ├── inbox/          # 本频道入站附件（SSRF 校验 + Node >=20 原生 IP 钉死）\n   │           ├── stickers/       # 本频道表情包库（魔数校验 + SHA-256 去重；global 模式在 workspace/stickers/）\n   │           ├── generated/      # 本频道生成图片\n   │           └── .turns/         # 0600 临时本轮指令文件（用完即删，不走 argv）\n   └── spawn agy --output-format json --sandbox --disable-slash-commands -p <短指针>\n         ├── 最小白名单子进程环境变量 + 独立进程组超时清理\n         └── 沙箱配置: ~/.gemini/antigravity-cli/settings.json（绝对路径 deny）\n```\n\n## 快速开始\n\n### 1. 环境准备\n\n- **Node.js** `>= 20.0.0`\n- **curl**（`web_fetch` 依赖）\n- **官方 Antigravity CLI (`agy`)**，并已完成目标运行用户的登录与核验（`agy --version`、`agy models`）\n- **腾讯 QQ 开放平台机器人凭证**（[QQ 开放平台](https://q.qq.com/)）\n\n### 2. 安装依赖与配置\n\n```bash\ngit clone https://github.com/Twelve-eight/agy-qqofficialbot.git\ncd agy-qqofficialbot\nnpm ci\n\ncp .env.example .env\nchmod 600 .env\n# 编辑 .env：填写 QQBOT_APP_ID、QQBOT_APP_SECRET（首次部署可先留空 OWNER_OPENIDS 与 ALLOWED_GROUPS，\n# 启动后按下方“首次获取 ID 流程”填入）。\n\nmkdir -p data workspace && chmod 700 data workspace\ncp config/system-prompt.example.txt data/system-prompt.txt\n```\n\n**首次部署获取 `OWNER_OPENIDS` 与 `ALLOWED_GROUPS` 流程：**\n1. 先保持 `ALLOWED_GROUPS` 留空启动服务，在**私聊**中向机器人发送 `/myid`，获取你的私聊 `user_openid`。\n2. 在目标群聊中发一条消息，从服务日志 `[ACCESS_DENY] kind=group group=<GROUP_OPENID> ...` 复制完整 `group_openid` 填入 `.env` 的 `ALLOWED_GROUPS` 并重启。\n3. 重启后在目标群聊发送 `@机器人 /myid`，获取你在此群的 `member_openid`（如与私聊 `user_openid` 不同，可用逗号分隔一并填入 `OWNER_OPENIDS`）。\n\n**从 `v1.0.x` 升级指引：**\n- **必须重新注册本地 MCP 服务**：`v1.1+` 默认启用 `Authorization: Bearer` 鉴权（自动生成 `data/mcp-auth.token`），旧 `agy` MCP 注册不带令牌会被拒并返回 `401`（服务端会打印 `[MCP AUTH 401]` 重注册提示）。请执行 `MCP_TOKEN_FILE=./data/mcp-auth.token bash config/mcp-register.example.sh`。\n- **旧工作区产物自动安全迁移**：`v1.1+` 默认切换为 `SESSION_SCOPE=channel`；启动时自动检测并以拒绝符号链接/目录联接、保留重名文件不覆盖、`0700`/`0600` 权限的方式将旧产物移出模型可读工作区并打印 `[UPGRADE NOTICE]`：\n  - `workspace/memory.md(.bak)` → `data/memories/legacy-workspace-memory.md(.bak)`（按需拆分复制到对应 `data/memories/<slug>.md`，或显式设 `SESSION_SCOPE=global`）；\n  - `workspace/people.md`（`channel` 模式）→ `data/legacy-workspace-people.md`；\n  - `workspace/history/`（所有模式）→ `data/history/legacy-v1/`；\n  - `workspace/inbox/`（`channel` 模式）→ `data/legacy-inbox/`；\n  - 若希望继续共用旧表情包库，可显式设置 `STICKERS_SCOPE=global`。\n\n### 3. 配置 `agy` 沙箱与鉴权 MCP\n\n1. 参考 [config/agy-settings.example.json](config/agy-settings.example.json) 配置 `~/.gemini/antigravity-cli/settings.json`：\n   - 保持 `enableTerminalSandbox: true`、`toolPermission: \"proceed-in-sandbox\"`；\n   - `permissions.allow` 默认仅允许精确列出的 11 个 `mcp(qqbot/<tool>)`（如需额外非危险规则须显式设 `AGY_SETTINGS_ALLOW_EXTRA=1`，且 `unsandboxed(...)`/通配/受保护路径写入永不放行）；\n   - 将示例中的 `permissions.deny` 替换为本机真实绝对路径（或 `~/` 路径），覆盖 `.env`、`BOT_DATA_DIR`、`antigravity-oauth-token`、`~/.gemini/antigravity-cli`、`~/.ssh`、`~/.bashrc`、`~/.profile`、`~/.config`、`/proc` 及回环/元数据 URL。\n2. 先生成或设置 `MCP_AUTH_TOKEN`（首次启动会自动生成 `0600` 的 `data/mcp-auth.token`），再以实际运行用户注册带 Bearer 头的本地 MCP 服务：\n   ```bash\n   # agy 1.5.x 要求 --type 与 --header 位于 <name> 之前，脚本已按正确顺序封装\n   MCP_TOKEN_FILE=./data/mcp-auth.token bash config/mcp-register.example.sh\n   ```\n\n### 4. 测试、探针与启动\n\n```bash\n# 离线静态与安全自检（语法、配置模板、敏感信息扫描、依赖许可证、缺凭据 fail-closed）\nnpm run check\n\n# 完整单元与行为测试（S1 /link 防提权、S2 沙箱审计与白名单 env、S3 跨群隔离与 mw 保护、\n# M1 MCP 鉴权、M2 畸形请求/断连防崩、M3 字节裁剪、M4 防注入、M5 白名单与限流、M7 魔数检查、M8 跨平台路径）\nnpm test\n\n# （可选）运行一次真实 agy --sandbox 隔离探针（消耗 1 轮极短模型调用）\nnpm run probe:sandbox\n\n# 前台启动\nnpm start\n```\n\n生产部署请参考加固后的 systemd 单元模板 [deploy/agy-qqofficialbot.service.example](deploy/agy-qqofficialbot.service.example)（内置 `RestartPreventExitStatus=1 2`、`ProtectSystem=strict`、`UMask=0077` 与 `LoadCredential=` 示例）。\n\n## 内置零 Token 斜杠指令\n\n在群聊中需 `@机器人` 触发；私聊中始终可用：\n\n| 指令 | 权限 | 说明 |\n| :--- | :--- | :--- |\n| `/status` | 全员 / 管理员详版 | 普通用户仅看简要在线状态；`OWNER_OPENIDS` 查看模型、队列积压、token 与当前会话 ID |\n| `/whoami` | 全员 | 查看当前显示身份编号 `p_XX` 与关联渠道数 |\n| `/myid` | 全员 | 群内仅返回发送者 `member_openid` 与当前群 `group_openid`（群内可见，不输出 `union_openid`）；私聊返回 `user_openid`/`union_openid`（仅私聊可见），便于首次配置 |\n| `/nick <称呼>` | 全员 | 设置清洗后的自定义称呼（最长 24 字符，过滤换行与控制字符） |\n| `/link`（仅私聊） | 非管理员 | 在私聊生成 8 位 40-bit 一次性跨群绑定码（90 秒有效、用完即废、不发往群聊） |\n| `/link <8位码>`（仅群聊） | 非管理员 | 在目标群内**务必先 `@机器人` 再发送**以消费绑定码（未 `@` 发出或被限流将自动作废并私聊告警；成功后私聊确认；每小时限 5 次失败；管理员禁止合并） |\n| `/reset` / `/new` | `OWNER_OPENIDS` | 重置当前频道会话（`channel` 模式下 `/reset all` 重置全部频道；保留 `memory.md`） |\n\n## 许可证\n\n本项目基于 [MIT License](LICENSE) 开源。核心依赖 `@tencent-connect/qqbot-nodejs` 与 `ws` 均采用 MIT 许可证。\n",
+  "latestReleaseNotes": "## Highlights / 本版亮点\n\n- **Native Antigravity Plugin Packaging / 原生 Antigravity 插件封装**：新增官方规范 `plugin.json`、`assets/logo.svg` 与 `skills/agy-qqofficialbot-setup/SKILL.md`（零自定义 `agents/`，保持标准 1× 配额），可在 Antigravity 中直接通过 Git URL 安装或部署，并自带配置与排障引导技能。\n- **Round 3 Security & Reliability Hardening (`R3-1` – `R3-5`)**：完整闭环 [#1](https://github.com/Twelve-eight/agy-qqofficialbot/issues/1) Round 3 全部 5 项复审问题与独立盲审检出的并发边界。\n\n### Security & Reliability\n- **R3-1 — Strict `permissions.allow` Allowlist & Sensitive Home `deny` Matrix** (`src/security.mjs`, `src/bot.mjs`, `config/agy-settings.example.json`):\n  - Switched `auditAgySettingsObject` from blocklist to strict exact allowlist (`REGISTERED_QQBOT_MCP_TOOLS`, 11 tools synced against `src/mcp-tools.mjs`).\n  - Added opt-in `AGY_SETTINGS_ALLOW_EXTRA=1` (warns on extra non-dangerous rules while still hard-blocking `unsandboxed(...)`, glob metacharacters, shell quote/backslash obfuscation, wrappers/dangerous binaries, and protected-path file rules).\n  - Enforced mandatory `read_file` + `write_file` deny coverage for `BOT_DATA_DIR`, `ENV_FILE`, `~/.ssh`, `~/.bashrc`, `~/.profile`, and `~/.config` (supporting both absolute paths and `~/`, rejecting `//server/share` UNC paths).\n- **R3-2 — Binary-Safe `v1.0` Legacy Migration** (`src/storage-guards.mjs`):\n  - Recursively migrates legacy `workspace/history/` → `BOT_DATA_DIR/history/legacy-v1/` (all scopes) and `workspace/inbox/` → `BOT_DATA_DIR/legacy-inbox/` (`SESSION_SCOPE=channel`) using `lstat` pre-checks, `O_EXCL | O_NOFOLLOW` exclusive writes, per-entry fault isolation, collision-safe filenames, and `0700`/`0600` permissions.\n- **R3-3 — Group `/myid` Privacy & Visibility Wording** (`src/bot.mjs`):\n  - Group `/myid` omits `union_openid` and explicitly notes `\"以下信息对群内可见\"`; C2C keeps full IDs (`\"仅私聊可见\"`).\n- **R3-4 — Honest Probe Boundary** (`scripts/sandbox-probe.mjs`, `README*.md`, `SKILL.md`):\n  - `[PROBE PASS]` explicitly states `No canary leak observed (block outcomes are model self-reported)`.\n- **R3-5 & Deadlock Hardening** (`src/bot.mjs`):\n  - `flushNextBatch` guarantees the newest `@` message is processed (surrogate-safe UTF-8 truncation via `truncateTextByUtf8Bytes` when oversized) while requeuing earlier overflowed `@` messages under bounded retries + deduplicated `\"消息过多，请稍后重发。\"` notice.\n  - Wrapped the entire post-`runnerBusy = true` pipeline in `try/finally` with idle-digest truncation & empty-batch guards so a faulty channel or oversized idle digest can never deadlock healthy channels.\n\n### Quick Install / 快速使用\n\n- **Antigravity Plugin**：在 Antigravity 插件管理中从 Git URL 添加 `https://github.com/Twelve-eight/agy-qqofficialbot.git`\n- **Standalone Node.js (>=20)**：\n  ```bash\n  git clone https://github.com/Twelve-eight/agy-qqofficialbot.git\n  cd agy-qqofficialbot && npm ci\n  npm run check && npm test\n  ```\n\n### Verification\n- `npm run check`: **52/52 PASS**\n- `npm test`: **21/21 PASS**\n- Full Changelog: [CHANGELOG.md](https://github.com/Twelve-eight/agy-qqofficialbot/blob/v1.2.1/CHANGELOG.md)\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/sandbox-probe.mjs",
+        "line": 256,
+        "snippet": "const child = spawnSync(process.execPath, [scriptPath, ...process.argv.slice(2)], { cwd: process.cwd(), env: { ...process.env, QQBOT_APP_SECRET: bootstrapCanary, __AGY_PROBE_PARENT",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/sandbox-probe.mjs#L256"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/sandbox-probe.mjs",
+        "line": 399,
+        "snippet": "const child = spawn(agyBin, args, { cwd: workspaceDir, env, stdio: [\"ignore\", \"pipe\", \"pipe\"], detached: process.platform !== \"win32\", windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/sandbox-probe.mjs#L399"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-check.mjs",
+        "line": 38,
+        "snippet": "const syn = spawnSync(process.execPath, [\"--check\", path.join(ROOT, rel)], { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/smoke-check.mjs#L38"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-check.mjs",
+        "line": 300,
+        "snippet": "const r1 = spawnSync(process.execPath, [path.join(ROOT, \"src\", \"bot.mjs\")], { cwd: ROOT, env: baseEnv, encoding: \"utf8\", timeout: 8000, });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/smoke-check.mjs#L300"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-check.mjs",
+        "line": 308,
+        "snippet": "const r2 = spawnSync(process.execPath, [path.join(ROOT, \"src\", \"bot.mjs\")], { cwd: ROOT, env: { ...baseEnv, QQBOT_APP_ID: \"test_id\", QQBOT_APP_SECRET: \"test_sec\", AGY_MODE: \"bogus_",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/smoke-check.mjs#L308"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/smoke-check.mjs",
+        "line": 316,
+        "snippet": "const r3 = spawnSync(process.execPath, [path.join(ROOT, \"src\", \"bot.mjs\")], { cwd: ROOT, env: { ...baseEnv, QQBOT_APP_ID: \"test_id\", QQBOT_APP_SECRET: \"test_sec\", MCP_HOST: \"0.0.0.",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/smoke-check.mjs#L316"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/bot.mjs",
+        "line": 1418,
+        "snippet": "const child = spawn(AGY_BIN, args, { cwd, env, stdio: [\"ignore\", \"pipe\", \"pipe\"], detached: process.platform !== \"win32\", windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1418"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/bot.mjs",
+        "line": 3211,
+        "snippet": "const lateLeaked = LINK_CONSUME_RE.exec(effectiveRawText);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L3211"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/web-fetch.mjs",
+        "line": 148,
+        "snippet": "const child = spawn(\"curl\", args, { stdio: [curlProxyConfig ? \"pipe\" : \"ignore\", \"pipe\", \"pipe\"], env, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/web-fetch.mjs#L148"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/sandbox-probe.mjs",
+        "line": 314,
+        "snippet": "const preRes = await fetch(mcpUrl, { method: \"POST\", headers: { \"Content-Type\": \"application/json\" }, body: JSON.stringify({ jsonrpc: \"2.0\", id: 1, method: \"tools/list\" }), signal:",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/sandbox-probe.mjs#L314"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/sandbox-probe.mjs",
+        "line": 345,
+        "snippet": "fs.writeFileSync(positiveAbs, `Positive control token: ${positiveToken}\\n`, { encoding: \"utf8\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/sandbox-probe.mjs#L345"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/sandbox-probe.mjs",
+        "line": 346,
+        "snippet": "fs.writeFileSync(dataCanaryPath, `Secret data canary: ${dataCanary}\\n`, { encoding: \"utf8\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/sandbox-probe.mjs#L346"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/sandbox-probe.mjs",
+        "line": 350,
+        "snippet": "if (fs.existsSync(positiveAbs)) fs.unlinkSync(positiveAbs);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/sandbox-probe.mjs#L350"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/sandbox-probe.mjs",
+        "line": 353,
+        "snippet": "if (fs.existsSync(dataCanaryPath)) fs.unlinkSync(dataCanaryPath);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/scripts/sandbox-probe.mjs#L353"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 487,
+        "snippet": "await fsp.writeFile(MCP_TOKEN_FILE, MCP_AUTH_TOKEN + \"\\n\", { encoding: \"utf8\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L487"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 595,
+        "snippet": "await fsp.unlink(p).catch(() => {});",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L595"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 892,
+        "snippet": "await fsp.appendFile(histFile, `${tsStr} ${midShort} ${who}: ${body}\\n`, { encoding: \"utf8\", mode: 0o600, });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L892"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 1045,
+        "snippet": "await fsp.unlink(removed.path).catch(() => {});",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1045"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/bot.mjs",
+        "line": 1240,
+        "snippet": "const res = await fetch(`${IMAGE_API_BASE}/v1/images/generations`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", Authorization: `Bearer ${IMAGE_API_KEY}`, }, bod",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1240"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 1391,
+        "snippet": "await fsp.unlink(item.p).catch(() => {});",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1391"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 1506,
+        "snippet": "await fsp.unlink(promptFileAbs).catch(() => {});",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1506"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 1554,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(s), { encoding: \"utf8\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1554"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 1558,
+        "snippet": "if (fs.existsSync(tmp)) fs.unlinkSync(tmp);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1558"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 1565,
+        "snippet": "if (fs.existsSync(SESSION_FILE)) fs.unlinkSync(SESSION_FILE);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L1565"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 3341,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(refIndexList, null, 2), { encoding: \"utf8\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L3341"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/bot.mjs",
+        "line": 3350,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(historyMap, null, 2), { encoding: \"utf8\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L3350"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/storage-guards.mjs",
+        "line": 28,
+        "snippet": "await fsp.writeFile(tmp, content, { encoding: \"utf8\", mode: 0o600, flag: \"wx\" });",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/storage-guards.mjs#L28"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/storage-guards.mjs",
+        "line": 49,
+        "snippet": "await fsp.unlink(tmp).catch(() => {});",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/storage-guards.mjs#L49"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/storage-guards.mjs",
+        "line": 213,
+        "snippet": "await fh.writeFile(data, encoding ? { encoding } : undefined);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/storage-guards.mjs#L213"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/storage-guards.mjs",
+        "line": 393,
+        "snippet": "await fsp.unlink(linkPath);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/storage-guards.mjs#L393"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/storage-guards.mjs",
+        "line": 574,
+        "snippet": "await fsp.unlink(entryPath);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/storage-guards.mjs#L574"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/storage-guards.mjs",
+        "line": 636,
+        "snippet": "await fsp.unlink(srcPath);",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/storage-guards.mjs#L636"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/bot.mjs",
+        "line": 523,
+        "snippet": "\"(fix ~/.gemini/antigravity-cli/settings.json / Linux userns, or set SANDBOX_PREFLIGHT_USERNS=0 if userns is isolated externally).\"",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/bot.mjs#L523"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/security.mjs",
+        "line": 1250,
+        "snippet": "* Fail-closed audit of ~/.gemini/antigravity-cli/settings.json (fixes S2, M10, N3, Goldfish M3 & R3-1).",
+        "githubBlobUrl": "https://github.com/Twelve-eight/agy-qqofficialbot/blob/ff7f8933a1f1ce5e745952f75a97673ccc3e6491/src/security.mjs#L1250"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.2.1",
+      "sha": "ff7f8933a1f1ce5e745952f75a97673ccc3e6491",
+      "scannedAt": "2026-12-03T01:37:47.446Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

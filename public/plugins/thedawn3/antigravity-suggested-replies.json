@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "id": "thedawn3/antigravity-suggested-replies",
+  "sha": "1ca6da7bf345a915f80d9442c3f274351c3ff3e5",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-03T01:36:39.247Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "suggested-replies",
+    "displayName": "建议回复与对话派发",
+    "version": "3.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "dispatch-conversations",
+        "slashCommand": "/dispatch-conversations",
+        "description": "经用户授权后，从当前对话批量拉起一个或多个独立对话（目标为其他项目/文件夹时直接在左侧对应项目下创建，目标为当前项目时拉起独立对话并可选带 git worktree 隔离修复），在当前对话展示可点击的 conversation:// 跳转链接，并通过高容错后台 watch 持续监听完成状态、四态回收验收与自动唤醒推进。",
+        "disableModelInvocation": false,
+        "file": "skills/dispatch-conversations/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/dispatch-conversations"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Antigravity Suggested Replies（建议回复与跨项目对话派发 v3.1.0）\n\n**简体中文** | [English](./README_EN.md)\n\n[![CI](https://github.com/thedawn3/antigravity-suggested-replies/actions/workflows/ci.yml/badge.svg)](https://github.com/thedawn3/antigravity-suggested-replies/actions/workflows/ci.yml)\n[![Release](https://img.shields.io/github/v/release/thedawn3/antigravity-suggested-replies?label=Release&color=2563eb)](https://github.com/thedawn3/antigravity-suggested-replies/releases)\n[![License: MIT](https://img.shields.io/badge/License-MIT-16a34a.svg)](./LICENSE)\n![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg)\n\n基于 **Google Antigravity** 官方插件体系的轻量原生插件（零常驻 MCP 进程、零非官方 DOM 注入、仅依赖 Python 3.9+ 标准库）：\n\n1. **低打扰、反废话的原生建议卡片**：每轮实质性回复结束后，通过内置 `ask_question` 展示 2~4 个正交方向的下一步建议（第一人称祈使视角、实体锚定、交付闭环优先、连续跳过 2 轮自适应退避、可组合路线优先多选与互斥红线），并内置完整静音白名单（子代理、`/swarm`、派发子对话、`agy -p`/自动化/`/goal`、计划审阅态、前置澄清、一次性问答完结等）。\n2. **跨项目 / 本项目子对话并行派发 + 双向 Handoff & Worktree 护栏**：经用户授权后两阶段校验并批量拉起独立对话，杜绝 `path_basename` 跨错仓库与同名项目静默误选；支持 `file_scope` / `non_goals` / `verify_cmd` / `objective_facts`、自动分配唯一 `ag-wt/<batch_id>-<idx>` 分支与四态 `verdict`（`DONE` / `DONE_WITH_CONCERNS` / `NEEDS_CONTEXT` / `BLOCKED`）结构化回传，并做本地只读 Git 提交核验。\n3. **插件级 `SessionStart` 双重防误触护栏**：`spawn` 写入不可变标签 `suppress-followup-card`，配合根目录 `hooks.json` 在子对话/子代理启动时自动注入高优先级系统护栏，防止长上下文或 `/compact` 后误弹卡片阻塞回收。\n4. **高容错后台 `watch` 与全生命周期运维**：增量解析大 `transcript.jsonl`、严格按最新 `USER_INPUT` 防跨轮串味、完整识别 `ERROR_MESSAGE` 与并行 `ask_question`、三元组防抖 + 启动宽限/停滞检测 + 404/瞬时网络故障隔离，提供 `status` / `watch` / `batches`（含 `--discover`） / `archive` / `doctor` 全套子命令。\n\n---\n\n## 安装方式\n\n将本仓库克隆到 Antigravity 全局插件目录即可自动热加载，无需重启客户端：\n\n```bash\ngit clone https://github.com/thedawn3/antigravity-suggested-replies.git ~/.gemini/config/plugins/suggested-replies\n```\n\n如需本地源码开发调试，也可采用软链接方式安装：\n\n```bash\nln -s /path/to/antigravity-suggested-replies ~/.gemini/config/plugins/suggested-replies\n```\n\n启用与开关：\n\n- **UI 管理页**：在 Antigravity **Customizations / Plugins** 中确认启用 **建议回复与对话派发（suggested-replies）**，支持随时实时开关或卸载。\n- **CLI 快捷命令**：\n  ```bash\n  agy plugin enable suggested-replies\n  agy plugin disable suggested-replies\n  ```\n\n---\n\n## 运行要求与跨端边界\n\n- **Python 版本**：需要 **Python 3.9+**（零第三方依赖）。\n- **交互能力边界**：\n  - **Antigravity App / IDE / 交互式 `agy`**：完整支持原生 `ask_question` 卡片与子对话派发监听。\n  - **非交互与自动化环境（`agy -p` / `--print`、`/schedule`、`/automation`、`/swarm`）**：规则自动静默不弹卡片，避免阻塞或污染输出。\n- **跨平台路径**：支持 macOS（APFS 大小写回退 + symlink 解析）、Linux 与 Windows（`file:///C:/...` URI 与 `C:/...` 正斜杠路径）；支持通过 `ANTIGRAVITY_APP_DATA_DIR` 指定数据目录（缺省回退 `~/.gemini/antigravity`）。\n  当前 CI 仅在 Linux 和 macOS 上运行，尚未验证 Windows 原生行为。\n\n---\n\n## 目录结构\n\n- `plugin.json`：插件清单（v3.1.0，严格遵循官方白名单字段）\n- `hooks.json` + `hooks/session_start.py`：插件级 `SessionStart` 防误触护栏（超时 5s，异常静默降级 `{}`）\n- `rules/AGENTS.md`：始终生效的建议回复质量标准、静音白名单、退避与派发授权规则\n- `skills/dispatch-conversations/SKILL.md`：跨项目派发、并行独立性门禁、后台 `watch` 唤醒与四态验收手册\n- `scripts/ls_transport.py`：本机 Language Server 专用回环传输层（强制 HTTP(S) 回环地址校验、禁用代理与 30x 重定向、直拨回环防 DNS Rebinding）\n- `scripts/dispatch_conversations.py`：零依赖 Python 3.9+ 工具（`list-projects`、`resolve`、`spawn`、`status`、`watch`、`batches`、`archive`、`doctor`）\n- `tests/test_dispatch_conversations.py`：零依赖 `unittest` 自动化回归测试套件\n\n---\n\n## 常用命令\n\n```bash\nSCRIPT=~/.gemini/config/plugins/suggested-replies/scripts/dispatch_conversations.py\n\n# 一键环境与本机 LS 连通性自检\npython3 \"$SCRIPT\" doctor --format table\n\n# 查看左侧已注册项目与本地路径映射\npython3 \"$SCRIPT\" list-projects --format table\n\n# 查看本对话最近派发批次的实时进度、结构化回传与 Worktree Git 核验\npython3 \"$SCRIPT\" status\n\n# 后台监听本对话最近派发批次（支持 --only-incomplete 与 --exclude 续监）\npython3 \"$SCRIPT\" watch\n\n# 查看历史派发批次，或从本机 LS 反向找回丢失追踪记录的派发子对话\npython3 \"$SCRIPT\" batches\npython3 \"$SCRIPT\" batches --discover\n\n# 安全归档已完成的派发子对话（保留 transcript）\npython3 \"$SCRIPT\" archive --only-completed\n\n# 运行零依赖自动化单元测试套件\npython3 -m unittest discover -s ~/.gemini/config/plugins/suggested-replies/tests -v\n```\n\n---\n\n## 隐私与安全说明\n\n- 本插件**不收集、不上传任何遥测数据**，所有会话和项目读写 RPC 均经 `scripts/ls_transport.py` 强制校验为本机 HTTP(S) 回环地址（`localhost` / `127.x` / `::1`），显式禁用系统代理与 30x 重定向，防止环境变量篡改导致 `ANTIGRAVITY_CSRF_TOKEN` 泄露。\n- `tracked/` 追踪文件对 `parent_cid` / `conversation_id` 实施严格正则白名单校验（拒绝 `..` 路径穿越），并通过跨进程互斥锁（取不到锁时拒绝无锁写入）+ 临时文件 `fsync` + `os.replace` 原子写落盘，遇到损坏 JSON 先备份再重建，不静默清空历史记录；追踪写入失败时仍完整输出已创建子对话链接与 `tracking_error`。\n- 路径路由仅接受精确路径与父项目路径匹配，已彻底移除高危的 `path_basename` 盲匹配，防止跨错同名仓库修改代码；`worktree_branch` 严格校验合法 Git 分支名以防参数注入。\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## v3.1.0 更新内容\n\n### 安全加固（合入 PR #1）\n- **本机回环强校验传输层（`scripts/ls_transport.py`）**：强制校验 `ANTIGRAVITY_LS_ADDRESS` 必须为本机 HTTP(S) 回环地址（`localhost` / `127.x` / `::1`），禁用系统代理与 30x 重定向，并直拨回环防 DNS Rebinding，杜绝篡改环境变量泄露 `ANTIGRAVITY_CSRF_TOKEN`；同时完整支持 `https://` 回环。\n- **跨进程追踪文件锁与容错加固**：Windows 拿不到文件锁时重试 5 次后取消写入（不再静默无锁覆写）；`cmd_spawn` 即使遇到追踪落盘失败，也完整返回已创建子对话与 `conversation://` 跳转链接并上报 `tracking_error`。\n\n### 交互体验升级\n- **Composable-First 多选优先规则（`rules/AGENTS.md`）**：发卡前先做可组合性自检——只要候选路线彼此兼容、允许同时推进（如路线 A 与 B 可并行或依次组合），优先使用多选卡片（`is_multi_select: true`），仅在真正互斥时使用单选，混合场景拆双问题，提升高频连续决策效率。\n\n### 文档与工程体验\n- 新增英文版文档 [`README_EN.md`](./README_EN.md) 并与 [`README.md`](./README.md) 顶部互链。\n- GitHub Actions CI 矩阵在 `ubuntu-24.04` 上覆盖真实 Python 3.9，在 `ubuntu-latest` 覆盖 Python 3.10 / 3.11 / 3.12 / 3.13，在 `macos-latest` 覆盖 Python 3.12，并纳入 `scripts/ls_transport.py` 编译检查。\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/dispatch_conversations.py",
+        "line": 1514,
+        "snippet": "proc = subprocess.run( [\"git\", \"-C\", str(cwd), *git_args], capture_output=True, text=True, timeout=5, check=False, )",
+        "githubBlobUrl": "https://github.com/thedawn3/antigravity-suggested-replies/blob/1ca6da7bf345a915f80d9442c3f274351c3ff3e5/scripts/dispatch_conversations.py#L1514"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/dispatch_conversations.py",
+        "line": 1585,
+        "snippet": "proc = subprocess.run( [\"git\", \"-C\", repo_path, \"rev-parse\", \"--abbrev-ref\", \"HEAD\"], capture_output=True, text=True, timeout=3, check=False, )",
+        "githubBlobUrl": "https://github.com/thedawn3/antigravity-suggested-replies/blob/1ca6da7bf345a915f80d9442c3f274351c3ff3e5/scripts/dispatch_conversations.py#L1585"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/dispatch_conversations.py",
+        "line": 2668,
+        "snippet": "probe.write_text(\"ok\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/thedawn3/antigravity-suggested-replies/blob/1ca6da7bf345a915f80d9442c3f274351c3ff3e5/scripts/dispatch_conversations.py#L2668"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/dispatch-conversations/SKILL.md",
+        "line": 12,
+        "snippet": "- **脚本定位（避免硬编码路径失效）**：优先从本技能目录相对定位 `../../scripts/dispatch_conversations.py`（全局安装默认路径为 `~/.gemini/config/plugins/suggested-replies/scripts/dispatch_conversations.py`；若通过工作区 `.agent",
+        "githubBlobUrl": "https://github.com/thedawn3/antigravity-suggested-replies/blob/1ca6da7bf345a915f80d9442c3f274351c3ff3e5/skills/dispatch-conversations/SKILL.md#L12"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/dispatch-conversations/SKILL.md",
+        "line": 85,
+        "snippet": "- **正确做法**：调用一次 `python3 \"$SCRIPT\" status --batch-id <batch_id>`，向用户简明汇报各子对话当前 `phase`、`step_count` 与跳转链接。",
+        "githubBlobUrl": "https://github.com/thedawn3/antigravity-suggested-replies/blob/1ca6da7bf345a915f80d9442c3f274351c3ff3e5/skills/dispatch-conversations/SKILL.md#L85"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "3.1.0",
+      "sha": "1ca6da7bf345a915f80d9442c3f274351c3ff3e5",
+      "scannedAt": "2026-12-03T01:36:39.247Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "wildwoodai/everystate-ephyra",
-  "sha": "24b8fb16639b92305b0b0d00f3c6874caee27ab1",
+  "sha": "658fc75ecd5491c79bc75d8a1054648fccc5704e",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-02T06:24:41.414Z",
+  "scannedAt": "2026-12-03T01:36:59.239Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "everystate-ephyra",
@@ -77,7 +77,7 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# everystate + Ephyra Verification Plugin for Antigravity\n\n> **Credits & Inspirations — built on the work of:**\n> - **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) (MIT License) — lightning-fast, Java-free TLA+ model checker & trace conformance engine in Rust.\n> - **[Ephyra](https://github.com/datadog-labs/ephyra)** by [Datadog Labs](https://github.com/datadog-labs) (MIT License) — agentic Rust property-based testing framework with verifiable generators, shrinkers, coverage hill-climbing, and causality analysis.\n> - **[Addy Osmani](https://x.com/addyosmani)** — workflow design (`Quick`/`Standard`/`Deep` risk-scaled verification, fresh-context adversarial auditing, 3-cycle convergence guardrails, incident-driven eval corpora, `VERIFICATION.md`, security layer, visual E2E proof, and state-machine explainers) directly inspired by his article **[How the Claude Code team does code review](https://x.com/addyosmani/status/2114604912520921136)** (adapted from Anthropic's *[Solving code review at Anthropic](https://claude.dev/blog/solving-code-review-at-anthropic/)*).\n>\n> *All credit for the underlying engines and verification methodology belongs to their respective creators and contributors. This repository (`wildwoodai/everystate-ephyra`) is an independent community Antigravity plugin packaging skills, a read-only auditor agent, scripts, templates, and platform examples around those ideas.*\n\n---\n\n## What Is This Skill For? (In Simple Terms)\n\nOrdinary unit tests only check the handful of scenarios you explicitly remember to write. The bugs that actually wake teams up at 2 AM hide in the unexpected combinations:\n\n- A user **double-taps \"Pay\"** before the button disables, or iOS kills the app mid-payment and they get charged twice on relaunch.\n- **Two browser tabs** edit the same cart or an older slow network response arrives *after* a newer one and silently overwrites newer user data.\n- Pressing **`Cmd+S` or `Cmd+W`** on macOS while a save sheet is open closes a window mid-write, or an iCloud/external edit gets blindly clobbered.\n- **Windows Defender or Search Indexer** locks a file during autosave (`ERROR_SHARING_VIOLATION`) and corrupts a user's document.\n\nThis plugin teaches your Antigravity AI agent a risk-scaled, layered workflow to **find, reproduce, shrink, audit, and prove out those exact bugs automatically** — across backend services, web apps, iOS apps, macOS desktop apps, and Windows desktop apps.\n\n---\n\n## Why Is It So Helpful?\n\nMost testing setups suffer from one of two blind spots:\n- **Formal models (TLA+)** find subtle concurrency and design bugs exhaustively, *but they only test a model — not your real code.*\n- **Property-based testing / fuzzing** hammers your real code with thousands of inputs, *but without a precise stateful oracle it often misses subtle protocol/state-machine bugs or doesn't know what \"correct\" looks like across async steps.*\n\nCombining **everystate**, **Ephyra**, and **layered adversarial verification** closes those gaps:\n\n| What You Need | How This Plugin Helps |\n|---|---|\n| **Right-sized rigor (`Quick` / `Standard` / `Deep`)** | Scales verification by **change risk** (via repo-local `VERIFICATION.md`): fast regression + screenshot smoke on low-risk copy tweaks; full TLA+ + Ephyra + security + fresh-context audit on billing, auth, sync, file locks, and concurrency. |\n| **Catch design bugs before shipping** | **everystate** exhaustively checks *every reachable interleaving* of your state machine in milliseconds (no Java required) — catching race conditions, deadlocks, and stuck spinners before random tests ever run. |\n| **Catch real-code & edge-case bugs** | **Ephyra** throws thousands of valid-by-construction interaction sequences and edge-case payloads at your *real code*, uses code coverage to hunt down untested branches, and **shrinks** every failure down to the smallest 3–5 step reproducer. |\n| **Prevent model-vs-code drift** | **`everystate conform`** checks the trace emitted by your real running app step-by-step against your verified TLA+ blueprint — catching the exact step where implementation diverges from design. |\n| **No fake-green tests & no endless loops** | Enforces **4 verification gates** + a permanent **incident eval corpus (`--incidents-dir`)**, delegates to a **fresh-context read-only `verification-auditor` subagent** to kill confirmation bias, and caps fix loops at **3 cycles** so agents converge instead of spiraling. |\n| **Zero-flake real UI & Full-Stack E2E** | Replays shrunk sequences on real UIs (Playwright, `XCUITest`, `FlaUI`), supports proxying to real local backends (`fault_proxy.py --upstream`), captures **visual screenshots** for design checks, and outputs a paste-ready **PR Verification Proof (`--pr-summary`)**. |\n\n---\n\n## How It Works (5 Simple Steps)\n\n```text\n 1. Risk & Promises     2. Model-Check Design     3. Fuzz Real Code (Tier 1)     4. Real UI / E2E (Tier 2+)     5. Independent Audit\n Read VERIFICATION.md ─► everystate checks all  ─► Ephyra runs 1,000s of ops   ─► Playwright / XCUITest / FlaUI ─► verification-auditor\n & pick Quick/Std/Deep   interleavings + broken    + checks real traces with      + fault_proxy (--upstream)       (fresh context) +\n                         guard mutation gate       everystate conform + coverage  + visual screenshots             --pr-summary proof\n```\n\n1. **Classify risk & load `VERIFICATION.md`:** Pick `Quick`, `Standard`, or `Deep` based on the change's blast radius and list the app's non-negotiable promises (including security boundaries in `Deep` mode).\n2. **Verify the design (`everystate`):** Model interleavable steps in TLA+ or PlusCal, prove safety & liveness exhaustively, and prove invariants aren't vacuous with a broken `.cfg` mutation gate.\n3. **Hammer the real implementation (`Ephyra` + `everystate conform`):** Drive real code at thousands of traces/min in a deterministic headless harness (Tier 1), check every trace against the model, climb code coverage, and shrink bugs to minimal sequences.\n4. **Verify real UI, visual layout & full-stack E2E (Tier 2 & Tier 2.5):** Replay counterexamples on the real browser, iOS Simulator, macOS app, or Windows app with deterministic network fault injection (`fault_proxy.py`, optionally forwarding `--upstream` to a real local backend/DB) and automatic screenshot capture.\n5. **Fresh-context audit, incident archive & runnable PR proof:** Have the read-only **`verification-auditor`** subagent audit model-to-code fidelity, observer coverage, and security invariants in a fresh context; archive every caught bug under `traces/incidents/`; output `--pr-summary` with explicit blind spots and rollback plan (plus an optional Mermaid state-machine explainer for teammates).\n\n### Does This Do End-to-End (E2E) Testing?\n- **Yes for targeted state-machine & UI E2E (Tier 2):** Every platform skill launches the real compiled app in Playwright, iOS `XCUITest`, macOS `XCUITest`, or Windows `FlaUI` UIA3 with real clicks, gestures, shortcuts, multi-tab sync, file locks, and process kills.\n- **Yes for full-stack & visual E2E (Tier 2.5):** Point `fault_proxy.py --upstream` at your real local backend/DB to test full UI → API → DB flows while still deterministically holding racy endpoints, inspect key-state screenshots against design guidelines, and run a release-build startup smoke check (see [references/e2e-and-security-testing.md](./references/e2e-and-security-testing.md)).\n\n---\n\n## Included Skills (5) & Agent (1)\n\n| Component | Target | Tier 1 (Fast Headless Core) | Tier 2 / 2.5 (Real UI, Visual & Full-Stack E2E) |\n|---|---|---|---|\n| `everystate-ephyra` *(skill)* | Backend services, libraries, parsers, protocols, CLIs (+ UI router) | Rust direct or polyglot stdio worker (`llvm-cov`) | Subprocess / localhost service harness |\n| `everystate-ephyra-web` *(skill)* | Web apps, SPAs, PWAs (React, Next.js, Vue, Svelte) | Persistent Bun/Node worker + V8 coverage + WASM `conform` (~2–10 ms/call) | Multi-tab Playwright + `fault_proxy.py` + screenshots + Chrome DevTools MCP |\n| `everystate-ephyra-ios` *(skill)* | Touch-first iOS & iPadOS apps (SwiftUI, UIKit) | Persistent SwiftPM worker + `llvm-cov` | `XCUITest` Simulator + `simctl` + `AX5` screenshots + MTC/ASan/TSan |\n| `everystate-ephyra-macos` *(skill)* | macOS desktop apps (AppKit, SwiftUI macOS, Catalyst, macOS Electron/Tauri) | Persistent SwiftPM / Rust worker + `llvm-cov` | macOS `XCUITest` + `NSAccessibility` + menu/`Cmd` shortcuts + `NSDocument` + screenshots |\n| `everystate-ephyra-windows` *(skill)* | Windows desktop apps (WinUI 3, WPF, WinForms, Win32/C++, Windows Electron/Tauri) | Persistent `.NET` / C++ ASan / Rust worker + `coverlet` | Windows UI Automation (`FlaUI` UIA3) + Win32 file locks + DPI screenshots + AppVerifier |\n| `verification-auditor` *(agent)* | Independent fresh-context read-only auditor | Verifies TLA+ `file:line` fidelity, `ConformObserver` completeness, generator honesty, and security invariants (no nitpicking) | Outputs exact counts (`Blocking` / `Important` / `Pre-existing`) and residual blind spots |\n\n---\n\n## Installation\n\n### Option 1: Antigravity CLI (Recommended)\n```bash\nagy plugin install https://github.com/wildwoodai/everystate-ephyra\n```\n\n### Option 2: Direct Global Clone (Antigravity App / IDE)\n```bash\ngit clone https://github.com/wildwoodai/everystate-ephyra ~/.gemini/config/plugins/everystate-ephyra\n```\n\n### Option 3: Team Project Auto-Load\nCopy or add this repo as a git submodule at `<your-project>/.agents/plugins/everystate-ephyra/` (and optionally copy [templates/VERIFICATION.md](./templates/VERIFICATION.md) to your repo root) so every teammate gets all 5 skills and the `verification-auditor` agent automatically.\n\nInvoke any skill naturally in chat or explicitly via slash commands (`/everystate-ephyra`, `/everystate-ephyra-web`, `/everystate-ephyra-ios`, `/everystate-ephyra-macos`, `/everystate-ephyra-windows`).\n\n---\n\n## Prerequisites\n\nRun the cross-platform preflight checker to inspect what is installed for your platform:\n```bash\npython3 scripts/check_env.py --platform all\n```\n\n- **Core (required):**\n  - `everystate` (no Java required): `brew install mattzcarey/tap/everystate`, `npm i -g everystate`, or `cargo install everystate`\n  - Rust >= 1.88 (`rustc` / `cargo`) + optional `cargo install ephyra-cli`\n  - Python 3 (stdlib only — zero pip dependencies)\n- **Web (optional):** `bun` or `node`, `npm i -D everystate` (for `scripts/conform_worker.mjs`), Playwright\n- **iOS / macOS (optional):** macOS + Xcode (`swift`, `xcodebuild`, `xcrun simctl`, `xcrun llvm-cov`)\n- **Windows (optional):** `.NET` SDK (`dotnet`), `FlaUI.UIA3` for Tier 2 Windows UI Automation\n\n---\n\n## Bundled Scripts (`scripts/`)\n\n| Script | Purpose |\n|---|---|\n| `scripts/check_env.py` | Cross-platform preflight check (`--platform core\\|web\\|ios\\|macos\\|windows\\|all`). |\n| `scripts/run_verification_gate.py` | Enforces all **4 mandatory gates** + **permanent incident eval corpus (`--incidents-dir`)** + paste-ready **PR Verification Proof (`--pr-summary`)**. Supports PlusCal checksum (`--pcal-check`), `--min-observations`, `--fail-on-notes`, `--require-actions-from-spec`, and Windows-safe `SPEC=PATH` pairing. |\n| `scripts/trace_to_seed.py` | Converts `everystate -json` counterexamples into a canonical `schemaVersion: 1` replay script JSON consumed by Playwright, XCUITest, and FlaUI, plus Rust/Swift/TypeScript/C# seed snippets. |\n| `scripts/conform_worker.mjs` | Persistent Bun/Node WASM `everystate conform` worker (~2 ms/call in Bun, ~10 ms/call in Node, fresh isolated WASM instance per call). |\n| `scripts/fault_proxy.py` | Zero-dependency deterministic localhost HTTP fault-injection proxy (`/__fault/hold`, `release`, `release-next`, `fail`, `reset`) with optional `--upstream` forwarding for full-stack Tier 2.5 E2E replay. |\n\n---\n\n## Quick Verification Smoke Test\n\nRun the unified gate against all 5 bundled platform TLA+ specs, 7 broken mutation configs, valid/negative conformance traces, and the sample incident eval corpus:\n\n```bash\npython3 scripts/run_verification_gate.py \\\n  --spec examples/core/SpecOracle.tla \\\n  --broken-cfg examples/core/SpecOracle.tla=examples/core/SpecOracleBroken.cfg \\\n  --trace examples/core/SpecOracle.tla=examples/core/valid_trace.jsonl \\\n  --expect-mismatch examples/core/SpecOracle.tla=examples/core/negative_trace.jsonl \\\n  --incidents-dir examples/core/SpecOracle.tla=examples/core/incidents \\\n  --require-actions-from-spec examples/core/SpecOracle.tla \\\n  --fail-on-notes \\\n  --spec examples/web/WebCartSync.tla \\\n  --broken-cfg examples/web/WebCartSync.tla=examples/web/WebCartSyncBroken.cfg \\\n  --spec examples/ios/IosTouchCheckout.tla \\\n  --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenTap.cfg \\\n  --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenGesture.cfg \\\n  --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenKill.cfg \\\n  --spec examples/macos/MacDocumentSave.tla \\\n  --broken-cfg examples/macos/MacDocumentSave.tla=examples/macos/MacDocumentSaveBroken.cfg \\\n  --spec examples/windows/WinDocumentSave.tla \\\n  --broken-cfg examples/windows/WinDocumentSave.tla=examples/windows/WinDocumentSaveBroken.cfg \\\n  --risk-tier deep \\\n  --pr-summary -\n```\n\n---\n\n## License\n\nMIT — see [LICENSE](./LICENSE). Upstream tools **[everystate](https://github.com/mattzcarey/everystate)** and **[Ephyra](https://github.com/datadog-labs/ephyra)** are also MIT-licensed by their respective authors.\n",
+  "readmeMarkdown": "# everystate + Ephyra Verification Plugin for Antigravity and Claude Code\n\n> **Two versions, one workflow.** The repo root is the **Antigravity** plugin. The **Claude Code** version lives in [`claude/`](./claude/README.md): the same five skills and auditor agent, rewritten for Claude Code's tools, with the shared scripts and examples packed inside the plugin. Install it with `/plugin marketplace add wildwoodai/everystate-ephyra` then `/plugin install everystate-ephyra@everystate-ephyra`, or as personal skills with `bash claude/install.sh`.\n\n> **Credits & Inspirations — built on the work of:**\n> - **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) (MIT License) — lightning-fast, Java-free TLA+ model checker & trace conformance engine in Rust.\n> - **[Ephyra](https://github.com/datadog-labs/ephyra)** by [Datadog Labs](https://github.com/datadog-labs) (MIT License) — agentic Rust property-based testing framework with verifiable generators, shrinkers, coverage hill-climbing, and causality analysis.\n> - **[Addy Osmani](https://x.com/addyosmani)** — workflow design (`Quick`/`Standard`/`Deep` risk-scaled verification, fresh-context adversarial auditing, 3-cycle convergence guardrails, incident-driven eval corpora, `VERIFICATION.md`, security layer, visual E2E proof, and state-machine explainers) directly inspired by his article **[How the Claude Code team does code review](https://x.com/addyosmani/status/2114604912520921136)** (adapted from Anthropic's *[Solving code review at Anthropic](https://claude.dev/blog/solving-code-review-at-anthropic/)*).\n>\n> *All credit for the underlying engines and verification methodology belongs to their respective creators and contributors. This repository (`wildwoodai/everystate-ephyra`) is an independent community Antigravity plugin packaging skills, a read-only auditor agent, scripts, templates, and platform examples around those ideas.*\n\n---\n\n## What Is This Skill For? (In Simple Terms)\n\nOrdinary unit tests only check the handful of scenarios you explicitly remember to write. The bugs that actually wake teams up at 2 AM hide in the unexpected combinations:\n\n- A user **double-taps \"Pay\"** before the button disables, or iOS kills the app mid-payment and they get charged twice on relaunch.\n- **Two browser tabs** edit the same cart or an older slow network response arrives *after* a newer one and silently overwrites newer user data.\n- Pressing **`Cmd+S` or `Cmd+W`** on macOS while a save sheet is open closes a window mid-write, or an iCloud/external edit gets blindly clobbered.\n- **Windows Defender or Search Indexer** locks a file during autosave (`ERROR_SHARING_VIOLATION`) and corrupts a user's document.\n\nThis plugin teaches your Antigravity AI agent a risk-scaled, layered workflow to **find, reproduce, shrink, audit, and prove out those exact bugs automatically** — across backend services, web apps, iOS apps, macOS desktop apps, and Windows desktop apps.\n\n---\n\n## Why Is It So Helpful?\n\nMost testing setups suffer from one of two blind spots:\n- **Formal models (TLA+)** find subtle concurrency and design bugs exhaustively, *but they only test a model — not your real code.*\n- **Property-based testing / fuzzing** hammers your real code with thousands of inputs, *but without a precise stateful oracle it often misses subtle protocol/state-machine bugs or doesn't know what \"correct\" looks like across async steps.*\n\nCombining **everystate**, **Ephyra**, and **layered adversarial verification** closes those gaps:\n\n| What You Need | How This Plugin Helps |\n|---|---|\n| **Right-sized rigor (`Quick` / `Standard` / `Deep`)** | Scales verification by **change risk** (via repo-local `VERIFICATION.md`): fast regression + screenshot smoke on low-risk copy tweaks; full TLA+ + Ephyra + security + fresh-context audit on billing, auth, sync, file locks, and concurrency. |\n| **Catch design bugs before shipping** | **everystate** exhaustively checks *every reachable interleaving* of your state machine in milliseconds (no Java required) — catching race conditions, deadlocks, and stuck spinners before random tests ever run. |\n| **Catch real-code & edge-case bugs** | **Ephyra** throws thousands of valid-by-construction interaction sequences and edge-case payloads at your *real code*, uses code coverage to hunt down untested branches, and **shrinks** every failure down to the smallest 3–5 step reproducer. |\n| **Prevent model-vs-code drift** | **`everystate conform`** checks the trace emitted by your real running app step-by-step against your verified TLA+ blueprint — catching the exact step where implementation diverges from design. |\n| **No fake-green tests & no endless loops** | Enforces **4 verification gates** + a permanent **incident eval corpus (`--incidents-dir`)**, delegates to a **fresh-context read-only `verification-auditor` subagent** to kill confirmation bias, and caps fix loops at **3 cycles** so agents converge instead of spiraling. |\n| **Zero-flake real UI & Full-Stack E2E** | Replays shrunk sequences on real UIs (Playwright, `XCUITest`, `FlaUI`), supports proxying to real local backends (`fault_proxy.py --upstream`), captures **visual screenshots** for design checks, and outputs a paste-ready **PR Verification Proof (`--pr-summary`)**. |\n\n---\n\n## How It Works (5 Simple Steps)\n\n```text\n 1. Risk & Promises     2. Model-Check Design     3. Fuzz Real Code (Tier 1)     4. Real UI / E2E (Tier 2+)     5. Independent Audit\n Read VERIFICATION.md ─► everystate checks all  ─► Ephyra runs 1,000s of ops   ─► Playwright / XCUITest / FlaUI ─► verification-auditor\n & pick Quick/Std/Deep   interleavings + broken    + checks real traces with      + fault_proxy (--upstream)       (fresh context) +\n                         guard mutation gate       everystate conform + coverage  + visual screenshots             --pr-summary proof\n```\n\n1. **Classify risk & load `VERIFICATION.md`:** Pick `Quick`, `Standard`, or `Deep` based on the change's blast radius and list the app's non-negotiable promises (including security boundaries in `Deep` mode).\n2. **Verify the design (`everystate`):** Model interleavable steps in TLA+ or PlusCal, prove safety & liveness exhaustively, and prove invariants aren't vacuous with a broken `.cfg` mutation gate.\n3. **Hammer the real implementation (`Ephyra` + `everystate conform`):** Drive real code at thousands of traces/min in a deterministic headless harness (Tier 1), check every trace against the model, climb code coverage, and shrink bugs to minimal sequences.\n4. **Verify real UI, visual layout & full-stack E2E (Tier 2 & Tier 2.5):** Replay counterexamples on the real browser, iOS Simulator, macOS app, or Windows app with deterministic network fault injection (`fault_proxy.py`, optionally forwarding `--upstream` to a real local backend/DB) and automatic screenshot capture.\n5. **Fresh-context audit, incident archive & runnable PR proof:** Have the read-only **`verification-auditor`** subagent audit model-to-code fidelity, observer coverage, and security invariants in a fresh context; archive every caught bug under `traces/incidents/`; output `--pr-summary` with explicit blind spots and rollback plan (plus an optional Mermaid state-machine explainer for teammates).\n\n### Does This Do End-to-End (E2E) Testing?\n- **Yes for targeted state-machine & UI E2E (Tier 2):** Every platform skill launches the real compiled app in Playwright, iOS `XCUITest`, macOS `XCUITest`, or Windows `FlaUI` UIA3 with real clicks, gestures, shortcuts, multi-tab sync, file locks, and process kills.\n- **Yes for full-stack & visual E2E (Tier 2.5):** Point `fault_proxy.py --upstream` at your real local backend/DB to test full UI → API → DB flows while still deterministically holding racy endpoints, inspect key-state screenshots against design guidelines, and run a release-build startup smoke check (see [references/e2e-and-security-testing.md](./references/e2e-and-security-testing.md)).\n\n---\n\n## Included Skills (5) & Agent (1)\n\n| Component | Target | Tier 1 (Fast Headless Core) | Tier 2 / 2.5 (Real UI, Visual & Full-Stack E2E) |\n|---|---|---|---|\n| `everystate-ephyra` *(skill)* | Backend services, libraries, parsers, protocols, CLIs (+ UI router) | Rust direct or polyglot stdio worker (`llvm-cov`) | Subprocess / localhost service harness |\n| `everystate-ephyra-web` *(skill)* | Web apps, SPAs, PWAs (React, Next.js, Vue, Svelte) | Persistent Bun/Node worker + V8 coverage + WASM `conform` (~2–10 ms/call) | Multi-tab Playwright + `fault_proxy.py` + screenshots + Chrome DevTools MCP |\n| `everystate-ephyra-ios` *(skill)* | Touch-first iOS & iPadOS apps (SwiftUI, UIKit) | Persistent SwiftPM worker + `llvm-cov` | `XCUITest` Simulator + `simctl` + `AX5` screenshots + MTC/ASan/TSan |\n| `everystate-ephyra-macos` *(skill)* | macOS desktop apps (AppKit, SwiftUI macOS, Catalyst, macOS Electron/Tauri) | Persistent SwiftPM / Rust worker + `llvm-cov` | macOS `XCUITest` + `NSAccessibility` + menu/`Cmd` shortcuts + `NSDocument` + screenshots |\n| `everystate-ephyra-windows` *(skill)* | Windows desktop apps (WinUI 3, WPF, WinForms, Win32/C++, Windows Electron/Tauri) | Persistent `.NET` / C++ ASan / Rust worker + `coverlet` | Windows UI Automation (`FlaUI` UIA3) + Win32 file locks + DPI screenshots + AppVerifier |\n| `verification-auditor` *(agent)* | Independent fresh-context read-only auditor | Verifies TLA+ `file:line` fidelity, `ConformObserver` completeness, generator honesty, and security invariants (no nitpicking) | Outputs exact counts (`Blocking` / `Important` / `Pre-existing`) and residual blind spots |\n\n---\n\n## Installation\n\n**Claude Code:** see [claude/README.md](./claude/README.md#install). The options below are for Antigravity.\n\n### Option 1: Antigravity CLI (Recommended)\n```bash\nagy plugin install https://github.com/wildwoodai/everystate-ephyra\n```\n\n### Option 2: Direct Global Clone (Antigravity App / IDE)\n```bash\ngit clone https://github.com/wildwoodai/everystate-ephyra ~/.gemini/config/plugins/everystate-ephyra\n```\n\n### Option 3: Team Project Auto-Load\nCopy or add this repo as a git submodule at `<your-project>/.agents/plugins/everystate-ephyra/` (and optionally copy [templates/VERIFICATION.md](./templates/VERIFICATION.md) to your repo root) so every teammate gets all 5 skills and the `verification-auditor` agent automatically.\n\nInvoke any skill naturally in chat or explicitly via slash commands (`/everystate-ephyra`, `/everystate-ephyra-web`, `/everystate-ephyra-ios`, `/everystate-ephyra-macos`, `/everystate-ephyra-windows`).\n\n---\n\n## Prerequisites\n\nRun the cross-platform preflight checker to inspect what is installed for your platform:\n```bash\npython3 scripts/check_env.py --platform all\n```\n\n- **Core (required):**\n  - `everystate` (no Java required): `brew install mattzcarey/tap/everystate`, `npm i -g everystate`, or `cargo install everystate`\n  - Rust >= 1.88 (`rustc` / `cargo`) + optional `cargo install ephyra-cli`\n  - Python 3 (stdlib only — zero pip dependencies)\n- **Web (optional):** `bun` or `node`, `npm i -D everystate` (for `scripts/conform_worker.mjs`), Playwright\n- **iOS / macOS (optional):** macOS + Xcode (`swift`, `xcodebuild`, `xcrun simctl`, `xcrun llvm-cov`)\n- **Windows (optional):** `.NET` SDK (`dotnet`), `FlaUI.UIA3` for Tier 2 Windows UI Automation\n\n---\n\n## Bundled Scripts (`scripts/`)\n\n| Script | Purpose |\n|---|---|\n| `scripts/check_env.py` | Cross-platform preflight check (`--platform core\\|web\\|ios\\|macos\\|windows\\|all`). |\n| `scripts/run_verification_gate.py` | Enforces all **4 mandatory gates** + **permanent incident eval corpus (`--incidents-dir`)** + paste-ready **PR Verification Proof (`--pr-summary`)**. Supports PlusCal checksum (`--pcal-check`), `--min-observations`, `--fail-on-notes`, `--require-actions-from-spec`, and Windows-safe `SPEC=PATH` pairing. |\n| `scripts/trace_to_seed.py` | Converts `everystate -json` counterexamples into a canonical `schemaVersion: 1` replay script JSON consumed by Playwright, XCUITest, and FlaUI, plus Rust/Swift/TypeScript/C# seed snippets. |\n| `scripts/conform_worker.mjs` | Persistent Bun/Node WASM `everystate conform` worker (~2 ms/call in Bun, ~10 ms/call in Node, fresh isolated WASM instance per call). |\n| `scripts/fault_proxy.py` | Zero-dependency deterministic localhost HTTP fault-injection proxy (`/__fault/hold`, `release`, `release-next`, `fail`, `reset`) with optional `--upstream` forwarding for full-stack Tier 2.5 E2E replay. |\n\n---\n\n## Quick Verification Smoke Test\n\nRun the unified gate against all 5 bundled platform TLA+ specs, 7 broken mutation configs, valid/negative conformance traces, and the sample incident eval corpus:\n\n```bash\npython3 scripts/run_verification_gate.py \\\n  --spec examples/core/SpecOracle.tla \\\n  --broken-cfg examples/core/SpecOracle.tla=examples/core/SpecOracleBroken.cfg \\\n  --trace examples/core/SpecOracle.tla=examples/core/valid_trace.jsonl \\\n  --expect-mismatch examples/core/SpecOracle.tla=examples/core/negative_trace.jsonl \\\n  --incidents-dir examples/core/SpecOracle.tla=examples/core/incidents \\\n  --require-actions-from-spec examples/core/SpecOracle.tla \\\n  --fail-on-notes \\\n  --spec examples/web/WebCartSync.tla \\\n  --broken-cfg examples/web/WebCartSync.tla=examples/web/WebCartSyncBroken.cfg \\\n  --spec examples/ios/IosTouchCheckout.tla \\\n  --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenTap.cfg \\\n  --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenGesture.cfg \\\n  --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenKill.cfg \\\n  --spec examples/macos/MacDocumentSave.tla \\\n  --broken-cfg examples/macos/MacDocumentSave.tla=examples/macos/MacDocumentSaveBroken.cfg \\\n  --spec examples/windows/WinDocumentSave.tla \\\n  --broken-cfg examples/windows/WinDocumentSave.tla=examples/windows/WinDocumentSaveBroken.cfg \\\n  --risk-tier deep \\\n  --pr-summary -\n```\n\n---\n\n## License\n\nMIT — see [LICENSE](./LICENSE). Upstream tools **[everystate](https://github.com/mattzcarey/everystate)** and **[Ephyra](https://github.com/datadog-labs/ephyra)** are also MIT-licensed by their respective authors.\n",
   "latestReleaseNotes": "",
   "securityReport": {
     "riskTier": "elevated",
@@ -94,10 +94,43 @@
         "layer": "code",
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "claude/skills/everystate-ephyra/scripts/check_env.py",
+        "line": 43,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/scripts/check_env.py#L43"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "claude/skills/everystate-ephyra/scripts/check_env.py",
+        "line": 184,
+        "snippet": "proc = subprocess.run([xcrun, \"simctl\", \"list\", \"devices\", \"available\"], capture_output=True, text=True, timeout=8)",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/scripts/check_env.py#L184"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "claude/skills/everystate-ephyra/scripts/run_verification_gate.py",
+        "line": 65,
+        "snippet": "proc = subprocess.run( cmd, cwd=str(cwd) if cwd else None, env=env, capture_output=True, text=True, )",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/scripts/run_verification_gate.py#L65"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/check_env.py",
         "line": 43,
         "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/scripts/check_env.py#L43"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/scripts/check_env.py#L43"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -108,7 +141,7 @@
         "file": "scripts/check_env.py",
         "line": 184,
         "snippet": "proc = subprocess.run([xcrun, \"simctl\", \"list\", \"devices\", \"available\"], capture_output=True, text=True, timeout=8)",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/scripts/check_env.py#L184"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/scripts/check_env.py#L184"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -119,7 +152,73 @@
         "file": "scripts/run_verification_gate.py",
         "line": 65,
         "snippet": "proc = subprocess.run( cmd, cwd=str(cwd) if cwd else None, env=env, capture_output=True, text=True, )",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/scripts/run_verification_gate.py#L65"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/scripts/run_verification_gate.py#L65"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "claude/skills/everystate-ephyra/examples/web/playwright_script_runner.spec.ts",
+        "line": 29,
+        "snippet": "const res = await fetch(`${proxyUrl}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined :",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/examples/web/playwright_script_runner.spec.ts#L29"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "claude/skills/everystate-ephyra/examples/web/playwright_script_runner.spec.ts",
+        "line": 130,
+        "snippet": "writeFileSync(traceOut, trace.map((o) => JSON.stringify(o)).join('\\n') + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/examples/web/playwright_script_runner.spec.ts#L130"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "claude/skills/everystate-ephyra/scripts/fault_proxy.py",
+        "line": 253,
+        "snippet": "with urllib.request.urlopen(req, timeout=15.0) as resp:",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/scripts/fault_proxy.py#L253"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "claude/skills/everystate-ephyra/scripts/run_verification_gate.py",
+        "line": 524,
+        "snippet": "out_path.write_text(json.dumps(summary, indent=2) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/scripts/run_verification_gate.py#L524"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "claude/skills/everystate-ephyra/scripts/run_verification_gate.py",
+        "line": 534,
+        "snippet": "pr_path.write_text(md, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/scripts/run_verification_gate.py#L534"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "claude/skills/everystate-ephyra/scripts/trace_to_seed.py",
+        "line": 222,
+        "snippet": "out_path.write_text(json.dumps(script_doc, indent=2) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/claude/skills/everystate-ephyra/scripts/trace_to_seed.py#L222"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -130,7 +229,7 @@
         "file": "examples/web/playwright_script_runner.spec.ts",
         "line": 29,
         "snippet": "const res = await fetch(`${proxyUrl}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined :",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/examples/web/playwright_script_runner.spec.ts#L29"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/examples/web/playwright_script_runner.spec.ts#L29"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -141,7 +240,7 @@
         "file": "examples/web/playwright_script_runner.spec.ts",
         "line": 130,
         "snippet": "writeFileSync(traceOut, trace.map((o) => JSON.stringify(o)).join('\\n') + '\\n', 'utf8');",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/examples/web/playwright_script_runner.spec.ts#L130"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/examples/web/playwright_script_runner.spec.ts#L130"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -152,7 +251,7 @@
         "file": "scripts/fault_proxy.py",
         "line": 253,
         "snippet": "with urllib.request.urlopen(req, timeout=15.0) as resp:",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/scripts/fault_proxy.py#L253"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/scripts/fault_proxy.py#L253"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -163,7 +262,7 @@
         "file": "scripts/run_verification_gate.py",
         "line": 524,
         "snippet": "out_path.write_text(json.dumps(summary, indent=2) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/scripts/run_verification_gate.py#L524"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/scripts/run_verification_gate.py#L524"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -174,7 +273,7 @@
         "file": "scripts/run_verification_gate.py",
         "line": 534,
         "snippet": "pr_path.write_text(md, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/scripts/run_verification_gate.py#L534"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/scripts/run_verification_gate.py#L534"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -185,7 +284,7 @@
         "file": "scripts/trace_to_seed.py",
         "line": 222,
         "snippet": "out_path.write_text(json.dumps(script_doc, indent=2) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/scripts/trace_to_seed.py#L222"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/scripts/trace_to_seed.py#L222"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -196,7 +295,7 @@
         "file": "agents/verification-auditor.md",
         "line": 52,
         "snippet": "(`../`, symlinks, Windows reserved device names / UNC paths).",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/agents/verification-auditor.md#L52"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/agents/verification-auditor.md#L52"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -207,7 +306,7 @@
         "file": "skills/everystate-ephyra-ios/SKILL.md",
         "line": 32,
         "snippet": "- **Scripts (`../../scripts/`):**",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/skills/everystate-ephyra-ios/SKILL.md#L32"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/skills/everystate-ephyra-ios/SKILL.md#L32"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -218,7 +317,7 @@
         "file": "skills/everystate-ephyra-macos/SKILL.md",
         "line": 35,
         "snippet": "- **Scripts (`../../scripts/`):**",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/skills/everystate-ephyra-macos/SKILL.md#L35"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/skills/everystate-ephyra-macos/SKILL.md#L35"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -229,7 +328,7 @@
         "file": "skills/everystate-ephyra-macos/SKILL.md",
         "line": 121,
         "snippet": "- **Security Layer (`Deep` mode):** Fuzz symlink swaps, `../` path traversal, malformed `NSPasteboard`/URL-scheme payloads, and App Sandbox / security-scoped bookmark boundaries.",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/skills/everystate-ephyra-macos/SKILL.md#L121"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/skills/everystate-ephyra-macos/SKILL.md#L121"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -240,7 +339,7 @@
         "file": "skills/everystate-ephyra-web/SKILL.md",
         "line": 30,
         "snippet": "- **Scripts (`../../scripts/`):**",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/skills/everystate-ephyra-web/SKILL.md#L30"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/skills/everystate-ephyra-web/SKILL.md#L30"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -251,7 +350,7 @@
         "file": "skills/everystate-ephyra-windows/SKILL.md",
         "line": 35,
         "snippet": "- **Scripts (`../../scripts/`):**",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/skills/everystate-ephyra-windows/SKILL.md#L35"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/skills/everystate-ephyra-windows/SKILL.md#L35"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -262,11 +361,23 @@
         "file": "skills/everystate-ephyra/SKILL.md",
         "line": 39,
         "snippet": "- **Shared Scripts (`../../scripts/`):**",
-        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/24b8fb16639b92305b0b0d00f3c6874caee27ab1/skills/everystate-ephyra/SKILL.md#L39"
+        "githubBlobUrl": "https://github.com/wildwoodai/everystate-ephyra/blob/658fc75ecd5491c79bc75d8a1054648fccc5704e/skills/everystate-ephyra/SKILL.md#L39"
       }
     ]
   },
   "history": [
+    {
+      "version": "2.1.0",
+      "sha": "658fc75ecd5491c79bc75d8a1054648fccc5704e",
+      "scannedAt": "2026-12-03T01:36:59.239Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    },
     {
       "version": "2.1.0",
       "sha": "24b8fb16639b92305b0b0d00f3c6874caee27ab1",
