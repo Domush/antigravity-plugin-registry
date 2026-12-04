@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "id": "sudravirodhin/agy-project-bridge",
+  "sha": "3fab91b2220702d5706abc9ef44ffef66582eadf",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-04T06:19:31.053Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-project-bridge",
+    "displayName": "Project Bridge",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "agy-project-bridge",
+        "runtimeName": "agy-project-bridge_agy-project-bridge",
+        "transport": "stdio",
+        "command": "python3",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/mcp_server.py"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "agy-project-bridge",
+        "slashCommand": "/agy-project-bridge",
+        "description": "Send, receive, acknowledge, and dispatch cross-project messages between isolated Antigravity projects using the agy-project-bridge MCP tools and shared mailbox. Use whenever work in one project needs to inform, hand off, ask, or reply to a ",
+        "disableModelInvocation": false,
+        "file": "skills/agy-project-bridge/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/agy-project-bridge"
+    ],
+    "mcpServerNames": [
+      "agy-project-bridge_agy-project-bridge"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# `agy-project-bridge`\n\nCross-platform, zero-dependency Python 3 Antigravity plugin for structured,\npolicy-gated communication between isolated Antigravity projects.\n\n## Features (Phase 1)\n\n- **Shared SQLite WAL Mailbox (`~/.gemini/agy-project-bridge/bridge.db`):**\n  Atomic message claiming (`0600` on POSIX), thread & hop tracking, TTL\n  expiration, conversation alias registry, and audit log.\n- **Global Stdio MCP Server (`mcp_config.json`):** Exposes 7 typed tools\n  (`bridge_list_projects`, `bridge_register_alias`, `bridge_send`,\n  `bridge_inbox`, `bridge_ack`, `bridge_dispatch`, `bridge_status`) across all\n  projects with zero external dependencies and zero `20k` rules-budget cost.\n- **Auto-Inject Lifecycle Hooks (`hooks.json`):**\n  - `SessionStart` & `PreInvocation`: Deterministically resolves the active\n    project from `workspacePaths` / `ANTIGRAVITY_PROJECT_ID`, atomically claims\n    unread project and direct messages, and injects them with explicit\n    peer-provenance framing (`{}` when empty).\n  - `Stop`: Fires only when `terminationReason == \"NO_TOOL_CALL\"` and\n    `continuationActive` is false, waking the turn at most once for unread\n    direct messages (`to_conversation_id == conversationId`) that arrived\n    mid-turn.\n- **On-Demand Active Dispatch (`CreateConversation`):** Launches a fresh\n  tagged conversation in any permitted target project via\n  `product.v1.ConversationService/CreateConversation`.\n- **Policy & Anti-Loop Guardrails (`~/.gemini/agy-project-bridge/policy.json`):**\n  - Precedence: `route_rules` (`from -> to`) > strictest of\n    `project_rules[from].outbound` and `project_rules[to].inbound`\n    (`deny > inbox_only > allow`) > `default_action`.\n  - Enforces `max_hops_per_thread` (`4`),\n    `max_messages_per_minute_per_source` (`10`), `max_body_bytes` (`16384`),\n    and `default_ttl_hours` (`168`).\n\n## Installation\n\n### Option 1 — Cross-Platform Installer (Recommended — Required on Windows)\n\n`mcp_config.json` and `hooks.json` in the repository invoke `python3`. On Windows (where `python` is standard and `python3` is typically absent), running `install.py --yes` adapts both files to `python` automatically, backs up any prior install without `rm`, initializes `policy.json` and `bridge.db`, and runs `agy plugin validate --strict`.\n\n```bash\ngit clone https://github.com/sudravirodhin/agy-project-bridge.git\ncd agy-project-bridge\n\n# Preview plan (dry-run by default)\npython3 scripts/install.py    # or: python scripts/install.py (Windows)\n\n# Install plugin + initialize ~/.gemini/agy-project-bridge/\npython3 scripts/install.py --yes    # or: python scripts/install.py --yes (Windows)\n```\n\n### Option 2 — Direct `agy plugin install` (Linux / macOS with `python3` on `PATH`)\n\n```bash\nagy plugin install https://github.com/sudravirodhin/agy-project-bridge\n```\n\n> After installing via Option 2, the first MCP call or hook execution initializes `~/.gemini/agy-project-bridge/` (`policy.json` and `bridge.db`) automatically, or you can run `python3 ~/.gemini/config/plugins/agy-project-bridge/scripts/bridge_cli.py doctor` to verify immediately.\n\n`install.py --yes` steps:\n1. Backs up any prior installation at `~/.gemini/config/plugins/agy-project-bridge`\n   to `~/.gemini/config/plugins-backup/` (never deletes with `rm`).\n2. Copies plugin files into `~/.gemini/config/plugins/agy-project-bridge/`.\n3. Adapts `mcp_config.json` and `hooks.json` to `python3` (POSIX) or `python`\n   (Windows), or an explicit `--python` executable.\n4. Initializes `~/.gemini/agy-project-bridge/` (`0700`), `policy.json` (`0600`,\n   preserving existing rules), and `bridge.db` (`0600`).\n5. Runs `agy plugin validate --strict` if `agy` is available.\n\n## Policy Configuration (`~/.gemini/agy-project-bridge/policy.json`)\n\nBy default, `route_rules` initializes as `[]` (`default_action: \"allow\"`). You can add optional directional overrides like the example below:\n\n```json\n{\n  \"version\": 1,\n  \"default_action\": \"allow\",\n  \"max_hops_per_thread\": 4,\n  \"max_messages_per_minute_per_source\": 10,\n  \"max_body_bytes\": 16384,\n  \"default_ttl_hours\": 168,\n  \"dispatch_default_model\": \"\",\n  \"project_rules\": {},\n  \"route_rules\": [\n    {\n      \"from\": \"Customer Support\",\n      \"to\": \"Production Infra\",\n      \"action\": \"inbox_only\",\n      \"reason\": \"Untrusted support input may leave inbox notes but cannot auto-dispatch into infra\"\n    }\n  ]\n}\n```\n\n- `action` values:\n  - `\"allow\"`: permits `bridge_send` (inbox) and `bridge_dispatch` (new thread).\n  - `\"inbox_only\"`: permits `bridge_send` only; blocks `bridge_dispatch`.\n  - `\"deny\"`: blocks both `bridge_send` and `bridge_dispatch`.\n- `project_rules` entries map a project name or UUID to `{\"outbound\": \"...\", \"inbound\": \"...\"}`.\n\n## Diagnostics & Tests\n\n```bash\npython3 -m unittest discover -s tests -v\npython3 scripts/bridge_cli.py doctor\nagy plugin validate --strict .\n```\n\n## Phase 2 Roadmap (Active Idle-Thread Wake-Up)\n\nOnce Phase 1 is verified, Phase 2 tests whether a user-enabled Sidecar running\n`agentapi send-message --as-user` (vs. headless `agy --resume <id> --project <proj> -p`)\ncan wake an idle pinned thread across project boundaries, enabling opt-in\nactive wake-up without spawning new conversations.\n\n---\n\n## Development Methodology & AI Disclosure\n\n> **Disclosure — AI-Assisted Development:**  \n> AI / LLMs were used in the development of this tool. I'm a developer by trade and worked on this with an LLM in my free time alongside testing and polish. Included here for transparency — the full skill definition, scripts, hooks, MCP server, and tests are open to inspect.\n",
+  "latestReleaseNotes": "Initial Phase 1 release: shared SQLite WAL mailbox, 7-tool stdio MCP server, SessionStart/PreInvocation/Stop lifecycle hooks, policy/anti-loop guardrails, and cross-platform dry-run-first installer.",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "mcp_local_exec",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/bridge_cli.py",
+        "line": 198,
+        "snippet": "proc = subprocess.run( [agy_bin, \"plugin\", \"validate\", \"--strict\", \"--json\", str(plugin_root)], capture_output=True, text=True, check=False, )",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-bridge/blob/3fab91b2220702d5706abc9ef44ffef66582eadf/scripts/bridge_cli.py#L198"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/install.py",
+        "line": 141,
+        "snippet": "proc = subprocess.run( [agy_bin, \"plugin\", \"validate\", \"--strict\", \"--json\", str(dest_dir)], capture_output=True, text=True, check=False, )",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-bridge/blob/3fab91b2220702d5706abc9ef44ffef66582eadf/scripts/install.py#L141"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/bridge_cli.py",
+        "line": 230,
+        "snippet": "parser.add_argument(\"--state-dir\", default=None, help=\"Override bridge state dir (default ~/.gemini/agy-project-bridge)\")",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-bridge/blob/3fab91b2220702d5706abc9ef44ffef66582eadf/scripts/bridge_cli.py#L230"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/bridge_core.py",
+        "line": 21,
+        "snippet": "DEFAULT_STATE_DIR = \"~/.gemini/agy-project-bridge\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-bridge/blob/3fab91b2220702d5706abc9ef44ffef66582eadf/scripts/bridge_core.py#L21"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/bridge_core.py",
+        "line": 22,
+        "snippet": "DEFAULT_PROJECTS_DIR = \"~/.gemini/config/projects\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-bridge/blob/3fab91b2220702d5706abc9ef44ffef66582eadf/scripts/bridge_core.py#L22"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/bridge_core.py",
+        "line": 161,
+        "snippet": "\"\"\"Read Antigravity project configs from ~/.gemini/config/projects/*.json.\"\"\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-bridge/blob/3fab91b2220702d5706abc9ef44ffef66582eadf/scripts/bridge_core.py#L161"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "3fab91b2220702d5706abc9ef44ffef66582eadf",
+      "scannedAt": "2026-12-04T06:19:31.053Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    }
+  ]
+}

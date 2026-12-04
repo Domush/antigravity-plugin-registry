@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "evanwgrenda/neon-live-avatar",
-  "sha": "9fc259651b927e2aab76e063a1a2efd5189eb911",
+  "sha": "91898d8628332940543adf13e509d744a8bba181",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-04T00:34:46.807Z",
+  "scannedAt": "2026-12-04T06:17:37.983Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "neon-live-avatar",
@@ -35,7 +35,7 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# Neon Live Avatar\n\nReal-time interactive talking-head avatar powered by the **Gemini 4 Live API** (`gemini-4-live`) and its native voice models, dynamically grounded in your resume/portfolio data and rendered live from a real headshot photograph.\n\n> *Personal creative sprint built on my own time. Code, opinions, and neon choices are my own.*\n\n---\n\n## What It Does\n\n- **Real-Time Bidirectional Voice (`gemini-4-live`):** Streams 16 kHz mono Int16 PCM microphone audio over WebSockets directly to Google's Gemini 4 Live API and plays back native 24 kHz PCM voice output with adjustable thinking depth (`minimal`, `low`, `medium`, `high`). Zero mocked responses or fake audio.\n- **Natural Barge-In & Echo Reduction:** Enables Gemini Live server-side automatic voice activity detection (`START_OF_ACTIVITY_INTERRUPTS`), browser acoustic echo cancellation (`echoCancellation`, `noiseSuppression`, `autoGainControl`), instant playback buffer flush on interruption, and client-side manual interrupt controls.\n- **Real-Time Talking-Head Likeness:** Animates the active headshot image (defaulting to Evan Grenda's portrait, replaceable at runtime via upload) with real-time Web Audio `AnalyserNode` lip-sync, jaw movement, breathing, head sway, and blinking.\n- **Dynamic Knowledge Grounding (No Hardcoded Bio Copy):** Dynamically parses `KNOWLEDGE_BASE_PATH` (`.ts`, `.md`, `.txt`, `.json`, or a folder) at startup and automatically re-parses when the source file changes. Enforces strict first-person grounding and polite out-of-scope deflection.\n- **Customizable Avatar & Voice Controls:** Upload a replacement headshot (`POST /api/upload/avatar`) or voice reference clip (`POST /api/upload/voice`), switch native Gemini 4 Live preset voices or thinking levels, and reset back to defaults anytime.\n\n---\n\n## Architecture\n\n```\nBrowser (Vite + React, port 5173)\n  ├── Real-time Headshot Avatar (MediaPipe Face Landmarker + Web Audio AnalyserNode)\n  ├── AudioWorklet Mic Capture (16kHz Int16 PCM, AEC/NS/AGC) ──► ws://localhost:3001/ws/live\n  └── 24kHz PCM Playback Queue + Instant Barge-In Flush ◄─────── ws://localhost:3001/ws/live\n                                                                        │\nNode.js + Express + ws Backend (port 3001)                              ▼\n  ├── Dynamic Knowledge Parser (`worldData.ts` / `.md` / `.json` / `.txt` / dir)\n  ├── Grounded First-Person System Prompt Builder (strict deflection rules)\n  ├── Media Store (`server/uploads/`, magic-byte validation, gitignored)\n  └── `@google/genai` v3.7+ Live Session Bridge ◄══════════════► Gemini 4 Live API (`gemini-4-live`)\n```\n\n---\n\n## Quick Start\n\n### 1. Configure Environment (or Use GCP Secret Manager Automatically)\n\nThe backend loads `GEMINI_API_KEY` in strict precedence order:\n1. `process.env.GEMINI_API_KEY` (or `GOOGLE_API_KEY`)\n2. Local gitignored `.env`\n3. **Automatic GCP Secret Manager fallback** (`GCP_PROJECT_ID=neon-christmas-2026`, `GEMINI_API_KEY_SECRET=GEMINI_API_KEY`, cached in memory — never logged or printed)\n\nTo hydrate a local gitignored `.env` directly from GCP Secret Manager without echoing the secret to stdout:\n\n```bash\ncp .env.example .env\n(umask 077 && printf 'GEMINI_API_KEY=%s\\n' \"$(gcloud secrets versions access latest --secret=GEMINI_API_KEY --project=neon-christmas-2026)\" >> .env)\n```\n\nOr copy `.env.example` to `.env` and set `GEMINI_API_KEY` manually.\n\n> Without `GEMINI_API_KEY` (and without authenticated GCP Secret Manager access), the web UI, persona summary, and avatar image still load cleanly so you can inspect the interface and upload custom assets; starting a live voice session surfaces a clear `MISSING_API_KEY` setup prompt instead of mocking audio.\n\n### 2. Install Dependencies\n\n```bash\nnpm run setup\n```\n\n### 3. Run Locally (Single Command)\n\n```bash\nnpm run dev\n```\n\n- **Web App:** `http://localhost:5173`\n- **Backend API & WebSocket:** `http://localhost:3001` (`ws://localhost:3001/ws/live`)\n\n---\n\n## Configuration Reference (`.env`)\n\n| Variable | Default | Description |\n| --- | --- | --- |\n| `GEMINI_API_KEY` | *(required for live voice)* | Google AI Studio / Gemini API key (or loaded automatically from GCP Secret Manager) |\n| `GCP_PROJECT_ID` | `neon-christmas-2026` | GCP project ID used for Secret Manager fallback and Vertex AI Live Avatars |\n| `GCP_LOCATION` | `us-central1` | Vertex AI region for Google Cloud Native Live Avatars |\n| `GEMINI_API_KEY_SECRET` | `GEMINI_API_KEY` | Secret name in GCP Secret Manager containing the Gemini API key |\n| `GCP_SECRET_MANAGER_ENABLED` | `true` | Enable (`true`) or disable (`false`) automatic GCP Secret Manager fallback |\n| `GEMINI_LIVE_MODEL` | `gemini-4-live` | Gemini 4 Live API native audio model ID |\n| `GEMINI_API_VERSION` | `v1beta` | Gemini API version used by `@google/genai` |\n| `GEMINI_VOICE_ID` | `Charon` | Native Gemini Live preset voice (`Charon`, `Puck`, `Orus`, `Fenrir`, `Kore`, `Aoede`, `Zephyr`) |\n| `GEMINI_REPLICATED_VOICE_ID` | *(empty)* | Optional Tier-3 Gemini replicated voice ID (`voice_...` / `voicekey_...`) |\n| `GEMINI_THINKING_LEVEL` | `low` | Adjustable Gemini 4 Live thinking depth (`minimal`, `low`, `medium`, `high`) |\n| `AVATAR_ENGINE` | `local-webgl` | Default avatar renderer: `local-webgl`, `google-live-avatar`, or `anam` |\n| `GOOGLE_LIVE_AVATAR_USE_VERTEX` | `true` | Route `google-live-avatar` through Vertex AI ADC (`aiplatform.googleapis.com`) |\n| `GOOGLE_LIVE_AVATAR_MODEL` | `gemini-4-live` | Primary Vertex AI Live Avatar model ID (`Modality.VIDEO` + `avatarConfig`) |\n| `GOOGLE_LIVE_AVATAR_FALLBACK_MODEL` | `gemini-3.8-live` | Transparent Vertex AI fallback model if Vertex hasn't published `GOOGLE_LIVE_AVATAR_MODEL` on your project yet (set `none` to disable) |\n| `GOOGLE_LIVE_AVATAR_MODE` | `prebuilt` | Google Live Avatar mode (`prebuilt` works live out of the box; `custom-photo` auto-fits to 704×1280 9:16 JPEG and requires enterprise allowlisting) |\n| `GOOGLE_LIVE_AVATAR_NAME` | `Ben` | Default prebuilt Google Live Avatar name when `prebuilt` mode is selected |\n| `ANAM_API_KEY` | *(empty)* | Anam.ai API key (env, `.env`, or GCP Secret Manager via `ANAM_API_KEY_SECRET`) |\n| `ANAM_API_KEY_SECRET` | `ANAM_API_KEY` | Optional GCP Secret Manager secret name for `ANAM_API_KEY` |\n| `ANAM_AVATAR_ID` | *(empty)* | Anam Lab Avatar ID for Audio Passthrough (`cara-4` @ native 24 kHz PCM) |\n| `ANAM_AVATAR_MODEL` | `cara-4` | Anam avatar model used when minting ephemeral session tokens |\n| `KNOWLEDGE_BASE_PATH` | `/Users/volpicel/AGY/drops/personal-website/src/data/worldData.ts` | `.ts`, `.md`, `.txt`, `.json` file or directory dynamically parsed into persona context |\n| `PERSONA_DIRECTIVES_PATH` | `knowledge/persona-directives.md` | Optional editable Markdown file injected at high priority for conversational opener, tone, and active vs. past chapter framing (auto-reloads on edit; set `none` to disable) |\n| `HEADSHOT_PATH` | `/Users/volpicel/AGY/drops/personal-website/public/evan.jpg` | Default portrait image served at `/api/avatar-image` |\n| `VOICE_SAMPLE_PATH` | *(empty)* | Optional local 24 kHz 16-bit signed LE mono WAV voice reference clip |\n| `VOICE_CONSENT_PATH` | *(empty)* | Optional local 24 kHz 16-bit signed LE mono WAV verbal consent recording paired with `VOICE_SAMPLE_PATH` |\n| `VAD_SILENCE_DURATION_MS` | `500` | Server-side VAD silence duration before end-of-speech |\n| `VAD_PREFIX_PADDING_MS` | `40` | Server-side VAD prefix padding before speech onset |\n| `PUBLIC_VISITOR_MODE` | `false` | Set `true` on Cloud Run to lock uploads (`403`), lock Anam avatar & Evan's cloned voice, and enable per-IP rate limiting + concurrency caps |\n| `MAX_CONCURRENT_SESSIONS` | `10` | Maximum concurrent live WebSocket avatar sessions |\n| `ANAM_TOKEN_RATE_LIMIT_PER_MIN` | `12` | Per-IP sliding-window Anam token mint limit in public visitor mode |\n| `VOICE_SAMPLE_GCS_URI` | *(empty)* | Private `gs://` URI hydrated on startup to `server/uploads/voice.wav` (`0600`) |\n| `VOICE_CONSENT_GCS_URI` | *(empty)* | Private `gs://` URI hydrated on startup to `server/uploads/consent.wav` (`0600`) |\n| `AVATAR_IMAGE_GCS_URI` | *(empty)* | Private `gs://` URI hydrated on startup to `server/uploads/avatar.jpg` (`0600`) |\n| `PORT` | `3001` | Backend HTTP + WebSocket port (`8080` in Cloud Run Docker) |\n\n### Production Deployment (Cloud Run `us-west1` + `avatar.grenda.ai`)\n\n- Multi-stage `Dockerfile` builds both `client/dist` and `server/dist` cleanly into a `node:22-slim` runtime serving static assets + `/api/*` + `/ws/live` on port `8080`.\n- Private voice/consent/portrait assets are NEVER baked into the Docker image (excluded by `.dockerignore`) — they are hydrated securely at container startup from a private GCS bucket (`public-access-prevention=enforced`) using the Cloud Run Metadata Server OAuth token, while `GEMINI_API_KEY` and `ANAM_API_KEY` are mounted via GCP Secret Manager.\n- Deploy with: `npm run deploy`\n\n### Pluggable Avatar Engines (`Local WebGL` · `Anam.ai` · `Google Live`)\n\n1. **Local WebGL2 (`local-webgl` — default, zero extra keys):** Renders Evan's actual headshot with MediaPipe 478 facial landmarks and WebGL2 lip-sync driven by Gemini 4 Live 24 kHz PCM audio.\n2. **Anam.ai Audio Passthrough (`anam`):** Uses Gemini 4 Live as the brain & native voice and pipes 24 kHz Int16 LE mono PCM audio directly into Anam's WebRTC avatar (`POST /api/anam/session-token` -> `@anam-ai/js-sdk` `createAgentAudioInputStream({ encoding: 'pcm_s16le', sampleRate: 24000, channels: 1 })`). Requires `ANAM_API_KEY` and `ANAM_AVATAR_ID` from Anam Lab.\n3. **Google Cloud Native Live Avatars (`google-live-avatar`):** Connects to Vertex AI `gemini-4-live` with `responseModalities: [Modality.VIDEO]` and `avatarConfig` (auto-fitting your active headshot to 704×1280 9:16 JPEG for `custom-photo`, or choosing a prebuilt avatar such as `Ben`). Requires `aiplatform.googleapis.com` enabled on `GCP_PROJECT_ID` (and enterprise allowlisting for `custom-photo`).\n\n### Native Gemini 4 Live Voice Replication (Zero Mocking)\n\nGemini 4 Live (`gemini-4-live`, Developer API `v1beta`) supports inline `VoiceConfig.replicatedVoiceConfig` directly from the browser **Voice Cloning Studio** (or via `.env`):\n1. **Voice Reference Sample (`POST /api/upload/voice`):** 10–30s recording encoded as **24 kHz 16-bit signed LE mono PCM WAV** (`server/uploads/voice.wav`).\n2. **Verbal Consent Clip (`POST /api/upload/consent`):** Same speaker reciting Google's verbatim consent statement, encoded as **24 kHz 16-bit signed LE mono PCM WAV** (`server/uploads/consent.wav`):\n   > *\"I am the owner of this voice and have consented to the creation of a synthetic model of my voice through the use of Google Cloud.\"*\n3. When Gemini returns `setupComplete.voiceConsentSignature`, the server caches the verified signature in memory for subsequent turns to minimize handshake latency.\n4. If only one clip is saved (or a non-24 kHz WAV format is uploaded), the server transparently falls back to the selected native Gemini preset voice (`GEMINI_VOICE_ID`) with a clear diagnostic note — never faking or mocking voice cloning.\n\n---\n\n## Scripts & Verification\n\n```bash\nnpm run typecheck   # Strict TypeScript check across server, shared protocol, and client\nnpm run lint        # ESLint check across server, shared protocol, and client\nnpm run build       # Production builds for both server and client\nnpm test            # Automated server unit + REST + WebSocket/barge-in tests\nnpm run test:live   # Optional real Gemini 4 Live API smoke test (runs when GEMINI_API_KEY is set)\n```\n\n---\n\n## REST & WebSocket Contract (`shared/protocol.ts`)\n\n- `GET /api/health` — Live readiness, Gemini model, voice mode, thinking level, active persona name\n- `GET /api/persona` — Dynamically parsed bio, focus areas, metrics, fact count, avatar URL, available voices\n- `GET /api/avatar-image` — Active portrait stream (`Cache-Control: no-store`)\n- `POST /api/upload/avatar` / `DELETE /api/upload/avatar` — Upload (JPEG/PNG/WebP <= 10 MB, magic-byte verified) or revert headshot\n- `POST /api/upload/voice` / `DELETE /api/upload/voice` — Upload (WAV/MP3/WebM/M4A <= 15 MB, magic-byte & WAV RIFF verified) or clear voice clip\n- `POST /api/upload/consent` / `DELETE /api/upload/consent` — Upload (strict 24 kHz 16-bit LE mono PCM WAV <= 15 MB) or clear verbal consent recording\n- `POST /api/anam/session-token` — Mint short-lived ephemeral Anam.ai Audio Passthrough session token (server-side `ANAM_API_KEY`, never leaked to browser)\n- `WS /ws/live` — Bidirectional JSON control frames (`session.start`, `session.stop`, `client.interrupt`, `text.turn` -> `session.ready`, `state`, `transcript.input`, `transcript.output`, `video.chunk`, `interrupted`, `turn.complete`, `metrics`, `error`) + binary Int16 PCM streams (16 kHz up, 24 kHz down)\n",
+  "readmeMarkdown": "# Neon Live Avatar\n\nReal-time interactive talking-head avatar powered by the **Gemini 4 Live API** (`gemini-4-live`) and its native voice models, dynamically grounded in your resume/portfolio data and rendered live from a real headshot photograph.\n\n> *Personal creative sprint built on my own time. Code, opinions, and neon choices are my own.*\n\n---\n\n## What It Does\n\n- **Live Deployment:** Running in locked Public Visitor Mode on Google Cloud Run (`us-west1`) at **[avatar.grenda.ai](https://avatar.grenda.ai)**.\n- **Real-Time Bidirectional Voice (`gemini-4-live`) + Cloned Voice Streaming:** Streams 16 kHz mono Int16 PCM microphone audio over WebSockets to Google's Gemini 4 Live API (`gemini-4-live`) for low-latency reasoning, VAD, and barge-in, paired with a pipelined **hybrid cloned-voice TTS streamer** (`gemini-3.8-flash-lite-tts` with verified Gemini Voices API `voice_...` IDs enrolled via the built-in `/record` Voice Cloning Studio) or native 24 kHz Gemini Live preset voices (`Charon`, `Puck`, `Orus`, `Fenrir`, `Kore`, `Aoede`, `Zephyr`). Zero mocked responses or fake audio.\n- **−41% Latency-Optimized Streaming Pipeline:** Pipelined lookahead (`3`) cloned-TTS sentence prefetching with strict ordered PCM draining and simultaneous multi-abort barge-in, eager first-clause/phrase chunking on turn start, parallelized `@anam-ai/js-sdk` preload + WebRTC/mic/WebSocket startup handshake, and 4 KB WAV header probing with warm `MediaStore` + `WeakMap` system-prompt caching.\n- **Natural Barge-In, Auto-Greeting & Suggestion Pills:** Server-side automatic voice activity detection (`START_OF_ACTIVITY_INTERRUPTS`), browser AEC/NS/AGC, instant playback buffer flush on interruption, a brief automatic spoken opener on **Start Conversation**, and one-click warm-amber suggestion pills from standby.\n- **Pluggable Photorealistic & Local Avatar Engines:** Supports **Anam.ai Audio Passthrough** (24 kHz PCM WebRTC `cara-4` likeness), **Google Cloud Native Live Avatars** (Vertex AI `Modality.VIDEO` fMP4), and **Local WebGL2 + MediaPipe 478** facial animation from any headshot photograph.\n- **Dynamic Knowledge Grounding (No Hardcoded Bio Copy):** Dynamically parses `KNOWLEDGE_BASE_PATH` (`.ts`, `.md`, `.txt`, `.json`, or a folder) + optional `PERSONA_DIRECTIVES_PATH` at startup and auto-reloads on edit, enforcing strict first-person grounding and polite out-of-scope deflection.\n\n---\n\n## Architecture\n\n```\nBrowser (Vite + React, port 5173)\n  ├── Real-time Headshot Avatar (MediaPipe Face Landmarker + Web Audio AnalyserNode)\n  ├── AudioWorklet Mic Capture (16kHz Int16 PCM, AEC/NS/AGC) ──► ws://localhost:3001/ws/live\n  └── 24kHz PCM Playback Queue + Instant Barge-In Flush ◄─────── ws://localhost:3001/ws/live\n                                                                        │\nNode.js + Express + ws Backend (port 3001)                              ▼\n  ├── Dynamic Knowledge Parser (`worldData.ts` / `.md` / `.json` / `.txt` / dir)\n  ├── Grounded First-Person System Prompt Builder (strict deflection rules)\n  ├── Media Store (`server/uploads/`, magic-byte validation, gitignored)\n  └── `@google/genai` v3.7+ Live Session Bridge ◄══════════════► Gemini 4 Live API (`gemini-4-live`)\n```\n\n---\n\n## Quick Start\n\n### 1. Configure Environment (or Use GCP Secret Manager Automatically)\n\nThe backend loads `GEMINI_API_KEY` in strict precedence order:\n1. `process.env.GEMINI_API_KEY` (or `GOOGLE_API_KEY`)\n2. Local gitignored `.env`\n3. **Automatic GCP Secret Manager fallback** (`GCP_PROJECT_ID=neon-christmas-2026`, `GEMINI_API_KEY_SECRET=GEMINI_API_KEY`, cached in memory — never logged or printed)\n\nTo hydrate a local gitignored `.env` directly from GCP Secret Manager without echoing the secret to stdout:\n\n```bash\ncp .env.example .env\n(umask 077 && printf 'GEMINI_API_KEY=%s\\n' \"$(gcloud secrets versions access latest --secret=GEMINI_API_KEY --project=neon-christmas-2026)\" >> .env)\n```\n\nOr copy `.env.example` to `.env` and set `GEMINI_API_KEY` manually.\n\n> Without `GEMINI_API_KEY` (and without authenticated GCP Secret Manager access), the web UI, persona summary, and avatar image still load cleanly so you can inspect the interface and upload custom assets; starting a live voice session surfaces a clear `MISSING_API_KEY` setup prompt instead of mocking audio.\n\n### 2. Install Dependencies\n\n```bash\nnpm run setup\n```\n\n### 3. Run Locally (Single Command)\n\n```bash\nnpm run dev\n```\n\n- **Web App:** `http://localhost:5173`\n- **Backend API & WebSocket:** `http://localhost:3001` (`ws://localhost:3001/ws/live`)\n\n---\n\n## Configuration Reference (`.env`)\n\n| Variable | Default | Description |\n| --- | --- | --- |\n| `GEMINI_API_KEY` | *(required for live voice)* | Google AI Studio / Gemini API key (or loaded automatically from GCP Secret Manager) |\n| `GCP_PROJECT_ID` | `neon-christmas-2026` | GCP project ID used for Secret Manager fallback and Vertex AI Live Avatars |\n| `GCP_LOCATION` | `us-central1` | Vertex AI region for Google Cloud Native Live Avatars |\n| `GEMINI_API_KEY_SECRET` | `GEMINI_API_KEY` | Secret name in GCP Secret Manager containing the Gemini API key |\n| `GCP_SECRET_MANAGER_ENABLED` | `true` | Enable (`true`) or disable (`false`) automatic GCP Secret Manager fallback |\n| `GEMINI_LIVE_MODEL` | `gemini-4-live` | Gemini 4 Live API native audio model ID |\n| `GEMINI_API_VERSION` | `v1beta` | Gemini API version used by `@google/genai` |\n| `GEMINI_VOICE_ID` | `Charon` | Native Gemini Live preset voice (`Charon`, `Puck`, `Orus`, `Fenrir`, `Kore`, `Aoede`, `Zephyr`) |\n| `GEMINI_REPLICATED_VOICE_ID` | *(empty)* | Verified Gemini Voices API replicated voice ID (`voice_...` / `voicekey_...`), streamed via `gemini-3.8-flash-lite-tts` alongside `gemini-4-live` |\n| `GEMINI_CLONED_TTS_MODEL` | `gemini-3.8-flash-lite-tts` | Streaming TTS model used in hybrid cloned-voice mode with lookahead sentence prefetching |\n| `GEMINI_THINKING_LEVEL` | `low` | Adjustable Gemini 4 Live thinking depth (`minimal`, `low`, `medium`, `high`) |\n| `AVATAR_ENGINE` | `local-webgl` | Default avatar renderer: `local-webgl`, `google-live-avatar`, or `anam` |\n| `GOOGLE_LIVE_AVATAR_USE_VERTEX` | `true` | Route `google-live-avatar` through Vertex AI ADC (`aiplatform.googleapis.com`) |\n| `GOOGLE_LIVE_AVATAR_MODEL` | `gemini-4-live` | Primary Vertex AI Live Avatar model ID (`Modality.VIDEO` + `avatarConfig`) |\n| `GOOGLE_LIVE_AVATAR_FALLBACK_MODEL` | `gemini-3.8-live` | Transparent Vertex AI fallback model if Vertex hasn't published `GOOGLE_LIVE_AVATAR_MODEL` on your project yet (set `none` to disable) |\n| `GOOGLE_LIVE_AVATAR_MODE` | `prebuilt` | Google Live Avatar mode (`prebuilt` works live out of the box; `custom-photo` auto-fits to 704×1280 9:16 JPEG and requires enterprise allowlisting) |\n| `GOOGLE_LIVE_AVATAR_NAME` | `Ben` | Default prebuilt Google Live Avatar name when `prebuilt` mode is selected |\n| `ANAM_API_KEY` | *(empty)* | Anam.ai API key (env, `.env`, or GCP Secret Manager via `ANAM_API_KEY_SECRET`) |\n| `ANAM_API_KEY_SECRET` | `ANAM_API_KEY` | Optional GCP Secret Manager secret name for `ANAM_API_KEY` |\n| `ANAM_AVATAR_ID` | *(empty)* | Anam Lab Avatar ID for Audio Passthrough (`cara-4` @ native 24 kHz PCM) |\n| `ANAM_AVATAR_MODEL` | `cara-4` | Anam avatar model used when minting ephemeral session tokens |\n| `KNOWLEDGE_BASE_PATH` | `knowledge/evan-knowledge.json` | `.ts`, `.md`, `.txt`, `.json` file or directory dynamically parsed into persona context |\n| `PERSONA_DIRECTIVES_PATH` | `knowledge/persona-directives.md` | Optional editable Markdown file injected at high priority for conversational opener, tone, and active vs. past chapter framing (auto-reloads on edit; set `none` to disable) |\n| `HEADSHOT_PATH` | `knowledge/default-avatar.jpg` | Default portrait image served at `/api/avatar-image` |\n| `VOICE_SAMPLE_PATH` | *(empty)* | Optional local 24 kHz 16-bit signed LE mono WAV voice reference clip |\n| `VOICE_CONSENT_PATH` | *(empty)* | Optional local 24 kHz 16-bit signed LE mono WAV verbal consent recording paired with `VOICE_SAMPLE_PATH` |\n| `VAD_SILENCE_DURATION_MS` | `500` | Server-side VAD silence duration before end-of-speech |\n| `VAD_PREFIX_PADDING_MS` | `40` | Server-side VAD prefix padding before speech onset |\n| `PUBLIC_VISITOR_MODE` | `false` | Set `true` on Cloud Run to lock uploads (`403`), lock Anam avatar & Evan's cloned voice, and enable per-IP rate limiting + concurrency caps |\n| `MAX_CONCURRENT_SESSIONS` | `10` | Maximum concurrent live WebSocket avatar sessions |\n| `ANAM_TOKEN_RATE_LIMIT_PER_MIN` | `12` | Per-IP sliding-window Anam token mint limit in public visitor mode |\n| `VOICE_SAMPLE_GCS_URI` | *(empty)* | Private `gs://` URI hydrated on startup to `server/uploads/voice.wav` (`0600`) |\n| `VOICE_CONSENT_GCS_URI` | *(empty)* | Private `gs://` URI hydrated on startup to `server/uploads/consent.wav` (`0600`) |\n| `AVATAR_IMAGE_GCS_URI` | *(empty)* | Private `gs://` URI hydrated on startup to `server/uploads/avatar.jpg` (`0600`) |\n| `PORT` | `3001` | Backend HTTP + WebSocket port (`8080` in Cloud Run Docker) |\n\n### Production Deployment (Cloud Run `us-west1` + `avatar.grenda.ai`)\n\n- Multi-stage `Dockerfile` builds both `client/dist` and `server/dist` cleanly into a `node:22-slim` runtime serving static assets + `/api/*` + `/ws/live` on port `8080`.\n- Private voice/consent/portrait assets are NEVER baked into the Docker image (excluded by `.dockerignore`) — they are hydrated securely at container startup from a private GCS bucket (`public-access-prevention=enforced`) using the Cloud Run Metadata Server OAuth token, while `GEMINI_API_KEY` and `ANAM_API_KEY` are mounted via GCP Secret Manager.\n- Deploy with: `npm run deploy`\n\n### Pluggable Avatar Engines (`Local WebGL` · `Anam.ai` · `Google Live`)\n\n1. **Local WebGL2 (`local-webgl` — default, zero extra keys):** Renders Evan's actual headshot with MediaPipe 478 facial landmarks and WebGL2 lip-sync driven by Gemini 4 Live 24 kHz PCM audio.\n2. **Anam.ai Audio Passthrough (`anam`):** Uses Gemini 4 Live as the brain & native voice and pipes 24 kHz Int16 LE mono PCM audio directly into Anam's WebRTC avatar (`POST /api/anam/session-token` -> `@anam-ai/js-sdk` `createAgentAudioInputStream({ encoding: 'pcm_s16le', sampleRate: 24000, channels: 1 })`). Requires `ANAM_API_KEY` and `ANAM_AVATAR_ID` from Anam Lab.\n3. **Google Cloud Native Live Avatars (`google-live-avatar`):** Connects to Vertex AI `gemini-4-live` with `responseModalities: [Modality.VIDEO]` and `avatarConfig` (auto-fitting your active headshot to 704×1280 9:16 JPEG for `custom-photo`, or choosing a prebuilt avatar such as `Ben`). Requires `aiplatform.googleapis.com` enabled on `GCP_PROJECT_ID` (and enterprise allowlisting for `custom-photo`).\n\n### Verified Cloned-Voice Streaming (Hybrid `gemini-4-live` + `gemini-3.8-flash-lite-tts`)\n\nThe built-in **`/record` Voice Cloning Studio** enrolls your voice cleanly via Google's Gemini Voices API (`POST /v1beta/voices`) without mocking:\n1. **Voice Reference Sample (`POST /api/upload/voice`):** 10–30s recording encoded as **24 kHz 16-bit signed LE mono PCM WAV** (`server/uploads/voice.wav`).\n2. **Verbal Consent Clip (`POST /api/upload/consent`):** Same speaker reciting Google's verbatim consent statement, encoded as **24 kHz 16-bit signed LE mono PCM WAV** (`server/uploads/consent.wav`):\n   > *\"I am the owner of this voice and have consented to the creation of a synthetic model of my voice through the use of Google Cloud.\"*\n3. **Enrollment (`POST /api/voice/enroll`):** Submits the pair to Gemini Voices API, persists the verified `voice_...` ID + SHA-256 clip hashes to `server/uploads/replicated-voice.json` (`0600`), and lets you audition it immediately via `POST /api/voice/test-sample`.\n4. **Low-Latency Hybrid Playback:** Because direct `gemini-4-live` voice replication requires Paid Quota Tier 3 (and inline `replicatedVoiceConfig` silently falls back to a ~200 Hz default voice), `neon-live-avatar` runs `gemini-4-live` for real-time VAD, reasoning, and barge-in while pipelining `outputTranscription` through `gemini-3.8-flash-lite-tts` with lookahead prefetching (`3`) and eager first-clause chunking — delivering verified cloned-voice 24 kHz PCM straight into Anam WebRTC or local Web Audio.\n5. If no verified `voice_...` ID is present yet, the server strictly validates and falls back to an explicit Gemini preset voice (`GEMINI_VOICE_ID`, default `Charon`) so it never hits the unset default fallback.\n\n---\n\n## Scripts & Verification\n\n```bash\nnpm run typecheck   # Strict TypeScript check across server, shared protocol, and client\nnpm run lint        # ESLint check across server, shared protocol, and client\nnpm run build       # Production builds for both server and client\nnpm test            # Automated server unit + REST + WebSocket/barge-in tests\nnpm run test:live   # Optional real Gemini 4 Live API smoke test (runs when GEMINI_API_KEY is set)\n```\n\n---\n\n## REST & WebSocket Contract (`shared/protocol.ts`)\n\n- `GET /api/health` — Live readiness, Gemini model, voice mode, thinking level, active persona name\n- `GET /api/persona` — Dynamically parsed bio, focus areas, metrics, fact count, avatar URL, available voices\n- `GET /api/avatar-image` — Active portrait stream (`Cache-Control: no-store`)\n- `POST /api/upload/avatar` / `DELETE /api/upload/avatar` — Upload (JPEG/PNG/WebP <= 10 MB, magic-byte verified) or revert headshot\n- `POST /api/upload/voice` / `DELETE /api/upload/voice` — Upload (WAV/MP3/WebM/M4A <= 15 MB, magic-byte & WAV RIFF verified) or clear voice clip\n- `POST /api/upload/consent` / `DELETE /api/upload/consent` — Upload (strict 24 kHz 16-bit LE mono PCM WAV <= 15 MB) or clear verbal consent recording\n- `POST /api/anam/session-token` — Mint short-lived ephemeral Anam.ai Audio Passthrough session token (server-side `ANAM_API_KEY`, never leaked to browser)\n- `WS /ws/live` — Bidirectional JSON control frames (`session.start`, `session.stop`, `client.interrupt`, `text.turn` -> `session.ready`, `state`, `transcript.input`, `transcript.output`, `video.chunk`, `interrupted`, `turn.complete`, `metrics`, `error`) + binary Int16 PCM streams (16 kHz up, 24 kHz down)\n",
   "latestReleaseNotes": "",
   "securityReport": {
     "riskTier": "elevated",
@@ -52,9 +52,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/deploy-cloud-run.mjs",
-        "line": 61,
+        "line": 67,
         "snippet": "const res = spawnSync('gcloud', args, { cwd: rootDir, stdio: 'inherit', env: process.env, });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/scripts/deploy-cloud-run.mjs#L61"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/scripts/deploy-cloud-run.mjs#L67"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -65,7 +65,7 @@
         "file": "scripts/dev.mjs",
         "line": 67,
         "snippet": "const child = spawn('npm', ['run', 'dev'], { cwd: svc.dir, env: process.env, stdio: ['ignore', 'pipe', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/scripts/dev.mjs#L67"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/scripts/dev.mjs#L67"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -76,7 +76,62 @@
         "file": "scripts/setup.mjs",
         "line": 20,
         "snippet": "const res = spawnSync('npm', ['install'], { cwd: pkgDir, stdio: 'inherit', env: process.env, });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/scripts/setup.mjs#L20"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/scripts/setup.mjs#L20"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/src/clonedTtsStream.ts",
+        "line": 27,
+        "snippet": "const retryMatch = /\"retryDelay\"\\s*:\\s*\"(\\d+)s\"/i.exec(errorMessage);",
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/clonedTtsStream.ts#L27"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/src/clonedTtsStream.ts",
+        "line": 94,
+        "snippet": "while ((match = boundaryRe.exec(text)) !== null) {",
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/clonedTtsStream.ts#L94"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/src/clonedTtsStream.ts",
+        "line": 116,
+        "snippet": "const wordMatch = /([A-Za-z]+)$/.exec(prefixBeforePunct);",
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/clonedTtsStream.ts#L116"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/src/clonedTtsStream.ts",
+        "line": 283,
+        "snippet": "while ((match = clauseRegex.exec(remaining)) !== null) {",
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/clonedTtsStream.ts#L283"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "server/src/clonedTtsStream.ts",
+        "line": 307,
+        "snippet": "while ((match = conjunctionRegex.exec(remaining)) !== null) {",
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/clonedTtsStream.ts#L307"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -87,7 +142,7 @@
         "file": "server/src/gcsAssetLoader.ts",
         "line": 27,
         "snippet": "const match = GCS_URI_PATTERN.exec(trimmed);",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/gcsAssetLoader.ts#L27"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/gcsAssetLoader.ts#L27"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -98,7 +153,7 @@
         "file": "client/src/api/client.ts",
         "line": 53,
         "snippet": "const res = await fetch('/api/health', { cache: 'no-store' });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L53"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L53"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -109,7 +164,7 @@
         "file": "client/src/api/client.ts",
         "line": 58,
         "snippet": "const res = await fetch('/api/persona', { cache: 'no-store' });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L58"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L58"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -120,7 +175,7 @@
         "file": "client/src/api/client.ts",
         "line": 65,
         "snippet": "const res = await fetch('/api/upload/avatar', { method: 'POST', body: form, });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L65"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L65"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -131,7 +186,7 @@
         "file": "client/src/api/client.ts",
         "line": 73,
         "snippet": "const res = await fetch('/api/upload/avatar', { method: 'DELETE', });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L73"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L73"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -142,7 +197,7 @@
         "file": "client/src/api/client.ts",
         "line": 82,
         "snippet": "const res = await fetch('/api/upload/voice', { method: 'POST', body: form, });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L82"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L82"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -153,7 +208,7 @@
         "file": "client/src/api/client.ts",
         "line": 90,
         "snippet": "const res = await fetch('/api/upload/voice', { method: 'DELETE', });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L90"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L90"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -164,7 +219,7 @@
         "file": "client/src/api/client.ts",
         "line": 99,
         "snippet": "const res = await fetch('/api/upload/consent', { method: 'POST', body: form, });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L99"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L99"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -175,7 +230,7 @@
         "file": "client/src/api/client.ts",
         "line": 107,
         "snippet": "const res = await fetch('/api/upload/consent', { method: 'DELETE', });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L107"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L107"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -186,7 +241,7 @@
         "file": "client/src/api/client.ts",
         "line": 114,
         "snippet": "const res = await fetch('/api/voice/enroll', { method: 'POST', });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L114"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L114"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -197,7 +252,7 @@
         "file": "client/src/api/client.ts",
         "line": 121,
         "snippet": "const res = await fetch('/api/upload/voice-all', { method: 'DELETE', });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L121"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L121"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -208,7 +263,7 @@
         "file": "client/src/api/client.ts",
         "line": 128,
         "snippet": "const res = await fetch('/api/voice/test-sample', { method: 'POST', });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L128"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L128"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -219,7 +274,7 @@
         "file": "client/src/api/client.ts",
         "line": 137,
         "snippet": "const res = await fetch('/api/anam/session-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/client.ts#L137"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/client.ts#L137"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -230,7 +285,7 @@
         "file": "client/src/api/liveSession.ts",
         "line": 38,
         "snippet": "const ws = new WebSocket(url);",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/client/src/api/liveSession.ts#L38"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/client/src/api/liveSession.ts#L38"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -241,7 +296,7 @@
         "file": "server/src/avatarPhotoPrep.ts",
         "line": 199,
         "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/avatarPhotoPrep.ts#L199"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/avatarPhotoPrep.ts#L199"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -252,7 +307,7 @@
         "file": "server/src/gcsAssetLoader.ts",
         "line": 99,
         "snippet": "fs.writeFileSync(tmpPath, buf, { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/gcsAssetLoader.ts#L99"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/gcsAssetLoader.ts#L99"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -261,9 +316,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/src/mediaStore.ts",
-        "line": 197,
-        "snippet": "fs.unlinkSync(path.join(this.uploadsDir, name));",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/mediaStore.ts#L197"
+        "line": 267,
+        "snippet": "fs.unlinkSync(fullPath);",
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/mediaStore.ts#L267"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -272,9 +327,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/src/mediaStore.ts",
-        "line": 254,
+        "line": 352,
         "snippet": "fs.writeFileSync(targetPath, buffer);",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/mediaStore.ts#L254"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/mediaStore.ts#L352"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -283,9 +338,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/src/mediaStore.ts",
-        "line": 330,
+        "line": 422,
         "snippet": "fs.writeFileSync(targetPath, buffer);",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/mediaStore.ts#L330"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/mediaStore.ts#L422"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -294,9 +349,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/src/mediaStore.ts",
-        "line": 401,
+        "line": 492,
         "snippet": "fs.writeFileSync(targetPath, buffer);",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/mediaStore.ts#L401"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/mediaStore.ts#L492"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -305,9 +360,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/src/mediaStore.ts",
-        "line": 465,
+        "line": 604,
         "snippet": "fs.writeFileSync(tmpPath, JSON.stringify(record, null, 2) + '\\n', { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/mediaStore.ts#L465"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/mediaStore.ts#L604"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -316,9 +371,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/src/mediaStore.ts",
-        "line": 476,
+        "line": 617,
         "snippet": "fs.unlinkSync(filePath);",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/mediaStore.ts#L476"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/mediaStore.ts#L617"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -329,11 +384,22 @@
         "file": "server/src/secretManager.ts",
         "line": 97,
         "snippet": "const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: controller.signal, });",
-        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/9fc259651b927e2aab76e063a1a2efd5189eb911/server/src/secretManager.ts#L97"
+        "githubBlobUrl": "https://github.com/evanwgrenda/neon-live-avatar/blob/91898d8628332940543adf13e509d744a8bba181/server/src/secretManager.ts#L97"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.0.0",
+      "sha": "91898d8628332940543adf13e509d744a8bba181",
+      "scannedAt": "2026-12-04T06:17:37.983Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    },
     {
       "version": "1.0.0",
       "sha": "9fc259651b927e2aab76e063a1a2efd5189eb911",

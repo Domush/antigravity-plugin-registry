@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "id": "asabon/agq-hud",
+  "sha": "e70c99db3659d75142c7ba0fb565b3087b283b14",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-04T06:19:20.926Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agq-hud",
+    "displayName": "AGQ HUD — Model Quota Monitor",
+    "version": "0.3.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# AGQ HUD (`agq-hud`)\n\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Plugin-blue)](https://antigravity.google)\n[![TypeScript](https://img.shields.io/badge/TypeScript-ES2022-blue.svg)](https://www.typescriptlang.org/)\n[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)\n\n**English** | [日本語](README.ja.md)\n\nA lightweight Antigravity plugin and standalone CLI tool that displays real-time **AI model quota gauges and reset countdowns** (for Gemini, Claude, GPT-OSS, and more) inline in your chat turns and terminal for Antigravity 2.0, CLI, and IDE.\n\n---\n\n## ✨ Key Features\n\n1. **Zero-Token Overhead Inline Chat HUD (Hook & Rule Mode)**\n   - Utilizes Antigravity's `PreInvocation` lifecycle hook to inject real-time quota information into the conversation.\n   - Bundles a built-in agent rule (`rules/AGENTS.md`) to automatically append the quota HUD banner directly to the **footer of every assistant response**, glanceable without expanding accordions.\n   - Updates the chat UI's **collapsible accordion header** (`renderInfo.title`) with the current model's quota percentage and reset time.\n   - **Dual Limit Visibility (5h & Weekly)**: Communicates with Antigravity's `RetrieveUserQuotaSummary` RPC to track both short-term 5-hour rolling limits and full 1-week limits simultaneously.\n   - **Ultra-compact single-line HUD**: By default, displays only the currently active conversation model as an unobtrusive single-line status banner.\n   - Fallback / customizable: Automatically falls back to full table view if the active model cannot be detected, or when `--all` / `AGQ_SHOW_ALL=1` is configured.\n\n2. **Standalone Terminal CLI (`agq-hud`)**\n   - Run `agq-hud` from any terminal or PowerShell window to view 5-hour and weekly quota gauges and reset timers.\n   - `agq-hud [filter]`: Filter quota display by model name or family (e.g. `agq-hud flash`, `agq-hud claude`).\n   - `-v` / `--verbose`: Displays detailed breakdown of all sub-variants (Low, Medium, High).\n   - `--json`: Outputs machine-readable JSON for custom status bars, prompt integrations, or scripts.\n\n3. **Zero External Dependencies & Instant Startup**\n   - Pre-bundled into a single executable file (`bin/agq.cjs`) using `esbuild`.\n   - Built purely on standard Node.js runtime APIs without runtime npm dependencies. Starts up in milliseconds.\n\n4. **Cross-Platform Auto-Discovery**\n   - Automatically detects Antigravity environment variables (`ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`).\n   - Seamlessly searches and discovers running `language_server` background processes and listening ports across Windows, macOS, and Linux when invoked standalone.\n\n---\n\n## 📦 Installation\n\n### 1. One-Liner via `agy` CLI\n\n```bash\nagy plugin install https://github.com/asabon/agq-hud\n```\n\n### 2. Manual Installation\n\nClone directly into your Antigravity plugins directory:\n\n```bash\n# Windows\ngit clone https://github.com/asabon/agq-hud.git %USERPROFILE%\\.gemini\\config\\plugins\\agq-hud\n\n# macOS / Linux\ngit clone https://github.com/asabon/agq-hud.git ~/.gemini/config/plugins/agq-hud\n```\n\nOnce installed, the Quota HUD banner will automatically appear at the bottom of assistant responses and in chat accordion headers starting with your next interaction.\n\n#### Optional: Enable Global `agq-hud` Terminal Command\n\nTo run `agq-hud` directly from any terminal prompt instead of typing `node bin/agq.cjs`:\n\n```bash\ncd <path-to-agq-hud>\nnpm link\n```\n\n### 3. Uninstallation & Disabling\n\n- **Temporarily Disable**: Toggle `agq-hud` off in Antigravity's **Customizations** settings page without removing files.\n- **Completely Remove Plugin**: Delete the cloned plugin directory:\n  ```bash\n  # Windows\n  rmdir /s /q \"%USERPROFILE%\\.gemini\\config\\plugins\\agq-hud\"\n\n  # macOS / Linux\n  rm -rf ~/.gemini/config/plugins/agq-hud\n  ```\n- **Unlink Global CLI Command**: If you ran `npm link`, unlink it:\n  ```bash\n  npm unlink -g agq-hud\n  ```\n\n---\n\n## 🚀 Usage\n\n### 1. Hook & Rule Mode (Automatic Chat HUD)\n\nWhen enabled, the `PreInvocation` hook defined in `hooks.json` triggers before each model invocation. Combined with the bundled agent rule (`rules/AGENTS.md`), the quota HUD is rendered automatically:\n\n1. **Assistant Response Footer**: Appended to the very end of every reply, displaying an ultra-compact collapsible accordion HUD:\n\n   ```markdown\n   <details>\n   <summary>📊 <b>Gemini 3.8 Flash</b> &nbsp;·&nbsp; 5h 🟢 &nbsp;·&nbsp; 1w 🟢</summary>\n\n   > **5h**: `64.5%` 🟢 `██████░░░░` (Reset: 3m)  \n   > **1w**: `75.5%` 🟢 `████████░░` (Reset: 5d 16h)  \n   > *Tier: Google AI Pro*\n\n   </details>\n   ```\n\n2. **Collapsible Accordion Header**: Displays active quota metrics in the chat UI's tool/system message accordion title (`renderInfo.title`).\n\n---\n\n### 2. CLI Mode (`agq-hud`)\n\nInspect quotas anytime directly from your terminal:\n\n```bash\n# Show summary table for all models\nagq-hud\n\n# Filter by model name or family\nagq-hud flash\nagq-hud claude\n\n# Show detailed breakdown for all model tiers/variants\nagq-hud -v\n\n# Switch signal mode ('smart' or 'threshold')\nagq-hud --signal threshold\n\n# Output raw JSON\nagq-hud --json\n\n# Print help or version\nagq-hud --help\nagq-hud --version\n```\n\n*(Note: You can also run `node bin/agq.cjs` directly without `npm link`.)*\n\n#### CLI Output Example:\n\n```text\n⚡ AGQ HUD — Model Quota Monitor\nTier: Google AI Pro (user@example.com)\n\n────────────────────────────────────────────────────────────────────────────────\n Model              5h Limit      Weekly Limit  Reset (5h)    Reset (1w)    \n────────────────────────────────────────────────────────────────────────────────\n Gemini 4 Argon     -             12.7% 🔴      -             5d 16h        \n Gemini 3.8 Flash   64.5% 🟢      75.5% 🟢      3m            5d 16h        \n Claude Opus 5.5    100.0% 🟢     32.9% 🟡      4h 56m        5d 16h        \n Claude Sonnet 5.5  100.0% 🟢     32.9% 🟡      4h 56m        5d 16h        \n GPT-OSS 120B       100.0% 🟢     32.9% 🟡      4h 56m        5d 16h        \n────────────────────────────────────────────────────────────────────────────────\nTip: Run with -v or --verbose to view all model sub-variants.\n```\n\n---\n\n### 3. Configuration, Signal Modes & Environment Variables\n\n#### Signal Modes (`smart` vs `threshold`)\n\nAll status badges are unified into 3 levels (**🟢 / 🟡 / 🔴**) across both the inline HUD and the CLI table:\n\n- **`smart` (default)**: Applies a pace-aware continuous model to `1w` (weekly) buckets using a warmup buffer (`W0 = 15`) and `HoldRatio = (R / P) / r_t` (`>= 0.90` 🟢, `>= 0.60` 🟡, `< 0.60` or `0%` 🔴), while `5h` buckets and buckets without reset timing use the fixed 3-level thresholds (`>= 60%` 🟢, `>= 25%` 🟡, `< 25%` 🔴).\n- **`threshold`**: Uses fixed percentage thresholds (`>= 60%` 🟢, `>= 25%` 🟡, `< 25%` 🔴) for all buckets.\n\n#### Configuration File (`~/.gemini/config/agq-hud.json`)\n\nYou can persist your preferred signal mode and HUD display format in `~/.gemini/config/agq-hud.json`:\n\n```json\n{\n  \"signalMode\": \"smart\",\n  \"hudFormat\": \"accordion\"\n}\n```\n\n#### Environment Variables & Precedence\n\nPrecedence: CLI flag > environment variable > `~/.gemini/config/agq-hud.json` > default.\n\n| Variable | Values | Description |\n| :--- | :--- | :--- |\n| `AGQ_SIGNAL_MODE` | `smart`, `threshold` | Select signal evaluation mode (default: `smart`). Overridden by `--signal`. |\n| `AGQ_HUD_FORMAT` | `accordion`, `compact`, `table` | Select HUD display format: collapsible gauge accordion (`accordion`, default), plain 1-line banner (`compact`), or table format (`table`, use `--all` to show all models). Overridden by `--format`. |\n| `AGQ_SHOW_ALL` | `1`, `true` | Show full table of all models in HUD (disables active model filter). Equivalent to `--all`. |\n\n---\n\n## 🛠️ Project Structure\n\n```text\nagq-hud/\n├── plugin.json         # Antigravity plugin manifest\n├── hooks.json          # PreInvocation lifecycle hook configuration\n├── package.json        # Build scripts and project metadata\n├── tsconfig.json       # TypeScript compiler configuration\n├── eslint.config.mjs   # ESLint code quality rules\n├── rules/\n│   └── AGENTS.md       # Plugin agent rule for assistant footer HUD display\n├── bin/\n│   └── agq.cjs         # Pre-bundled standalone executable\n├── src/\n│   ├── index.ts        # CLI & Hook entrypoint\n│   ├── hook.ts         # PreInvocation hook payload builder\n│   ├── config.ts       # Config file & signal mode resolution\n│   ├── types.ts        # Type definitions & interfaces\n│   ├── detector.ts     # Cross-platform process/port discovery\n│   ├── client.ts       # Language Server RPC client\n│   └── formatter.ts    # Markdown HUD & CLI table formatters\n├── test/\n│   ├── hook-contract.test.ts # Antigravity contract verification tests\n│   ├── formatter.test.ts     # Formatting & calculation unit tests\n│   ├── config.test.ts        # Config & precedence unit tests\n│   └── run.cjs               # Test runner\n└── README.md           # Documentation\n```\n\n---\n\n## 🔧 Development & Testing\n\n```bash\n# Install development dependencies\nnpm install\n\n# Run TypeScript type check\nnpm run typecheck\n\n# Run ESLint linter\nnpm run lint\n\n# Run contract and unit tests\nnpm test\n\n# Build bundle (generates bin/agq.cjs)\nnpm run build\n```\n\n---\n\n## 📄 License\n\nMIT License\n",
+  "latestReleaseNotes": "### 🚀 Features & Improvements\n- **Collapsible Accordion HUD with Graphical Gauges (`accordion`)**:\n  - Replaced the default inline footer banner with an ultra-compact `<details>` accordion (`📊 **Model** · 5h 🟢 · 1w 🟡`), hiding detailed metrics until expanded (#20).\n  - Expanding the accordion displays visual progress bars (`████████░░`), exact remaining percentages, reset countdowns, and the user's tier.\n  - Added `--format <accordion|compact|table>` CLI flag and `hudFormat` config key in `~/.gemini/config/agq-hud.json`, alongside `AGQ_HUD_FORMAT`, with precedence `CLI > env > config > accordion` (#20).\n- **Updated Agent Rule (`rules/AGENTS.md`)**:\n  - Updated assistant footer instructions and example template to support `<details>` accordion HUD rendering.\n\n### 🐛 Bug Fixes\n- **Accordion Tier Line Break**:\n  - Added trailing double spaces (`  `) before `*Tier: ...*` in `formatAccordionHookMarkdown` so the tier label renders cleanly on its own line inside the blockquote (#21).\n\n### 🧪 Quality & Testing\n- Added configuration parsing and precedence tests for `hudFormat` (`test/config.test.ts`), accordion formatting tests (`test/formatter.test.ts`), and hook contract tests (`test/hook-contract.test.ts`).\n- Isolated `HOME` and `USERPROFILE` in formatter and hook contract test suites so local developer config files cannot interfere with test runs.\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/detector.ts",
+        "line": 79,
+        "snippet": "const output = execSync(psCmd, { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L79"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/detector.ts",
+        "line": 99,
+        "snippet": "const wmicOutput = execSync('wmic process where \"name like \\'%language_server%\\'\" get ProcessId,CommandLine /format:csv', { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L99"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/detector.ts",
+        "line": 131,
+        "snippet": "const netstatOut = execSync(`netstat -ano | findstr \"${pid}\"`, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], });",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L131"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/detector.ts",
+        "line": 160,
+        "snippet": "const psOut = execSync('ps -eo pid,command', { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'], });",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L160"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/detector.ts",
+        "line": 193,
+        "snippet": "const lsofOut = execSync(`lsof -a -iTCP -sTCP:LISTEN -n -P -p ${pid} 2>/dev/null`, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], });",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L193"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/detector.ts",
+        "line": 211,
+        "snippet": "const ssOut = execSync(`ss -tlnp 2>/dev/null | grep \"${pid}\"`, { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], });",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L211"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/client.ts",
+        "line": 27,
+        "snippet": "const req = http.request( { hostname: host, port, path: '/exa.language_server_pb.LanguageServerService/GetUserStatus', method: 'POST', headers: { 'Content-Type': 'application/json'",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/client.ts#L27"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/client.ts",
+        "line": 96,
+        "snippet": "const req = http.request( { hostname: host, port, path: '/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary', method: 'POST', headers: { 'Content-Type': 'applic",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/client.ts#L96"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/detector.ts",
+        "line": 13,
+        "snippet": "const req = http.request( { hostname: '127.0.0.1', port, path: '/healthz', method: 'GET', timeout: timeoutMs, }, (res) => { if (res.statusCode === 200) { resolve(true); } else { //",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L13"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/detector.ts",
+        "line": 43,
+        "snippet": "const req = http.request( { hostname: '127.0.0.1', port, path: '/exa.language_server_pb.LanguageServerService/GetUserStatus', method: 'POST', headers: { 'Content-Type': 'applicatio",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L43"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "AGENTS.md",
+        "line": 41,
+        "snippet": "- Whenever source code under `src/` is modified, you must run `npm run typecheck` and `npm run build` to regenerate `bin/agq.cjs`.",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/AGENTS.md#L41"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "bin/agq.cjs",
+        "line": 1137,
+        "snippet": "Precedence: CLI flag > environment variable > ~/.gemini/config/agq-hud.json > default",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/bin/agq.cjs#L1137"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/config.ts",
+        "line": 10,
+        "snippet": "* Returns the default path for the user configuration file (~/.gemini/config/agq-hud.json).",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/config.ts#L10"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/detector.ts",
+        "line": 282,
+        "snippet": "* Read CSRF token and port info from ~/.gemini/antigravity/daemon/hub_<port>.json",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/detector.ts#L282"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/index.ts",
+        "line": 152,
+        "snippet": "Precedence: CLI flag > environment variable > ~/.gemini/config/agq-hud.json > default",
+        "githubBlobUrl": "https://github.com/asabon/agq-hud/blob/e70c99db3659d75142c7ba0fb565b3087b283b14/src/index.ts#L152"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.3.0",
+      "sha": "e70c99db3659d75142c7ba0fb565b3087b283b14",
+      "scannedAt": "2026-12-04T06:19:20.926Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}

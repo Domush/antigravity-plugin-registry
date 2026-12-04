@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "id": "sudravirodhin/agy-project-organizer",
+  "sha": "3b7d014cda4bfd5f1909da40520f06023efbadf7",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-04T06:21:27.559Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-project-organizer",
+    "displayName": "Antigravity Project Organizer",
+    "version": "1.0.1",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "agy-project-organizer",
+        "slashCommand": "/agy-project-organizer",
+        "description": "Audit Antigravity workspaces, design Anchor-first multi-repo sidebar projects within context budgets, back up and restore ~/.gemini/config/projects/*.json safely without rm, stage validated configs, and guide CLI Project session transitions",
+        "disableModelInvocation": false,
+        "file": "skills/agy-project-organizer/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/agy-project-organizer"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-project-organizer\n\nCross-platform (**Linux, macOS, WSL, and Windows**) Antigravity skill/plugin and zero-dependency Python 3 toolkit to audit workspaces, group flat repositories into budget-safe **Anchor-first** projects for the `antigravity.google.com` sidebar, safely back up and roll back `~/.gemini/config/projects/*.json` without `rm`, and transition legacy `CLI Project` threads cleanly.\n\n## Prerequisite / Recommended Companion: `agy-rc-restart`\n\n> **Recommended Companion:** **[`sudravirodhin/agy-rc-restart`](https://github.com/sudravirodhin/agy-rc-restart)**  \n> Whenever you install newly staged project JSONs into `~/.gemini/config/projects/` or roll back a backup, the Antigravity Remote Control daemon must be restarted so `antigravity.google.com` refreshes your project sidebar. Calling `agy remote-control stop` directly inside an agent session kills the calling turn mid-flight—so `agy-project-organizer` relies on `agy-rc-restart --no-update --delay 5` for safe detached reloads on both Unix (`systemd-run --user` / `setsid` / `nohup`) and Windows (headless Session-0 `S4U` Scheduled Task / detached CIM-WMI).\n>\n> **Fallback if `agy-rc-restart` is not installed:** Stop and start Remote Control manually from a separate interactive shell (`agy remote-control stop && agy remote-control start` on POSIX, or `agy remote-control stop; agy remote-control start` on Windows).\n\n## Features\n\n1. **Environment & Budget Audit (`audit_env.py`)**\n   - Inventories workspace repos, git default branches, unborn repos (`git init` with no commits), symlink aliases, and existing `~/.gemini/config/projects/*.json` entries (supporting both POSIX `file:///...` and Windows `file:///c%3A/...` / UNC URIs).\n   - Calculates Antigravity's `24,000`-byte per-file rule cap, `20,000`-token rules budget (including global/plugin rules), and `20,000`-token customization budget.\n   - Flags `CLAUDE.md`-only repos (not auto-loaded by Antigravity), broken `.agents` symlinks, and `--exclude` / `--extra-dir` slices for multi-root setups.\n2. **Anchor-First Project Staging (`stage_projects.py`)**\n   - Places your chosen **Anchor Folder** (`cwd` / resource `#0`) first in each project, validates branches, handles unborn git repos gracefully, supports per-project `\"anchor\": false` and `\"settings\"`, and refuses to write directly into live `~/.gemini/config/projects/`.\n3. **Non-Destructive Backup & Rollback (`backup_restore.py`)**\n   - Dry-run by default; requires `--yes` to mutate.\n   - Never deletes files (`rm`/`unlink` are never called): `restore --yes` moves any extra newly created `<uuid>.json` files into a `pre-restore-<timestamp>/` safety snapshot and refuses backups missing `default-cli-project.json`.\n4. **CLI Project Session Transitions (`cli_sessions.py`)**\n   - `list`, `migrate`, `rename`, `pin`/`unpin`, and `archive`/`unarchive` over Antigravity's local `ConversationService`.\n   - `migrate` requires `--model <model-id>` (from `agy models`), performs a read-only `transcript.jsonl` handoff to reset context bloat, preserves pin/star annotations, and skips pinned conversations during `archive` unless `--allow-pinned` is passed.\n\n## Installation\n\n### Option 1 — Antigravity Plugin\n\n```bash\nagy plugin install https://github.com/sudravirodhin/agy-project-organizer\n```\n\n### Option 2 — Global Skill or Anchor Repo Skill\n\n**Linux / macOS / WSL:**\n```bash\ngit clone https://github.com/sudravirodhin/agy-project-organizer.git\ncd agy-project-organizer\n./install.sh                    # installs to ~/.gemini/config/skills/agy-project-organizer\n# Or inside your Anchor/workbench repo:\n# ./install.sh --anchor-repo /path/to/workbench\n```\n\n**Windows (PowerShell):**\n```powershell\ngit clone https://github.com/sudravirodhin/agy-project-organizer.git\ncd agy-project-organizer\n.\\install.ps1                   # installs to ~\\.gemini\\config\\skills\\agy-project-organizer\n# Or inside your Anchor/workbench repo:\n# .\\install.ps1 -AnchorRepo C:\\path\\to\\workbench\n```\n\nBoth installers also accept `--install-plugin` / `-InstallPlugin` and `--dry-run` / `-DryRun`.\n\n## Quick Start\n\n> On Windows, invoke scripts with `python` instead of `python3`.\n\n```bash\n# 1. Audit workspace repos, rules ceiling, and existing projects\npython3 skills/agy-project-organizer/scripts/audit_env.py --workspace-root ~/workspace --anchor workbench\n\n# 2. Take a verified pre-change snapshot\npython3 skills/agy-project-organizer/scripts/backup_restore.py backup --label pre-reorg --yes\n\n# 3. Stage & validate grouped project JSONs into a scratch directory\npython3 skills/agy-project-organizer/scripts/stage_projects.py \\\n  --spec /tmp/projects-spec.json \\\n  --out /tmp/agy-projects-staged \\\n  --workspace-root ~/workspace \\\n  --anchor workbench\n\n# 4. Copy staged *.json into ~/.gemini/config/projects/ and reload safely via agy-rc-restart\nagy-rc-restart --no-update --delay 5\n\n# 5. Inspect CLI Project threads & preview a migration\nagy models\npython3 skills/agy-project-organizer/scripts/cli_sessions.py list --project-id default-cli-project\npython3 skills/agy-project-organizer/scripts/cli_sessions.py migrate <conv-id> --target-project <uuid-or-name> --model <model-id>\n```\n\n## Platform Support\n\n- **Python 3.10+ stdlib only** — zero external `pip` dependencies.\n- Tested on **Linux** and **Windows 11** (including Windows drive URI encoding, UNC paths, UTF-8 console output, and `127.0.0.1` loopback handling). Compatible with macOS and WSL.\n\n## Running Tests\n\n```bash\npython -m unittest discover -s tests -v\n```\n\n---\n\n## Development Methodology & AI Disclosure\n\n> **Disclosure — AI-Assisted Development:**  \n> AI / LLMs were used in the development of this tool. I'm a developer by trade and worked on this with an LLM in my free time alongside testing and polish. Included here for transparency — the full skill definition, scripts, reference docs, and tests are open to inspect.\n",
+  "latestReleaseNotes": "Performance release (Python 3 stdlib only, zero new dependencies):\n\n- **PERF-01:** Consolidated \\git\\ subprocess inspection in \\\u0007udit_env.py\\ and \\stage_projects.py\\, parallelized workspace repo discovery via bounded \\ThreadPoolExecutor\\, switched \\\u000berify_git_branch\\ to exact-line \\\for-each-ref\\ checks (avoiding prefix shadowing) with \\\rev-parse\\ fallback, and memoized repo git/branch checks inside \\stage_projects()\\.\n- **PERF-02:** Added optional \\\repo_cache\\ memoization in \\compute_project_budget()\\ shared across \\\u0007udit_env.run_audit()\\ and \\stage_projects()\\ (preserving exact \\\u0007nchor_real\\ external-symlink exclusion semantics), single-pass path partitioning, and \\with_anchor_budget\\ reuse when already anchor-first.\n- **PERF-03:** Reused pooled \\http.client.HTTPConnection\\ connections in \\cli_sessions.py\\ (preserving proxy bypass, Windows \\127.0.0.1\\ loopback rewrite, \\DEFAULT_TIMEOUT = 60\\, and non-retry safety on \\CreateConversation\\), and eliminated N+1 \\GetConversation\\ RPCs in batch \\\u0007rchive\\ via paginated \\ListConversations\\ lookup with \\GetConversation\\ fallback for missing IDs.",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/agy-project-organizer/scripts/audit_env.py",
+        "line": 103,
+        "snippet": "proc = subprocess.run( [\"git\", \"-C\", repo_path] + args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding=\"utf-8\", errors=\"replace\", )",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/audit_env.py#L103"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 57,
+        "snippet": "proc = subprocess.run( [ \"git\", \"-C\", repo_path, \"for-each-ref\", \"--format=%(refname)\", \"--\", local_ref, remote_ref, ], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L57"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 86,
+        "snippet": "rc = subprocess.run( [\"git\", \"-C\", repo_path, \"rev-parse\", \"--verify\", \"--quiet\", ref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, ).returncode",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L86"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 188,
+        "snippet": "os.remove(os.path.join(projects_out, fn))",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L188"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 288,
+        "snippet": "with open(out_file, \"w\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L288"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 316,
+        "snippet": "with open(manifest_path, \"w\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L316"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/agy-project-organizer/SKILL.md",
+        "line": 121,
+        "snippet": "`agy -r <conversation-id>` → inside the prompt run `/fork <target-project-uuid>` (then optionally pin the replacement with `python3 scripts/cli_sessions.py pin <new-conv-id> --yes`",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/SKILL.md#L121"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/audit_env.py",
+        "line": 584,
+        "snippet": "print(f\"~/.gemini/settings.json includes AGENTS.md: {gf['settings_has_agents_md']}\")",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/audit_env.py#L584"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/audit_env.py",
+        "line": 656,
+        "snippet": "parser.add_argument(\"--projects-dir\", default=\"~/.gemini/config/projects\", help=\"Antigravity projects config dir\")",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/audit_env.py#L656"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/backup_restore.py",
+        "line": 13,
+        "snippet": "DEFAULT_PROJECTS_DIR = \"~/.gemini/config/projects\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/backup_restore.py#L13"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/backup_restore.py",
+        "line": 14,
+        "snippet": "DEFAULT_BACKUP_ROOT = \"~/.gemini/config/projects-backup\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/backup_restore.py#L14"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/cli_sessions.py",
+        "line": 14,
+        "snippet": "DEFAULT_PROJECTS_DIR = \"~/.gemini/config/projects\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/cli_sessions.py#L14"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/cli_sessions.py",
+        "line": 241,
+        "snippet": "\"~/.gemini/antigravity-cli\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/cli_sessions.py#L241"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 369,
+        "snippet": "print(f\" cp {projects_out}/*.json ~/.gemini/config/projects/\")",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L369"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 372,
+        "snippet": "\" TS=$(date +%Y%m%d-%H%M%S) && mkdir -p ~/.gemini/config/projects-backup/$TS && \"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L372"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 373,
+        "snippet": "f\"cp -a ~/.gemini/config/projects/*.json ~/.gemini/config/projects-backup/$TS/ && \"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L373"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 374,
+        "snippet": "f\"cp {projects_out}/*.json ~/.gemini/config/projects/\"",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L374"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/agy-project-organizer/scripts/stage_projects.py",
+        "line": 380,
+        "snippet": "print(f\" python3 {backup_script} restore ~/.gemini/config/projects-backup/<backup-folder> --yes\")",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-project-organizer/blob/3b7d014cda4bfd5f1909da40520f06023efbadf7/skills/agy-project-organizer/scripts/stage_projects.py#L380"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.1",
+      "sha": "3b7d014cda4bfd5f1909da40520f06023efbadf7",
+      "scannedAt": "2026-12-04T06:21:27.559Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}

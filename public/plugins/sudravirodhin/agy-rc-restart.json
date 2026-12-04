@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "sudravirodhin/agy-rc-restart",
+  "sha": "b9e2c07f25dfadcdfca6781bf53a555e13a72591",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-04T06:21:29.672Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-rc-restart",
+    "displayName": "Antigravity Remote Control Restarter",
+    "version": "1.0.1",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "agy-rc-restart",
+        "slashCommand": "/agy-rc-restart",
+        "description": "Safely update `agy` and restart or inspect the Antigravity Remote Control daemon (`AntigravityCliDaemon`) in an isolated background session across Linux, macOS, WSL, and Windows via `agy-rc-restart`. Use whenever the user asks to update the",
+        "disableModelInvocation": false,
+        "file": "skills/agy-rc-restart/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/agy-rc-restart"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-rc-restart\n\nCross-platform (**Linux, macOS, WSL, BSD, and Windows**) detached updater, restarter, and diagnostic CLI + Antigravity skill/plugin for the Antigravity Remote Control daemon (`AntigravityCliDaemon`).\n\n## Why `agy-rc-restart`?\n\nWhen running commands from inside an active Antigravity Remote Control session (`agy remote-control serve`), executing `agy remote-control stop` directly kills the daemon hosting your current shell mid-turn—severing the connection before `agy update` or `agy remote-control start` can run.\n\n`agy-rc-restart` detaches a lightweight worker into an OS-isolated background execution context so the calling turn can finish cleanly before the daemon bounces:\n\n```text\n[Wait optional --delay / --wait-pid] -> agy remote-control stop -> [agy update] -> agy remote-control start --name <host> -> status verify\n```\n\n## Platform Support & Detachment Matrix\n\n| Platform | Detachment Mechanism | Log Location | Lock Mechanism |\n|---|---|---|---|\n| **Linux (systemd user session)** | Transient user unit (`systemd-run --user --collect --no-block`) | `~/.cache/antigravity/rc-restart.log` | Atomic dir `rc-restart.lock.d` |\n| **macOS / WSL / BSD / non-systemd Unix** | `setsid nohup` / `nohup` + `disown` | `${XDG_CACHE_HOME:-~/.cache}/antigravity/rc-restart.log` | Atomic dir `rc-restart.lock.d` |\n| **Windows 11 / PowerShell 5.1+ (elevated)** | Transient Session-0 **S4U** Scheduled Task (auto-unregisters in `finally`) | `%LOCALAPPDATA%\\antigravity\\cache\\rc-restart.log` | Exclusive lock file `rc-restart.lock` |\n| **Windows 11 / PowerShell 5.1+ (non-elevated)** | Headless `Win32_Process.Create` via CIM/WMI (`CreateFlags = 16`, `ShowWindow = 0`) | `%LOCALAPPDATA%\\antigravity\\cache\\rc-restart.log` | Exclusive lock file `rc-restart.lock` |\n\n> **Note:** On Windows, Git Bash / MSYS2 / Cygwin automatically delegates `skills/agy-rc-restart/scripts/agy-rc-restart` to `agy-rc-restart.ps1` so both shells share identical behavior and safety guarantees.\n\n## Installation\n\n### Option 1 — Antigravity Plugin (Skill bundled)\n\n```bash\nagy plugin install https://github.com/sudravirodhin/agy-rc-restart\n```\n\n> Note: `agy plugin install` installs the plugin and bundled skill scripts under `~/.gemini/config/plugins/agy-rc-restart/` (on older `agy` CLI builds, clone the repo and run `agy plugin install .` inside it). If you also want `agy-rc-restart` directly on your shell `PATH` (`~/.local/bin`), run `./install.sh` (Unix) or `.\\install.ps1` (Windows) from Option 2.\n\n### Option 2 — Install CLI on `PATH` (+ optional Skill / Plugin)\n\n**Linux / macOS / WSL:**\n```bash\ngit clone https://github.com/sudravirodhin/agy-rc-restart.git\ncd agy-rc-restart\n./install.sh --install-skill\n```\n\n**Windows (PowerShell):**\n```powershell\ngit clone https://github.com/sudravirodhin/agy-rc-restart.git\ncd agy-rc-restart\n.\\install.ps1 -InstallSkill\n```\n\nBoth installers support `--install-plugin` / `-InstallPlugin` and `--dry-run` / `-DryRun`.\n\n## CLI Usage & Flags\n\n```bash\n# Read-only health check: agy version, daemon status, running serve PID(s), lock state, log tail\nagy-rc-restart --status\n\n# Non-destructive preview of resolved launcher, binary, instance name, and commands\nagy-rc-restart --dry-run\n\n# Print last N lines of restart log (default: 30)\nagy-rc-restart --logs\nagy-rc-restart --logs 50\n\n# Update `agy` and bounce daemon detached with a 5s grace period (recommended inside agent turns)\nagy-rc-restart --delay 5\n\n# Fast sidebar/config reload without updating `agy` (e.g., after editing ~/.gemini/config/projects/*.json)\nagy-rc-restart --no-update --delay 5\n\n# Override Remote Control instance name or wait for an interactive agy PID to exit first\nagy-rc-restart --name \"workstation\" --wait-pid 12345 --delay 2\n\n# Synchronous foreground execution (only from a local non-daemon shell)\nagy-rc-restart --sync\n```\n\n### Environment Variables\n\n| Variable | Platform | Purpose | Default |\n|---|---|---|---|\n| `AGY_RC_NAME` | All | Default `--name` passed to `agy remote-control start` | Local hostname |\n| `AGY_BIN` | All | Explicit path to `agy` / `agy.exe` | Auto-detected (`~/.local/bin`, `%LOCALAPPDATA%\\agy\\bin`, `PATH`, Homebrew) |\n| `AGY_RC_LOG` | All | Custom restart log file path | `~/.cache/antigravity/rc-restart.log` / `%LOCALAPPDATA%\\antigravity\\cache\\rc-restart.log` |\n| `AGY_WATCHDOG_DISABLE_FLAG` | Windows | Optional pause flag file created during restart and cleaned up in `finally` (or pass `--watchdog-flag <path>`) | Unset |\n| `AGY_WATCHDOG_TASK` | Windows | Optional Scheduled Task name inspected by `--status` | `AntigravityCliDaemonWatchdog` |\n| `AGY_WATCHDOG_STATE_FILE` | Windows | Optional JSON state file printed by `--status` | Unset |\n\n## Testing (Read-Only / Mocked)\n\nBoth test suites validate syntax, CLI flags, log reading, status output, and dry-run installers using temporary directories and a mock `AGY_BIN`—they never touch your running daemon:\n\n```powershell\n# Windows\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\tests\\test_windows.ps1\n```\n\n```bash\n# Linux / macOS / WSL / Git Bash\n./tests/test_unix.sh\n```\n\n## Related Projects\n\n- **[`agy-project-organizer`](https://github.com/sudravirodhin/agy-project-organizer)** — Audits Antigravity workspaces, groups repositories into budget-safe Anchor-first projects, safely backs up/restores `~/.gemini/config/projects/*.json`, and relies on `agy-rc-restart` for safe Remote Control reloads.\n\n---\n\n## Development Methodology & AI Disclosure\n\n> **Disclosure — AI-Assisted Development:**  \n> AI / LLMs were used in the development of this tool. I'm a developer by trade and worked on this with an LLM in my free time alongside testing and polish. Included here for transparency — the full skill definition, launchers, installers, and tests are open to inspect.\n",
+  "latestReleaseNotes": "Windows PowerShell performance improvements:\n- **PERF-01:** Use read-only \\Schedule.Service\\ COM via \\Get-ScheduledTaskState\\ for \\--status\\ and post-start verification (avoiding \\ScheduledTasks\\ CDXML module auto-loading), while preserving S4U task registration/management.\n- **PERF-02:** Wait on OS process handles via \\Process.WaitForExit\\ (with \\Get-Process\\ fallback for cross-privilege/Session-0 access denied) in \\Wait-ProcessIdsExit\\ for \\--wait-pid\\ and the 15s daemon binary-lock drain before \\\u0007gy update\\.\n- **PERF-03:** Short-circuit \\Test-IsElevated\\ before \\Test-TaskSchedulerAvailable\\ and replace 5 \\Get-Command\\ lookups with a single \\ScheduledTasks\\ module availability check.",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/agy-rc-restart/SKILL.md",
+        "line": 14,
+        "snippet": "Use `agy-rc-restart` (on `PATH`, e.g. `~/.local/bin/agy-rc-restart`, or directly via `<skill-dir>/scripts/agy-rc-restart` on Unix/Git Bash or `powershell -NoProfile -ExecutionPolic",
+        "githubBlobUrl": "https://github.com/sudravirodhin/agy-rc-restart/blob/b9e2c07f25dfadcdfca6781bf53a555e13a72591/skills/agy-rc-restart/SKILL.md#L14"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.1",
+      "sha": "b9e2c07f25dfadcdfca6781bf53a555e13a72591",
+      "scannedAt": "2026-12-04T06:21:29.672Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}

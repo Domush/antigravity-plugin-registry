@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "linannn/agy-idea",
-  "sha": "3f715a14f4b6834cd857409e52ded9ea159f54ff",
+  "sha": "4eb6f11d854bc08c9ba7033ef600e0b5356c82b8",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-11-30T18:16:02.391Z",
+  "scannedAt": "2026-12-04T06:18:53.316Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-idea",
     "displayName": "Agy IDEA",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "minAppVersion": null,
     "mcpServers": [
       {
@@ -27,7 +27,7 @@
         "group": "agy-idea-compile-guard",
         "enabledByDefault": true,
         "event": "PostToolUse",
-        "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|mcp_agy-fast_fast_apply_edits|mcp_agy-idea_agy-idea_idea_rename_symbol|mcp_agy-idea_idea_rename_symbol|idea_rename_symbol|call_mcp_tool",
         "type": "command",
         "command": "node ./src/hook-runner.mjs --event PostToolUse",
         "prompt": null,
@@ -63,8 +63,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"./assets/logo.svg\" width=\"72\" height=\"72\" alt=\"Agy IDEA Logo\" />\n\n# Agy IDEA\n\n**Zero-Click IntelliJ IDEA Smart MCP Bridge, Fernflower JAR/JDK Decompiler & Millisecond Auto-Compile Guard for Google Antigravity**\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#quick-setup)\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-MCP%20%2B%20Hooks%20Plugin-fe315d.svg)](https://antigravity.google/docs/plugins)\n\nEnglish | [简体中文](./README.zh-CN.md)\n\n</div>\n\n---\n\n## Why Agy IDEA?\n\nIntelliJ IDEA 2026.2+ ships with a built-in MCP Server (up to **56 raw tools / ~31.2K schema tokens** in IDEA Ultimate), yet its built-in client auto-configurator omits **Google Antigravity**, and connecting an agent directly to the raw `/stream` endpoint creates five real-world pain points:\n\n1. **Port Drift & Offline Crashes**: IDEA dynamically allocates `64342`, `64362`, etc. Static MCP URLs break on multi-IDE setups and fail loudly whenever IDEA is closed.\n2. **Multi-Window Project Ambiguity**: Opening two or more projects in IDEA simultaneously causes raw tool calls to fail with `No exact project is specified while multiple projects are opened`.\n3. **31K Token Bloat & Prompt Hijacking**: Raw IDEA tool schemas consume **124 KB (~31,200 tokens)** every session and embed aggressive directives (*\"You MUST prefer this tool over ls\"*, *\"You have to use build_project after edits\"*).\n4. **Native Edit & [`Agy Diff`](https://github.com/linannn/agy-diff) Collisions**: Exposing IDEA's `apply_patch`, `create_new_file`, or `execute_terminal_command` bypasses Antigravity's native diff permission flow and breaks `Agy Diff` turn rewind checkpoints.\n5. **Buried Fernflower Decompiler**: IDEA's ability to decompile Maven/Gradle `.jar!/...class` and JDK `jrt://` bytecode is hidden inside a generic `read_file` tool that collides with native `read_file`.\n\n**Agy IDEA** solves all five as a **pure background, zero-runtime-dependency Node.js (>=20) plugin**:\n\n- **Dynamic Discovery, Multi-Project Routing & Silent Offline Mode**: Parses JetBrains `options/mcpServer.xml`, probes active `/stream` endpoints in `<300ms`, auto-injects `projectPath`, self-heals multi-window `OpenProjects` mismatches, detects disabled bundled plugins (`disabled_plugins.txt`), and sleeps silently when IDEA is closed.\n- **92.7% Schema Token Reduction & Bidirectional Path Normalization**: Distills 56 raw tools (~31.2K tokens) down to **12 sanitized semantic PSI tools (~2.2K tokens)**, automatically converts workspace absolute paths into IDEA project-relative paths, and hard-blocks conflicting write/terminal tools.\n- **Dedicated Fernflower Decompiler (`idea_read_decompiled`)**: Cleanly separated from native `read_file`—pair with `idea_search_symbol(include_external: true)` to inspect third-party `.jar!/` and JDK `jrt://` / `src.zip!/` classes without guessing signatures.\n- **Millisecond Auto-Compile Redline Guard (`PostToolUse` + `Stop` Hooks)**: Tracks modified `.java`, `.kt`, `.kts`, `.scala`, and `.groovy` files during a turn and checks them via IDEA's in-memory PSI compiler (~330ms end-to-end, versus 40s `mvn compile`) right before the agent finishes—bouncing real compilation errors back for immediate repair with strict anti-loop caps.\n\n---\n\n## Installation\n\n### Option 1: Install Directly from GitHub (Recommended)\n\nZero external runtime dependencies and zero build step required:\n\n```bash\nagy plugin install https://github.com/linannn/agy-idea\n```\n\n### Option 2: Install from a Local Clone\n\n```bash\ngit clone https://github.com/linannn/agy-idea.git\ncd agy-idea\nagy plugin install .\n```\n\nOr sync directly into `~/.gemini/config/plugins/agy-idea`:\n\n```bash\nnpm test\nnpm run install-plugin\n```\n\n---\n\n## Quick Setup\n\n### One-Time Switch in IntelliJ IDEA (2026.2+)\n\nOpen IntelliJ IDEA → **Settings | Tools | MCP Server**:\n\n1. Check **Enable MCP Server** *(if this menu is missing, ensure the bundled **MCP Server** plugin is enabled under **Settings | Plugins | Installed**)*\n2. *(Recommended)* Check **Enable Brave Mode** so running JUnit `@Test` methods via `idea_execute_run` does not trigger confirmation popups in IDEA.\n\nOnce enabled, `agy-idea` connects automatically—even if you launch IntelliJ IDEA mid-conversation without restarting Antigravity.\n\n---\n\n## Curated MCP Tools\n\n### Core Semantic Tools (12 Tools, Enabled by Default)\n\n| Tool | Upstream IDEA Tool | Purpose |\n| --- | --- | --- |\n| `idea_diagnostics` | `lint_files` | Millisecond in-memory PSI/compiler error & warning check on specific files |\n| `idea_read_decompiled` | `read_file` | Read Fernflower-decompiled bytecode from `jar://`, `jrt://`, `src.zip!/`, or `.jar!/pkg/Foo.class` |\n| `idea_symbol_info` | `get_symbol_info` | Quick Documentation, generic type inference & method signature at 1-based `line`/`column` |\n| `idea_search_symbol` | `search_symbol` | Symbol index search (`include_external: true` locates JAR/JDK paths for `idea_read_decompiled`) |\n| `idea_call_hierarchy` | `analyze_calls` | True PSI incoming/outgoing call tree across interfaces, overrides & constructors |\n| `idea_rename_symbol` | `rename_refactoring` | Cross-module safe PSI rename refactoring (updates all call sites, overrides & imports) |\n| `idea_reformat` | `reformat_file` | Format files using IDEA Code Style / `.editorconfig` |\n| `idea_run_configurations` | `get_run_configurations` | List saved Run Configurations or discover runnable `@Test` / `main` gutter lines in a file |\n| `idea_execute_run` | `execute_run_configuration` | Run a configuration or a single JUnit `@Test` method (`filePath` + `line`) and capture output |\n| `idea_build_project` | `build_project` | Trigger incremental JPS/Gradle codegen (Lombok, MapStruct, QueryDSL, Protobuf) when needed |\n| `idea_open_editors` | `get_all_open_file_paths` + `open_file_in_editor` | Inspect active editor & open tabs in IDEA (or focus a file in IDEA) |\n| `idea_project_structure` | `get_project_modules` + `get_project_dependencies` | Query multi-module layout and resolved Maven/Gradle dependencies |\n\n### On-Demand JVM Debugger Tools (6 Tools, Opt-In)\n\nTo keep daily context ultra-lean, debugger tools (`idea_debug_start`, `idea_debug_breakpoint`, `idea_debug_control`, `idea_debug_stack`, `idea_debug_eval`, `idea_debug_status`, mapped to IDEA's `xdebug_*` toolset) are opt-in via `$PLUGIN_DATA/config.json` (`{\"debugger\": true}`) or `AGY_IDEA_DEBUGGER=1`.\n\n### Hard-Blocked Upstream Tools\n\n`apply_patch`, `create_new_file`, `execute_terminal_command`, `list_directory_tree`, `search_text`, `search_regex`, `search_file`, `git_status`, `get_repositories`, `simulate_progress`, and `execute_tool` are permanently blocked at the gateway so all local edits flow through Antigravity's native permission & [`Agy Diff`](https://github.com/linannn/agy-diff) pipeline.\n\n---\n\n## Configuration (Optional)\n\nConfigure via environment variables or `$PLUGIN_DATA/config.json`:\n\n| Variable / Key | Default | Description |\n| --- | --- | --- |\n| `AGY_IDEA_MCP_URL` | *(auto-discovered)* | Explicit IDEA Streamable HTTP endpoint (e.g. `http://127.0.0.1:64342/stream`) |\n| `AGY_IDEA_PORTS` | `64342,64362,...` | Comma-separated candidate ports when auto-probing |\n| `AGY_IDEA_DEBUGGER` / `debugger` | `off` | Set `1` / `true` to expose the 6 JVM debugger tools |\n| `AGY_IDEA_STOP_GUARD` / `stopGuard` | `true` | Set `0` / `false` to disable the automatic `Stop` compile guard |\n| `AGY_IDEA_MAX_CONTINUATIONS` | `2` | Max consecutive auto-fix continuations per user turn |\n\n---\n\n## Security & Reliability\n\n- **100% Loopback Local**: Connects strictly to `127.0.0.1` via Node's built-in `node:http` (`agent: false`), bypassing system HTTP proxies and avoiding external telemetry.\n- **Non-Idempotent Replay Protection**: Read-only PSI queries transparently recover from IDE restarts/HTTP 404 session expirations, while side-effecting tools (`idea_execute_run`, `idea_build_project`, `idea_rename_symbol`) are never blindly replayed on mid-flight disconnects.\n- **Anti-Infinite-Loop Stop Guard**: Only gates `NO_TOOL_CALL` completions, silently passes in `<5ms` when no JVM files changed or IDEA/project is closed, uses `O_APPEND` JSONL tracking across concurrent `PostToolUse` hooks, and caps consecutive auto-fix continuations at 2 per user turn.\n\n---\n\n## Development & Validation\n\n```bash\nnpm test              # Isolated 9-suite test runner + real IDEA 2026.2.1 schema contract check\nnpm run validate      # Run `agy plugin validate --strict .`\nnpm run install-plugin\n```\n\n## License\n\n[MIT](./LICENSE)\n",
-  "latestReleaseNotes": "## Highlights\n\n- **Dynamic Discovery & Multi-Project Auto-Routing**: Automatically parses JetBrains `options/mcpServer.xml`, probes active `/stream` endpoints in `<300ms`, injects `projectPath`, self-heals multi-window `OpenProjects` mismatches, detects disabled bundled `MCP Server` plugins, and sleeps silently when IDEA is closed.\n- **92.7% Schema Token Reduction**: Compresses IntelliJ IDEA 2026.2 Ultimate's 56 raw MCP tools (~31.2K schema tokens) into **12 sanitized semantic PSI tools (~2.2K tokens)** (`idea_diagnostics`, `idea_read_decompiled`, `idea_symbol_info`, `idea_search_symbol`, `idea_call_hierarchy`, `idea_rename_symbol`, `idea_reformat`, `idea_run_configurations`, `idea_execute_run`, `idea_build_project`, `idea_open_editors`, `idea_project_structure`), plus 6 opt-in `xdebug_*` debugger tools (`AGY_IDEA_DEBUGGER=1`).\n- **Workflow & Agy Diff Protection**: Converts workspace absolute paths into IDEA project-relative paths automatically while preserving `jar://`, `jrt://`, and `.jar!/` archive paths, and hard-blocks conflicting write/terminal tools so all edits stay on Antigravity's native diff & [Agy Diff](https://github.com/linannn/agy-diff) pipeline.\n- **~330ms Auto-Compile Redline Guard (`PostToolUse` + `Stop` Hooks)**: Checks modified `.java` / `.kt` / `.kts` / `.scala` / `.groovy` files against IDEA's in-memory PSI compiler before turn completion, catching compilation errors in milliseconds without spawning `mvn`/`gradle` (with a 2-turn anti-loop cap).\n\n## One-Line Install\n\n```bash\nagy plugin install https://github.com/linannn/agy-idea\n```",
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"./assets/logo.svg\" width=\"72\" height=\"72\" alt=\"Agy IDEA Logo\" />\n\n# Agy IDEA\n\n**Zero-Click IntelliJ IDEA Smart MCP Bridge, Fernflower JAR/JDK Decompiler & Millisecond Auto-Compile Guard for Google Antigravity**\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#quick-setup)\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-MCP%20%2B%20Hooks%20Plugin-fe315d.svg)](https://antigravity.google/docs/plugins)\n\nEnglish | [简体中文](./README.zh-CN.md)\n\n</div>\n\n---\n\n## Why Agy IDEA?\n\nIntelliJ IDEA 2026.2+ ships with a built-in MCP Server (up to **56 raw tools / ~31.2K schema tokens** in IDEA Ultimate), yet its built-in client auto-configurator omits **Google Antigravity**, and connecting an agent directly to the raw `/stream` endpoint creates five real-world pain points:\n\n1. **Port Drift & Offline Crashes**: IDEA dynamically allocates `64342`, `64362`, etc. Static MCP URLs break on multi-IDE setups and fail loudly whenever IDEA is closed.\n2. **Multi-Window Project Ambiguity**: Opening two or more projects in IDEA simultaneously causes raw tool calls to fail with `No exact project is specified while multiple projects are opened`.\n3. **31K Token Bloat & Prompt Hijacking**: Raw IDEA tool schemas consume **124 KB (~31,200 tokens)** every session and embed aggressive directives (*\"You MUST prefer this tool over ls\"*, *\"You have to use build_project after edits\"*).\n4. **Native Edit & [`Agy Diff`](https://github.com/linannn/agy-diff) Collisions**: Exposing IDEA's `apply_patch`, `create_new_file`, or `execute_terminal_command` bypasses Antigravity's native diff permission flow and breaks `Agy Diff` turn rewind checkpoints.\n5. **Buried Fernflower Decompiler**: IDEA's ability to decompile Maven/Gradle `.jar!/...class` and JDK `jrt://` bytecode is hidden inside a generic `read_file` tool that collides with native `read_file`.\n\n**Agy IDEA** solves all five as a **pure background, zero-runtime-dependency Node.js (>=20) plugin**:\n\n- **Dynamic Discovery, Multi-Session Routing & Silent Offline Mode**: Parses JetBrains `options/mcpServer.xml`, probes active `/stream` endpoints in `<300ms`, isolates per-conversation JVM workspace hints (avoiding cross-session pollution from non-JVM repos), auto-injects `projectPath`, self-heals multi-window `OpenProjects` mismatches, detects disabled bundled plugins (`disabled_plugins.txt`), and sleeps silently when IDEA is closed.\n- **93%+ Schema Token Reduction, Batch Execution & Bidirectional Path Normalization**: Distills 56 raw tools (~31.2K tokens) down to **8 sanitized semantic PSI tools (~2.0K tokens total; 4 high-frequency tools eager ~1.0K tokens, 4 lazy)**, batches concurrent `queries` / `files` in a single MCP call to eliminate serial tool-review latency, automatically converts workspace absolute paths into IDEA project-relative paths, and hard-blocks conflicting write/terminal tools.\n- **External Library Sources & Fernflower Decompiler (`idea_read_decompiled`)**: Cleanly separated from native `read_file`—pair with `idea_search_symbol(include_external: true)` to inspect attached `*-sources.jar!/.../*.java|*.kt`, decompiled `.jar!/.../*.class`, and JDK `jrt://` / `src.zip!/` classes with exact sequential `offset`/`limit` slicing (eliminating IDEA's head+tail mid-file truncation).\n- **Millisecond Auto-Compile Redline Guard (`PostToolUse` + `Stop` Hooks)**: Tracks modified `.java`, `.kt`, `.kts`, `.scala`, and `.groovy` files across native edits, `agy-fast` `apply_edits`, and `idea_rename_symbol`, checking them via IDEA's in-memory PSI compiler (~330ms end-to-end, versus 40s `mvn compile`) right before the agent finishes—bouncing real compilation errors back for immediate repair with strict anti-loop caps.\n\n---\n\n## Installation\n\n### Option 1: Install Directly from GitHub (Recommended)\n\nZero external runtime dependencies and zero build step required:\n\n```bash\nagy plugin install https://github.com/linannn/agy-idea\n```\n\n### Option 2: Install from a Local Clone\n\n```bash\ngit clone https://github.com/linannn/agy-idea.git\ncd agy-idea\nagy plugin install .\n```\n\nOr sync directly into `~/.gemini/config/plugins/agy-idea`:\n\n```bash\nnpm test\nnpm run install-plugin\n```\n\n---\n\n## Quick Setup\n\n### One-Time Switch in IntelliJ IDEA (2026.2+)\n\nOpen IntelliJ IDEA → **Settings | Tools | MCP Server**:\n\n1. Check **Enable MCP Server** *(if this menu is missing, ensure the bundled **MCP Server** plugin is enabled under **Settings | Plugins | Installed**)*\n2. *(Recommended)* Check **Enable Brave Mode** so running JUnit `@Test` methods via `idea_execute_run` does not trigger confirmation popups in IDEA.\n\nOnce enabled, `agy-idea` connects automatically—even if you launch IntelliJ IDEA mid-conversation without restarting Antigravity.\n\n---\n\n## Curated MCP Tools\n\n### Core Semantic Tools (8 Tools: 4 Eager + 4 Lazy)\n\n| Tool | Loading | Upstream IDEA Tool | Purpose |\n| --- | --- | --- | --- |\n| `idea_diagnostics` | Eager | `lint_files` | Millisecond in-memory PSI/compiler error & warning check on specific files |\n| `idea_read_decompiled` | Eager | `read_file` | Read `*-sources.jar!/.../*.java|*.kt` or Fernflower-decompiled `.jar!/`, `jar://`, `jrt://` with sequential slicing and batch `files` |\n| `idea_search_symbol` | Eager | `search_symbol` | Symbol index search (`queries` batching; `include_external: true` locates dependency/JDK paths for `idea_read_decompiled`) |\n| `idea_call_hierarchy` | Eager | `analyze_calls` | True PSI incoming/outgoing call tree across interfaces, overrides, constructors & external JARs |\n| `idea_symbol_info` | Lazy | `get_symbol_info` | Quick Documentation, generic type inference & method signature at 1-based `line`/`column` |\n| `idea_rename_symbol` | Lazy | `rename_refactoring` | Cross-module safe PSI rename refactoring (updates all call sites, overrides & imports) |\n| `idea_execute_run` | Lazy | `execute_run_configuration` | Run a configuration or a single JUnit `@Test` method (`filePath` + `line`) and capture output |\n| `idea_build_project` | Lazy | `build_project` | Trigger incremental JPS/Gradle codegen (Lombok, MapStruct, QueryDSL, Protobuf) when needed |\n\n### On-Demand JVM Debugger Tools (6 Tools, Opt-In)\n\nTo keep daily context ultra-lean, debugger tools (`idea_debug_start`, `idea_debug_breakpoint`, `idea_debug_control`, `idea_debug_stack`, `idea_debug_eval`, `idea_debug_status`, mapped to IDEA's `xdebug_*` toolset) are opt-in via `$PLUGIN_DATA/config.json` (`{\"debugger\": true}`) or `AGY_IDEA_DEBUGGER=1`.\n\n### Hard-Blocked Upstream Tools\n\n`apply_patch`, `create_new_file`, `execute_terminal_command`, `list_directory_tree`, `search_text`, `search_regex`, `search_file`, `git_status`, `get_repositories`, `simulate_progress`, and `execute_tool` are permanently blocked at the gateway so all local edits flow through Antigravity's native permission & [`Agy Diff`](https://github.com/linannn/agy-diff) pipeline.\n\n---\n\n## Configuration (Optional)\n\nConfigure via environment variables or `$PLUGIN_DATA/config.json`:\n\n| Variable / Key | Default | Description |\n| --- | --- | --- |\n| `AGY_IDEA_MCP_URL` | *(auto-discovered)* | Explicit loopback IDEA `/stream` URL (e.g. `http://127.0.0.1:64342/stream`; set `AGY_IDEA_ALLOW_REMOTE=1` to opt into non-loopback hosts) |\n| `AGY_IDEA_PORTS` | `64342,64362,...` | Comma-separated candidate ports when auto-probing |\n| `AGY_IDEA_PROBE_TIMEOUT_MS` | `1000` | Interactive port-probe timeout in milliseconds |\n| `AGY_IDEA_DEBUGGER` / `debugger` | `off` | Set `1` / `true` to expose the 6 JVM debugger tools |\n| `AGY_IDEA_STOP_GUARD` / `stopGuard` | `true` | Set `0` / `false` to disable the automatic `Stop` compile guard |\n| `AGY_IDEA_MAX_CONTINUATIONS` | `2` | Max consecutive auto-fix continuations per user turn |\n\n---\n\n## Security & Reliability\n\n- **100% Loopback Local**: Connects strictly to `127.0.0.1` via Node's built-in `node:http` (`agent: false`), bypassing system HTTP proxies and avoiding external telemetry.\n- **Non-Idempotent Replay Protection**: Read-only PSI queries transparently recover from IDE restarts/HTTP 404 session expirations, while side-effecting tools (`idea_execute_run`, `idea_build_project`, `idea_rename_symbol`) are never blindly replayed on mid-flight disconnects.\n- **Anti-Infinite-Loop Stop Guard**: Only gates `NO_TOOL_CALL` completions, silently passes in `<5ms` when no JVM files changed or IDEA/project is closed, uses `O_APPEND` JSONL tracking across concurrent `PostToolUse` hooks, and caps consecutive auto-fix continuations at 2 per user turn.\n\n---\n\n## Development & Validation\n\n```bash\nnpm test              # Isolated 16-suite test runner + real IDEA 2026.2.1 schema contract check\nnpm run validate      # Run `agy plugin validate --strict .`\nnpm run install-plugin\n```\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## Highlights (English)\n\n### Features & Performance\n- **Batch Symbol Search & External Source/Decompile Reads**: Added `queries: string[]` (up to 15) on `idea_search_symbol` and `files: [{ file_path, offset?, limit? }]` (up to 10) on `idea_read_decompiled`, executing concurrently inside the bridge to compress serial tool-review latency to `1/N`.\n- **Exact Sequential Slicing for `idea_read_decompiled`**: Eliminates IntelliJ IDEA's head+tail mid-file truncation on paginated `read_file` calls, returning exact `[offset .. offset+limit-1]` lines with total line counts, `nextOffset`, and water-filling character budget protection. Clarified support for attached `*-sources.jar!/.../*.java|*.kt` sources and open-project dependency scope boundaries.\n- **Leaner Core Surface (8 Tools: 4 Eager + 4 Lazy)**: Trimmed 4 low-frequency tools (`idea_reformat`, `idea_run_configurations`, `idea_open_editors`, `idea_project_structure`) and promoted `idea_call_hierarchy` to eager alongside `idea_diagnostics`, `idea_read_decompiled`, and `idea_search_symbol` (~2.0K tokens total, ~1.1K eager).\n- **Priority Early-Return Port Discovery & Config Cache**: `discoverAndConnectIdeaClient` returns immediately once the highest-priority IntelliJ IDEA port connects and cancels slow/hanging secondary probes; unified `config.json` loading with `mtimeMs`/`size` caching.\n- **`agy-fast` & Rename Hook Tracking**: `PostToolUse` + `Stop` compile guard now tracks edits from `agy-fast` `apply_edits` (eager/lazy, `dryRun`/`bestEffort`) and `idea_rename_symbol` (including class file renames), and lazy-loads `mcp-bridge.mjs` only when dirty JVM files exist.\n\n### Reliability, Security & Cross-Platform Hardening\n- **Multi-Session Workspace Isolation & Strict Layered Routing**: Per-conversation JVM workspace hints (`workspaces/<conv>.json`, 2h TTL) prevent non-JVM sessions from polluting fallback state. Routing strictly isolates `explicit projectPath > file arguments > workspace roots > fallback` without silent cross-layer fallback, using a probe sentinel to reject ambiguity or unopened workspaces even when IDEA has only 1 open project.\n- **Loopback Enforcement & IPv6 `[::1]` Support**: Enforces loopback-only endpoints (`127.0.0.1`, `localhost`, `[::1]`) by default on `AGY_IDEA_MCP_URL` (opt-in remote via `AGY_IDEA_ALLOW_REMOTE=1`) and passes `URL` objects directly to `http`/`https.request` for full IPv6 compatibility.\n- **Concurrency, Protocol & Hook Safety**:\n  - Irreversible `StreamableHttpClient.close()` + graceful `retire()` prevents closed-client resurrection, protects healthy concurrent sibling requests during single-socket disconnects, and aborts remaining batch workers cleanly.\n  - Hardened stdio framing (split headers, `Content-Type`-first headers, in-flight drain on `stdin.end`, pipelined `roots/list` synchronization with sequence ordering).\n  - Enforced total `Stop` hook deadline (`deadlineMs`) across HTTP calls, fail-open on `guardFile` persistence failure, Windows case-insensitive path & `file://` UNC compatibility, and symlink-safe `scripts/install-plugin.mjs`.\n\n### Verification\n- Expanded automated test suite from 9 to **16 isolated suites** (`npm test`: 16/16 pass; `agy plugin validate --strict .`: pass).\n\n---\n\n## 更新亮点（简体中文）\n\n### 新能力与性能优化\n- **批量符号搜索与批量依赖源码/反编译读取**：`idea_search_symbol` 新增 `queries`（最多 15 项）、`idea_read_decompiled` 新增 `files`（最多 10 项），在本地网关内并发执行，将多次串行工具审核耗时压降至 `1/N`。\n- **修复 `idea_read_decompiled` 顺序分页切片**：在网关层消除 IntelliJ IDEA 原生 `read_file` 的头尾截断行为，返回精确的连续行区间、总行数与 `nextOffset` 提示，并带字符预算水位线保护；明确覆盖 `*-sources.jar!/.../*.java|*.kt` 源码与当前工程依赖边界。\n- **精简核心工具集（8 个：4 Eager + 4 Lazy）**：移除 4 个低频工具（`idea_reformat`、`idea_run_configurations`、`idea_open_editors`、`idea_project_structure`），并将 `idea_call_hierarchy` 升级为第 4 个常驻 Eager 工具（8 工具总计 ~2.0K tokens，4 个 Eager 约 ~1.1K tokens）。\n- **端口探测优先早返回与配置缓存**：最高优先级 IntelliJ IDEA 端口连通后立即返回并中止其余慢/挂起探针，显著改善 Windows 与多端口冷启动速度；统一 `config.json` 读取并按 `mtimeMs` + `size` 缓存。\n- **扩展编辑钩子追踪与延迟加载**：`PostToolUse` + `Stop` 编译守门员现支持追踪 `agy-fast` `apply_edits` 与 `idea_rename_symbol`（含类文件改名），且仅在存在 JVM 脏文件时才动态加载 `mcp-bridge.mjs`。\n\n### 稳定性、安全与跨平台加固\n- **多会话工作区隔离与严格四层路由**：按会话分文件记录 JVM 工作区提示（2 小时 TTL），避免并发 Python/JS 会话污染；路由按 `显式 projectPath > 文件路径参数 > workspace roots > fallback` 严格分层，绝不跨层静默串库，多工程歧义与单开异工程均安全拦截。\n- **强制本地回环校验与 IPv6 `[::1]` 支持**：`AGY_IDEA_MCP_URL` 默认仅允许回环地址（需显式 `AGY_IDEA_ALLOW_REMOTE=1` 才放行远程），全面支持 IPv6 `[::1]` 传输。\n- **并发、协议与钩子加固**：\n  - `StreamableHttpClient` 单向不可逆 `close()` 配合 `retire()` 温和退役，杜绝已关闭实例复活与会话泄漏，单连接断连替换时不误杀健康并发兄弟请求，batch 断连即时中止剩余 worker。\n  - 加固 Stdio 分帧、在途请求排空与 `roots/list` 流水线同步（单调序号防乱序）。\n  - Stop Hook 贯穿 `deadlineMs` 总预算硬钳制与 `guardFile` 写入失败放行；补齐 Windows 路径大小写与 `file://` UNC 兼容，以及 `install-plugin.mjs` 符号链接防自毁保护。\n\n### 验证\n- 自动化测试由 9 组扩充至 **16 组全隔离测试套件**（`npm test` 16/16 通过，`agy plugin validate --strict .` 通过）。\n\n**Full Changelog**: https://github.com/linannn/agy-idea/compare/v1.0.0...v1.1.0\n",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -79,11 +79,11 @@
         "severity": "high",
         "layer": "manifest",
         "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"agy-idea-compile-guard\" executes a shell command on PostToolUse (matcher: edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content).",
+        "message": "Lifecycle hook \"agy-idea-compile-guard\" executes a shell command on PostToolUse (matcher: edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|mcp_agy-fast_fast_apply_edits|mcp_agy-idea_agy-idea_idea_rename_symbol|mcp_agy-idea_idea_rename_symbol|idea_rename_symbol|call_mcp_tool).",
         "file": "hooks.json",
         "line": 16,
         "snippet": "node ./src/hook-runner.mjs --event PostToolUse",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/hooks.json#L16"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/hooks.json#L16"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -92,9 +92,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/discovery.mjs",
-        "line": 251,
+        "line": 328,
         "snippet": "while ((m = re.exec(slice)) !== null) {",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/discovery.mjs#L251"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/discovery.mjs#L328"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -103,9 +103,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/discovery.mjs",
-        "line": 310,
+        "line": 395,
         "snippet": "while ((match = optionRegex.exec(xmlContent)) !== null) {",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/discovery.mjs#L310"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/discovery.mjs#L395"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -114,9 +114,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/discovery.mjs",
-        "line": 312,
+        "line": 397,
         "snippet": "const nameMatch = /\\bname\\s*=\\s*[\"']([^\"']+)[\"']/i.exec(attrs);",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/discovery.mjs#L312"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/discovery.mjs#L397"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -125,9 +125,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/discovery.mjs",
-        "line": 313,
+        "line": 398,
         "snippet": "const valMatch = /\\bvalue\\s*=\\s*[\"']([^\"']+)[\"']/i.exec(attrs);",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/discovery.mjs#L313"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/discovery.mjs#L398"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -136,9 +136,64 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/mcp-bridge.mjs",
-        "line": 494,
+        "line": 945,
         "snippet": "const lenMatch = /content-length:\\s*(\\d+)/i.exec(headerText);",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/mcp-bridge.mjs#L494"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/mcp-bridge.mjs#L945"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/tool-catalog.mjs",
+        "line": 80,
+        "snippet": "const firstMatch = /^L(\\d+):/.exec(lines[0] || '');",
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/tool-catalog.mjs#L80"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/tool-catalog.mjs",
+        "line": 109,
+        "snippet": "const m = /^L(\\d+):/.exec(lines[i]);",
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/tool-catalog.mjs#L109"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/tool-catalog.mjs",
+        "line": 120,
+        "snippet": "const m = /^L(\\d+):/.exec(lines[i]);",
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/tool-catalog.mjs#L120"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install-plugin.mjs",
+        "line": 30,
+        "snippet": "rmSync(join(PLUGIN_DIR, 'src'), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/scripts/install-plugin.mjs#L30"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install-plugin.mjs",
+        "line": 31,
+        "snippet": "rmSync(join(PLUGIN_DIR, 'skills'), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/scripts/install-plugin.mjs#L31"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -147,9 +202,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 35,
+        "line": 44,
         "snippet": "writeFileSync(tmpFile, `${JSON.stringify(data, null, 2)}\\n`, { encoding: 'utf-8', mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L35"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L44"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -158,9 +213,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 39,
+        "line": 49,
         "snippet": "rmSync(tmpFile, { force: true });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L39"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L49"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -169,9 +224,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 170,
+        "line": 343,
         "snippet": "rmSync(fullPath, { force: true });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L170"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L343"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -180,9 +235,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 299,
-        "snippet": "appendFileSync(dirtyLogFile, `${JSON.stringify(record)}\\n`, { encoding: 'utf-8', mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L299"
+        "line": 477,
+        "snippet": "appendFileSync(dirtyLogFile, `${lines.join('\\n')}\\n`, { encoding: 'utf-8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L477"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -191,9 +246,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 306,
+        "line": 487,
         "snippet": "rmSync(dirtyLogFile, { force: true });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L306"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L487"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -202,9 +257,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 307,
+        "line": 488,
         "snippet": "rmSync(guardFile, { force: true });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L307"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L488"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -213,9 +268,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 323,
-        "snippet": "if (!payload?.continuationActive) rmSync(guardFile, { force: true });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L323"
+        "line": 505,
+        "snippet": "if (!continuationActive) rmSync(guardFile, { force: true });",
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L505"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -224,13 +279,25 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/hook-runner.mjs",
-        "line": 404,
+        "line": 605,
         "snippet": "rmSync(dirtyLogFile, { force: true });",
-        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/3f715a14f4b6834cd857409e52ded9ea159f54ff/src/hook-runner.mjs#L404"
+        "githubBlobUrl": "https://github.com/linannn/agy-idea/blob/4eb6f11d854bc08c9ba7033ef600e0b5356c82b8/src/hook-runner.mjs#L605"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.1.0",
+      "sha": "4eb6f11d854bc08c9ba7033ef600e0b5356c82b8",
+      "scannedAt": "2026-12-04T06:18:53.316Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "1.0.0",
       "sha": "3f715a14f4b6834cd857409e52ded9ea159f54ff",
