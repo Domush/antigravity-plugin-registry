@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "handais/antigravity-feishu-remote",
-  "sha": "09d6450623b8da1b8a7fe90a9d35e68906dd2e05",
+  "sha": "a052c46b8b6a2335a8a65697453da42e37d1a5d8",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-02T06:24:19.877Z",
+  "scannedAt": "2026-12-04T00:35:42.083Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "feishu-remote",
     "displayName": "Feishu Remote (飞书远程控制)",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "minAppVersion": null,
     "mcpServers": [
       {
@@ -32,6 +32,36 @@
         "command": "node ./scripts/pre-tool-approval.mjs",
         "prompt": null,
         "timeout": 180
+      },
+      {
+        "group": "feishu-risky-command-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "write_file",
+        "type": "command",
+        "command": "node ./scripts/pre-tool-approval.mjs",
+        "prompt": null,
+        "timeout": 180
+      },
+      {
+        "group": "feishu-risky-command-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "edit_file",
+        "type": "command",
+        "command": "node ./scripts/pre-tool-approval.mjs",
+        "prompt": null,
+        "timeout": 180
+      },
+      {
+        "group": "feishu-ask-question-bridge",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "ask_question",
+        "type": "command",
+        "command": "node ./scripts/pre-tool-ask-question.mjs",
+        "prompt": null,
+        "timeout": 300
       }
     ],
     "skills": [
@@ -62,8 +92,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# 飞书远程控制 (Feishu Remote) — Antigravity 插件\n\n[![CI](https://github.com/handais/antigravity-feishu-remote/actions/workflows/ci.yml/badge.svg)](https://github.com/handais/antigravity-feishu-remote/actions/workflows/ci.yml)\n[![Release](https://img.shields.io/github/v/release/handais/antigravity-feishu-remote)](https://github.com/handais/antigravity-feishu-remote/releases)\n[![Node](https://img.shields.io/badge/node-%3E%3D22.5.0-brightgreen)](https://nodejs.org/)\n[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)\n\n**简体中文** | [English Documentation (README_EN.md)](./README_EN.md) | [更新日志 (CHANGELOG.md)](./CHANGELOG.md)\n\n> Remotely control your local Antigravity CLI/IDE from Feishu or Lark over WebSocket long connection (no public IP required), with CardKit 2.0 streaming, MCP push & cloud doc tools, and desktop completion handoff hooks. All secrets stay isolated outside the plugin folder (`~/.config/antigravity-feishu/`, mode `0600`).\n\n通过飞书 **WebSocket 长连接**，让你在手机（安卓 / iOS）飞书里直接向本机 Antigravity 发任务、实时看流式卡片进度、继续多轮上下文，并支持本地目录切换、模型/权限模式切换、MCP 主动推送和任务完成通知。\n\n> **免公网 IP / 免内网穿透 / 分享不泄密**\n> 个人 `App Secret` 和授权用户白名单统一保存在本机 `~/.config/antigravity-feishu/config.json`（Windows 为 `%USERPROFILE%\\.config\\antigravity-feishu\\config.json`，`0600` 权限），插件目录内不含任何个人密钥，打包即可分享给朋友。\n\n> [!NOTE]\n> **平台实测说明**\n> - **macOS（主力验证）**：作者日常开发环境，已完整实机跑通长连接、`launchd` 开机常驻、`/desktop` 接管与离开感应。\n> - **Linux / 原生 Windows（实验性支持）**：已完成跨平台代码适配并通过 GitHub Actions 三平台 CI（`ubuntu-latest` / `windows-latest` / `macos-latest`）自动化冒烟测试，但**作者暂未在真实 Linux / Windows 机器上做过完整端到端实测**；遇到平台兼容问题欢迎附上 `cli.mjs status` / `cli.mjs logs` 提 Issue 或 PR。\n\n---\n\n## 🤖 交给 AI 一键自动部署（Agent Quickstart）\n\n如果你正在使用 **Antigravity / Claude Code / OpenClaw** 等具备终端能力的 AI 助手，**不需要自己手动敲命令**，直接把仓库链接交给它即可完成本地部署（提示：部署代理可以是 Claude Code / OpenClaw 等任意终端 AI，但运行时远程控制依赖本机已安装并登录 **Antigravity CLI (`agy`)**）。\n\n### 1. 给用户：复制这句话发给你的 AI 助手\n\n```text\n请帮我按这个仓库的 README 自动部署飞书远程控制插件：\nhttps://github.com/handais/antigravity-feishu-remote\n安装到本机 Antigravity 全局插件目录（macOS/Linux 为 ~/.gemini/config/plugins/feishu-remote，Windows 为 %USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote）。如果当前环境支持浏览器操作，也请直接打开飞书开放平台（https://open.feishu.cn/app）帮我完成应用创建、权限导入、长连接事件/回调配置与版本发布，只在需要我扫码登录、二次确认或最后在飞书发“你好”配对时提醒我。\n```\n\n### 2. 给 AI 助手（Antigravity / Coding Agent）的部署 SOP\n\n> [!IMPORTANT]\n> 请严格按以下步骤依次执行并校验输出；每步失败立即停止并报告原因，不要跳过检查。\n\n#### Step 1 — 前置环境检查\n1. 检查系统平台与支持边界：\n   - **macOS**：已实机完整验证（`launchd` 常驻）。\n   - **Linux / 原生 Windows**：实验性支持（代码已适配并通过三平台 CI，作者未做真实实机端到端验证）。Windows 使用 PowerShell 语法，Linux/WSL2 走 `systemd --user` 或后台进程；若遇到平台特定报错，先完整记录 `cli.mjs status` / `cli.mjs logs` 方便定位或向仓库反馈。\n2. 检查 Node 版本与 `agy` CLI：\n   - **macOS / Linux (bash/zsh)**：\n     ```bash\n     node -v && which agy\n     ```\n   - **Windows (PowerShell)**（勿用 `which` 或 `&&`，PowerShell 5.1 不支持 `&&`）：\n     ```powershell\n     node -v; Get-Command agy\n     ```\n     *(若使用 CMD 可运行 `node -v && where agy`。)*\n   - 要求 **`Node.js >= 22.5.0`**（`/desktop` 只读索引与 `Stop` Hook 子代理过滤依赖内置 `node:sqlite`）。若版本过低，请先协助用户升级 Node 或提示安装。\n   - 若找不到 `agy`，提醒用户先安装并完成 `agy` 登录验证。\n\n#### Step 2 — 下载插件并安装依赖与体检\n> [!CAUTION]\n> 插件目录在 macOS/Linux 为 `~/.gemini/config/plugins/feishu-remote`，在 Windows 为 `$HOME\\.gemini\\config\\plugins\\feishu-remote`（即 `%USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote`）。**在 Windows PowerShell/CMD 下严禁直接执行 `mkdir -p` 或向外部命令传未展开的 `~` 路径。**\n\n1. 若插件目录尚不存在，安装或克隆仓库并安装生产依赖（也可用跨平台的 `agy plugin install https://github.com/handais/antigravity-feishu-remote` 替代克隆）：\n   - **macOS / Linux (bash/zsh)**：\n     ```bash\n     mkdir -p ~/.gemini/config/plugins\n     git clone https://github.com/handais/antigravity-feishu-remote.git ~/.gemini/config/plugins/feishu-remote\n     cd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n     ```\n   - **Windows (PowerShell)**：\n     ```powershell\n     New-Item -ItemType Directory -Force \"$HOME\\.gemini\\config\\plugins\" | Out-Null\n     git clone https://github.com/handais/antigravity-feishu-remote.git \"$HOME\\.gemini\\config\\plugins\\feishu-remote\"\n     Set-Location \"$HOME\\.gemini\\config\\plugins\\feishu-remote\"; npm install --omit=dev\n     ```\n   *(若已通过 zip 解压到此目录，进入对应目录执行 `npm install --omit=dev` 即可。)*\n2. 运行代码体检与隔离冒烟测试，确认本地环境完全兼容：\n   - **macOS / Linux**：\n     ```bash\n     node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs check\n     node ~/.gemini/config/plugins/feishu-remote/scripts/smoke-test.mjs\n     ```\n   - **Windows (PowerShell)**：\n     ```powershell\n     node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" check\n     node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\smoke-test.mjs\"\n     ```\n   - 期望：`cli.mjs check` 输出 `\"ok\": true` 且 `\"errors\": []`；`smoke-test.mjs` 输出 `ALL SMOKE TESTS PASSED`。\n\n#### Step 3 — 飞书开放平台配置（支持 Antigravity IDE 浏览器半自动代办）\n\n- **路径 A（推荐，当前 Agent 具备浏览器操作工具 / Antigravity IDE `/browser`）**：\n  1. 打开 `https://open.feishu.cn/app`；如果未登录，先**暂停并提示用户扫码登录飞书开放平台**，待用户确认登录后再继续后续点击。\n  2. 新建一个企业自建应用（或进入用户指定的已有应用），开启 **应用能力 → 机器人（Bot）**。\n  3. 进入 **权限管理 → 批量导入/导出权限**，粘贴下方 **[二、飞书开放平台 3 分钟配置清单](#二飞书开放平台-3-分钟配置清单)** 中的 JSON 一键开通权限（若用户计划建个人话题群免 `@` 使用，顺带确认开通 `im:message.group_msg`）。\n  4. 进入 **凭证与基础信息** 获取 `App ID` 与 `App Secret`（若点击查看需要验证码/人工复制，请让用户粘贴或仅在本机运行 `cli.mjs setup`，**绝不在对话回复里明文回显 `App Secret`**）。\n  5. **先跑 Step 4 的 `setup` 与 `start` 启动本地守护进程，再保存长连接**：因为飞书后台开启「使用长连接接收事件/回调」时可能会校验当前应用是否已有在线长连接，请先完成 Step 4 写入凭证并启动守护进程（注意：此时应用尚未发布版本，`cli.mjs scopes` 里的权限显示 `pending` 属正常现象，**发布后再跑 `scopes` 验收**）。\n  6. 回到网页 **事件与回调**：将「事件配置」和「回调配置」的订阅方式均设为 **使用长连接接收**，添加事件 `im.message.receive_v1`、`application.bot.menu_v6` 与回调 `card.action.trigger`。\n  7. （可选）进入 **机器人自定义菜单** 配置 `menu_panel` / `menu_commands` / `menu_new` / `menu_stop`（响应动作选「推送事件」）。\n  8. 进入 **版本管理与发布** → 创建版本（可用范围保持仅自己或指定成员）并提交发布（遇到需人工确认/审核提示时由用户确认）。\n  9. **发布后权限验收**：运行 `cli.mjs scopes` 确认基础 `im:message`、`im:resource`、`cardkit:*` 等权限均已变为 `granted`（若仍有 `pending`，确认版本已正式生效并等待数十秒再复查）。\n\n- **路径 B（纯命令行环境、无浏览器工具）**：\n  - 引导用户按下方 **[二、飞书开放平台 3 分钟配置清单](#二飞书开放平台-3-分钟配置清单)** 操作并发布，向用户索取且**仅索取**两项信息：**`App ID`** 与 **`App Secret`**，再执行 Step 4（并在确认版本已发布后运行 `cli.mjs scopes` 验收）。\n\n#### Step 4 — 写入配置、启动守护进程与验收\n拿到 `App ID` 和 `App Secret` 后执行（`cli.mjs` 内部会自动把 `--cwd ~` 跨平台展开为当前用户主目录，并把配置保存到 `~/.config/antigravity-feishu/` / `%USERPROFILE%\\.config\\antigravity-feishu\\`）：\n\n- **macOS / Linux (bash/zsh)**：\n  ```bash\n  node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs setup \\\n    --app-id \"<APP_ID>\" \\\n    --app-secret \"<APP_SECRET>\" \\\n    --cwd ~ \\\n    --mode accept-edits \\\n    --notify-mode away\n\n  node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs start\n  node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs status\n  ```\n- **Windows (PowerShell)**（勿使用 `\\` 续行）：\n  ```powershell\n  node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" setup --app-id \"<APP_ID>\" --app-secret \"<APP_SECRET>\" --cwd ~ --mode accept-edits --notify-mode away\n  node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" start\n  node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" status\n  ```\n- 阶段验收标准：\n  - `cli.mjs status` 中 `configured: true` 且 `daemon.running: true`；\n  - 若是路径 B（应用已发布版本）或已完成 Step 3 第 8 步发布，继续执行 `cli.mjs scopes`（Windows 为 `node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" scopes`）确认基础 `im:message`、`im:resource`、`cardkit:*` 等权限处于 `granted` 状态。\n- **Windows 重启后提醒**：原生 Windows 下 `cli.mjs start` 采用分离后台 PID 模式，**系统重启后不会像 macOS `launchd` / Linux `systemd` 那样自动开机启动**；部署完成时请提醒用户：重启电脑后需重新运行一次 `cli.mjs start`（或自行配置 Windows 任务计划程序 / WSL2）。\n\n#### Step 5 — 首轮配对验活\n1. 提示用户在手机/电脑飞书里找到该机器人，**私聊发送一句 `你好`**，触发自动白名单绑定与欢迎卡片。\n2. 绑定完成后，可选执行 `cli.mjs test-send --panel` 验证控制面板卡片可正常送达。\n\n#### AI 必守红线与排错速查\n- **凭证隔离红线**：严禁将 `appSecret`、`open_id` 写入插件仓库目录内（`~/.gemini/config/plugins/feishu-remote/` 或 `%USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote\\`），也严禁在回复或日志中明文回显 `appSecret`（所有凭证与状态统一由 `cli.mjs setup` 保存在 `~/.config/antigravity-feishu/` / `%USERPROFILE%\\.config\\antigravity-feishu\\`，POSIX 权限 `0600`）。\n- **子进程重启禁令**：如果当前任务本身是由飞书桥接拉起的子会话（`FEISHU_REMOTE_BRIDGE_CHILD=1`），禁止自行运行 `cli.mjs restart` 杀掉父守护进程；应提示用户在飞书发 `/reload` 安全重启。\n- **常见快速调整**：\n  - 话题群免 `@` 触发：确保飞书后台已开通并发布 `im:message.group_msg`，再执行 `cli.mjs setup --group-policy all`（白名单依然仅放行授权 `open_id`）。\n  - 调整全局并行任务上限（默认 `4`）：`cli.mjs setup --max-concurrent 2`（16 GB 内存日常推荐 2–4）。\n  - 详细维护与排错规则另见仓库内的 `skills/feishu-remote/SKILL.md` 与 `rules/AGENTS.md`。\n\n---\n\n## 一、功能一览\n\n1. **飞书长连接桥接守护进程（Daemon）**：\n   - 开机后台常驻（macOS `launchd` / Linux `systemd --user`）。\n   - **CardKit 2.0 打字机流式更新**（失败自动降级 `patchCard`），工具步骤原地刷新状态与耗时，页脚展示耗时 / 工具次数 / Token 用量；超长结果自动智能分片且不截断代码块。\n   - **消息表情状态反馈**：任务完成后自动在原消息贴上 `DONE` 表情。\n   - **任务自动排队 & 失败重试**：上一条任务尚未完成时，后续发送的消息自动排队接力执行（支持一键中止当前立刻执行或取消排队）；中止/异常卡片自带 `🔄 重试` 按钮。\n   - **引用回复 & 云文档上下文**：在飞书长按「回复」历史消息、卡片或截图时自动带入上下文；在消息里直接贴 `feishu.cn/docx/...` 或 `/wiki/...` 链接会自动拉取正文给 Antigravity。\n   - 每个飞书会话独立记忆工作目录、权限模式（含**临时全权限到期自动降权**）、模型与最近 10 条历史会话。\n   - **单群多话题并行（话题群模式）**：在飞书「话题群」中按 `chatId#threadRootId` 自动隔离会话，群内每开一个话题即一个独立并行会话（默认全局最多同时执行 4 个并发任务，可通过 `--max-concurrent` 调整），消息、流式卡片、分片与文件回传全部锁回原话题楼。\n   - **安全白名单**：默认首次私聊发消息的账号自动绑定为唯一主人（`autoBindFirstUser`），其他陌生私聊直接拦截并提示其 `open_id`。\n2. **飞书常用指令与快捷方式**：\n   - **多页可视化控制面板 + 卡片交互按钮**：可在飞书开放平台开启「机器人自定义菜单」与 `card.action.trigger` 长连接回调，不用记命令直接点按钮操作；支持在主控制面板、目录浏览、命令与技能、最近会话和模型切换之间**原地翻页切换**（子页面均带 `⬅️ 返回面板`）。消息回复卡片内也自带「🆕 新对话」「⚙️ 控制面板」「🗂️ 最近会话」及执行中的「🛑 立即中止」按钮。\n   - `/panel`（或 `/menu`）：打开带按钮的控制面板（一键切换常用目录/模式/模型、**⚡ 30m全权**、**🌿 Git**、**🔐 权限**、目录浏览器、收藏目录、开新对话、**♻️ 安全重启** / **⏪ 快照回滚**）\n   - `/` 或 `/skills`：查看 `agy` 内置命令与本机已安装 Skills 清单（支持一键 `/compact` 及 `/agy <原始命令>` 强制透传）\n   - `/git`：零延迟查看当前工作目录 Git 分支、工作区改动及最近 5 条提交（不经大模型）\n   - `/scopes`（或 `/perms`）：自检飞书应用各项能力权限授权状态，有待审权限时支持一键向管理员重发审批申请\n   - `/queue`：查看和管理当前对话的排队任务列表（支持单条取消或清空）\n   - `/doc`：读取或生成飞书云文档（`/doc <链接|ID>`、`/doc create 标题 | Markdown`、`/doc write 链接 | Markdown`）\n   - `/tasks`（或 `/todo`）：查看、新建（`/tasks add 标题 | 说明`）、勾选完成或一键交给 Antigravity 执行飞书任务中心待办（需先配置 OAuth 回调并运行一次 `cli.mjs auth`）\n   - `/ops`（或 `/backups`）：打开**运维与自迭代面板**（查看运行版本 vs 磁盘版本、触发代码体检、保存快照、安全重启、二次确认回滚历史快照）\n   - `/reload`：执行语法 + ESM 导入双阶段预检，通过后安全重启守护进程并推送上线确认卡片\n   - `/check`：仅执行插件脚本代码体检（`node --check` + 导入导出检查），不重启\n   - `/snapshot` / `/rollback [快照ID]`：手动保存当前可用快照，或回滚到上一版快照（带确认按钮）\n   - `/dirs`：打开交互式**目录浏览卡片**（支持进入子目录、返回上一级、`🏠 ~`、一键 `📌 收藏/取消收藏此目录`、以及点击 `🙈 显示隐藏` 或 `/dirs -a` 切换显示 `.` 开头隐藏目录）\n   - `/help`：查看全部命令\n   - `/status`：查看当前工作目录、模式（含临时全权倒计时）、模型、队列条数、会话 ID 与运行状态\n   - `/new`：开启新对话（清空当前上下文绑定）\n   - `/sessions` / `/use <序号|ID>`：查看并切回最近飞书会话（顶部支持一键切换到 **`💻 电脑对话`**）\n   - `/desktop [关键词]`（别名 `/pc`）：只读扫描与全文检索本机 CLI / 桌面端历史对话，预览最近上下文并支持**双轨接管**（可选 **`🧵 新开话题接管`** 在话题群独立开楼隔离上下文，或 **`📱 当前对话接管`** / **`👀 接管并总结`**）\n   - `/topic [set|clear]` / `/unlink`：查看或绑定「🧵 新开话题接管」的默认话题群；`/unlink` 可结束当前话题楼与电脑端的自动回流追踪\n   - `/handoff [cli|desktop]`（别名 `/back`）：生成手机端回流电脑端的终端 `agy --conversation` 恢复命令与桌面交接提示词（自动写入系统剪贴板与交接快照，并支持桌面端通过 `feishu_read_mobile_session` 无感同步手机进度、自动检测原桌面端分叉）\n   - `/guard [on|off]`（别名 `/approval`）：开关 `PreToolUse` 高危命令飞书审批拦截（默认开启，对 `rm -rf`、`git push --force`、`git reset --hard`、`sudo` 等高危命令弹窗确认，超时 Fail-Closed 拒绝）\n   - `/cd <路径或关键词>`（或 `/cwd`）：切换执行目录；支持模糊关键词匹配常用目录并弹出候选按钮\n   - `/send <文件路径>`（或 `/sendfile <路径>`）：把本机图片或文件直接发回飞书（加 `--file` 强制按文件发送）\n   - `/pin`：收藏 / 取消收藏当前目录到控制面板快捷目录\n   - `/mode [accept-edits|plan|auto|full|default|full 30m]`：查看或切换执行权限模式（支持 `/mode full 30m` 临时全权限并在到期后自动切回安全模式）\n   - `/timeout [分钟|0]`：查看或设置单轮任务超时时间（默认 60 分钟；`/timeout 0` 不限时，CardKit 超过 10 分钟流式窗口会自动无缝切为全卡刷新）\n   - `/effort [low|medium|high|xhigh|max|default]`：查看或切换推理强度（控制面板也可直接点 `🎛️ 强度`）\n   - `/notify [on|away [分钟]|off]`（别名 `/mute` / `/unmute`）：切换桌面端完成提醒（始终 / 仅离开电脑时通过键鼠空闲检测提醒 / 关闭）\n   - `/model [模型名|default]` / `/models`：查看可用模型或切换模型（支持点击按钮切换）\n   - `/stop`（或 `/cancel`）：立即中止当前正在执行的任务\n   - **多模态收发**：手机直接发送图片/截图、文件（PDF/代码/文档）、语音或图文混排，自动下载至 `~/.config/antigravity-feishu/inbox/`（7 天自动清理）并由 Antigravity 原生读取分析。\n   - **基础存储与性能治理**：`mcp-server.mjs` 按需懒加载飞书 SDK；守护进程默认 `warn` 级静音，启动及每 24 小时自动原地截断超 5 MB 的日志文件，并限制 `inbox/` 附件 7 天过期与 200 MB 总上限。\n3. **MCP 主动推送与文档/任务工具（`feishu-remote-tools`）**：\n   - `feishu_send_message` / `feishu_send_card` / `feishu_send_file`：让桌面端 Antigravity 主动向你手机发汇报或回传本地图片/文件。\n   - `feishu_read_doc` / `feishu_write_doc`：读取飞书云文档/Wiki（含正文及划词/全文批注），或将 Markdown 分析报告直接新建/追加写入飞书云文档。\n   - `feishu_list_tasks` / `feishu_create_task` / `feishu_complete_task`：查询个人/清单待办、创建或完成飞书 Task v2 任务（需先在飞书后台配置 `http://127.0.0.1:18923/callback` 并运行一次 `cli.mjs auth`）。\n   - `feishu_list_mobile_sessions` / `feishu_read_mobile_session`：在桌面端直接读取你在手机飞书上聊过的 CLI 会话记录、改动文件与最新结论，无需手动翻日志路径。\n   - `feishu_bridge_status` / `feishu_manage_bridge`：直接查询或启停桥接后台服务。\n4. **任务完成提醒 & 电脑→手机接力 Hook（`Stop`） & 高危命令审批（`PreToolUse`）**：\n   - 当你在电脑端发起的任务执行结束时，若该对话已绑定过未关闭的话题楼，通知会自动**静默回流到原话题楼**（附带 `🔄 同步电脑最新进展` 与 `🔓 结束本楼追踪`）；否则发往私聊总收件箱，提供 **`🧵 新开话题接管`** 与 **`📱 当前私聊接管`** 双选项及**最新回复结果预览**。\n   - 当飞书桥接拉起的子任务尝试执行高危 Shell 命令时，`PreToolUse` Hook 自动向飞书推送审批卡片，确认后才放行。\n   - 飞书每轮任务结束后，若修改了本地文件，完成卡片会自动附带 **`🔍 看改动 Diff`**、**`📄 查看改动文件`** 与 **`📥 发到聊天`** 快捷按钮。\n\n---\n\n## 二、飞书开放平台 3 分钟配置清单\n\n1. 登录 [飞书开放平台](https://open.feishu.cn/app) → 进入你的 **企业自建应用**。\n2. **添加应用能力**：开启 **机器人（Bot）**。\n   - **权限管理**（也支持在飞书开放平台「权限管理 → 批量导入/导出权限」直接粘贴下方 JSON 一键导入）：\n```json\n{\n  \"scopes\": {\n    \"tenant\": [\n      \"im:message\",\n      \"im:message:send_as_bot\",\n      \"im:message.p2p_msg:readonly\",\n      \"im:message.group_at_msg:readonly\",\n      \"im:message:readonly\",\n      \"im:resource\",\n      \"im:message.reactions:write_only\",\n      \"im:message.reactions:read\",\n      \"cardkit:card:write\",\n      \"cardkit:card:read\",\n      \"docx:document\",\n      \"docs:permission.member:create\",\n      \"docx:document:readonly\",\n      \"docx:document:write_only\",\n      \"docx:document.block:convert\",\n      \"wiki:node:read\"\n    ]\n  }\n}\n```\n   - 权限详细说明：\n   - **基础必需**：\n     - `im:message`（获取与发送单聊、群组消息）\n     - `im:message:send_as_bot`（以应用身份发消息）\n     - `im:message.p2p_msg:readonly`（读取用户发给机器人的单聊消息）\n     - `im:resource`（获取与上传图片或文件资源 — 手机端发图片/文件/语音及 `/send` 回传必需）\n   - **增强交互 & 云文档（强烈推荐）**：\n     - `cardkit:card:write` / `cardkit:card:read`（CardKit 2.0 打字机流式更新）\n     - `im:message.reactions:write_only` / `im:message.reactions:read`（消息表情状态反馈）\n     - `im:message:readonly`（读取引用回复的历史消息与卡片内容）\n     - `docx:document` / `docs:permission.member:create` / `docx:document:readonly` / `docx:document:write_only` / `docx:document.block:convert` / `wiki:node:read`（飞书云文档与 Wiki 读取/创建/写入及自动给主人开协作者权限）\n     - `im:message.group_at_msg:readonly`（可选，如需在群里 `@机器人` 使用）\n     - `im:message.group_msg`（可选，仅在配合 `--group-policy all` 实现单人话题群免 `@` 直接打字触发时需要）\n4. **事件与回调**：\n   - **事件配置**：订阅方式选择 **「使用长连接接收事件」**，添加事件 **`im.message.receive_v1`**（接收消息 v2.0）和 **`application.bot.menu_v6`**（机器人自定义菜单事件，用于响应底部菜单点击）。\n   - **回调配置**：订阅方式选择 **「使用长连接接收回调」**，添加回调 **`card.action.trigger`**（用于响应控制面板、目录浏览、队列、权限、Git、重试等卡片按钮点击）。\n5. **机器人自定义菜单（推荐，不用打字直接点）**：\n   - 在 **应用能力 → 机器人 → 机器人自定义菜单** 中开启（推荐「悬浮菜单」或底部菜单）。\n   - 每个菜单项推荐把「响应动作」设为 **「推送事件」**，Event Key 可设为：\n     - `menu_panel`（打开控制面板）\n     - `menu_commands`（查看 `agy` 内置命令与本机 Skills 清单，别名 `menu_skills`）\n     - `menu_new`（开启新对话）\n     - `menu_stop`（中止当前任务）\n     - （也支持 `menu_dirs`、`menu_effort`、`menu_git`、`menu_scopes`、`menu_queue`、`menu_mode_temp_full`、`menu_ops`、`menu_reload`、`menu_sessions`、`menu_models`、`menu_mode_full`、`menu_help`）\n   - 若偏好「发送消息」模式，也可以把动作设为发送 `/panel`、`/`、`/new`、`/stop`。\n6. **版本管理与发布**：创建版本并发布（如果只给自己用，可发布为仅自己/指定测试人员可见）。\n7. 在 **凭证与基础信息** 页面复制 **`App ID`** 和 **`App Secret`**。\n\n---\n\n## 三、本机安装与启动\n\n> **环境要求**：`Node.js 22.5+`（`/desktop` 只读索引扫描依赖内置 `node:sqlite`）及已登录的 `agy` CLI。守护进程托管支持 **macOS (`launchd`)**、**Linux (`systemd --user`)** 与 **原生 Windows**（PowerShell/CMD 下自动走分离后台 `pid` 模式，支持 `where agy`、系统代理读取与 `GetLastInputInfo` 离开感应；Windows 如需开机自启可配合计划任务或使用 WSL2）。\n>\n> **目录与平台说明**：Windows 用户的全局插件目录为 `%USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote`（PowerShell 为 `$HOME\\.gemini\\config\\plugins\\feishu-remote`），凭证配置目录为 `%USERPROFILE%\\.config\\antigravity-feishu\\`。目前作者主力在 **macOS** 实机验证，**Linux / Windows 属于通过三平台 CI 测试的实验性支持**。\n\n### 1. 安装插件与依赖\n\n**方式 A（推荐，Antigravity CLI 一键安装）**：\n```bash\nagy plugin install https://github.com/handais/antigravity-feishu-remote\n# 然后在插件安装目录安装生产依赖（全局目录默认如下，若安装在工作区请进入对应路径）：\ncd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n```\n\n**方式 B（Git 克隆安装）**：\n```bash\ngit clone https://github.com/handais/antigravity-feishu-remote.git ~/.gemini/config/plugins/feishu-remote\ncd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n```\n\n### 2. 写入配置\n```bash\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs setup \\\n  --app-id \"你的_APP_ID\" \\\n  --app-secret \"你的_APP_SECRET\" \\\n  --cwd \"$HOME\" \\\n  --mode accept-edits\n```\n> 国内代理说明：本插件默认会隔离代理环境——飞书长连接与 REST API **直连**（避免本地 `socks5://` 环境变量导致断连），同时自动检测本机 HTTP 代理并仅注入给底层 `agy` 子进程。如需手动指定，可传 `--proxy http://127.0.0.1:7897`。\n\n### 3. 启动守护进程\n```bash\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs start\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs status\n```\n\n### 4. 在手机飞书里配对\n打开手机飞书，搜你的机器人名字，在**私聊**里给它发一句 `你好`（或 `/help`）。  \n机器人会自动绑定你的飞书 `open_id` 为白名单主人并回复欢迎卡片，随后即可直接发任务使用！\n\n### 5. 常用运维命令\n```bash\n# 查看状态\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs status\n\n# 查看最近 50 行日志\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs logs --lines 50\n\n# 发送测试卡片 / 直接推送控制面板 / 发送本机文件回飞书\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs test-send\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs test-send --panel\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs test-send --dirs\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs send-file ~/Desktop/screenshot.png\n\n# 代码体检 / 安全重启 / 快照与回滚\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs check\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs safe-restart\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs backups\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs snapshot\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs rollback\n\n# 飞书应用权限自检 & 云文档读写 & 电脑端会话扫描\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs scopes\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs read-doc \"https://xxx.feishu.cn/docx/...\"\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs write-doc --title \"分析报告\" --file ./report.md\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs desktop --limit 5\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs desktop --query \"关键词\" --limit 5\n\n# 重启 / 停止\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs restart\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs stop\n```\n\n---\n\n## 四、如何打包分享给朋友？\n\n直接运行打包命令（会自动排除 `node_modules` 和任何个人敏感配置）：\n\n```bash\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs pack --out ~/Desktop/feishu-remote-plugin.zip\n```\n\n### 朋友收到 zip 后的安装步骤（4 步）\n1. 确保朋友电脑上已安装 `Node.js`（22.5+）和 `agy` CLI（并已登录）。\n2. 把 zip 解压到他自己电脑的 `~/.gemini/config/plugins/feishu-remote/`。\n3. 安装依赖并写入他自己的飞书应用凭证：\n   ```bash\n   cd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n   node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs setup --app-id \"他的AppID\" --app-secret \"他的AppSecret\"\n   node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs start\n   ```\n4. 他自己在手机飞书私聊自己的机器人发一条消息，即可自动绑定并开始使用。\n\n---\n\n## 五、致谢\n\n感谢 [LINUX DO](https://linux.do) 社区的支持与交流。\n",
-  "latestReleaseNotes": "## Feishu Remote (飞书远程控制) `v1.1.0`\n\n### ✨ Added / 新增\n- **高危命令飞书卡片审批 (`/guard on|off`) & 安全加固**\n  - Added `PreToolUse` hook approval (`pre-tool-approval.mjs`) for high-risk shell commands via interactive Feishu cards with configurable timeout and fail-closed defaults.\n  - Hardened security across MCP target allowlists, Fail-Closed operator checks when `allowedOpenIds` is empty, sensitive path/diff filtering, bridge child stop/restart guards, and symlink path deduplication.\n- **新版分组控制面板 & 本地技能入口**\n  - Redesigned the Control Panel into clear sections with dynamic `⭐ 常用操作` (top-4 recency-weighted frequent actions) and a dedicated `🛠️ 设置` sub-page (`guard_toggle`, desktop notify mode, scope check, `safe_restart`, rollback snapshots, and reset frequent actions).\n  - Added `/` / `/skills` command & local Skills browser (`menu_commands`) with one-tap `/compact` and `/agy <raw>` passthrough.\n- **跨话题 / 跨窗口「最近会话」聚合 (`collectFeishuSessions`)**\n  - `/sessions [all|here]` aggregates recent sessions across private chats and topic threads with source tags (`[本话题]` / `[本窗口]` / `[私聊]` / `[话题]`), remembers the active view scope, and syncs working directory (`cwd`) automatically on cross-chat `/use`.\n- **守护进程日志本地时间戳**\n  - Added local wall-clock timestamps (`YYYY-MM-DD HH:mm:ss.SSS±HH:MM`) to all `bridge-daemon` logs and unified `lark-event` stderr logging.\n- **模块化重构 & 自动化单测**\n  - Modularized card/action handlers (`scripts/lib/actions/*.mjs`) and added 38 automated unit tests (`tests/*.test.mjs`).\n\n### 🔧 Changed & Fixed / 优化与修复\n- Shortened Control Panel button labels for mobile ergonomics: `浏览目录` → `切换目录`, `系统与设置` → `设置`, `⚡ 临时全权30m` → `⚡ 30m全权` (active: `⚡ 全权剩XXm`), `命令与技能` → `命令`.\n- Clarified Windows paths and platform test status (`macOS` verified vs `Linux`/`Windows` CI smoke-tested), refined AI quickstart SOP ordering, and acknowledged LINUX DO community.\n- Fixed Node 22 `withTimeout` timer ref, macOS Homebrew Cellar prefix matching, and `cli.mjs check` preflight `cwd`.\n\n### 🚀 Install & Upgrade / 安装与升级\n- **Recommended / 推荐方式（无需手动下载 zip）**：直接把仓库链接 `https://github.com/handais/antigravity-feishu-remote` 发给 **Antigravity**，让 AI 按 `README.md` 自动完成安装或升级、装依赖与飞书配置。\n- **Existing Git users / 已克隆用户升级**：\n  ```bash\n  cd ~/.gemini/config/plugins/feishu-remote && git pull && npm install --omit=dev\n  ```\n  然后在飞书发送 `/reload`（或点击面板 `♻️ 安全重启`）即可生效。\n- **Zip fallback / 无 Git 或离线安装兜底**：下载下方 `feishu-remote-v1.1.0.zip` 解压到 `~/.gemini/config/plugins/`（注意不要套娃成 `feishu-remote/feishu-remote/plugin.json`），运行 `npm install --omit=dev`，再让 Antigravity 帮你配置启动（或运行 `node scripts/cli.mjs setup` 与 `start`）。",
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"./assets/hero-banner.svg\" alt=\"Feishu Remote Banner\" width=\"100%\" />\n\n<br />\n\n[![CI](https://github.com/handais/antigravity-feishu-remote/actions/workflows/ci.yml/badge.svg)](https://github.com/handais/antigravity-feishu-remote/actions/workflows/ci.yml)\n[![Release](https://img.shields.io/github/v/release/handais/antigravity-feishu-remote)](https://github.com/handais/antigravity-feishu-remote/releases)\n[![Node](https://img.shields.io/badge/node-%3E%3D22.5.0-brightgreen)](https://nodejs.org/)\n[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)\n\n**简体中文** · [English Documentation](./README_EN.md) · [更新日志](./CHANGELOG.md)\n\n</div>\n\n# Antigravity Feishu Remote — 飞书 / Lark 远程控制 Google Antigravity（反重力）插件\n\n<div align=\"center\">\n\n[🎬 发布会演示](#-发布会演示keynote-preview) · [✨ 核心亮点](#-核心亮点feature-bento-grid) · [⚖️ 方案对比](#-方案对比为什么用-feishu-remote) · [🏗️ 架构与安全](#-架构与零泄密安全模型) · [🤖 AI 一键部署](#-交给-ai-一键自动部署agent-quickstart) · [❓ 常见问题](#-常见问题faq) · [🖥️ 搭配 Mac 桌面操控](#五黄金搭档搭配-mac-control-操控-mac-桌面)\n\n</div>\n\n> **免公网 IP · 免内网穿透 · 零泄密隔离**  \n> **`antigravity-feishu-remote`** 是面向 **Google Antigravity（反重力、`agy`）** 的开源飞书 / Lark 远程控制与 MCP 插件。通过飞书 **WebSocket 长连接**，让你在手机（Android / iOS）或桌面端飞书里随时指挥本机 AI 编码助手——支持 **CardKit 2.0 打字机流式卡片**、单群多话题并发隔离、`/guard` 高危命令飞书审批、**电脑 ⇄ 手机双向会话接力**、飞书云文档 / Task v2 读写，以及插件自带的**检查更新与防变砖快照回滚**。  \n> **TL;DR (English)**: *`antigravity-feishu-remote` is a zero-public-IP Feishu / Lark WebSocket remote control and MCP Server plugin for **Google Antigravity (`agy`)**. It streams live CardKit 2.0 coding cards to your phone, isolates concurrent threads per Topic Group, enforces fail-closed mobile approval for risky shell commands (`/guard`), syncs Desktop ⇄ Mobile sessions, and includes safe in-app self-updates with automatic rollback snapshots.*  \n> 个人 `App Secret` 与白名单严格保存在 `~/.config/antigravity-feishu/`（Windows 为 `%USERPROFILE%\\.config\\antigravity-feishu\\`，`0600` 权限），插件目录零密钥，打包即可安全分享给朋友。\n\n---\n\n## 🎬 发布会演示（Keynote Preview）\n\n<div align=\"center\">\n  <img src=\"./assets/keynote-demo.gif\" alt=\"Feishu Remote Keynote Demo\" width=\"100%\" />\n  <br />\n  <sub>01 核心亮点 → 02 CardKit 2.0 实时流式编码 → 03 多话题并发 &amp; 控制面板 → 04 <code>/guard</code> 高危命令飞书审批 → 05 双向会话接力 &amp; 手机自迭代</sub>\n</div>\n\n---\n\n## ✨ 核心亮点（Feature Bento Grid）\n\n<table>\n  <tr>\n    <td width=\"50%\" valign=\"top\">\n      <h3>⚡ CardKit 2.0 打字机流式卡片</h3>\n      实时原地刷新工具步骤、耗时与 Token 用量，失败自动无缝降级 <code>patchCard</code>；超长输出智能分片且不截断代码块，完成后自动在原消息贴上 <code>DONE</code> 表情并附带改动 Diff 按钮。\n    </td>\n    <td width=\"50%\" valign=\"top\">\n      <h3>🧵 单群多话题并发隔离</h3>\n      在飞书「话题群」内按 <code>chatId#threadRootId</code> 自动隔离上下文与工作目录。开几个话题就并发几路任务（默认上限 4），流式输出、分片与文件回传全部锁回原话题楼。\n    </td>\n  </tr>\n  <tr>\n    <td width=\"50%\" valign=\"top\">\n      <h3>💻 电脑 ⇄ 手机双向无缝接力</h3>\n      离开电脑自动感应（<code>--notify-mode away</code>）并把桌面端完成结果推到飞书，支持「🧵 新开话题接管」或回流原楼；随时用 <code>/handoff</code> + <code>feishu_read_mobile_session</code> 同步回桌面端继续。\n    </td>\n    <td width=\"50%\" valign=\"top\">\n      <h3>🚀 手机远程自迭代插件（防变砖）</h3>\n      出门在外也能直接在飞书里让 AI 修改 <code>feishu-remote</code> 源码：<code>/reload</code> 先自动跑语法与冒烟双检，通过后零中断热重启；每次启动自动留存健康快照，异常支持 <code>/rollback</code> 一键回滚。\n    </td>\n  </tr>\n  <tr>\n    <td width=\"50%\" valign=\"top\">\n      <h3>🛡️ <code>/guard</code> 高危命令飞书审批</h3>\n      内置 <code>PreToolUse</code> 安全钩子：当远程任务尝试执行 <code>rm -rf</code>、<code>git push --force</code>、<code>sudo</code> 等高危命令时，自动向手机推送审批卡片，超时 Fail-Closed 自动拒绝。\n    </td>\n    <td width=\"50%\" valign=\"top\">\n      <h3>🎛️ 控制面板 · 云文档与技能生态</h3>\n      支持动态置顶高频操作（<code>⭐ 常用操作</code>）、<code>⚡ 30m全权</code> 倒计时自动降权与 <code>🛠️ 设置</code> 二级页；消息贴飞书云文档链接自动读取正文与批注，支持 Task v2 待办及 <code>/</code> 技能清单。\n    </td>\n  </tr>\n</table>\n\n---\n\n## ⚖️ 方案对比：为什么用 `feishu-remote`？\n\n| 对比维度 | SSH / FRP 远程终端 | 普通 Webhook 回调机器人 | **`antigravity-feishu-remote`** |\n|---|---|---|---|\n| **公网 IP / 端口映射** | 需要公网 VPS、内网穿透或组网 | 需要公网 HTTPS 域名接收回调 | **不需要**，官方 WebSocket 长连接开箱即用 |\n| **手机端阅读与交互** | 小屏敲终端命令行、滚动痛苦 | 纯文本或单条通知，无流式进度 | **CardKit 2.0 实时打字机流式卡片** + 一键控制面板按钮 |\n| **并发与会话管理** | 需手动开多个 `tmux` 窗格 | 多任务容易串台混消息 | **话题群自动按楼层隔离并发**（默认最多 4 路），不串线 |\n| **电脑 ⇄ 手机接力** | 电脑桌面端进度无法主动推手机 | 单向通知，难无缝接管本地会话 | 离开电脑自动推送桌面端结果，支持 **一键接管** 与 **`/handoff` 同步** |\n| **安全与防误操作** | 全权暴露 Shell，无二次审批 | 密钥常混在项目配置里，难管控 | **`/guard` 高危命令 Fail-Closed 卡片审批** + 凭证 `~/.config` 物理隔离 |\n| **插件更新与自迭代** | 需手动 SSH 上去拉代码重启 | 无自带体检与回滚保护 | 支持 **`🛠️ 设置 → ⬆️ 检查更新` / `/update`**（快照 → 预检 → 失败自动回滚） |\n\n---\n\n## 🏗️ 架构与零泄密安全模型\n\n<div align=\"center\">\n  <img src=\"./assets/architecture-flow.svg\" alt=\"Feishu Remote Architecture and Security Model\" width=\"100%\" />\n</div>\n\n> [!NOTE]\n> **平台实测说明**\n> - **macOS（主力验证）**：作者日常开发环境，已完整实机跑通长连接、`launchd` 开机常驻、`/desktop` 接管与离开感应。\n> - **Linux / 原生 Windows（实验性支持）**：已完成跨平台代码适配并通过 GitHub Actions 三平台 CI（`ubuntu-latest` / `windows-latest` / `macos-latest`）自动化冒烟测试，但**作者暂未在真实 Linux / Windows 机器上做过完整端到端实测**；遇到平台兼容问题欢迎附上 `cli.mjs status` / `cli.mjs logs` 提 Issue 或 PR。\n\n---\n\n## 🤖 交给 AI 一键自动部署（Agent Quickstart）\n\n如果你正在使用 **Antigravity / Claude Code / OpenClaw** 等具备终端能力的 AI 助手，**不需要自己手动敲命令**，直接把仓库链接交给它即可完成本地部署（提示：部署代理可以是 Claude Code / OpenClaw 等任意终端 AI，但运行时远程控制依赖本机已安装并登录 **Antigravity CLI (`agy`)**）。\n\n### 1. 给用户：复制这句话发给你的 AI 助手\n\n```text\n请帮我按这个仓库的 README 自动部署飞书远程控制插件：\nhttps://github.com/handais/antigravity-feishu-remote\n安装到本机 Antigravity 全局插件目录（macOS/Linux 为 ~/.gemini/config/plugins/feishu-remote，Windows 为 %USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote）。如果当前环境支持浏览器操作，也请直接打开飞书开放平台（https://open.feishu.cn/app）帮我完成应用创建、权限导入、长连接事件/回调配置与版本发布，只在需要我扫码登录、二次确认或最后在飞书发“你好”配对时提醒我。\n```\n\n### 2. 给 AI 助手（Antigravity / Coding Agent）的部署 SOP\n\n> [!IMPORTANT]\n> 请严格按以下步骤依次执行并校验输出；每步失败立即停止并报告原因，不要跳过检查。\n\n#### Step 1 — 前置环境检查\n1. 检查系统平台与支持边界：\n   - **macOS**：已实机完整验证（`launchd` 常驻）。\n   - **Linux / 原生 Windows**：实验性支持（代码已适配并通过三平台 CI，作者未做真实实机端到端验证）。Windows 使用 PowerShell 语法，Linux/WSL2 走 `systemd --user` 或后台进程；若遇到平台特定报错，先完整记录 `cli.mjs status` / `cli.mjs logs` 方便定位或向仓库反馈。\n2. 检查 Node 版本与 `agy` CLI：\n   - **macOS / Linux (bash/zsh)**：\n     ```bash\n     node -v && which agy\n     ```\n   - **Windows (PowerShell)**（勿用 `which` 或 `&&`，PowerShell 5.1 不支持 `&&`）：\n     ```powershell\n     node -v; Get-Command agy\n     ```\n     *(若使用 CMD 可运行 `node -v && where agy`。)*\n   - 要求 **`Node.js >= 22.5.0`**（`/desktop` 只读索引与 `Stop` Hook 子代理过滤依赖内置 `node:sqlite`）。若版本过低，请先协助用户升级 Node 或提示安装。\n   - 若找不到 `agy`，提醒用户先安装并完成 `agy` 登录验证。\n\n#### Step 2 — 下载插件并安装依赖与体检\n> [!CAUTION]\n> 插件目录在 macOS/Linux 为 `~/.gemini/config/plugins/feishu-remote`，在 Windows 为 `$HOME\\.gemini\\config\\plugins\\feishu-remote`（即 `%USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote`）。**在 Windows PowerShell/CMD 下严禁直接执行 `mkdir -p` 或向外部命令传未展开的 `~` 路径。**\n\n1. 若插件目录尚不存在，安装或克隆仓库并安装生产依赖（也可用跨平台的 `agy plugin install https://github.com/handais/antigravity-feishu-remote` 替代克隆）：\n   - **macOS / Linux (bash/zsh)**：\n     ```bash\n     mkdir -p ~/.gemini/config/plugins\n     git clone https://github.com/handais/antigravity-feishu-remote.git ~/.gemini/config/plugins/feishu-remote\n     cd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n     ```\n   - **Windows (PowerShell)**：\n     ```powershell\n     New-Item -ItemType Directory -Force \"$HOME\\.gemini\\config\\plugins\" | Out-Null\n     git clone https://github.com/handais/antigravity-feishu-remote.git \"$HOME\\.gemini\\config\\plugins\\feishu-remote\"\n     Set-Location \"$HOME\\.gemini\\config\\plugins\\feishu-remote\"; npm install --omit=dev\n     ```\n   *(若已通过 zip 解压到此目录，进入对应目录执行 `npm install --omit=dev` 即可。)*\n2. 运行代码体检与隔离冒烟测试，确认本地环境完全兼容：\n   - **macOS / Linux**：\n     ```bash\n     node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs check\n     node ~/.gemini/config/plugins/feishu-remote/scripts/smoke-test.mjs\n     ```\n   - **Windows (PowerShell)**：\n     ```powershell\n     node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" check\n     node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\smoke-test.mjs\"\n     ```\n   - 期望：`cli.mjs check` 输出 `\"ok\": true` 且 `\"errors\": []`；`smoke-test.mjs` 输出 `ALL SMOKE TESTS PASSED`。\n\n#### Step 3 — 飞书开放平台配置（支持 Antigravity IDE 浏览器半自动代办）\n\n- **路径 A（推荐，当前 Agent 具备浏览器操作工具 / Antigravity IDE `/browser`）**：\n  1. 打开 `https://open.feishu.cn/app`；如果未登录，先**暂停并提示用户扫码登录飞书开放平台**，待用户确认登录后再继续后续点击。\n  2. 新建一个企业自建应用（或进入用户指定的已有应用），开启 **应用能力 → 机器人（Bot）**。\n  3. 进入 **权限管理 → 批量导入/导出权限**，粘贴下方 **[二、飞书开放平台 3 分钟配置清单](#二飞书开放平台-3-分钟配置清单)** 中的 JSON 一键开通权限（若用户计划建个人话题群免 `@` 使用，顺带确认开通 `im:message.group_msg`）。\n  4. 进入 **凭证与基础信息** 获取 `App ID` 与 `App Secret`（若点击查看需要验证码/人工复制，请让用户粘贴或仅在本机运行 `cli.mjs setup`，**绝不在对话回复里明文回显 `App Secret`**）。\n  5. **先跑 Step 4 的 `setup` 与 `start` 启动本地守护进程，再保存长连接**：因为飞书后台开启「使用长连接接收事件/回调」时可能会校验当前应用是否已有在线长连接，请先完成 Step 4 写入凭证并启动守护进程（注意：此时应用尚未发布版本，`cli.mjs scopes` 里的权限显示 `pending` 属正常现象，**发布后再跑 `scopes` 验收**）。\n  6. 回到网页 **事件与回调**：将「事件配置」和「回调配置」的订阅方式均设为 **使用长连接接收**，添加事件 `im.message.receive_v1`、`application.bot.menu_v6` 与回调 `card.action.trigger`。\n  7. （可选）进入 **机器人自定义菜单** 配置 `menu_panel` / `menu_commands` / `menu_new` / `menu_stop`（响应动作选「推送事件」）。\n  8. 进入 **版本管理与发布** → 创建版本（可用范围保持仅自己或指定成员）并提交发布（遇到需人工确认/审核提示时由用户确认）。\n  9. **发布后权限验收**：运行 `cli.mjs scopes` 确认基础 `im:message`、`im:resource`、`cardkit:*` 等权限均已变为 `granted`（若仍有 `pending`，确认版本已正式生效并等待数十秒再复查）。\n\n- **路径 B（纯命令行环境、无浏览器工具）**：\n  - 引导用户按下方 **[二、飞书开放平台 3 分钟配置清单](#二飞书开放平台-3-分钟配置清单)** 操作并发布，向用户索取且**仅索取**两项信息：**`App ID`** 与 **`App Secret`**，再执行 Step 4（并在确认版本已发布后运行 `cli.mjs scopes` 验收）。\n\n#### Step 4 — 写入配置、启动守护进程与验收\n拿到 `App ID` 和 `App Secret` 后执行（`cli.mjs` 内部会自动把 `--cwd ~` 跨平台展开为当前用户主目录，并把配置保存到 `~/.config/antigravity-feishu/` / `%USERPROFILE%\\.config\\antigravity-feishu\\`）：\n\n> [!NOTE]\n> 为保证默认安全（Fail-Closed），当前版本默认关闭无白名单自动绑定（`autoBindFirstUser: false`）。请通过 `--allow-open-id \"<YOUR_OPEN_ID>\"` 显式授权自己的 `open_id`；如果暂不知晓自己的 `open_id`，也可以加传 `--auto-bind true` 允许首次私聊自动完成一次性绑定（绑定完成后会自动关闭）。推荐通过 `--app-secret-stdin`（或环境变量 `FEISHU_APP_SECRET`）写入密钥，避免在命令行参数或历史记录中暴露明文 `App Secret`。\n\n- **macOS / Linux (bash/zsh)**：\n  ```bash\n  printf '%s' \"<APP_SECRET>\" | node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs setup \\\n    --app-id \"<APP_ID>\" \\\n    --app-secret-stdin \\\n    --allow-open-id \"<YOUR_OPEN_ID>\" \\\n    --cwd ~ \\\n    --mode accept-edits \\\n    --notify-mode away\n\n  node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs start\n  node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs status\n  ```\n  *(若暂不知晓自己的 `open_id`，可将上面 `--allow-open-id \"<YOUR_OPEN_ID>\"` 替换为 `--auto-bind true` 启用首次私聊自动绑定。)*\n- **Windows (PowerShell)**（勿使用 `\\` 续行）：\n  ```powershell\n  \"<APP_SECRET>\" | node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" setup --app-id \"<APP_ID>\" --app-secret-stdin --allow-open-id \"<YOUR_OPEN_ID>\" --cwd ~ --mode accept-edits --notify-mode away\n  node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" start\n  node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" status\n  ```\n  *(Windows PowerShell 同样支持把 `--allow-open-id \"<YOUR_OPEN_ID>\"` 替换为 `--auto-bind true`。)*\n- 阶段验收标准：\n  - `cli.mjs status` 中 `configured: true` 且 `daemon.running: true`；\n  - 若是路径 B（应用已发布版本）或已完成 Step 3 第 8 步发布，继续执行 `cli.mjs scopes`（Windows 为 `node \"$HOME\\.gemini\\config\\plugins\\feishu-remote\\scripts\\cli.mjs\" scopes`）确认基础 `im:message`、`im:resource`、`cardkit:*` 等权限处于 `granted` 状态。\n- **Windows 重启后提醒**：原生 Windows 下 `cli.mjs start` 采用分离后台 PID 模式，**系统重启后不会像 macOS `launchd` / Linux `systemd` 那样自动开机启动**；部署完成时请提醒用户：重启电脑后需重新运行一次 `cli.mjs start`（或自行配置 Windows 任务计划程序 / WSL2）。\n\n#### Step 5 — 首轮配对验活\n1. 若 Step 4 使用了 `--allow-open-id` 预绑定，用户打开手机/电脑飞书向机器人发一句 `你好`（或 `/panel`）即可直接开始控制；若使用了 `--auto-bind true`，首次私聊发送 `你好` 会自动绑定为唯一主人并自动关闭 `autoBindFirstUser`（若两边均未设置，发送 `你好` 时机器人会拦截并返回用户的 `open_id`，再执行一次 `cli.mjs setup --allow-open-id \"<open_id>\"` 即可）。\n2. 配对完成后，可选执行 `cli.mjs test-send --panel` 验证控制面板卡片可正常送达。\n\n#### AI 必守红线与排错速查\n- **凭证隔离红线**：严禁将 `appSecret`、`open_id` 写入插件仓库目录内（`~/.gemini/config/plugins/feishu-remote/` 或 `%USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote\\`），也严禁在回复或日志中明文回显 `appSecret`（所有凭证与状态统一由 `cli.mjs setup` 保存在 `~/.config/antigravity-feishu/` / `%USERPROFILE%\\.config\\antigravity-feishu\\`，POSIX 权限 `0600`）。\n- **子进程重启禁令**：如果当前任务本身是由飞书桥接拉起的子会话（`FEISHU_REMOTE_BRIDGE_CHILD=1`），禁止自行运行 `cli.mjs restart` 杀掉父守护进程；应提示用户在飞书发 `/reload` 安全重启。\n- **常见快速调整**：\n  - 话题群免 `@` 触发：确保飞书后台已开通并发布 `im:message.group_msg`，再执行 `cli.mjs setup --group-policy all`（白名单依然仅放行授权 `open_id`）。\n  - 调整全局并行任务上限（默认 `4`）：`cli.mjs setup --max-concurrent 2`（16 GB 内存日常推荐 2–4）。\n  - 详细维护与排错规则另见仓库内的 `skills/feishu-remote/SKILL.md` 与 `rules/AGENTS.md`。\n\n---\n\n## 一、全部功能与指令速查\n\n插件涵盖 **飞书 WebSocket 守护进程**、**25+ 飞书斜杠指令与交互卡片**、**`feishu-remote-tools` MCP 工具集** 以及 **`Stop` / `PreToolUse` 双生命周期 Hook**。\n\n<details>\n<summary><b>📖 展开查看完整功能清单、飞书指令集、MCP 工具与 Hook 说明</b></summary>\n\n1. **飞书长连接桥接守护进程（Daemon）**：\n   - 开机后台常驻（macOS `launchd` / Linux `systemd --user`）。\n   - **CardKit 2.0 打字机流式更新**（失败自动降级 `patchCard`），工具步骤原地刷新状态与耗时，页脚展示耗时 / 工具次数 / Token 用量；超长结果自动智能分片且不截断代码块。\n   - **消息表情状态反馈 & 异步文件发送**：普通任务完成后自动在原消息贴上 `DONE` 表情；涉及 `/teamwork` 或后台子代理协作的持久会话会先贴 `Typing` 并保持长驻监听，中间进展推送 `🔄 后台协作新进展（进行中）` 卡片，待全部子代理真正完成后再摘掉 `Typing` 补贴 `DONE` 并推送 `✅ 后台协作新进展（已完成）`。卡片点击「📥 发到聊天」时秒回 `⏳ 正在发送` 轻提示并在后台异步上传（失败时补发错误卡片），避免触发飞书 3 秒回调超时。\n   - **任务自动排队 & 失败重试**：上一条任务尚未完成时，后续发送的消息自动排队接力执行（支持一键中止当前立刻执行或取消排队）；中止/异常卡片自带 `🔄 重试` 按钮。\n   - **引用回复 & 云文档上下文**：在飞书长按「回复」历史消息、卡片或截图时自动带入上下文；在消息里直接贴 `feishu.cn/docx/...` 或 `/wiki/...` 链接会自动拉取正文给 Antigravity。\n   - 每个飞书会话独立记忆工作目录、权限模式（含**临时全权限到期自动降权**）、模型与最近历史会话（支持跨窗口/跨话题聚合）。\n   - **单群多话题并行（话题群模式）**：在飞书「话题群」中按 `chatId#threadRootId` 自动隔离会话，群内每开一个话题即一个独立并行会话（默认全局最多同时执行 4 个并发任务，可通过 `--max-concurrent` 调整），消息、流式卡片、分片与文件回传全部锁回原话题楼。\n   - **安全白名单**：默认 Fail-Closed（`autoBindFirstUser` 默认 `false`），需通过 `--allow-open-id` 预配主人或显式传入 `--auto-bind true` 启用首次私聊一次性绑定；其他陌生私聊直接拦截并提示其 `open_id`。\n2. **飞书常用指令与快捷方式**：\n   - **多页可视化控制面板 + 卡片交互按钮**：可在飞书开放平台开启「机器人自定义菜单」与 `card.action.trigger` 长连接回调，不用记命令直接点按钮操作；支持在主控制面板、目录浏览、命令与技能、最近会话、模型切换和 `🛠️ 设置` 之间**原地翻页切换**（子页面均带 `⬅️ 返回面板`）。消息回复卡片内也自带「🆕 新对话」「⚙️ 控制面板」「🗂️ 最近会话」及执行中的「🛑 立即中止」按钮。\n   - **四大交互命令看板**：单独发送 `/goal`（持久目标看板）、`/swarm` / `/teamwork`（多代理蜂群成员与进度看板，只读刷新零 Token 消耗）、`/schedule`（定时巡检看板）、`/plan` / `/grill-me`（计划审批与澄清看板），支持一键快速派发、查看成员状态、批准方案与管理保活会话。\n   - `/panel`（或 `/menu`）：打开带按钮的控制面板（一键切换常用目录/模式/模型、**⚡ 30m全权**、**🌿 Git**、**🔐 权限**、目录浏览器、收藏目录、开新对话、**♻️ 安全重启** / **⏪ 快照回滚**）\n   - `/` 或 `/skills`：查看 `agy` 内置命令与本机已安装 Skills 清单（支持一键 `/compact` 及 `/agy <原始命令>` 强制透传）\n   - `/git`：零延迟查看当前工作目录 Git 分支、工作区改动及最近 5 条提交（不经大模型）\n   - `/scopes`（或 `/perms`）：自检飞书应用各项能力权限授权状态，有待审权限时支持一键向管理员重发审批申请\n   - `/queue`：查看和管理当前对话的排队任务列表（支持单条取消或清空）\n   - `/doc`：读取或生成飞书云文档（`/doc <链接|ID>`、`/doc create 标题 | Markdown`、`/doc write 链接 | Markdown`）\n   - `/tasks`（或 `/todo`）：查看、新建（`/tasks add 标题 | 说明`）、勾选完成或一键交给 Antigravity 执行飞书任务中心待办（需先配置 OAuth 回调并运行一次 `cli.mjs auth`）\n   - `/ops`（或 `/backups`）：打开**运维与自迭代面板**（查看运行版本 vs 磁盘版本、触发代码体检、保存快照、安全重启、二次确认回滚历史快照）\n   - `/update`：检查 GitHub Release 与远端提交更新，支持一键安全升级（自动备份快照、同步依赖、预检重启，失败自动回滚）\n   - `/reload`：执行语法 + ESM 导入双阶段预检，通过后安全重启守护进程并推送上线确认卡片\n   - `/check`：仅执行插件脚本代码体检（`node --check` + 导入导出检查），不重启\n   - `/snapshot` / `/rollback [快照ID]`：手动保存当前可用快照，或回滚到上一版快照（带确认按钮）\n   - `/dirs`：打开交互式**目录浏览卡片**（支持进入子目录、返回上一级、`🏠 ~`、一键 `📌 收藏/取消收藏此目录`、以及点击 `🙈 显示隐藏` 或 `/dirs -a` 切换显示 `.` 开头隐藏目录）\n   - `/help`：查看全部命令\n   - `/status`：查看当前工作目录、模式（含临时全权倒计时）、模型、队列条数、会话 ID 与运行状态\n   - `/new`：开启新对话（清空当前上下文绑定）\n   - `/sessions [all|here]` / `/use <序号|ID>`：查看并切回全部飞书窗口或当前话题的最近会话（跨窗口切换自动同步工作目录 `cwd`，顶部支持一键切换到 **`💻 电脑对话`**）\n   - `/desktop [关键词]`（别名 `/pc`）：只读扫描与全文检索本机 CLI / 桌面端历史对话，预览最近上下文并支持**双轨接管**（可选 **`🧵 新开话题接管`** 在话题群独立开楼隔离上下文，或 **`📱 当前对话接管`** / **`👀 接管并总结`**）\n   - `/topic [set|clear]` / `/unlink`：查看或绑定「🧵 新开话题接管」的默认话题群；`/unlink` 可结束当前话题楼与电脑端的自动回流追踪\n   - `/handoff [cli|desktop]`（别名 `/back`）：生成手机端回流电脑端的终端 `agy --conversation` 恢复命令与桌面交接提示词（自动写入系统剪贴板与交接快照，并支持桌面端通过 `feishu_read_mobile_session` 无感同步手机进度、自动检测原桌面端分叉）\n   - `/guard [on|off]`（别名 `/approval`）：开关 `PreToolUse` 高危命令飞书审批拦截（默认开启，对 `rm -rf`、`git push --force`、`git reset --hard`、`sudo` 等高危命令弹窗确认，超时 Fail-Closed 拒绝）\n   - `/cd <路径或关键词>`（或 `/cwd`）：切换执行目录；支持模糊关键词匹配常用目录并弹出候选按钮\n   - `/send <文件路径>`（或 `/sendfile <路径>`）：把本机图片或文件直接发回飞书（加 `--file` 强制按文件发送）\n   - `/pin`：收藏 / 取消收藏当前目录到控制面板快捷目录\n   - `/mode [accept-edits|plan|auto|full|default|full 30m]`：查看或切换执行权限模式（支持 `/mode full 30m` 临时全权限并在到期后自动切回安全模式）\n   - `/timeout [分钟|0]`：查看或设置单轮任务超时时间（默认 60 分钟；`/timeout 0` 不限时，CardKit 超过 10 分钟流式窗口会自动无缝切为全卡刷新）\n   - `/effort [low|medium|high|xhigh|max|default]`：查看或切换推理强度（控制面板也可直接点 `🎛️ 强度`）\n   - `/notify [on|away [分钟]|off]`（别名 `/mute` / `/unmute`）：切换桌面端完成提醒（始终 / 仅离开电脑时通过键鼠空闲检测提醒 / 关闭）\n   - `/model [模型名|default]` / `/models`：查看可用模型或切换模型（支持点击按钮切换）\n   - `/usage [refresh]`（别名 `/quota`）：查询 5 小时与每周账户剩余额度及刷新倒计时（5 分钟异步缓存，仅当前模型分组余量 ≤ 20% 时在任务页脚自动预警）\n   - `/stop`（或 `/cancel`）：立即中止当前正在执行的任务\n   - **多模态收发**：手机直接发送图片/截图、文件（PDF/代码/文档）、语音或图文混排，自动下载至 `~/.config/antigravity-feishu/inbox/`（7 天自动清理）并由 Antigravity 原生读取分析。\n   - **基础存储与性能治理**：`mcp-server.mjs` 按需懒加载飞书 SDK；守护进程默认 `warn` 级静音并带本地时间戳，启动及每 24 小时自动原地截断超 5 MB 的日志文件，并限制 `inbox/` 附件 7 天过期与 200 MB 总上限。\n3. **MCP 主动推送与文档/任务工具（`feishu-remote-tools`）**：\n   - `feishu_send_message` / `feishu_send_card` / `feishu_send_file`：让桌面端 Antigravity 主动向你手机发汇报或回传本地图片/文件。\n   - `feishu_read_doc` / `feishu_write_doc`：读取飞书云文档/Wiki（含正文及划词/全文批注），或将 Markdown 分析报告直接新建/追加写入飞书云文档。\n   - `feishu_list_tasks` / `feishu_create_task` / `feishu_complete_task`：查询个人/清单待办、创建或完成飞书 Task v2 任务（需先在飞书后台配置 `http://127.0.0.1:18923/callback` 并运行一次 `cli.mjs auth`）。\n   - `feishu_list_mobile_sessions` / `feishu_read_mobile_session`：在桌面端直接读取你在手机飞书上聊过的 CLI 会话记录、改动文件与最新结论，无需手动翻日志路径。\n   - `feishu_bridge_status` / `feishu_manage_bridge`：直接查询或启停桥接后台服务。\n4. **任务完成提醒 & 电脑→手机接力 Hook（`Stop`） & 审批/提问桥接（`PreToolUse`）**：\n   - 当你在电脑端发起的任务执行结束时，若该对话已绑定过未关闭的话题楼，通知会自动**静默回流到原话题楼**（附带 `🔄 同步电脑最新进展` 与 `🔓 结束本楼追踪`）；否则发往私聊总收件箱，提供 **`🧵 新开话题接管`** 与 **`📱 当前私聊接管`** 双选项及**最新回复结果预览**。若电脑端任务暂停在 `ask_question` 待选问题处，提醒卡片还会直接附带**一键点选并接管继续**按钮（`desktop_ask_answer`）。\n   - 当飞书桥接拉起的子任务尝试执行高危 Shell 命令或触发 `ask_question` 交互提问时，`PreToolUse` Hook（`feishu-risky-command-guard` / `feishu-ask-question-bridge`）会自动向飞书推送审批或单选/多选交互卡片，确认后才继续执行。\n   - 飞书每轮任务结束后，若修改了本地文件，完成卡片会自动附带 **`🔍 看改动 Diff`**、**`📄 查看改动文件`** 与 **`📥 发到聊天`** 快捷按钮。\n\n</details>\n\n---\n\n## 二、飞书开放平台 3 分钟配置清单\n\n1. 登录 [飞书开放平台](https://open.feishu.cn/app) → 进入你的 **企业自建应用**。\n2. **添加应用能力**：开启 **机器人（Bot）**。\n3. **权限管理**（也支持在飞书开放平台「权限管理 → 批量导入/导出权限」直接粘贴下方 JSON 一键导入）：\n```json\n{\n  \"scopes\": {\n    \"tenant\": [\n      \"im:message\",\n      \"im:message:send_as_bot\",\n      \"im:message.p2p_msg:readonly\",\n      \"im:message.group_at_msg:readonly\",\n      \"im:message:readonly\",\n      \"im:resource\",\n      \"im:message.reactions:write_only\",\n      \"im:message.reactions:read\",\n      \"cardkit:card:write\",\n      \"cardkit:card:read\",\n      \"docx:document\",\n      \"docs:permission.member:create\",\n      \"docx:document:readonly\",\n      \"docx:document:write_only\",\n      \"docx:document.block:convert\",\n      \"wiki:node:read\"\n    ]\n  }\n}\n```\n<details>\n<summary>查看各项权限用途说明</summary>\n\n   - **基础必需**：\n     - `im:message`（获取与发送单聊、群组消息）\n     - `im:message:send_as_bot`（以应用身份发消息）\n     - `im:message.p2p_msg:readonly`（读取用户发给机器人的单聊消息）\n     - `im:resource`（获取与上传图片或文件资源 — 手机端发图片/文件/语音及 `/send` 回传必需）\n   - **增强交互 & 云文档（强烈推荐）**：\n     - `cardkit:card:write` / `cardkit:card:read`（CardKit 2.0 打字机流式更新）\n     - `im:message.reactions:write_only` / `im:message.reactions:read`（消息表情状态反馈）\n     - `im:message:readonly`（读取引用回复的历史消息与卡片内容）\n     - `docx:document` / `docs:permission.member:create` / `docx:document:readonly` / `docx:document:write_only` / `docx:document.block:convert` / `wiki:node:read`（飞书云文档与 Wiki 读取/创建/写入及自动给主人开协作者权限）\n     - `im:message.group_at_msg:readonly`（可选，如需在群里 `@机器人` 使用）\n     - `im:message.group_msg`（可选，仅在配合 `--group-policy all` 实现单人话题群免 `@` 直接打字触发时需要）\n\n</details>\n\n4. **事件与回调**：\n   - **事件配置**：订阅方式选择 **「使用长连接接收事件」**，添加事件 **`im.message.receive_v1`**（接收消息 v2.0）和 **`application.bot.menu_v6`**（机器人自定义菜单事件，用于响应底部菜单点击）。\n   - **回调配置**：订阅方式选择 **「使用长连接接收回调」**，添加回调 **`card.action.trigger`**（用于响应控制面板、目录浏览、队列、权限、Git、重试等卡片按钮点击）。\n5. **机器人自定义菜单（推荐，不用打字直接点）**：\n   - 在 **应用能力 → 机器人 → 机器人自定义菜单** 中开启（推荐「悬浮菜单」或底部菜单）。\n   - 每个菜单项推荐把「响应动作」设为 **「推送事件」**，Event Key 可设为：`menu_panel`（控制面板）、`menu_commands`（命令与 Skills）、`menu_new`（新对话）、`menu_stop`（中止任务）；也支持 `menu_dirs`、`menu_effort`、`menu_git`、`menu_scopes`、`menu_queue`、`menu_mode_temp_full`、`menu_ops`、`menu_reload`、`menu_sessions`、`menu_models`、`menu_usage`、`menu_mode_full`、`menu_goal`、`menu_swarm`、`menu_schedule`、`menu_plan`、`menu_help`（或直接发送 `/panel`、`/`、`/new`、`/stop`）。\n6. **版本管理与发布**：创建版本并发布（如果只给自己用，可发布为仅自己/指定测试人员可见）。\n7. 在 **凭证与基础信息** 页面复制 **`App ID`** 和 **`App Secret`**。\n\n---\n\n## 三、本机安装与启动\n\n> **环境要求**：`Node.js 22.5+`（`/desktop` 只读索引扫描依赖内置 `node:sqlite`）及已登录的 `agy` CLI。守护进程托管支持 **macOS (`launchd`)**、**Linux (`systemd --user`)** 与 **原生 Windows**（PowerShell/CMD 下自动走分离后台 `pid` 模式，支持 `where agy`、系统代理读取与 `GetLastInputInfo` 离开感应；Windows 如需开机自启可配合计划任务或使用 WSL2）。\n>\n> **目录与平台说明**：Windows 用户的全局插件目录为 `%USERPROFILE%\\.gemini\\config\\plugins\\feishu-remote`（PowerShell 为 `$HOME\\.gemini\\config\\plugins\\feishu-remote`），凭证配置目录为 `%USERPROFILE%\\.config\\antigravity-feishu\\`。目前作者主力在 **macOS** 实机验证，**Linux / Windows 属于通过三平台 CI 测试的实验性支持**。\n\n### 1. 安装插件与依赖\n\n**方式 A（推荐，Antigravity CLI 一键安装）**：\n```bash\nagy plugin install https://github.com/handais/antigravity-feishu-remote\n# 然后在插件安装目录安装生产依赖（全局目录默认如下，若安装在工作区请进入对应路径）：\ncd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n```\n\n**方式 B（Git 克隆安装）**：\n```bash\ngit clone https://github.com/handais/antigravity-feishu-remote.git ~/.gemini/config/plugins/feishu-remote\ncd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n```\n\n### 2. 写入配置\n```bash\nprintf '%s' \"你的_APP_SECRET\" | node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs setup \\\n  --app-id \"你的_APP_ID\" \\\n  --app-secret-stdin \\\n  --allow-open-id \"你的_OPEN_ID\" \\\n  --cwd \"$HOME\" \\\n  --mode accept-edits\n```\n> 提示：若你暂时不知晓自己的 `open_id`，可把 `--allow-open-id \"你的_OPEN_ID\"` 替换为 `--auto-bind true` 开启一次性的首次私聊自动绑定；默认 `autoBindFirstUser` 为 `false`（Fail-Closed）。\n>\n> 国内代理说明：本插件默认会隔离代理环境——飞书长连接与 REST API **直连**（避免本地 `socks5://` 环境变量导致断连），同时自动检测本机 HTTP 代理并仅注入给底层 `agy` 子进程。如需手动指定，可传 `--proxy http://127.0.0.1:7897`。\n\n### 3. 启动守护进程\n```bash\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs start\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs status\n```\n\n### 4. 在手机飞书里配对\n打开手机飞书，搜你的机器人名字，在**私聊**里给它发一句 `你好`（或 `/help`）。  \n- 若配置时指定了 `--allow-open-id`，会直接进入控制；\n- 若指定了 `--auto-bind true`，机器人会自动绑定你的飞书 `open_id` 为唯一主人并回复欢迎卡片；若两者都未指定，机器人会拦截提示你的 `open_id`，补跑一次 `cli.mjs setup --allow-open-id \"<open_id>\"` 即可使用！\n\n<details>\n<summary><b>🛠️ 展开查看常用 CLI 运维命令（状态、日志、体检、文档与重启）</b></summary>\n\n```bash\n# 查看状态\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs status\n\n# 查看最近 50 行日志\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs logs --lines 50\n\n# 发送测试卡片 / 直接推送控制面板 / 发送本机文件回飞书\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs test-send\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs test-send --panel\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs test-send --dirs\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs send-file ~/Desktop/screenshot.png\n\n# 代码体检 / 检查更新 / 安全重启 / 快照与回滚\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs check\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs check-update\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs update\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs safe-restart\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs backups\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs snapshot\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs rollback\n\n# 飞书应用权限自检 & 云文档读写 & 电脑端会话扫描\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs scopes\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs read-doc \"https://xxx.feishu.cn/docx/...\"\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs write-doc --title \"分析报告\" --file ./report.md\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs desktop --limit 5\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs desktop --query \"关键词\" --limit 5\n\n# 重启 / 停止\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs restart\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs stop\n```\n\n</details>\n\n---\n\n## 四、如何打包分享给朋友？\n\n直接运行打包命令（会自动排除 `node_modules` 和任何个人敏感配置）：\n\n```bash\nnode ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs pack --out ~/Desktop/feishu-remote-plugin.zip\n```\n\n### 朋友收到 zip 后的安装步骤（4 步）\n1. 确保朋友电脑上已安装 `Node.js`（22.5+）和 `agy` CLI（并已登录）。\n2. 把 zip 解压到他自己电脑的 `~/.gemini/config/plugins/`（最终路径为 `~/.gemini/config/plugins/feishu-remote/plugin.json`，注意不要套娃）。\n3. 安装依赖并写入他自己的飞书应用凭证（传 `--auto-bind true` 或指定 `--allow-open-id`）：\n   ```bash\n   cd ~/.gemini/config/plugins/feishu-remote && npm install --omit=dev\n   printf '%s' \"他的AppSecret\" | node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs setup --app-id \"他的AppID\" --app-secret-stdin --auto-bind true\n   node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs start\n   ```\n4. 他自己在手机飞书私聊自己的机器人发一条消息，即可自动完成一次性绑定并开始使用（如改用 `--allow-open-id` 预绑定也可直接对话）。\n\n---\n\n## 五、黄金搭档：搭配 `mac-control` 操控 Mac 桌面\n\n如果你需要在手机飞书里进一步操控 macOS 原生桌面软件（例如让本机 Antigravity 操作 Obsidian、微信或其它客户端并截屏回传），推荐配合同作者的 [**`antigravity-mac-control`**](https://github.com/handais/antigravity-mac-control) 插件一起使用：\n\n1. 在手机飞书给机器人下达桌面任务（如「帮我打开 Obsidian 重载插件并截张图发我」）；\n2. 本机 Antigravity 自动按 `mac-control` 的 CLI 优先策略完成交互，并用 Retina 自适应截屏抓取桌面画面（自带无焦点实时透明 HUD 与修饰键自动复位）；\n3. 再通过 `feishu-remote` 自带的 `feishu_send_file` MCP 工具，把桌面截图直接回传到手机飞书。\n\n---\n\n## ❓ 常见问题（FAQ）\n\n### 如何免公网 IP 用手机飞书远程控制本机 Google Antigravity（反重力）？\n\n直接在飞书开放平台创建一个企业自建应用，在「事件与回调」选择 **使用长连接（WebSocket）接收事件**，并在本机通过 `cli.mjs setup` 与 `cli.mjs start` 启动常驻守护进程即可。因为是本机主动向飞书建立出站长连接，不需要公网 IP、域名或 FRP 内网穿透。\n\n### 支持哪些操作系统？Windows 和 Linux 可以用吗？\n\n**macOS 是主力开发环境**，已完整实机跑通 `launchd` 开机常驻、`/desktop` 桌面会话接管和离开电脑感应。**Linux（`systemd --user`）与原生 Windows（含 `GetLastInputInfo` 离开感应及 WSL2）** 已完成跨平台适配并通过三平台 CI 冒烟与单元测试，欢迎在实机遇到兼容问题时附上 `cli.mjs status` 反馈。\n\n### 把插件目录打包分享给朋友会泄露我的飞书 App Secret 或聊天记录吗？\n\n**不会。** 所有个人敏感凭证（`config.json`）、会话状态（`state.json`）、OAuth 授权（`user-auth.json`）以及运行日志/快照全部物理隔离在 `~/.config/antigravity-feishu/`（权限 `0600`/`0700`）。插件代码目录内没有任何密钥，用 `cli.mjs pack` 打出的 `.zip` 也不包含任何个人数据。\n\n### 远程执行 `rm -rf` 或强制推送这类高危命令怎么防误操作？\n\n插件内置 `PreToolUse` 钩子（`feishu-risky-command-guard`），默认开启（可用 `/guard on|off` 切换）。当远程触发 `rm -rf`、`git push --force`、`sudo`、系统目录覆写或远程脚本管道执行等高危操作时，会立刻暂停执行并向手机飞书发送审批卡片，超时自动 **Fail-Closed 拒绝**。\n\n### 后续插件有新版本怎么安全升级？\n\n在飞书控制面板点击 **「🛠️ 设置 → ⬆️ 检查更新」**（或直接发送 `/update`），即可查看远端新提交与 GitHub Release 说明；确认后点击 **「🚀 一键安全升级」**，系统会自动先存档备份快照、`git merge --ff-only`、按需同步依赖、跑完语法与导入预检再重启（预检失败会自动回滚，不会变砖）。终端用户也可执行 `node scripts/cli.mjs update`。\n\n---\n\n## 六、致谢\n\n感谢 [LINUX DO](https://linux.do) 社区的支持与交流。\n",
+  "latestReleaseNotes": "## Feishu Remote (飞书远程控制) v1.2.0\n\n### ✨ Added / 新增\n\n- **Account Quota Usage (`/usage` / `/quota`) & Low-Quota Footer Alerts (`agy-usage.mjs`)**\n  - View 5-hour and weekly remaining quota plus reset countdown per model group (`Gemini Models`, `Claude and GPT models`) via `/usage`, `/quota`, `/status`, Settings, or Bot Menu (`menu_usage`), backed by a 5-minute in-memory async cache with request deduplication and failure backoff.\n  - Keeps turn footers clean when healthy and automatically appends a concise footer warning (`⚠️` ≤ 20%, `🚨` ≤ 5%) and `📊 查看额度` button only when the active model group's quota is low.\n- **`ask_question` Interactive Card Bridge & Desktop 1-Tap Answer (`pre-tool-ask-question.mjs`, `ask-question-bridge.mjs`)**\n  - Added `feishu-ask-question-bridge` `PreToolUse` hook to render single/multi-select Feishu interactive cards for bridge-spawned `ask_question` prompts and forward user choices back to Antigravity.\n  - Added 1-tap `desktop_ask_answer` takeover buttons on desktop `Stop` notification cards when a desktop session pauses on `ask_question`.\n- **In-Chat & CLI Safe Self-Upgrade (`/update`, `plugin-update.mjs`)**\n  - Check GitHub Releases / `origin/main` updates and run backup-snapshot → fast-forward merge → dependency sync → preflight check → safe restart with automatic rollback on failure (`cli.mjs check-update` / `update`, Settings `⬆️ 检查更新`).\n- **Command Dashboards, Persistent Workflow Sessions & MCP Topic Routing (`agy-session-pool.mjs`, `command-boards.mjs`)**\n  - Dedicated interactive dashboards for `/goal`, `/swarm` / `/teamwork`, `/schedule`, and `/plan` / `/grill-me`, plus `buildNewSessionCard` summary cards on `/new` and `menu_new`, `/goal` automatic unlimited `full` escalation, `/timeout` settings sub-page, and MCP active topic-thread auto-routing.\n  - Persistent open-stdin `agy` session pool for long-running workflows and unsolicited background wakeups, plus per-chat timeout isolation and callback `threadRootId` self-routing across daemon restarts.\n- **Security, Guardrails & CLI Hardening**\n  - Added `--app-secret-stdin` (with TTY check) / `FEISHU_APP_SECRET` setup support, advisory file locks (`withFileLock`) around `updateState` / `updateConfig` and `stop-notify` dedup state, sensitive file enforcement in `sendLocalMedia()` and `PreToolUse`, external doc/task prompt-injection framing, and `0600` daemon log permission enforcement.\n\n### 🔧 Changed & Fixed / 优化与修复\n\n- Changed default `security.autoBindFirstUser` to `false` (fail-closed), shrunk `cli.mjs pack` archives by ~97% (excluding marketing GIF/SVGs & local runtime DBs), made slow card actions and media downloads asynchronous, improved README GEO/SEO structure with `antigravity-mac-control` cross-reference, and removed the redundant `reset_frequent_actions` button.\n- Auto-recovered from stale `conversation not found` errors (`agy 1.5.20+`) and added `agy 1.5.21` headless auto-denied permission diagnosis with mode-switch recovery buttons.\n- Filtered Feishu CardKit 2.0 client-upgrade fallback placeholder text in `extractInteractiveCardText()` when quoting interactive cards.\n- Deferred `DONE` reactions until background subagent/workflow sessions finish, used plain title/summary on desktop takeover topic root cards, and fixed Windows `cmd.exe`/OAuth `&`, concurrency, and chunking edge cases (78 automated tests passing).\n\n### 🚀 Install & Upgrade / 安装与升级\n\n- **Recommended / 推荐方式（AI 一键安装或升级，无需手动下载 zip）**：直接把仓库链接 `https://github.com/handais/antigravity-feishu-remote` 发给 Antigravity，让 AI 按 `README.md` 自动完成安装或升级、装依赖与飞书配置。（已在飞书端使用的用户也可直接发送 `/update` 或点「🛠️ 设置 → ⬆️ 检查更新」一键安全升级。）\n- **Existing Git users / 已克隆用户升级**：\n  ```bash\n  cd ~/.gemini/config/plugins/feishu-remote && git pull && npm install --omit=dev\n  ```\n  然后在飞书发送 `/reload`（或点击面板「🛠️ 设置 → ♻️ 安全重启」）即可生效。\n- **Zip fallback / 无 Git 或离线安装兜底**：下载下方 `feishu-remote-v1.2.0.zip` 解压到 `~/.gemini/config/plugins/`（注意不要套娃成 `feishu-remote/feishu-remote/plugin.json`），运行 `npm install --omit=dev`，再让 Antigravity 帮你配置启动（或运行 `node scripts/cli.mjs setup` 与 `start`）。\n",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -84,7 +114,18 @@
         "file": "hooks.json",
         "line": 18,
         "snippet": "node ./scripts/pre-tool-approval.mjs",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/hooks.json#L18"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/hooks.json#L18"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"feishu-ask-question-bridge\" executes a shell command on PreToolUse (matcher: ask_question).",
+        "file": "hooks.json",
+        "line": 52,
+        "snippet": "node ./scripts/pre-tool-ask-question.mjs",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/hooks.json#L52"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -93,9 +134,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/cli.mjs",
-        "line": 395,
+        "line": 425,
         "snippet": "execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psCmd], { windowsHide: true, stdio: 'pipe', });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/cli.mjs#L395"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/cli.mjs#L425"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -104,9 +145,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/cli.mjs",
-        "line": 403,
+        "line": 433,
         "snippet": "execFileSync( 'zip', [ '-r', outPath, folderName, '-x', `${folderName}/node_modules/*`, `${folderName}/node_modules/**`, `${folderName}/.git/*`, `${folderName}/.git/**`, `${folderN",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/cli.mjs#L403"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/cli.mjs#L433"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -115,20 +156,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/agy-runner.mjs",
-        "line": 244,
-        "snippet": "const child = spawn(agyBin, args, { cwd: cwd || config?.agy?.defaultCwd || process.cwd(), env, detached: useDetached, stdio: ['pipe', 'pipe', 'pipe'], ...getWindowsSpawnOpts(agyBin",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/agy-runner.mjs#L244"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process.",
-        "file": "scripts/lib/agy-runner.mjs",
-        "line": 274,
+        "line": 286,
         "snippet": "spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', }).unref();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/agy-runner.mjs#L274"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/agy-runner.mjs#L286"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -137,9 +167,31 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/agy-runner.mjs",
-        "line": 393,
+        "line": 341,
+        "snippet": "const child = spawn(agyBin, args, { cwd: cwd || config?.agy?.defaultCwd || process.cwd(), env, detached: useDetached, stdio: ['pipe', 'pipe', 'pipe'], ...getWindowsSpawnOpts(agyBin",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/agy-runner.mjs#L341"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/agy-runner.mjs",
+        "line": 488,
         "snippet": "const child = spawn(agyBin, ['models'], { env: buildChildEnv(config, agyBin), stdio: ['ignore', 'pipe', 'pipe'], ...getWindowsSpawnOpts(agyBin), });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/agy-runner.mjs#L393"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/agy-runner.mjs#L488"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/agy-usage.mjs",
+        "line": 205,
+        "snippet": "const child = spawn(agyBin, ['usage', '--json'], { env: buildChildEnv(config, agyBin), stdio: ['ignore', 'pipe', 'pipe'], ...getWindowsSpawnOpts(agyBin), });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/agy-usage.mjs#L205"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -148,20 +200,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/bridge-helpers.mjs",
-        "line": 254,
+        "line": 270,
         "snippet": "execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd, encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/bridge-helpers.mjs#L254"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process.",
-        "file": "scripts/lib/bridge-helpers.mjs",
-        "line": 273,
-        "snippet": "statusRaw = execFileSync('git', ['status', '--short', '--branch'], { cwd, encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/bridge-helpers.mjs#L273"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/bridge-helpers.mjs#L270"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -171,8 +212,19 @@
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/bridge-helpers.mjs",
         "line": 289,
+        "snippet": "statusRaw = execFileSync('git', ['status', '--short', '--branch'], { cwd, encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'], });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/bridge-helpers.mjs#L289"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/bridge-helpers.mjs",
+        "line": 305,
         "snippet": "logRaw = execFileSync('git', ['log', '-n', '5', '--oneline'], { cwd, encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/bridge-helpers.mjs#L289"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/bridge-helpers.mjs#L305"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -181,9 +233,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/bridge-helpers.mjs",
-        "line": 339,
+        "line": 355,
         "snippet": "execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: baseCwd, encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/bridge-helpers.mjs#L339"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/bridge-helpers.mjs#L355"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -192,9 +244,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/bridge-helpers.mjs",
-        "line": 375,
+        "line": 391,
         "snippet": "stat = execFileSync('git', ['diff', '--stat', ...pathArgs], { cwd: baseCwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'pipe'], }).trim();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/bridge-helpers.mjs#L375"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/bridge-helpers.mjs#L391"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -203,9 +255,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/bridge-helpers.mjs",
-        "line": 385,
+        "line": 401,
         "snippet": "diff = execFileSync('git', ['diff', '--no-color', ...pathArgs], { cwd: baseCwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'pipe'], }).trim();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/bridge-helpers.mjs#L385"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/bridge-helpers.mjs#L401"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -214,9 +266,20 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/bridge-helpers.mjs",
-        "line": 395,
+        "line": 411,
         "snippet": "const statusOut = execFileSync('git', ['status', '--porcelain', ...pathArgs], { cwd: baseCwd, encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/bridge-helpers.mjs#L395"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/bridge-helpers.mjs#L411"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/command-boards.mjs",
+        "line": 102,
+        "snippet": "db.exec('PRAGMA busy_timeout = 1000;');",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/command-boards.mjs#L102"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -225,9 +288,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/config.mjs",
-        "line": 265,
+        "line": 296,
         "snippet": "const out = execFileSync(lookupCmd, ['agy'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, }).trim();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/config.mjs#L265"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/config.mjs#L296"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -236,9 +299,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/config.mjs",
-        "line": 330,
+        "line": 361,
         "snippet": "const out = execFileSync('scutil', ['--proxy'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/config.mjs#L330"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/config.mjs#L361"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -247,9 +310,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/config.mjs",
-        "line": 348,
+        "line": 379,
         "snippet": "const out = execFileSync( 'reg', ['query', 'HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Internet Settings'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], window",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/config.mjs#L348"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/config.mjs#L379"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -258,31 +321,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 122,
+        "line": 139,
         "snippet": "execFileSync('systemctl', ['--user', '--version'], { stdio: 'ignore' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L122"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process.",
-        "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 156,
-        "snippet": "execFileSync('launchctl', ['bootout', domain, plistPath], { stdio: 'ignore' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L156"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process.",
-        "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 160,
-        "snippet": "execFileSync('launchctl', ['bootstrap', domain, plistPath], { stdio: 'pipe' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L160"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L139"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -292,8 +333,30 @@
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
         "line": 188,
+        "snippet": "execFileSync('launchctl', ['bootout', domain, plistPath], { stdio: 'ignore' });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L188"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/daemon-ctl.mjs",
+        "line": 195,
+        "snippet": "execFileSync('launchctl', ['bootstrap', domain, plistPath], { stdio: 'pipe' });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L195"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/daemon-ctl.mjs",
+        "line": 235,
         "snippet": "execFileSync('systemctl', ['--user', 'daemon-reload'], { stdio: 'pipe' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L188"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L235"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -302,9 +365,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 189,
+        "line": 236,
         "snippet": "execFileSync('systemctl', ['--user', 'enable', '--now', SYSTEMD_SERVICE_NAME], { stdio: 'pipe' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L189"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L236"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -313,9 +376,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 200,
+        "line": 253,
         "snippet": "const child = spawn(process.execPath, [daemonScript], { detached: true, windowsHide: true, stdio: ['ignore', outFd, errFd], env: { ...process.env, PATH: pathEnv }, });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L200"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L253"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -324,9 +387,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 224,
+        "line": 277,
         "snippet": "execFileSync('launchctl', ['bootout', domain, plistPath], { stdio: 'pipe' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L224"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L277"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -335,9 +398,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 233,
+        "line": 286,
         "snippet": "execFileSync('systemctl', ['--user', 'disable', '--now', SYSTEMD_SERVICE_NAME], { stdio: 'pipe' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L233"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L286"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -346,9 +409,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 267,
+        "line": 329,
         "snippet": "const output = execFileSync('launchctl', ['print', `${domain}/${LAUNCHD_LABEL}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L267"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L329"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -357,9 +420,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 302,
+        "line": 364,
         "snippet": "const state = execFileSync('systemctl', ['--user', 'is-active', SYSTEMD_SERVICE_NAME], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], }).trim();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L302"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L364"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -368,9 +431,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 306,
+        "line": 368,
         "snippet": "const pidOut = execFileSync('systemctl', ['--user', 'show', '-p', 'MainPID', '--value', SYSTEMD_SERVICE_NAME], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], }).trim();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L306"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L368"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -379,9 +442,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/desktop-sessions.mjs",
-        "line": 101,
+        "line": 102,
         "snippet": "db.exec('PRAGMA busy_timeout = 1000;');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/desktop-sessions.mjs#L101"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/desktop-sessions.mjs#L102"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -390,9 +453,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/desktop-sessions.mjs",
-        "line": 481,
+        "line": 597,
         "snippet": "db.exec('PRAGMA busy_timeout = 1000;');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/desktop-sessions.mjs#L481"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/desktop-sessions.mjs#L597"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -401,9 +464,20 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/desktop-sessions.mjs",
-        "line": 654,
+        "line": 653,
+        "snippet": "db.exec('PRAGMA busy_timeout = 1000;');",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/desktop-sessions.mjs#L653"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/desktop-sessions.mjs",
+        "line": 800,
         "snippet": "db.exec('PRAGMA busy_timeout = 500;');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/desktop-sessions.mjs#L654"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/desktop-sessions.mjs#L800"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -412,9 +486,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 256,
+        "line": 273,
         "snippet": "spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L256"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/feishu-tasks.mjs#L273"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -423,9 +497,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 258,
-        "snippet": "spawn('cmd', ['/c', 'start', '', url], { detached: true, windowsHide: true, stdio: 'ignore' }).unref();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L258"
+        "line": 275,
+        "snippet": "spawn( 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Start-Process -FilePath $env:FEISHU_OAUTH_URL'], { detached: true, windowsHide: true, stdio: 'ignore', env: ",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/feishu-tasks.mjs#L275"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -434,9 +508,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 260,
+        "line": 286,
         "snippet": "spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L260"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/feishu-tasks.mjs#L286"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -445,9 +519,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/mobile-handoff.mjs",
-        "line": 50,
+        "line": 51,
         "snippet": "execFileSync('pbcopy', [], { input: payload, encoding: 'utf8', timeout: 2500, stdio: ['pipe', 'ignore', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/mobile-handoff.mjs#L50"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/mobile-handoff.mjs#L51"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -456,9 +530,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/mobile-handoff.mjs",
-        "line": 59,
+        "line": 60,
         "snippet": "execFileSync('clip', [], { input: payload, encoding: 'utf8', timeout: 2500, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/mobile-handoff.mjs#L59"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/mobile-handoff.mjs#L60"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -467,9 +541,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/mobile-handoff.mjs",
-        "line": 75,
+        "line": 76,
         "snippet": "execFileSync(bin, args, { input: payload, encoding: 'utf8', timeout: 2500, stdio: ['pipe', 'ignore', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/mobile-handoff.mjs#L75"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/mobile-handoff.mjs#L76"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -478,9 +552,20 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/mobile-handoff.mjs",
-        "line": 103,
+        "line": 104,
         "snippet": "child = spawn(bin, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/mobile-handoff.mjs#L103"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/mobile-handoff.mjs#L104"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/plugin-update.mjs",
+        "line": 101,
+        "snippet": "const out = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: pluginRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500, windowsHide: true, }).tri",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/plugin-update.mjs#L101"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -491,7 +576,7 @@
         "file": "scripts/lib/self-ops.mjs",
         "line": 206,
         "snippet": "execFileSync(process.execPath, ['--check', path.join(pluginRoot, relPath)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 8000, });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/self-ops.mjs#L206"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/self-ops.mjs#L206"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -502,7 +587,7 @@
         "file": "scripts/lib/self-ops.mjs",
         "line": 222,
         "snippet": "execFileSync(process.execPath, ['--input-type=module', '-e', IMPORT_VERIFIER_CODE], { cwd: pluginRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000, env: { .",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/self-ops.mjs#L222"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/self-ops.mjs#L222"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -513,7 +598,7 @@
         "file": "scripts/lib/self-ops.mjs",
         "line": 576,
         "snippet": "const child = spawn(process.execPath, [cliPath, 'restart'], { detached: true, windowsHide: true, stdio: 'ignore', });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/self-ops.mjs#L576"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/self-ops.mjs#L576"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -524,7 +609,7 @@
         "file": "scripts/smoke-test.mjs",
         "line": 130,
         "snippet": "const child = spawn(process.execPath, [path.join(pluginRoot, scriptRel)], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L130"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L130"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -535,7 +620,7 @@
         "file": "scripts/smoke-test.mjs",
         "line": 160,
         "snippet": "const child = spawn(process.execPath, [path.join(pluginRoot, 'scripts', 'mcp-server.mjs')], { env: { ...process.env, FEISHU_REMOTE_CONFIG_DIR: tempConfigDir, ...extraEnv }, stdio: ",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L160"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L160"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -544,9 +629,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/smoke-test.mjs",
-        "line": 611,
+        "line": 615,
         "snippet": "db.exec(` CREATE TABLE conversation_summaries ( conversation_id TEXT PRIMARY KEY, title TEXT, preview TEXT, step_count INTEGER, last_modified_time TEXT, workspace_uris TEXT, status",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L611"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L615"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -555,9 +640,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/smoke-test.mjs",
-        "line": 1311,
+        "line": 1315,
         "snippet": "const asyncChild = spawn(process.execPath, [path.join(pluginRoot, 'scripts', 'pre-tool-approval.mjs')], { env: { ...process.env, FEISHU_REMOTE_CONFIG_DIR: tempConfigDir, FEISHU_REM",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L1311"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L1315"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -566,9 +651,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/smoke-test.mjs",
-        "line": 1380,
+        "line": 1384,
         "snippet": "execFileSync(process.execPath, [path.join(pluginRoot, 'scripts', 'cli.mjs'), 'pack', '--out', zipPath], { env: { ...process.env, FEISHU_REMOTE_CONFIG_DIR: tempConfigDir }, });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L1380"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L1384"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -577,9 +662,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/smoke-test.mjs",
-        "line": 1383,
+        "line": 1387,
         "snippet": "const zipList = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L1383"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L1387"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -588,9 +673,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/stop-notify.mjs",
-        "line": 34,
+        "line": 40,
         "snippet": "const out = execFileSync('ioreg', ['-c', 'IOHIDSystem'], { encoding: 'utf8', timeout: 1200, stdio: ['ignore', 'pipe', 'ignore'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/stop-notify.mjs#L34"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/stop-notify.mjs#L40"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -599,9 +684,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/stop-notify.mjs",
-        "line": 44,
+        "line": 50,
         "snippet": "const out = execFileSync('xprintidle', [], { encoding: 'utf8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'], });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/stop-notify.mjs#L44"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/stop-notify.mjs#L50"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -610,9 +695,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/stop-notify.mjs",
-        "line": 58,
+        "line": 64,
         "snippet": "const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { encoding: 'utf8', timeout: 1800, windowsHide: true, stdio: ['ignore', 'pipe', ",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/stop-notify.mjs#L58"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/stop-notify.mjs#L64"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -621,9 +706,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/cli.mjs",
-        "line": 369,
+        "line": 390,
         "snippet": "fs.rmSync(outPath, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/cli.mjs#L369"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/cli.mjs#L390"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -632,9 +717,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/cli.mjs",
-        "line": 400,
+        "line": 430,
         "snippet": "fs.rmSync(stageRoot, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/cli.mjs#L400"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/cli.mjs#L430"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -642,10 +727,10 @@
         "layer": "code",
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/lib/command-guard.mjs",
-        "line": 189,
+        "file": "scripts/lib/ask-question-bridge.mjs",
+        "line": 260,
         "snippet": "fs.writeFileSync(resPath, `${JSON.stringify(record, null, 2)}\\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx', });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/command-guard.mjs#L189"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/ask-question-bridge.mjs#L260"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -654,9 +739,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/command-guard.mjs",
-        "line": 274,
+        "line": 225,
+        "snippet": "fs.writeFileSync(resPath, `${JSON.stringify(record, null, 2)}\\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx', });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/command-guard.mjs#L225"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/command-guard.mjs",
+        "line": 310,
         "snippet": "fs.rmSync(abs, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/command-guard.mjs#L274"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/command-guard.mjs#L310"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -667,7 +763,7 @@
         "file": "scripts/lib/config.mjs",
         "line": 77,
         "snippet": "fs.rmSync(authPath, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/config.mjs#L77"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/config.mjs#L77"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -676,9 +772,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 143,
+        "line": 175,
         "snippet": "fs.writeFileSync( plistPath, buildLaunchdPlist({ nodeBin, daemonScript, outLog, errLog, pathEnv, }), 'utf8', );",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L143"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L175"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -687,9 +783,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 187,
+        "line": 234,
         "snippet": "fs.writeFileSync(unitPath, unit, 'utf8');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L187"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L234"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -698,9 +794,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 213,
-        "snippet": "fs.writeFileSync(pidFile, `${child.pid}\\n`, 'utf8');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L213"
+        "line": 266,
+        "snippet": "fs.writeFileSync(pidFile, `${child.pid}\\n`, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L266"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -709,9 +805,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/daemon-ctl.mjs",
-        "line": 249,
+        "line": 311,
         "snippet": "fs.rmSync(pidFile, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/daemon-ctl.mjs#L249"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/daemon-ctl.mjs#L311"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -720,9 +816,9 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 135,
+        "line": 151,
         "snippet": "const resp = await fetch(`${apiBase}/open-apis/authen/v2/oauth/token`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L135"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/feishu-tasks.mjs#L151"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -731,9 +827,9 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 195,
+        "line": 211,
         "snippet": "const resp = await fetch(`${apiBase}/open-apis/authen/v2/oauth/token`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L195"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/feishu-tasks.mjs#L211"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -742,9 +838,9 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 408,
+        "line": 429,
         "snippet": "const resp = await fetch(url.toString(), { method, signal: AbortSignal.timeout(15_000), headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'app",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L408"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/feishu-tasks.mjs#L429"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -755,7 +851,7 @@
         "file": "scripts/lib/io-utils.mjs",
         "line": 34,
         "snippet": "fs.writeFileSync(tmpPath, content, { encoding: 'utf8', mode });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/io-utils.mjs#L34"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/io-utils.mjs#L34"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -766,7 +862,40 @@
         "file": "scripts/lib/io-utils.mjs",
         "line": 57,
         "snippet": "fs.rmSync(tmpPath, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/io-utils.mjs#L57"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/io-utils.mjs#L57"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/io-utils.mjs",
+        "line": 79,
+        "snippet": "fs.writeFileSync(fd, `${process.pid}\\n${Date.now()}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/io-utils.mjs#L79"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/io-utils.mjs",
+        "line": 99,
+        "snippet": "fs.rmSync(lockPath, { force: true });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/io-utils.mjs#L99"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/io-utils.mjs",
+        "line": 118,
+        "snippet": "fs.rmSync(lockPath, { force: true });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/io-utils.mjs#L118"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -775,9 +904,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/media.mjs",
-        "line": 55,
+        "line": 56,
         "snippet": "fs.rmSync(abs, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/media.mjs#L55"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L56"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -786,9 +915,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/media.mjs",
-        "line": 142,
+        "line": 143,
         "snippet": "fs.rmSync(item.abs, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/media.mjs#L142"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L143"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -797,9 +926,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/media.mjs",
-        "line": 521,
-        "snippet": "await resp.writeFile(tmpFile);",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/media.mjs#L521"
+        "line": 512,
+        "snippet": "const out = fs.createWriteStream(tmpFile, { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L512"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -808,9 +937,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/media.mjs",
-        "line": 529,
+        "line": 545,
         "snippet": "fs.rmSync(tmpFile, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/media.mjs#L529"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L545"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -819,9 +948,42 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/media.mjs",
-        "line": 592,
-        "snippet": "fs.writeFileSync(localPath, buf, { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/media.mjs#L592"
+        "line": 556,
+        "snippet": "fs.writeFileSync(tmpFile, resp, { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L556"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/media.mjs",
+        "line": 565,
+        "snippet": "await resp.writeFile(tmpFile);",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L565"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/media.mjs",
+        "line": 587,
+        "snippet": "fs.rmSync(tmpFile, { force: true });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L587"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/media.mjs",
+        "line": 673,
+        "snippet": "fs.rmSync(tmpFile, { force: true });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/media.mjs#L673"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -830,9 +992,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/mobile-handoff.mjs",
-        "line": 41,
+        "line": 42,
         "snippet": "fs.writeFileSync(testFile, payload, { encoding: 'utf8', mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/mobile-handoff.mjs#L41"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/mobile-handoff.mjs#L42"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -841,9 +1003,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/mobile-handoff.mjs",
-        "line": 149,
+        "line": 150,
         "snippet": "await fs.promises.writeFile(testFile, payload, { encoding: 'utf8', mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/mobile-handoff.mjs#L149"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/mobile-handoff.mjs#L150"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -852,9 +1014,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/mobile-handoff.mjs",
-        "line": 502,
+        "line": 504,
         "snippet": "fs.rmSync(old.abs, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/mobile-handoff.mjs#L502"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/mobile-handoff.mjs#L504"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/lib/plugin-update.mjs",
+        "line": 232,
+        "snippet": "const resp = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'antigravity-feishu-remote', }, signal: AbortSignal.timeout(timeoutMs), });",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/plugin-update.mjs#L232"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -865,7 +1038,7 @@
         "file": "scripts/lib/self-ops.mjs",
         "line": 360,
         "snippet": "fs.rmSync(path.join(backupsDir, old.id), { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/self-ops.mjs#L360"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/self-ops.mjs#L360"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -876,7 +1049,7 @@
         "file": "scripts/lib/self-ops.mjs",
         "line": 454,
         "snippet": "fs.writeFileSync(dest, buf);",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/self-ops.mjs#L454"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/self-ops.mjs#L454"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -887,7 +1060,7 @@
         "file": "scripts/lib/self-ops.mjs",
         "line": 460,
         "snippet": "fs.rmSync(path.join(pluginRoot, existingMjs), { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/self-ops.mjs#L460"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/self-ops.mjs#L460"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -898,7 +1071,7 @@
         "file": "scripts/lib/self-ops.mjs",
         "line": 547,
         "snippet": "fs.rmSync(noticePath, { force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/self-ops.mjs#L547"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/lib/self-ops.mjs#L547"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -907,9 +1080,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/pre-tool-approval.mjs",
-        "line": 111,
+        "line": 119,
         "snippet": "fs.writeFileSync(captureFile, `${JSON.stringify({ request, card }, null, 2)}\\n`, 'utf8');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/pre-tool-approval.mjs#L111"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/pre-tool-approval.mjs#L119"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pre-tool-ask-question.mjs",
+        "line": 83,
+        "snippet": "fs.writeFileSync(captureFile, `${JSON.stringify({ request, card }, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/pre-tool-ask-question.mjs#L83"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -918,9 +1102,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 585,
+        "line": 589,
         "snippet": "fs.writeFileSync(path.join(cliAppDir, 'conversations', 'cli-1.db'), '');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L585"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L589"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -929,9 +1113,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 586,
+        "line": 590,
         "snippet": "fs.writeFileSync( path.join(desktopAppDir, 'brain', 'desk-1', '.system_generated', 'logs', 'transcript.jsonl'), [ JSON.stringify({ step_index: 1, type: 'USER_INPUT', created_at: '2",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L586"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L590"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -940,9 +1124,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 600,
+        "line": 604,
         "snippet": "fs.writeFileSync( path.join(desktopAppDir, 'brain', 'desk-1', '.system_generated', 'logs', 'transcript_full.jsonl'), [ JSON.stringify({ step_index: 1, type: 'USER_INPUT', created_a",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L600"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L604"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -951,9 +1135,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 735,
+        "line": 739,
         "snippet": "fs.writeFileSync(testLogPath, `${logLines}\\n`, 'utf8');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L735"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L739"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -962,9 +1146,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 751,
+        "line": 755,
         "snippet": "fs.writeFileSync(oldFile, Buffer.alloc(100, 1));",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L751"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L755"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -973,9 +1157,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 752,
+        "line": 756,
         "snippet": "fs.writeFileSync(midFile, Buffer.alloc(100, 2));",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L752"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L756"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -984,9 +1168,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 753,
+        "line": 757,
         "snippet": "fs.writeFileSync(newFile, Buffer.alloc(100, 3));",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L753"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L757"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -995,9 +1179,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 1049,
+        "line": 1053,
         "snippet": "fs.writeFileSync( path.join(cliAppDir, 'brain', 'cli-1', '.system_generated', 'logs', 'transcript.jsonl'), [ JSON.stringify({ step_index: 1, type: 'USER_INPUT', created_at: '2026-1",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L1049"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L1053"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1006,9 +1190,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 1056,
+        "line": 1060,
         "snippet": "fs.writeFileSync( path.join(cliAppDir, 'brain', 'cli-1', '.system_generated', 'logs', 'transcript_full.jsonl'), [ JSON.stringify({ step_index: 1, type: 'USER_INPUT', created_at: '2",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L1056"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L1060"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1017,101 +1201,27 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/smoke-test.mjs",
-        "line": 1195,
+        "line": 1199,
         "snippet": "fs.writeFileSync(sampleOutFile, '# Spec\\n', 'utf8');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L1195"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/smoke-test.mjs",
-        "line": 1398,
-        "snippet": "fs.rmSync(tempConfigDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/smoke-test.mjs#L1398"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/stop-notify.mjs",
-        "line": 267,
-        "snippet": "fs.writeFileSync( captureFile, `${JSON.stringify({ route: 'topic_thread', chatId: boundTopic.chatId, threadRootId: boundTopic.threadRootId, matchType: boundTopic.matchType, card: t",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/stop-notify.mjs#L267"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/stop-notify.mjs",
-        "line": 362,
-        "snippet": "fs.writeFileSync( captureFile, `${JSON.stringify({ route: 'p2p', receiveId, receiveIdType, hasTopicGroup, card }, null, 2)}\\n`, 'utf8', );",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/stop-notify.mjs#L362"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/lib/feishu-cards.mjs",
-        "line": 862,
-        "snippet": "lines.push('- _（暂未扫描到本地 SKILL.md，可检查 `~/.gemini/config/skills/` 或 `~/.agents/skills/`）_');",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-cards.mjs#L862"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/lib/feishu-cards.mjs",
-        "line": 1760,
-        "snippet": "'node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs auth',",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-cards.mjs#L1760"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 180,
-        "snippet": "'缺少 refresh_token，请重新运行 `node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs auth` 完成飞书用户授权。',",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L180"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 237,
-        "snippet": "'尚未完成飞书用户授权（Task v2 个人/话题待办需要 user_access_token）。请先在飞书开放平台添加重定向 URL `http://127.0.0.1:18923/callback` 并开通 `offline_access`、`task:task:read`、`task:task:write`、`task:tasklist:read`，再",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L237"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/lib/feishu-tasks.mjs",
-        "line": 249,
-        "snippet": "'飞书用户授权已过期，请重新执行 `node ~/.gemini/config/plugins/feishu-remote/scripts/cli.mjs auth` 授权。',",
-        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/09d6450623b8da1b8a7fe90a9d35e68906dd2e05/scripts/lib/feishu-tasks.mjs#L249"
+        "githubBlobUrl": "https://github.com/handais/antigravity-feishu-remote/blob/a052c46b8b6a2335a8a65697453da42e37d1a5d8/scripts/smoke-test.mjs#L1199"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.2.0",
+      "sha": "a052c46b8b6a2335a8a65697453da42e37d1a5d8",
+      "scannedAt": "2026-12-04T00:35:42.083Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "1.1.0",
       "sha": "09d6450623b8da1b8a7fe90a9d35e68906dd2e05",

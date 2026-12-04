@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 1,
+  "id": "MightyNight/Gemini-web-in-Antigravity",
+  "sha": "3b1399278427dc3119b726889b81c072c872de5f",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-04T00:36:19.553Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "gemini-web-in-antigravity",
+    "displayName": "Gemini-web-in-Antigravity",
+    "version": "1.1.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "gemini-web-eco",
+        "runtimeName": "gemini-web-in-antigravity_gemini-web-eco",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/server/index.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "gemini-web-offload",
+        "slashCommand": "/gemini-web-offload",
+        "description": "Offloads Deep Research, broad technical or market surveys, long-document synthesis, and non-coding exploratory chat to Gemini Web (https://gemini.google.com) via Antigravity's official built-in /browser subagent (with pause-and-resume human",
+        "disableModelInvocation": false,
+        "file": "skills/gemini-web-offload/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/gemini-web-offload"
+    ],
+    "mcpServerNames": [
+      "gemini-web-in-antigravity_gemini-web-eco"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "**中文** | [English](README.en.md)\n\n# Gemini-web-in-Antigravity\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)\n[![Latest Release](https://img.shields.io/github/v/release/MightyNight/Gemini-web-in-Antigravity)](https://github.com/MightyNight/Gemini-web-in-Antigravity/releases/latest)\n[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue.svg)](#安装方式)\n\n> 在 Antigravity 侧边栏提供一键「全局节约模式」开关，结合 0-Token Hook 与官方 `/browser` 协同 Skill，将常规对话、长文档解析与 Deep Research 默认分流至 [Gemini Web](https://gemini.google.com)，把宝贵的 5 小时主力模型高阶额度留给真正需要本地上下文的代码编写与调试。\n\n---\n\n## 💡 项目初衷\n\n在使用 Antigravity（尤其是搭配高阶模型 5 小时配额）时，很多**常规知识问答、技术选型对比、文案润色、长文档阅读与 Deep Research 调研**并不需要读写本地代码库，却在不知不觉中消耗了大量主力模型额度与上下文窗口；而如果切出桌面端去网页版手动复制粘贴，工作流又会被频繁打断、产物也无法自动归档到本地。\n\n**与传统非官方脚本方案的本质差异**：\n- **不碰合规红线**：绝不使用 `curl`/Cookie 抓取、无头浏览器绕过或自动填密登录，100% 通过 Antigravity 官方内置 `/browser` 子代理（`Model=\"flash\"`）与人工登录态交接（Pause-and-resume）完成。\n- **不浪费常驻 Token**：采用「**轻量 UI MCP App + 0-Token `PreInvocation` Hook + 渐进式 Skill**」三合一架构——开关关闭时 **0 Token 注入**；面板状态工具对主模型完全隐藏（`visibility: [\"app\"]`）；开启后仅在首轮或配置变更时注入一次极简指令。\n\n---\n\n## ✨ 核心特性\n\n- **侧边栏可视化开关（`aux_pane` + `global`）**：可在对话右侧辅助栏 `+` 菜单停靠常驻，或在左侧边栏全屏打开，随手切换全局节约模式 ON / OFF。\n- **三档 Web 优先路由策略**：\n  - `balanced`（平衡优先 · 推荐）：常规问答与 Deep Research 默认走 Web；涉及本地文件/代码/终端/Git/凭据，或判断直接回复明显更优时自动留本地。\n  - `aggressive`（深度省额）：除必须操作本地工程或敏感数据外，最大限度分流至 Gemini Web。\n  - `research-only`（仅调研分流）：仅 Deep Research 与长文（>2,000 字）解析走 Web，日常短对话保持本地直出。\n- **单线程持久续聊**：同一会话内的后续追问通过 `send_message` 复用同一个已打开的 Gemini Web 标签页，无需重复登录或重载页面。\n- **隐私脱敏与 0-Token 摘要**：外发长文本前自动执行 `prepare-input.mjs` 扫描并支持 `--redact` 脱敏；长报告落盘后通过 `digest-report.mjs` 仅回灌目录行号与执行摘要，主模型上下文开销降低 80%–95%。\n- **Execute URLs 白名单自查**：侧边栏面板启动时自动只读核验 `https://gemini.google.com` 是否已放行，未放行时展示首次醒目配置提醒（支持一键重查与后续隐藏）。\n\n---\n\n## 🧩 架构一览\n\n```mermaid\nflowchart LR\n    U[侧边栏开关面板 MCP App] -->|app-only 工具写入| S[\".data/eco-state.json\"]\n    H[\"PreInvocation Hook (0-Token)\"] -->|读取状态与会话缓存| S\n    H -->|仅开启/变更时注入极简指令| M[Antigravity 主模型]\n    M -->|常规/调研优先分流| SK[\"Skill: gemini-web-offload\"]\n    M -->|代码/文件/敏感/极短直答| L[本地直接处理]\n    SK -->|Model=flash| B[\"官方 /browser 子代理\"]\n    B <-->|人工登录态交接| G[\"https://gemini.google.com\"]\n```\n\n---\n\n## 📋 前置要求与 1 分钟白名单配置\n\n1. **Antigravity 2.30.0+**（桌面端原生 `/browser`；IDE 版可使用官方 Chrome DevTools MCP）。\n2. **Node.js >= 18**。\n3. **首次域名放行（1 分钟）**：\n   - 打开 **Settings → Browser → Browser Actuation Rules**。\n   - 在 **Execute URLs** 中添加 `https://gemini.google.com` 为 **Allow**。\n4. **首次登录交接**：遇到登录跳转时，在内置浏览器标签页手动登录你的 Google 账号（确认左下角/模型栏显示 **Google AI Pro** 权益），然后在对话中回复 `Signed in, continue` 即可。\n\n---\n\n## 🚀 安装方式\n\n### Windows（PowerShell 一键安装）\n\n```powershell\nirm https://raw.githubusercontent.com/MightyNight/Gemini-web-in-Antigravity/main/install.ps1 | iex\n```\n\n### macOS / Linux（一键安装）\n\n```bash\ncurl -fsSL https://raw.githubusercontent.com/MightyNight/Gemini-web-in-Antigravity/main/install.sh | bash\n```\n\n### 离线安装（Release 压缩包）\n\n前往 [Releases](https://github.com/MightyNight/Gemini-web-in-Antigravity/releases/latest) 下载最新 `Gemini-web-in-Antigravity-v*.zip` 并校验 `SHA256SUMS.txt`：\n- 解压到 `~/.gemini/config/plugins/Gemini-web-in-Antigravity`（Windows 可直接双击运行 `install.bat`），然后执行 `npm install --no-audit --no-fund`。\n\n---\n\n## 🎯 使用说明\n\n1. 安装完成后，在 Antigravity 右侧辅助栏点击 **`+`** 选择 **「Gemini Web 节约模式」**（或在左侧边栏直接打开，也可在对话中说 `打开 Gemini Web 节约模式开关面板`）。\n2. 将总开关拨为 **ON**，按需选择 `平衡优先` / `深度省额` / `仅调研分流`。\n3. 之后所有新对话与当前对话下一轮都会自动按所选策略分流。若某一句想强制留本地回答，只需在句子末尾加上 `本地回答` 即可。\n\n---\n\n## 📁 目录结构\n\n```text\nGemini-web-in-Antigravity/\n├── plugin.json                    # Antigravity 插件清单\n├── mcp_config.json                # 轻量 UI MCP Server 配置\n├── hooks.json                     # PreInvocation 0-Token 路由 Hook 配置\n├── app/                           # 侧边栏开关面板源码与单文件打包产物 (dist/panel.html)\n├── server/\n│   ├── index.mjs                  # MCP App 服务端（仅暴露 1 个面板入口 + 2 个 app-only 工具）\n│   └── state.mjs                  # 原子状态读写与会话缓存\n├── hooks/\n│   └── eco-hook.mjs               # 0-Token Fail-Open PreInvocation Hook\n├── skills/gemini-web-offload/     # 官方 /browser 协同规范、Prompt 模板与脱敏/摘要脚本\n├── scripts/\n│   ├── build-ui.mjs               # 单文件 HTML 面板构建脚本\n│   ├── adversarial-review.mjs     # 全链路对抗性审查脚本\n│   └── pack-release.mjs           # Release 打包与 SHA256 生成脚本\n├── install.ps1 / install.sh / install.bat\n└── .github/workflows/release.yml  # Tag 自动发版流水线\n```\n\n---\n\n## ❓ 常见问题（FAQ）\n\n- **Q：关闭开关后还会消耗额外 Token 吗？**\n  - A：不会。开关为 OFF 时，`eco-hook.mjs` 直接返回 `{}`（0 注入），且 `get_eco_state` / `set_eco_state` 均设为 `visibility: [\"app\"]`，不会进入主模型上下文。\n- **Q：为什么有些简单问题主模型还是直接回答了？**\n  - A：在默认的 `balanced` 策略下，如果主模型判断“打开网页的 8–20 秒等待延迟明显不如本地直接秒答划算”，或涉及本地文件/代码/敏感信息，会自动留本地直答，避免负优化。如希望尽可能全走网页端，可在面板切换到 `aggressive`（深度省额）。\n\n---\n\n## 📄 开源协议\n\n基于 [MIT License](LICENSE) 开源。\n",
+  "latestReleaseNotes": "- **Execute URLs 白名单自动自查**：面板启动与状态刷新时只读核验 `~/.gemini/config/config.json` 中是否已放行 `execute_url(https://gemini.google.com)`（绝不修改配置文件、绝不泄露无关权限条目）。\n- **首次醒目提醒与一键隐藏**：未检测到放行规则或被拒绝时，面板顶部自动展示醒目配置指引卡片并支持「重新自查」；若确认已配置或暂不希望显示，可点击「已配置，后续隐藏」持久化隐藏。\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 31,
+        "snippet": "return spawnSync(shell, shellArgs, { cwd: rootDir, input: stdinText, encoding: 'utf8', env: { ...process.env, GEMINI_WEB_ECO_DATA_DIR: dataDir }, timeout: 8000, });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L31"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 226,
+        "snippet": "const blocked = spawnSync('node', [prepScript, secretFile], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L226"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 230,
+        "snippet": "const redacted = spawnSync('node', [prepScript, secretFile, '--redact', redactedFile], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L230"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 241,
+        "snippet": "const dig = execFileSync('node', [digestScript, reportFile], { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L241"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/pack-release.mjs",
+        "line": 68,
+        "snippet": "execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psFile], { stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/pack-release.mjs#L68"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/pack-release.mjs",
+        "line": 70,
+        "snippet": "execFileSync('zip', ['-r', '-q', outZip, 'Gemini-web-in-Antigravity'], { cwd: stageDir, stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/pack-release.mjs#L70"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/gemini-web-offload/scripts/prepare-input.mjs",
+        "line": 118,
+        "snippet": "while ((match = detector.exec(sanitized)) !== null) {",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/skills/gemini-web-offload/scripts/prepare-input.mjs#L118"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 189,
+        "snippet": "fs.writeFileSync(path.join(tempDataDir, 'eco-state.json'), '{broken json!!!', 'utf8');",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L189"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 220,
+        "snippet": "fs.writeFileSync( secretFile, 'API_KEY=demo_secret_1234567890\\nGOOGLE=AIzaSyDummyKeyValueForTestingOnly1234567\\n', 'utf8' );",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L220"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 236,
+        "snippet": "fs.writeFileSync( reportFile, '---\\ndate: 2026-12-04\\n---\\n\\n# 报告\\n\\n## 执行摘要\\n这是一个完整的测试报告摘要内容，用于校验行号与链接提取。\\n\\n## 参考\\nhttps://example.com/a\\n', 'utf8' );",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L236"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 286,
+        "snippet": "fs.writeFileSync( cfgAllowed, JSON.stringify({ userSettings: { globalPermissionGrants: { allow: [secretCmd, 'execute_url(https://gemini.google.com)'], }, }, }), 'utf8' );",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L286"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 297,
+        "snippet": "fs.writeFileSync( cfgMissing, JSON.stringify({ userSettings: { globalPermissionGrants: { allow: [secretCmd], }, }, }), 'utf8' );",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L297"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 308,
+        "snippet": "fs.writeFileSync( cfgDenied, JSON.stringify({ userSettings: { globalPermissionGrants: { allow: ['execute_url(https://gemini.google.com)'], deny: ['execute_url(https://gemini.google",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L308"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 320,
+        "snippet": "fs.writeFileSync(cfgCorrupt, '{corrupted json', 'utf8');",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L320"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/adversarial-review.mjs",
+        "line": 365,
+        "snippet": "fs.rmSync(tempBase, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/adversarial-review.mjs#L365"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-ui.mjs",
+        "line": 40,
+        "snippet": "fs.writeFileSync(outPath, singleFileHtml, 'utf8');",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/build-ui.mjs#L40"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-release.mjs",
+        "line": 25,
+        "snippet": "if (fs.existsSync(outZip)) fs.unlinkSync(outZip);",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/pack-release.mjs#L25"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-release.mjs",
+        "line": 67,
+        "snippet": "fs.writeFileSync(psFile, psScript, 'utf8');",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/pack-release.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-release.mjs",
+        "line": 75,
+        "snippet": "fs.writeFileSync(path.join(distDir, 'SHA256SUMS.txt'), `${sha256} ${zipName}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/pack-release.mjs#L75"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-release.mjs",
+        "line": 81,
+        "snippet": "fs.rmSync(stageDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/scripts/pack-release.mjs#L81"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/state.mjs",
+        "line": 56,
+        "snippet": "fs.writeFileSync(tmpFile, payload, 'utf8');",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/server/state.mjs#L56"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/state.mjs",
+        "line": 62,
+        "snippet": "fs.rmSync(tmpFile, { force: true });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/server/state.mjs#L62"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/state.mjs",
+        "line": 66,
+        "snippet": "fs.rmSync(tmpFile, { force: true });",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/server/state.mjs#L66"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "skills/gemini-web-offload/scripts/prepare-input.mjs",
+        "line": 154,
+        "snippet": "fs.writeFileSync(resolvedOut, sanitized, \"utf8\");",
+        "githubBlobUrl": "https://github.com/MightyNight/Gemini-web-in-Antigravity/blob/3b1399278427dc3119b726889b81c072c872de5f/skills/gemini-web-offload/scripts/prepare-input.mjs#L154"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.1.0",
+      "sha": "3b1399278427dc3119b726889b81c072c872de5f",
+      "scannedAt": "2026-12-04T00:36:19.553Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    }
+  ]
+}
