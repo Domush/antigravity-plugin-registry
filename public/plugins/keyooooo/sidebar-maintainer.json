@@ -1,0 +1,289 @@
+{
+  "schemaVersion": 1,
+  "id": "keyooooo/sidebar-maintainer",
+  "sha": "c6b6789778236e8915dcb0ab6ace35a0c74b5749",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-05T01:39:43.838Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "sidebar-maintainer",
+    "displayName": "Sidebar Maintainer",
+    "version": "0.2.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "sidebar-maintainer",
+        "slashCommand": "/sidebar-maintainer",
+        "description": "Manage and summarize Antigravity left sidebar conversation titles in structured Chinese with leading emojis using Gemini 4 Hydrogen (Low), detect topic drift, batch-organize older conversations, lock/unlock titles, and generate on-demand Ma",
+        "disableModelInvocation": false,
+        "file": "skills/sidebar-maintainer/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/sidebar-maintainer"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Sidebar Maintainer\n\n[English](./README.md) | [简体中文](./README.zh-CN.md)\n\nAn [Antigravity](https://antigravity.google) plugin that keeps left-sidebar conversation titles organized in structured Chinese (`<emoji> <分类> | <核心摘要>`), updates titles when a conversation shifts to a different topic, and exports older segments as Markdown memory files on demand.\n\nAll summarization runs through Antigravity's local `ConversationService` using `gemini-4-hydrogen-low` in an ephemeral, auto-deleted worker conversation. It uses only the Python standard library and does not require external API keys or third-party packages.\n\n## Requirements\n\n- Antigravity App, CLI, or IDE running with the local Language Server (`ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` in agent tool sessions).\n- Python 3.9 or later (`python3` on macOS/Linux/WSL, or `python` / `py -3` on Windows).\n- macOS, Linux, WSL, or Windows (uses `fcntl` on Unix and `msvcrt` on Windows, with UTF-8 stdio reconfiguration for Chinese and emoji output).\n\n## Installation\n\n### Option 1: Install with Antigravity CLI\n\n```bash\nagy plugin install https://github.com/keyooooo/sidebar-maintainer\n```\n\n### Option 2: Manual clone\n\nClone the repository into your global plugins folder to activate it across all workspaces:\n\n```bash\n# macOS / Linux / WSL\ngit clone https://github.com/keyooooo/sidebar-maintainer.git \\\n  ~/.gemini/config/plugins/sidebar-maintainer\n```\n\n```powershell\n# Windows (PowerShell)\ngit clone https://github.com/keyooooo/sidebar-maintainer.git `\n  \"$HOME\\.gemini\\config\\plugins\\sidebar-maintainer\"\n```\n\nTo enable the plugin only for one project, clone it into `.agents/plugins/sidebar-maintainer` at that repository's root instead.\n\n## Features\n\n- **Structured first-turn titles**: After turn 1, generates a `<emoji> <分类> | <核心摘要>` title (for example, `🐳 学习 | Dockerfile 编写与最佳实践`) and syncs a `cat:<分类>` tag while keeping your own tags. A 4-second recheck prevents Antigravity's built-in title generator from overwriting it.\n- **High-threshold topic drift updates**: Every 3 user turns by default, checks whether the conversation moved to a different task or domain. Follow-ups on the same task do not rename the conversation; confirmed shifts update the title and record the previous segment's `step_index` range and summary.\n- **Manual rename protection**: If you edit a title in the sidebar, the next check detects the mismatch and locks that conversation against automatic overwrites. You can also lock or unlock a conversation manually.\n- **On-demand memory archiving**: Summarizes any recorded drift segment or custom step range into a Chinese Markdown file, writes it to the current conversation's Overview (Artifacts) panel, and mirrors a copy to `<workspace>/.agents/memories/` when a workspace is open.\n\n## How Background Titling Works\n\nThe plugin registers a non-blocking `Stop` hook (`hooks.json`) that runs `scripts/stop_hook.py` after clean turn completions (`NO_TOOL_CALL`). It ignores errors, cancellations, subagent child conversations, archived conversations, and its own worker runs.\n\nBecause Antigravity's hook sandbox currently omits `ANTIGRAVITY_CSRF_TOKEN`, the hook runs in two modes automatically:\n\n1. **Queue mode (default in current hook sandbox)**: `stop_hook.py` writes the conversation ID and mode (`initial` or `drift`) to `$PLUGIN_DATA/pending_queue.json` and exits immediately. A companion Scheduled Automation or manual `drain-queue` command consumes the queue.\n2. **Direct background mode**: If `ANTIGRAVITY_CSRF_TOKEN` is available in the hook environment, `stop_hook.py` spawns `scripts/summarize_worker.py` in a detached background process right away.\n\n### Setting up the companion Scheduled Automation\n\nTo process queued titles automatically without manual triggers, create a recurring Automation in Antigravity (for example, every 15 minutes with `*/15 * * * *`) using `gemini-4-hydrogen-low` and `--reuse-conversation` that runs:\n\n```bash\n# macOS / Linux / WSL\npython3 \"$HOME/.gemini/config/plugins/sidebar-maintainer/scripts/cli.py\" drain-queue\n```\n\n```powershell\n# Windows (PowerShell)\npython \"$HOME\\.gemini\\config\\plugins\\sidebar-maintainer\\scripts\\cli.py\" drain-queue\n```\n\nAllowlist that exact command in the automation's permissions and enable the automation in the Automations dashboard.\n\n## Usage\n\n### Natural prompts in chat\n\nBecause the plugin bundles the `sidebar-maintainer` skill, you can ask in any conversation:\n\n- \"重新总结并更新当前对话的侧边栏标题\" (Retitle the current conversation)\n- \"批量整理我最近 15 个对话的侧边栏标题\" (Batch-organize recent unstructured titles)\n- \"查看当前对话的主题偏移分段\" (Inspect recorded topic-drift segments)\n- \"把当前对话前面聊过的旧主题整理成记忆总结文件\" (Export an older segment as a Markdown memory file)\n\n### CLI subcommands\n\nYou can also invoke `scripts/cli.py` directly inside an Antigravity shell session (where `ANTIGRAVITY_CSRF_TOKEN` and `ANTIGRAVITY_CONVERSATION_ID` are set):\n\n| Command | Purpose |\n| :--- | :--- |\n| `retitle [--drift-only]` | Force-retitle the current conversation, or only update if major topic drift is detected. |\n| `drain-queue` | Process all conversations queued by the `Stop` hook. |\n| `batch --limit 15 --only-unstructured [--dry-run]` | Preview or apply structured titles to recent conversations not yet in `<emoji> <分类> \\| <摘要>` format. |\n| `segments` | Show recorded topic-drift segments and the user prompt step timeline. |\n| `generate-memory --segment 1 [--workspace-dir <path>]` | Generate a Markdown memory summary for a recorded segment (or pass `--start-step` / `--end-step` and `--topic`). |\n| `lock` / `unlock` | Lock or unlock automatic title updates for the current conversation. |\n\n## Configuration and Data Files\n\nRuntime data is stored in `$PLUGIN_DATA` (defaults to `~/.gemini/antigravity/plugin_data/sidebar-maintainer/`):\n\n- `config.json`: Optional user overrides.\n- `pending_queue.json`: Conversations queued by the `Stop` hook.\n- `conversations/<conversation-id>.json`: Per-conversation title state, lock flag, and drift segments.\n- `logs/sidebar-maintainer.log`: Rotating log file (rotates at 512 KB).\n\nExample `config.json` with default values:\n\n```json\n{\n  \"model\": \"gemini-4-hydrogen-low\",\n  \"drift_check_interval_turns\": 3,\n  \"worker_timeout_seconds\": 45,\n  \"turn1_race_recheck_seconds\": 4.0,\n  \"enabled\": true\n}\n```\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "### What's New\n- **Native Windows support**: Replaced Unix-only `fcntl` locking with cross-platform file locking (`fcntl` on Unix, `msvcrt` on Windows) and added retryable atomic JSON writes.\n- **UTF-8 console safety**: Added `configure_utf8_stdio()` across all scripts so Chinese and emoji input/output works on Windows terminals without legacy codepage errors.\n- **Detached background worker on Windows**: Replaced POSIX-only `start_new_session=True` with Windows `creationflags` (`CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS | CREATE_NO_WINDOW`).\n- **Cross-platform `hooks.json` & docs**: `Stop` hook now tries `python`, `py -3`, and `python3`; updated `SKILL.md`, `README.md`, and `README.zh-CN.md` with Windows PowerShell instructions.\n- **3-OS CI matrix**: Verified on `ubuntu-latest`, `windows-latest`, and `macos-latest` in GitHub Actions.",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/stop_hook.py",
+        "line": 131,
+        "snippet": "subprocess.Popen([sys.executable, worker_script, job_path], **popen_kwargs)",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/stop_hook.py#L131"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/cli.py",
+        "line": 214,
+        "snippet": "with open(ws_path, \"w\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/cli.py#L214"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/cli.py",
+        "line": 220,
+        "snippet": "with open(args.output, \"w\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/cli.py#L220"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 77,
+        "snippet": "with open(tmp, \"w\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L77"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 90,
+        "snippet": "os.remove(tmp)",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L90"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 102,
+        "snippet": "fd = open(lock_path, \"a+b\")",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L102"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 163,
+        "snippet": "with open(qpath, \"r\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L163"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 189,
+        "snippet": "with open(qpath, \"r\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L189"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 215,
+        "snippet": "with open(path, \"a\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L215"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 232,
+        "snippet": "with open(cfg_path, \"r\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L232"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 252,
+        "snippet": "with open(path, \"r\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L252"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/common.py",
+        "line": 319,
+        "snippet": "with urllib.request.urlopen(req, timeout=timeout) as resp:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L319"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 427,
+        "snippet": "with open(transcript_path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L427"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 494,
+        "snippet": "with open(transcript_path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L494"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/common.py",
+        "line": 608,
+        "snippet": "with open(transcript_path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L608"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/stop_hook.py",
+        "line": 107,
+        "snippet": "with open(job_path, \"w\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/stop_hook.py#L107"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/summarize_worker.py",
+        "line": 309,
+        "snippet": "with open(job_path, \"r\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/summarize_worker.py#L309"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/summarize_worker.py",
+        "line": 316,
+        "snippet": "os.remove(job_path)",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/summarize_worker.py#L316"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/common.py",
+        "line": 52,
+        "snippet": "raw = os.environ.get(\"ANTIGRAVITY_APP_DATA_DIR\") or \"~/.gemini/antigravity\"",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/scripts/common.py#L52"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/sidebar-maintainer/SKILL.md",
+        "line": 95,
+        "snippet": "1. Run `python3 \"$CLI\" segments` first to inspect recorded drift segments (or",
+        "githubBlobUrl": "https://github.com/keyooooo/sidebar-maintainer/blob/c6b6789778236e8915dcb0ab6ace35a0c74b5749/skills/sidebar-maintainer/SKILL.md#L95"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.2.0",
+      "sha": "c6b6789778236e8915dcb0ab6ace35a0c74b5749",
+      "scannedAt": "2026-12-05T01:39:43.838Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}

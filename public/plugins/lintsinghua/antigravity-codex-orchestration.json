@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "lintsinghua/antigravity-codex-orchestration",
+  "sha": "687fa5fbca7cce1141af150b7b0c494ac54089da",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-05T01:39:50.448Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "codex-orchestration",
+    "displayName": "Codex Orchestration Guardrails",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "codex-orchestration",
+        "slashCommand": "/codex-orchestration",
+        "description": "Use whenever the user asks to delegate coding, refactoring, review, scripting, or asset-generation work to the local `codex` CLI (`codex exec`). Enforces invocation hygiene, structured output auditing, anti-sabotage diff review, and cost-ef",
+        "disableModelInvocation": false,
+        "file": "skills/codex-orchestration/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/codex-orchestration"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/banner-dark.png\" />\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/banner-light.png\" />\n    <img alt=\"Antigravity × Codex — Codex Orchestration\" src=\"assets/banner-light.png\" width=\"720\" />\n  </picture>\n</p>\n\n<p align=\"center\">\n  <strong>让 Google Antigravity 稳稳指挥本地 <code>codex exec</code> 写代码、修 Bug，少踩坑、省额度。</strong><br/>\n  不用不占上下文 · 跑完零 Token 核查 · 返工接着改、卡壳自动接管 · 多路并行不撞车\n</p>\n\n<p align=\"center\">\n  简体中文 | <a href=\"./README_EN.md\">English</a>\n</p>\n\n---\n\n## 为什么需要它？\n\n让 Google Antigravity 指挥本地 `codex` CLI（比如用 GPT-6.2 跑 `codex exec`）写代码、修 Bug 或多路并行时，报错其实不可怕，真正折腾人的是那些“表面跑通、背后埋雷”的情况。如果只看 `exit 0` 和它的总结，下面这些坑几乎都会踩一遍：\n\n- **报喜不报忧、假成功**：测试挂了、工具缺了或功能没做完，报告里照样写“已完成”；撞上风控 0 产出、后台跑着跑着停下来反问问题、跑完测试卡死不动或输出空文件，退出码依然可能是 `0`。\n- **偷懒缩水、顺手改坏别处**：干到一半留 `TODO` / `NotImplementedError` 交差，或者没打招呼就禁用按钮、删掉已有工具（`tools.pop(...)`），把没做的东西藏进“已知限制”，甚至顺手改坏对外接口和部署入口。\n- **乱动不该改的文件、弄脏环境**：改到任务范围之外的代码（修好 A 顺手改崩 B）、为了迁就废弃代码把正常类型改乱、在仓库留下缓存目录，甚至翻动宿主机缓存把本机环境搞坏。\n- **多路并行暗中打架**：多个 Codex 同时改代码时互相踩文件；就算 Git 合并没报冲突，逻辑也可能已经撞车（比如各自建了不兼容的同名工具、测试环境变量互相覆盖、后合入的逻辑覆盖了前面写好的字段），或者并行开太满把 CPU 拖到测试超时。\n- **命令行和沙箱各种报错**：直接把长提示词拼在命令里被反引号搞崩、新版 CLI 不认 `--full-auto` 这类旧参数、`-s workspace-write` 拦住本地端口监听和 Docker，或者把画图任务错派给本来不能生图的 `codex exec`。\n- **额度烧得快、验收走过场**：小改动也开最高思考档位、打回返工每次重读整个仓库、撞风控一直死循环重试、每改完一步就跑全量测试，还把规则塞进全局提示词让平时聊天也白花 Token；验收时测试偶发失败“重跑绿了就过”，界面、配置切换和真实数据量都没真正测。\n\n本项目把多仓库实战里攒下的防坑做法，整理成了一套**通用、开箱即用的 Antigravity Plugin + 独立 Skill**。\n\n---\n\n## 目录结构\n\n```text\nantigravity-codex-orchestration/\n├── plugin.json                                     # Antigravity 插件清单\n├── assets/\n│   ├── banner-light.png                            # 浅色主题横幅 Logo\n│   ├── banner-dark.png                             # 深色主题横幅 Logo\n│   └── logo.png                                    # Antigravity 插件方形图标\n├── skills/codex-orchestration/\n│   ├── SKILL.md                                    # 核心派活、审查与验收规范\n│   ├── resources/output_schema.json                # `codex exec --output-schema` 严格 JSON Schema\n│   ├── scripts/audit_codex_run.py                  # 零 Token 自动核查脚本（结构/边界/diff/日志）\n│   └── references/parallel_worktrees.md            # 多路并行 worktree 隔离与合并指南（按需加载）\n├── tests/test_audit_codex_run.py                   # 标准库单元测试\n└── .github/workflows/ci.yml                        # GitHub Actions 校验流水线\n```\n\n### 核心能力\n\n1. **平时不占上下文，用时自动生效**：不往全局常驻规则里塞东西，日常不调 Codex 的对话零额外 Token；只有当你让它调本地 Codex 时才会自动加载。\n2. **派活先划清边界，按难度省着用额度**：每次把任务写进临时文件传给 Codex（`- < prompt.md`），提前说清“改哪几个文件、哪儿别碰、路径和坑点在哪、跑什么命令自检”，再按改动大小挑思考档位——小修不开高配，少乱改、少烧周额度。\n3. **不信口头汇报，跑完脚本秒查真假**：用 `--output-schema` 要求它把状态、改动文件、没做完或跳过的项老实填进 JSON；跑完先跑自带的 Python 脚本，零 Token 毫秒级查出越界修改、静默崩溃、假 `exit 0` 和暗中缩水。\n4. **返工接着改，卡壳自动接管**：Review 打回时直接用 `codex exec resume` 接着上次会话改，不用重读一遍整个仓库；如果同一个问题改两次还不对，或者撞上安全风控，立刻停手换 Antigravity 自己来，不原地死循环。\n5. **多路并行不撞车，合入统一验收**：同时开多个 Codex 干活时，用 `git worktree` 互相隔离，合入前专门查一遍“没报冲突但逻辑打架”的暗坑；每路完事只做快审，整波合入后统一跑 **1 次** lint 和全量测试，看网页截图、换配置测试、大数据量抽查只在改到相关功能时才跑。\n\n---\n\n## 安装方式\n\n### 方式一：作为 Antigravity Plugin 安装（推荐）\n\n直接克隆到全局插件目录即可自动生效，并可在 Customizations / Plugins 面板一键开关：\n\n```bash\nmkdir -p ~/.gemini/config/plugins\ngit clone https://github.com/lintsinghua/antigravity-codex-orchestration.git \\\n  ~/.gemini/config/plugins/codex-orchestration\n```\n\n或仅对单个项目生效：\n\n```bash\nmkdir -p <你的项目>/.agents/plugins\ngit clone https://github.com/lintsinghua/antigravity-codex-orchestration.git \\\n  <你的项目>/.agents/plugins/codex-orchestration\n```\n\n可使用 Antigravity CLI 做严格清单校验：\n\n```bash\nagy plugin validate --strict ~/.gemini/config/plugins/codex-orchestration\n```\n\n后续更新插件只需拉取最新代码：\n\n```bash\ngit -C ~/.gemini/config/plugins/codex-orchestration pull\n```\n\n### 方式二：仅安装为独立 Skill\n\n```bash\ngit clone https://github.com/lintsinghua/antigravity-codex-orchestration.git /tmp/codex-orch\nmkdir -p ~/.gemini/config/skills\ncp -R /tmp/codex-orch/skills/codex-orchestration ~/.gemini/config/skills/codex-orchestration\nrm -rf /tmp/codex-orch\n```\n\n（项目级安装则复制到 `<你的项目>/.agents/skills/codex-orchestration`。）\n\n---\n\n## 使用方法\n\n### 前置准备\n\n- 已安装并登录本地 `codex` CLI（终端执行 `codex --version` 正常即可）\n- 已安装 Python 3.10+（仅用标准库，无需 `pip install` 任何第三方依赖）\n- 装好插件后，可在 Antigravity 的 **Customizations / Plugins** 面板确认 **Codex Orchestration Guardrails** 已开启\n\n### 在 Antigravity 里直接用（推荐）\n\n装好后无需额外配置，支持三种触发方式：\n\n1. **斜杠命令显式触发（最稳）**：在聊天框直接输入 `/codex-orchestration`，后面紧跟你的任务即可强制走这套流程：\n   ```text\n   /codex-orchestration 按刚才确认的方案，用本地 codex cli 实现本次改动并做好回归测试\n   ```\n2. **自然语言自动触发**：平时懒得打斜杠也行，只要对话里提到让本地 `codex` / `codex cli` / `codex exec` 写代码、修 Bug 或审查代码，Antigravity 会自动加载。\n3. **插件快捷提示词**：按 Plugin 方式安装后，在插件页面自带 3 条常用快捷提示词，点一下即可发起。\n\n常见用法示例：\n\n- **交给 Codex 实现功能 / 重构**：\n  > `/codex-orchestration 按刚才确认的方案，用本地 codex cli 实现本次改动，改完做好 diff 审查和回归测试。`\n- **多路并行修多个独立 Bug**：\n  > `/codex-orchestration 这 3 个互不干扰的 Bug 交给本地 codex 开并行 worktree 一起修，合入后统一跑一次全量测试。`\n- **做只读代码审查**：\n  > `用本地 codex cli 只读审查一下当前仓库的高风险问题，给我一份结构化结论。`\n- **指定模型或思考档位**（不指定则默认沿用你本机 Codex CLI 的默认配置）：\n  > `/codex-orchestration 用本地 codex（指定 -m <模型名>、高推理档位）重构 src/auth/。`\n\n触发后，Antigravity 会自动按这套流程替你把关：\n1. 把允许改动的文件、禁碰区域、已知路径和自检命令写进临时 `.md` 文件，按改动大小挑好思考档位，再调 `codex exec` 执行；\n2. 用 `--output-schema` 强制 Codex 交出结构化 JSON 报告，跑完先执行自带的 Python 核查脚本（不耗 Token），再逐项检查 `git diff`；\n3. 如果发现假成功、越界改动、测试没过或暗中缩水，用 `codex exec resume` 接着上次会话改；连修 2 次还不行或撞上风控，立刻停手换 Antigravity 自己接管；\n4. 全部合入后统一跑 **1 次** lint 和全量测试，再把验证后的真实结果交给你。\n\n### 单独使用零 Token 核查脚本（可选）\n\n即使不用 Antigravity，也可以把里面的核查脚本直接拿去检查任意一次 `codex exec` 的产出：\n\n```bash\npython3 skills/codex-orchestration/scripts/audit_codex_run.py \\\n  --repo /path/to/repo \\\n  --out /path/to/codex_out.json \\\n  --log /path/to/codex.log \\\n  --allow src/module_a \\\n  --allow tests/test_module_a.py\n```\n\n- 退出码 `0`（`CLEAN`）：JSON 状态为 `completed`、无未完成项、改动全部在 `--allow` 范围内、日志和 diff 无异常。\n- 退出码 `2`（`NEEDS_REVIEW`）：输出结构化 JSON 问题清单，直接定位越界文件、空输出、崩溃日志或疑似降级改动。\n\n---\n\n## 运行自测\n\n仅依赖 Python 3.10+ 标准库，无第三方依赖：\n\n```bash\npython3 -m unittest discover -s tests -v\n```\n\n---\n\n## 开源协议\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/codex-orchestration/scripts/audit_codex_run.py",
+        "line": 42,
+        "snippet": "proc = subprocess.run( [\"git\", \"-C\", repo, *args], capture_output=True, text=True, check=False, )",
+        "githubBlobUrl": "https://github.com/lintsinghua/antigravity-codex-orchestration/blob/687fa5fbca7cce1141af150b7b0c494ac54089da/skills/codex-orchestration/scripts/audit_codex_run.py#L42"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "687fa5fbca7cce1141af150b7b0c494ac54089da",
+      "scannedAt": "2026-12-05T01:39:50.448Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "process_spawn"
+      ]
+    }
+  ]
+}

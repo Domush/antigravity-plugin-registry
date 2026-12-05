@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "id": "pc439527/agy-bark",
+  "sha": "353baccf58f037eabe9a8bb5a41cbe26649c52b3",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-05T01:39:29.811Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-bark",
+    "displayName": "通知中心",
+    "version": "0.4.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "bark",
+        "runtimeName": "agy-bark_bark",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/src/mcp-server.mjs",
+          "--data-dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "agy-bark-notify",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "ask_question",
+        "type": "command",
+        "command": "node ./src/hook-entry.mjs",
+        "prompt": null,
+        "timeout": 5
+      },
+      {
+        "group": "agy-bark-notify",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "write_file|edit_file|update_steps",
+        "type": "command",
+        "command": "node ./src/hook-entry.mjs",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "bark-notify",
+        "slashCommand": "/bark-notify",
+        "description": "配置与使用 Antigravity 原生 Bark iOS 推送通知插件：打开可视化设置面板、查看配置状态，或在用户明确要求时手动发送 Bark 推送通知。",
+        "disableModelInvocation": false,
+        "file": "skills/bark-notify/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/bark-notify"
+    ],
+    "mcpServerNames": [
+      "agy-bark_bark"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PostToolUse",
+      "PreToolUse",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-bark — Notification Center for Antigravity\n\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Plugin-2563EB?style=flat-square)](https://github.com/topics/antigravity-plugin)\n[![License: MIT](https://img.shields.io/badge/License-MIT-34D399?style=flat-square)](LICENSE)\n[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-6B7280?style=flat-square)](https://nodejs.org)\n\n**[English](README.md) · [简体中文](README.zh-CN.md)**\n\nA native **Google Antigravity** plugin (`antigravity-plugin`) that brings a full-featured **Notification Center** and real-time [Bark](https://github.com/Finb/Bark) iOS push notifications to your desktop workflow.\n\nBuilt with **Antigravity Lifecycle Hooks** + a native **MCP App Dashboard** (supporting both **English & 简体中文**, light & dark themes, and strict local credential isolation).\n\n---\n\n## Screenshots\n\n### Overview Dashboard\nReal-time KPI cards with sparklines, 48-slot delivery heatmap, per-event health timeline, and event/workspace distribution donuts.\n\n<p align=\"center\">\n  <img src=\"docs/images/overview.jpg\" alt=\"Notification Center Overview\" width=\"900\" />\n</p>\n\n### Delivery History\nSearchable delivery log with latency metrics, status badges, and one-click resend.\n\n<p align=\"center\">\n  <img src=\"docs/images/history.png\" alt=\"Delivery History\" width=\"900\" />\n</p>\n\n### Event Rules & Quiet Hours\nFine-grained toggles for 7 native lifecycle events with automatic Bark priority levels, plus overnight Quiet Hours with optional urgent-alert bypass.\n\n<p align=\"center\">\n  <img src=\"docs/images/rules.jpg\" alt=\"Event Rules and Quiet Hours\" width=\"900\" />\n</p>\n\n### Channel Settings & AI Summary\nIsolated Bark URL configuration (supports pasting `curl` snippets), content/sound controls, and optional background AI summarization with automatic local fallback.\n\n<p align=\"center\">\n  <img src=\"docs/images/settings.jpg\" alt=\"Channel Settings and AI Summary\" width=\"900\" />\n</p>\n\n---\n\n## Key Features\n\n- **Non-Blocking Lifecycle Hooks**: Synchronously checks settings & deduplication (<15ms) and spawns a detached background worker for HTTP delivery — never stalls the agent loop.\n- **Native 3-Line iOS Formatting + Markdown Cleaner**: Uses Bark V2 `title` (workspace) + `subtitle` (status) + cleaned plain-text `body`, automatically stripping Markdown noise, code fences, and `file:///` paths.\n- **Optional Background AI Summary**: Works with any OpenAI-compatible endpoint (DeepSeek, OpenAI, Gemini, local Ollama) to distill long agent replies into 1–2 crisp lock-screen sentences, with seamless fallback on timeout/error.\n- **Native Bilingual UI & Notifications (`EN` / `中文`)**: Auto-follows Antigravity's host locale and includes a one-click `EN / 中文` switcher in the top bar.\n- **Strict Secret Isolation**: Bark URL and AI API Key are stored locally at `${PLUGIN_DATA}/settings.json` (`0600`). All config tools use `visibility: [\"app\"]` (completely invisible to the LLM), and the UI only ever receives masked suffixes (`••••••••V9tD`).\n- **Cross-Process Deduplication & Analytics**: Bounded 24-hour dedup ledger (`dedup.json`) and persistent 1,000-entry delivery history (`history.json`).\n\n---\n\n## Supported Events (8)\n\n| Event | Antigravity Hook Source | Default | Bark `level` |\n| --- | --- | :-: | --- |\n| ✅ Task Completed | `Stop` (`NO_TOOL_CALL` / `TERMINAL_STEP_TYPE` / `INJECTED_RESPONSE`) | On | `active` |\n| ❌ Execution Failed | `Stop` (`ERROR`) | On | `timeSensitive` |\n| 🚫 Execution Blocked | `Stop` (`TERMINAL_CUSTOM_HOOK`) | On | `timeSensitive` |\n| ⏹ Aborted | `Stop` (`USER_CANCELED`) | Off | `passive` |\n| ⚠️ Limit Reached | `Stop` (`MAX_TOKEN_BUDGET_EXCEEDED` / `MAX_INVOCATIONS` / `MAX_FORCED_INVOCATIONS`) | On | `timeSensitive` |\n| ❓ Waiting for Reply | `PreToolUse` (`ask_question`) | On | `timeSensitive` |\n| 📋 Plan Review | `PostToolUse` (`write_file` / `edit_file` with `ArtifactMetadata.RequestFeedback === true`) | On | `timeSensitive` |\n| 📌 Step Progress | `PostToolUse` (`update_steps` intermediate milestones, auto-skips final all-done) | On | `active` |\n\n> Note: Antigravity's `hooks.json` does not currently expose a dedicated permission-approval dialog event. All other turn endings, questions, and plan reviews are natively supported.\n\n---\n\n## Installation\n\n```bash\ngit clone https://github.com/pc439527/agy-bark.git\ncd agy-bark\nnpm install\nnpm run build:ui\nnpm run install:local\n```\n\n`npm run install:local` symlinks the plugin into `~/.gemini/config/plugins/agy-bark`. Antigravity discovers it automatically:\n\n1. Open **Notification Center (通知中心)** from the left sidebar or the right pane `+` menu.\n2. Go to **Settings**, paste your iPhone [Bark](https://github.com/Finb/Bark) base URL (e.g. `https://api.day.app/your-key` or a `curl` snippet), and click **Save URL**.\n3. Click **Test Push** to verify delivery on your iPhone.\n4. *(Optional)* Enable **AI Summary** in **Settings** with any fast OpenAI-compatible model (e.g. `deepseek-chat`, `gpt-4o-mini`, or local Ollama).\n\n---\n\n## Development\n\n```bash\nnpm run build:ui   # Bundle single-file MCP App HTML into ui/dist/index.html\nnpm test           # Run node:test unit tests\n```\n\n## Acknowledgements\n\n- Architecture & UX inspired by [pc439527/dsh-notify-bark](https://github.com/pc439527/dsh-notify-bark) and [Bark](https://github.com/Finb/Bark).\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"agy-bark-notify\" executes a shell command on PreToolUse (matcher: ask_question).",
+        "file": "hooks.json",
+        "line": 6,
+        "snippet": "node ./src/hook-entry.mjs",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/hooks.json#L6"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/hook-entry.mjs",
+        "line": 73,
+        "snippet": "const child = spawn(process.execPath, [senderPath], { detached: true, stdio: 'ignore', env: { ...process.env, PLUGIN_DATA: dataDir, AGY_BARK_PAYLOAD: JSON.stringify(barkPayload), }",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/src/hook-entry.mjs#L73"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/settings.mjs",
+        "line": 241,
+        "snippet": "const startMatch = HHMM_RE.exec(quietHours.start || '')",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/src/settings.mjs#L241"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/settings.mjs",
+        "line": 242,
+        "snippet": "const endMatch = HHMM_RE.exec(quietHours.end || '')",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/src/settings.mjs#L242"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-ui.mjs",
+        "line": 27,
+        "snippet": "fs.writeFileSync(outFile, html, 'utf8')",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/scripts/build-ui.mjs#L27"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/dedup.mjs",
+        "line": 52,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(nextObj), { mode: 0o600 })",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/src/dedup.mjs#L52"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/history.mjs",
+        "line": 28,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(items), { mode: 0o600 })",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/src/history.mjs#L28"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/settings.mjs",
+        "line": 340,
+        "snippet": "fs.writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\\n`, { mode })",
+        "githubBlobUrl": "https://github.com/pc439527/agy-bark/blob/353baccf58f037eabe9a8bb5a41cbe26649c52b3/src/settings.mjs#L340"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.4.0",
+      "sha": "353baccf58f037eabe9a8bb5a41cbe26649c52b3",
+      "scannedAt": "2026-12-05T01:39:29.811Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

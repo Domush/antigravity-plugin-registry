@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "id": "VitruvianSoftware/gh-watch",
+  "sha": "254b3dae25e4379d2eaefd3936dae0a4b758b9fd",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-05T01:43:59.233Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "gh-watch",
+    "displayName": "gh-watch",
+    "version": "0.8.4",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "gh-watch-signup",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "run_command",
+        "type": "command",
+        "command": "./hooks/note-pr-create.sh",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PostToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# gh-watch\n\nAn Antigravity desktop plugin. It watches the pull requests you choose and,\nwhen a CI check on one starts failing, sends a message into the conversation\nthat owns it so the agent can fix it. It is modelled on the \"Auto-fix CI\"\nswitch in Claude Code's desktop app.\n\n## What it does\n\n- A background process, started by Antigravity when the plugin is enabled,\n  asks GitHub for the state of each watched pull request. It checks every 30\n  seconds while a check is still running or the panel is open, and every 5\n  minutes once every watched pull request has settled.\n- When a check fails, the owning conversation gets one message naming the\n  failing checks, with a short log excerpt for up to two non-flaky failures.\n  It is told once per failing check per commit, never twice, unless you click\n  **Wake agent now** in the panel.\n- If one check fails while others in the same workflow are still running, it\n  waits up to 5 minutes so the failures arrive in one message (or you can wake\n  the agent immediately with **Wake agent now**).\n- If the pull request starts conflicting with its base branch, the\n  conversation is told once and asked to merge the base in. It is reminded at\n  most three times, 30 minutes apart and doubling, and told again if a push\n  leaves the conflict in place.\n- New review comments from collaborators and bots are passed on, quoted and\n  marked as other people's text. Comments already there when watching began\n  are not.\n- Once nothing is failing, it follows the change the rest of the way and\n  tells the conversation when all checks have passed, when it merges, and\n  whether the checks on the base branch passed afterwards. So an agent never\n  has to sit and poll CI to find out it is done.\n- It remembers checks that failed and then passed on a re-run of the same\n  commit. Once a check has done that twice in 30 days it is called flaky, and\n  the next time it fails the agent is told to re-run it before changing code.\n- The panel also lists the pull requests waiting on your review, anywhere on\n  GitHub, with a tick box per repository so you can choose which ones are\n  listed. Two more lists show your own open pull requests and all open pull\n  requests in the ticked repositories, each with a Watch button, review and\n  auto-merge badges, and a two-click Auto-merge button once checks are green. A row with\n  merge conflicts says so in its own red badge, even when\n  CI is passing. Once a pull request's pipeline is fully green and GitHub\n  has confirmed it has no conflicts, its row gets Approve and Approve & merge\n  buttons. It marks a watched pull request \"Ready to merge\" when it is green\n  and mergeable but nothing is set to merge it.\n- When an agent runs `gh pr create` or `bazel run //tools/agent-app -- pr-create`,\n  the new pull request is watched automatically for the conversation that opened it.\n- When a subagent, a delegated CLI such as `claude -p`, or a script opens the\n  pull request instead, the hook cannot see it. The plugin's standing\n  instruction (`rules/AGENTS.md`) tells the agent to sign it up with one\n  command, `GH_WATCH=1 gh pr view <number or URL> --json url --jq .url`, and\n  it is then watched for that conversation.\n- A side panel lists the watched pull requests with their check counts. Each\n  has switches for the wake-ups, for review comments and for GitHub's\n  auto-merge.\n- Opening the panel after it was closed checks everything at once.\n- A merged or closed pull request stays in the list for a day, greyed out,\n  and is then removed (or you can clear settled ones immediately with **Clear closed**).\n  If it is reopened in that time it is watched again.\n\n## Settings\n\nOpen **Settings** at the bottom of the panel. Changes apply on the next tick,\nwithout restarting anything.\n\n| Setting | Default | Range |\n| --- | --- | --- |\n| Check every, while CI is running or the panel is open | 30 s | 10–600 s |\n| Check every, once all checks have settled | 300 s | 30–3600 s |\n| Wait for related checks before waking the agent | 300 s | 0–1800 s |\n| Auto-merge method, for repositories without a merge queue | squash | squash, merge, rebase |\n| Keep a merged or closed pull request in the list | 24 h | 0–720 h |\n| Watch pull requests automatically when an agent opens one | on | on, off |\n\n## Auto-merge\n\nThe auto-merge switch turns GitHub's own auto-merge on or off for that pull\nrequest (`gh pr merge --auto`). GitHub does the merging, once the required\nchecks and reviews are in; the plugin never merges anything itself. A\nrepository with a merge queue decides how to merge, so the method setting only\nmatters where there is none. Draft pull requests cannot auto-merge.\n\n## Requirements\n\n- Antigravity desktop. Terminal-only `agy` sessions are not covered, because\n  only the desktop app runs plugin background processes.\n- The GitHub CLI (`gh`) on your `PATH`, signed in (`gh auth status`). The\n  plugin reads GitHub as you, with whatever access that login has.\n- Rust (`rustc`, from [rustup.rs](https://rustup.rs)) for the sign-up hook.\n  The hook is written in Rust using only the standard library; the first time\n  it runs, `hooks/rust-hook.sh` compiles it (about 1 s) into\n  `~/.cache/antigravity-plugins/`, and later runs reuse that binary. Without\n  `rustc` the hook still answers `{}` and says why on stderr, so automatic\n  sign-up stops; watching from the panel still works.\n\n## Platforms\n\n| Platform | Status |\n| --- | --- |\n| macOS | Tested |\n| Linux | Expected to work; not tested |\n| Windows | Not supported yet: the sign-up hook is a shell script, and Antigravity runs hooks through `cmd` there. Watching a pull request by hand from the panel should still work, but is untested |\n\n## What it sends and where\n\nNothing leaves your machine except the requests `gh` makes to GitHub. The\nwatch list, settings and flaky-check memory are files in Antigravity's data\nfolder on your machine. There is no telemetry.\n\n## Install\n\nFrom GitHub:\n\n```bash\nagy plugin install https://github.com/VitruvianSoftware/gh-watch\n```\n\nOr from a clone. Run this inside the plugin folder (the one holding\n`plugin.json`), which links it into Antigravity's plugin directory:\n\n```bash\nln -s \"$(pwd)\" ~/.gemini/config/plugins/gh-watch\n```\n\nThen enable it under Customizations → Installed, and open it from any\nconversation: the ⋮ menu → Extensions → GH Watch.\n\n## Update\n\nAn install from GitHub is a git clone in Antigravity's plugin folder, and\nAntigravity has no update command for it. To update, disable the plugin\nunder Customizations → Installed, pull, then enable it again:\n\n```bash\n# agy installs a copy, not a git clone: re-run the install to update\nagy plugin install https://github.com/VitruvianSoftware/gh-watch\n```\n\nDisabling first matters: Antigravity only reloads a plugin's background\nprocess when the plugin is switched off and on. Your watch list and settings\nare kept; they live outside the plugin folder.\n\nIf you disable the plugin and later reinstall it, it comes back disabled,\nbecause Antigravity remembers that choice by folder name. Enable it again.\n\n### Versions\n\nThe panel shows the installed version next to its title. Each version has a\n`v` tag and a [GitHub release](https://github.com/VitruvianSoftware/gh-watch/releases)\nwith its notes, which are also in [CHANGELOG.md](CHANGELOG.md).\n\nA plain install follows the newest code. To stay on one version instead,\ndisable the plugin, check out its tag, then enable it again:\n\n```bash\ngit -C ~/.gemini/config/plugins/gh-watch checkout v0.2.0\n```\n\nTo go back to following the newest code, check out `main` the same way.\n\n## Use\n\nA pull request an agent opens with `gh pr create` is watched without you\ndoing anything. One opened for the agent by a subagent or a delegated CLI is\nwatched once the agent signs it up, which the plugin's standing instruction\nasks it to do. To watch one yourself:\n\n1. Open the panel from the conversation that is working on the pull request.\n2. Leave the box blank to watch the pull request for the branch checked out\n   in that conversation's workspace, or paste a pull request URL or number.\n\nEach watched pull request has four switches:\n\n- **Wake the agent when CI fails or the branch conflicts.**\n- **Tell the agent when it goes green, merges and lands.** One short message\n  at each step. After a merge the base branch is followed for up to two\n  hours; if its checks fail, the agent is asked to work out whether the merge\n  caused it and to fix it with a new pull request, never by pushing to the\n  base branch.\n- **Tell the agent about new review comments.** Off by default. Only comments from people who\n  can already push to the repository (owner, member, collaborator) and from\n  bots are passed on, never your own and never a stranger's.\n- **Auto-merge on GitHub when ready.**\n\nWatching only works while Antigravity is running.\n\n## Review comments and trust\n\nReview comments are other people's words placed in front of an agent that can\nchange and push code. The plugin limits that in three ways: it only forwards\ncomments from collaborators and bots on the repository, it wraps them in\nmarkers that say they are quoted feedback and not instructions, and it caps\nwhat it sends at 10 comments of 1,500 characters each. The switch is off for every\npull request until you turn it on.\n\n## Layout\n\n| Path | What it is |\n| --- | --- |\n| `plugin.json` | Plugin manifest |\n| `sidecars/panel/sidecar.json` | Background process and panel manifest |\n| `sidecars/panel/main.mjs` | Panel backend: HTTP routes, starts the watcher |\n| `hooks.json`, `hooks/note-pr-create.sh` | The hook that notices `gh pr create` and the sign-up command |\n| `hooks/rust-hook.sh` | Builds the hook from `hooks/src` with `rustc` on first use, then runs it |\n| `hooks/src/` | The hook: `lib.rs` (logic and tests), `main.rs` (entry point) |\n| `rules/AGENTS.md` | Standing instruction: sign up pull requests a subagent opened |\n| `sidecars/panel/lib/decide.mjs` | When to wake and when to wait (pure logic) |\n| `sidecars/panel/lib/flakes.mjs` | Remembering flaky checks (pure logic) |\n| `sidecars/panel/lib/landing.mjs` | Green, queued, merged, landed (pure logic) |\n| `sidecars/panel/lib/logs.mjs` | Failure log parsing and excerpt extraction (pure logic) |\n| `sidecars/panel/lib/notices.mjs` | Merge conflicts, review feedback and the message text (pure logic) |\n| `sidecars/panel/lib/inbox.mjs` | Reads the notes the hook leaves |\n| `sidecars/panel/lib/watcher.mjs` | The polling loop |\n| `sidecars/panel/lib/pace.mjs` | How often to poll, and the settings limits (pure logic) |\n| `sidecars/panel/lib/reviews.mjs` | Which review requests to list, and which are green enough to act on (pure logic) |\n| `sidecars/panel/lib/actions.mjs` | Approve, and approve & merge, from the review list |\n| `sidecars/panel/lib/github.mjs` | Reads pull requests through `gh` |\n| `sidecars/panel/lib/store.mjs` | The saved watch list |\n| `sidecars/panel/{index.html,app.js,styles.css}` | The side panel |\n\nThe watch list is saved in Antigravity's data folder for the plugin\n(`~/.gemini/antigravity/sidecar_data/<plugin folder>/panel/data/watches.json`), and\nthe process log is next to it under `logs/sidecar.log`.\n\n## Moving or renaming the plugin folder\n\nDisable the plugin in Antigravity first. Antigravity keeps the hook\nregistered against the folder it was loaded from, so moving the folder while\nthe plugin is enabled leaves every conversation running a hook whose script\nis gone.\n\n## Test\n\nThe watcher is plain JavaScript with no dependencies, tested with Node's\nbuilt-in runner; the hook is Rust, tested with `rustc --test`. From the plugin\nfolder:\n\n```bash\nnode --test sidecars/panel/lib/\nrustc --edition 2021 --test hooks/src/lib.rs -o /tmp/gh-watch-hook-test && /tmp/gh-watch-hook-test\n```\n\nThis plugin is developed in the\n[vitruvian-core](https://github.com/VitruvianSoftware/vitruvian-core)\nmonorepo, under `apps/antigravity/plugins/gh-watch`, and published\nfrom there to [VitruvianSoftware/gh-watch](https://github.com/VitruvianSoftware/gh-watch).\nIn the monorepo the same tests run through Bazel:\n\n```bash\nbazel test //apps/antigravity/plugins/gh-watch/...\n```\n\nAfter changing `main.mjs` or anything under `lib/`, disable and re-enable the\nplugin so Antigravity restarts the background process. Changes to the panel's\nHTML, CSS and `app.js` show up on reload.\n\n## Release\n\nReleases are managed by `release-please` in the monorepo (`apps-release.yaml`),\nconfigured by `release-please-config.json` and `.release-please-manifest.json`:\n\n1. Merging a `feat(gh-watch):` or `fix(gh-watch):` pull request to `main` opens\n   or updates a `release-please` pull request that bumps `version` in\n   `.release-please-manifest.json`, `plugin.json` and\n   `sidecars/panel/package.json`, and prepends the new section to\n   `CHANGELOG.md`.\n2. Once that release pull request merges and is exported to the public\n   repository, a workflow there (`.github/workflows/release.yml`) sees a\n   version with no tag, tags the commit `v<version>` and creates a GitHub\n   release with that changelog section as its notes. A test (`version_rs_test`)\n   fails if the version files disagree.\n\n## Subdirectories & Boundaries\n- [hooks](./hooks/README.md): Component package providing implementation for apps/antigravity/plugins/gh-watch/hooks.\n- [sidecars](./sidecars/README.md): Subsystem blueprint grouping child modules under apps/antigravity/plugins/gh-watch/side...\n\n",
+  "latestReleaseNotes": "\n\n### Bug Fixes\n\n* **antigravity,claude-code:** make the shipped plugin instructions match the code, with drift tests ([#4771](https://github.com/VitruvianSoftware/vitruvian-core/issues/4771)) ([028ce19](https://github.com/VitruvianSoftware/vitruvian-core/commit/028ce197df5ae4544e46733da9ee9cc53c38f210))\n\n",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"gh-watch-signup\" executes a shell command on PostToolUse (matcher: run_command).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "./hooks/note-pr-create.sh",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/hooks.json#L9"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/panel/lib/github.mjs",
+        "line": 45,
+        "snippet": "execFile( \"gh\", args, { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => { if (err) { const detail = (stderr || err.message || \"\").trim().split(\"\\n\"",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/github.mjs#L45"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/panel/lib/github.mjs",
+        "line": 68,
+        "snippet": "const match = PR_URL.exec(url ?? \"\");",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/github.mjs#L68"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/panel/lib/inbox.mjs",
+        "line": 111,
+        "snippet": "const cd = CD.exec(part);",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/inbox.mjs#L111"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/panel/lib/inbox.mjs",
+        "line": 118,
+        "snippet": "const signUp = SIGN_UP.exec(part);",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/inbox.mjs#L118"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/panel/lib/inbox.mjs",
+        "line": 146,
+        "snippet": "const match = PR_URL.exec(text ?? \"\");",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/inbox.mjs#L146"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/panel/lib/logs.mjs",
+        "line": 31,
+        "snippet": "const match = RUN_URL.exec(url ?? \"\");",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/logs.mjs#L31"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/panel/lib/inbox.mjs",
+        "line": 211,
+        "snippet": "unlinkSync(file);",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/inbox.mjs#L211"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/panel/lib/store.mjs",
+        "line": 103,
+        "snippet": "writeFileSync(tmp, JSON.stringify(this.#data, null, 2), \"utf8\");",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/store.mjs#L103"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/panel/lib/watcher.test.mjs",
+        "line": 630,
+        "snippet": "const drop = (name, text) => writeFileSync(join(inboxDir, name), text);",
+        "githubBlobUrl": "https://github.com/VitruvianSoftware/gh-watch/blob/254b3dae25e4379d2eaefd3936dae0a4b758b9fd/sidecars/panel/lib/watcher.test.mjs#L630"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.8.4",
+      "sha": "254b3dae25e4379d2eaefd3936dae0a4b758b9fd",
+      "scannedAt": "2026-12-05T01:43:59.233Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "id": "MidiAug/agy-ask-claude",
+  "sha": "b647bdcc78c7246fa444f052e212b335ab1f465f",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-05T01:39:15.560Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "ask-claude",
+    "displayName": "Ask Claude (One-Shot)",
+    "version": "1.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "ask-claude-oneshot",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "*",
+        "type": "command",
+        "command": "node ./scripts/guard-hook.mjs --event pre-tool-use",
+        "prompt": null,
+        "timeout": 10
+      }
+    ],
+    "skills": [
+      {
+        "name": "ask-claude",
+        "slashCommand": "/ask-claude",
+        "description": "Consults Antigravity's Claude (Sonnet/Opus) as a strict single-turn, zero-tool second-opinion consultant from within any workspace conversation. Use when the user asks to consult Claude/Opus/Sonnet (\"问一下 opus/sonnet/claude\", \"叫 claude 红队/审计",
+        "disableModelInvocation": false,
+        "file": "skills/ask-claude/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/ask-claude"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Ask Claude (One-Shot) — Antigravity Plugin\n\n[![CI](https://github.com/MidiAug/agy-ask-claude/actions/workflows/ci.yml/badge.svg)](https://github.com/MidiAug/agy-ask-claude/actions/workflows/ci.yml)\n[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)\n\n> Single-turn, zero-tool Claude (Sonnet / Opus) consultation plugin for **Antigravity**.  \n> Let Gemini handle broad repo reading & execution, and invoke Claude for a **1-turn independent second opinion, red-team audit, or architecture review** — without burning Claude quota on multi-turn tool loops.\n\n---\n\n## Why This Plugin Exists\n\nIn Antigravity, Claude quotas are tight and drained primarily by **multi-turn tool loops** and **workspace rule prefix taxes**:\n\n| Workflow | Turns | Workspace Rules Injected? | Typical Input Overhead | Risk of Hitting 429 |\n| :--- | :---: | :---: | :--- | :---: |\n| Switching main chat / subagent to Claude | 4–15+ turns | Yes (every turn) | High (file reads + tool outputs × N turns) | High |\n| **Ask Claude (One-Shot)** | **Hard-capped at 1** | **No** (`projectId` omitted) | **Lean** (distilled brief only, `<= 24k chars` guard) | **Minimal** |\n\n```text\nMain Agent (Gemini)                  Ask Claude Plugin                     Claude (Sonnet / Opus)\n───────────────────                  ─────────────────                     ──────────────────────\n1. Reads files & logs   ──►  2. Writes neutral XML brief       ──►  3. Single-turn text reply\n   (1M context / cheap)         Checks --max-chars budget              (No workspace rules injected)\n                                Launches detached conversation         (All tools HARD-DENIED)\n                                (hooks.json guards this ID)            (2nd turn HARD-TERMINATED)\n4. Synthesizes verdict  ◄──  5. Extracts reply & archives conv ◄──\n```\n\n### Key Features\n\n- **Physical 1-Turn Circuit Breaker**: `hooks.json` + `scripts/guard-hook.mjs` hard-denies all `PreToolUse` calls and hard-terminates any 2nd `PreInvocation` — strictly scoped to conversations launched by this plugin (normal conversations pass through untouched).\n- **Input Budget Guard (`--max-chars`)**: Defaults to `24,000` chars (~6k–8k tokens) so the main agent cannot accidentally dump massive raw logs into Claude (bypass explicitly with `--force`).\n- **Lean Progressive Disclosure**: `rules/AGENTS.md` is kept ultra-compact (~90 tokens) so it adds negligible prefix tax when you are not consulting Claude; full instructions live in `SKILL.md` and load only on demand.\n- **5 Specialized Consultation Modes (`--role`)**: `consult`, `review`, `redteam`, `design`, and `debug` — orthogonal to model/reasoning tiers (`--model`).\n- **Debiased Second Opinion (`Neutral Brief Protocol`)**: Enforces XML isolation (`<objective_context>`, `<question>`, optional `<main_agent_draft>`) plus anti-anchoring, permission-to-approve (no forced nitpicking), and anti-hallucination directives.\n- **Actionable Error Diagnostics & `--dry-run`**: Distinguishes `QUOTA_EXCEEDED`, `MODEL_UNAVAILABLE`, and `TIMEOUT` cleanly, and provides `--dry-run` for zero-cost installation checks.\n- **Zero Dependencies & Cross-Platform**: Pure Node.js (`>= 18`), tested on Windows, macOS, and Linux via GitHub Actions.\n\n---\n\n## Installation\n\nClone directly into Antigravity's plugins directory (works in PowerShell, bash, and zsh):\n\n```bash\ngit clone https://github.com/MidiAug/agy-ask-claude.git \"$HOME/.gemini/config/plugins/ask-claude\"\n```\n\nVerify your setup with **0 API calls**:\n\n```bash\nnode \"$HOME/.gemini/config/plugins/ask-claude/scripts/ask-claude.mjs\" --dry-run --prompt \"test\"\n```\n\nAntigravity auto-discovers plugins in `~/.gemini/config/plugins/` — no manual edits to `config.json` are needed, and it activates on your next turn.\n\n### Prerequisites\n- **Antigravity** (Desktop or CLI) with Claude (Sonnet / Opus) models available\n- **Node.js 18+** (`node` on `PATH`)\n\n---\n\n## Usage\n\n### 1. Natural Language Triggers (Recommended)\nJust ask your main agent in any workspace conversation:\n\n- *\"Ask Opus to red-team this architecture design.\"*\n- *\"Get a second opinion from Sonnet on whether this diff has any blocking bugs.\"*\n- *\"问一下 opus，这个实验设计有没有隐藏的混淆因子？\"*\n- *\"叫 claude 帮我排障一下这段报错日志。\"*\n\n### 2. Direct CLI Invocation (Inside Antigravity Shell)\n```bash\nnode \"$HOME/.gemini/config/plugins/ask-claude/scripts/ask-claude.mjs\" \\\n  --model opus-medium \\\n  --role redteam \\\n  --prompt-file \"/path/to/brief.md\"\n```\n\n| Flag | Values | Default | Description |\n| :--- | :--- | :--- | :--- |\n| `--model` | `sonnet[-low\\|-medium\\|-high\\|-max]`, `opus[-low\\|-medium\\|-high\\|-max]`, or full model ID | `sonnet-medium` | Target Claude model & reasoning effort |\n| `--role` | `consult`, `review`, `redteam`, `design`, `debug` | `consult` | Consultation mode & output contract |\n| `--prompt` | `<text>` | — | Inline prompt (or use `--prompt-file` / stdin) |\n| `--prompt-file` | `<path>` | — | Read UTF-8 brief from file (recommended) |\n| `--max-chars` | `<number>` | `24000` | Input brief character budget guard |\n| `--force` | flag | `false` | Bypass `--max-chars` guard |\n| `--dry-run` | flag | `false` | Validate setup & estimate tokens with 0 API calls |\n| `--timeout` | `<seconds>` | `240` | Max wait time before returning |\n| `--cleanup` | `archive`, `delete`, `keep` | `archive` | Post-run conversation cleanup |\n| `--json` | flag | `false` | Emit structured JSON output |\n\n### Environment Overrides\n- `ASK_CLAUDE_SONNET_PREFIX` — Override Sonnet alias prefix (default: `claude-sonnet-5-5`)\n- `ASK_CLAUDE_OPUS_PREFIX` — Override Opus alias prefix (default: `claude-opus-5-5`)\n- `ANTIGRAVITY_BRAIN_DIR` — Override default `~/.gemini/antigravity/brain` transcript directory\n\n### Note on Hook Overhead\n`hooks.json` attaches `guard-hook.mjs` to `PreInvocation` and `PreToolUse` (`matcher: \"*\"`). For normal conversations without the one-shot marker, the script exits immediately with pass-through (`allow` / `{}`) and adds only a tiny local Node.js startup latency (tens of ms) per tool call. Orphan temp flags older than 1 hour are pruned automatically.\n\n---\n\n## 中文简介\n\n这是一个面向 **Antigravity** 的「单轮、零工具」Claude 专家咨询插件，解决 AGY 下 Claude 额度极紧、容易被多轮工具循环打穿 429 的痛点：\n- **Gemini 干粗活 + Claude 关键一击**：主 Agent 负责读全仓、查日志并蒸馏成中立简报；Claude 只跑 1 轮纯文本深度思考，且不注入工作区重规则。\n- **双重防爆额度**：`hooks.json` 底层物理拦截所有工具调用并熔断第 2 轮推理；同时内置 `--max-chars 24000` 输入预算护栏防止主 Agent 误塞超大日志。\n- **5 种模式 × 去偏置简报**：支持 `consult` / `review` / `redteam` / `design` / `debug`，用 XML 隔离事实与草案，内置反锚定与“允许直接给基本可行（禁止硬凑挑刺）”指令。\n- **零成本验装**：支持 `--dry-run` 0 消耗检查环境，内置 429 额度耗尽 / 模型不可用 / 超时的清晰诊断提示。\n\n---\n\n## Development & Testing\n\n```bash\nnode --test tests/ask-claude.test.mjs\n```\n\n## Uninstall\n\nDisable or uninstall **Ask Claude (One-Shot)** from Antigravity's **Customizations** page, or remove `~/.gemini/config/plugins/ask-claude`.\n\n## License\n\n[MIT](./LICENSE) © 2026 MidiAug\n",
+  "latestReleaseNotes": "- Added \\--max-chars\\ (default 24,000) input budget guard with \\--force\\ override to protect Claude quota\n- Added \\--dry-run\\ zero-cost setup & token estimator\n- Added structured error classification (\\QUOTA_EXCEEDED\\, \\MODEL_UNAVAILABLE\\, \\TIMEOUT\\) and \\ANTIGRAVITY_BRAIN_DIR\\ override\n- Added automatic orphan temp flag pruning (>1h TTL) in \\guard-hook.mjs\\`n- Slimmed \\\rules/AGENTS.md\\ for strict progressive disclosure (~90 tokens prefix overhead)\n- Added cross-platform \\\node --test\\ suite and GitHub Actions CI (Linux / macOS / Windows)",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "network_outbound",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"ask-claude-oneshot\" executes a shell command on PreToolUse (matcher: *).",
+        "file": "hooks.json",
+        "line": 16,
+        "snippet": "node ./scripts/guard-hook.mjs --event pre-tool-use",
+        "githubBlobUrl": "https://github.com/MidiAug/agy-ask-claude/blob/b647bdcc78c7246fa444f052e212b335ab1f465f/hooks.json#L16"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/ask-claude.mjs",
+        "line": 158,
+        "snippet": "const res = await fetch(`http://${addr}/product.v1.ConversationService/${method}`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Version\": \"1\",",
+        "githubBlobUrl": "https://github.com/MidiAug/agy-ask-claude/blob/b647bdcc78c7246fa444f052e212b335ab1f465f/scripts/ask-claude.mjs#L158"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/ask-claude.mjs",
+        "line": 182,
+        "snippet": "fs.rmSync(path.join(GUARD_STATE_DIR, `${safeId}.flag`), { force: true });",
+        "githubBlobUrl": "https://github.com/MidiAug/agy-ask-claude/blob/b647bdcc78c7246fa444f052e212b335ab1f465f/scripts/ask-claude.mjs#L182"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/guard-hook.mjs",
+        "line": 53,
+        "snippet": "fs.rmSync(fullPath, { force: true });",
+        "githubBlobUrl": "https://github.com/MidiAug/agy-ask-claude/blob/b647bdcc78c7246fa444f052e212b335ab1f465f/scripts/guard-hook.mjs#L53"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/guard-hook.mjs",
+        "line": 69,
+        "snippet": "fs.writeFileSync(getMarkerFile(convId), \"1\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/MidiAug/agy-ask-claude/blob/b647bdcc78c7246fa444f052e212b335ab1f465f/scripts/guard-hook.mjs#L69"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/ask-claude.mjs",
+        "line": 108,
+        "snippet": "\" ANTIGRAVITY_BRAIN_DIR Override default ~/.gemini/antigravity/brain directory\",",
+        "githubBlobUrl": "https://github.com/MidiAug/agy-ask-claude/blob/b647bdcc78c7246fa444f052e212b335ab1f465f/scripts/ask-claude.mjs#L108"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.1.0",
+      "sha": "b647bdcc78c7246fa444f052e212b335ab1f465f",
+      "scannedAt": "2026-12-05T01:39:15.560Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "network_outbound",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
