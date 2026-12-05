@@ -386,7 +386,7 @@ async function main() {
     plugins,
   };
 
-  await fs.writeFile(indexPath, JSON.stringify(nextIndex, null, 2) + "\n", "utf8");
+  await fs.writeFile(indexPath, JSON.stringify(nextIndex) + "\n", "utf8");
 
   await pruneStaleDetails(pluginsDir, new Set(nextPluginsMap.keys()));
 
