@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "id": "tcuenca1/agy-project-memory",
+  "sha": "2f8b3529224a43600ed9b4046bbb4d87d500eebf",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-05T18:12:07.353Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-project-memory",
+    "displayName": "Memoria de Proyecto",
+    "version": "1.0.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "memory",
+        "runtimeName": "agy-project-memory_memory",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/mcp/server.js",
+          "--data-dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "project-memory",
+        "slashCommand": "/project-memory",
+        "description": "Flujos de trabajo para coordinar múltiples chats en un mismo proyecto usando la memoria persistente de agy-project-memory: inicialización de proyecto, registro de decisiones de arquitectura (ADRs), recuperación de contexto histórico con FTS",
+        "disableModelInvocation": false,
+        "file": "skills/project-memory/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/project-memory"
+    ],
+    "mcpServerNames": [
+      "agy-project-memory_memory"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-project-memory\n\n![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat)\n![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg?style=flat)\n![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.5-339933.svg?style=flat)\n![SQLite FTS5](https://img.shields.io/badge/SQLite-FTS5%20%2B%20WAL-003B57.svg?style=flat)\n![MCP Apps](https://img.shields.io/badge/Protocol-MCP%20%2B%20MCP%20Apps-6E56CF.svg?style=flat)\n\nPlugin open-source para **Antigravity** que elimina el aislamiento entre chats de un mismo proyecto. Combina un hook `SessionStart`, un servidor MCP respaldado por SQLite nativo (`node:sqlite`) con búsqueda full-text FTS5 y una **MCP App** interactiva en el panel lateral (`aux_pane`) para compartir decisiones, tareas y entregas entre sesiones.\n\n## Características principales\n\n- **Inyección automática en `SessionStart`:** cada nuevo chat recibe un `systemMessage` compacto con el resumen del proyecto, foco actual, recuerdos fijados (`pinned`), decisiones recientes, tareas activas y últimas entregas de otros chats.\n- **Aislamiento estricto por proyecto:** resuelve la identidad del workspace a la raíz del repositorio Git (`.git`) cuando existe, evitando fugas de contexto entre proyectos distintos.\n- **Búsqueda histórica con SQLite FTS5 + BM25:** motor nativo `node:sqlite` (cero compilación C++ / `node-gyp`), modo WAL para concurrencia entre hook y servidor MCP, triggers automáticos y tokenizador `unicode61 remove_diacritics 2` (ignora tildes).\n- **Panel visual en tiempo real (`aux_pane` y `global`):** MCP App autocontenida (React + `vite-plugin-singlefile`) con soporte dinámico de tema claro/oscuro para buscar, fijar, editar o eliminar recuerdos, tareas y entregas, además de adjuntar recuerdos al próximo prompt.\n- **Regla y skill integradas:** `rules/AGENTS.md` y `skills/project-memory/SKILL.md` guían automáticamente a cualquier chat para consultar la memoria antes de asumir detalles y registrar handoffs al concluir un bloque de trabajo.\n\n## Arquitectura y cómo funciona\n\n### Capas del sistema\n\n| Componente | Ubicación | Responsabilidad |\n| :--- | :--- | :--- |\n| **Core SQLite + FTS5** | `src/core/` | Normalización de workspaces (resolución a raíz Git), migraciones WAL, repositorio CRUD, búsqueda BM25 y formateador compacto con límite de caracteres. |\n| **Hooks `SessionStart` y `PreInvocation`** | `hooks.json` + `src/hooks/` | `SessionStart` inyecta el contexto compacto por `stdout` (fail-safe); `PreInvocation` actualiza el workspace activo sin añadir tokens al cambiar entre proyectos. |\n| **Servidor MCP** | `mcp_config.json` + `src/mcp/` | Expone 7 herramientas para el agente, 9 herramientas `app-only` (`visibility: [\"app\"]`) y el recurso `ui://agy-project-memory/app.html`. |\n| **MCP App (UI)** | `ui/` → `dist/ui/index.html` | Interfaz React conectada con `@modelcontextprotocol/ext-apps` (entrypoints `aux_pane` y `global`), con persistencia inmediata vía `app.callServerTool()`. |\n| **Regla y Skill** | `rules/AGENTS.md`, `skills/project-memory/SKILL.md` | Definen el protocolo de lectura, registro de ADRs y cierre limpio de sesiones entre chats. |\n\n### Herramientas MCP para el agente\n\n| Herramienta | Propósito |\n| :--- | :--- |\n| `get_project_context` | Devuelve el estado completo del workspace (resumen, decisiones, tareas y handoffs). |\n| `update_project_state` | Actualiza resumen, foco actual, stack tecnológico y crea/actualiza tareas compartidas. |\n| `save_decision` | Registra una decisión de arquitectura (con `rationale`, `pinned` y soporte para `supersedes_id`). |\n| `save_memory` | Guarda convenciones, notas técnicas, advertencias (`gotcha`) o hitos (`milestone`). |\n| `log_session_handoff` | Registra el resumen de entrega de un chat, archivos tocados, próximos pasos y completa tareas atómicamente. |\n| `search_memory` | Búsqueda full-text FTS5 con ranking BM25, *snippets* y filtro por tipo. |\n| `open_memory_panel` | Abre o refresca el panel visual **Memoria de Proyecto** en el panel lateral (`aux_pane`). |\n\n## Requisitos y puesta en marcha\n\n### Requisitos\n\n- **Node.js ≥ 22.5.0** (incluye `node:sqlite` con soporte FTS5 integrado).\n- **npm** (incluido con Node.js).\n- **Antigravity** instalado en el equipo.\n\n### Instalación y compilación\n\n```bash\ngit clone https://github.com/tcuenca1/agy-project-memory.git\ncd agy-project-memory\nnpm install\nnpm run install:plugin\n```\n\nEl comando `npm run install:plugin` compila el servidor, el hook y el HTML autocontenido de la MCP App, e instala el paquete listo para usar en `~/.gemini/config/plugins/agy-project-memory/`.\n\nOpciones adicionales del instalador:\n\n```bash\n# Vista previa sin escribir en disco\nnode scripts/install.mjs --dry-run\n\n# Instalar como enlace simbólico/junction (útil durante desarrollo local)\nnode scripts/install.mjs --symlink\n\n# Instalar en un directorio personalizado\nnode scripts/install.mjs --target /ruta/personalizada/agy-project-memory\n```\n\n### Pruebas y verificación\n\n```bash\n# Verificación de tipos (servidor + UI)\nnpm run typecheck\n\n# Compilación completa\nnpm run build\n\n# Suite de tests unitarios e integración (SQLite, FTS5, hook SessionStart E2E y MCP)\nnpm test\n```\n\n### Variables de entorno opcionales\n\n| Variable | Uso |\n| :--- | :--- |\n| `AGY_MEMORY_DATA_DIR` | Sobrescribe el directorio donde se guarda `memory.sqlite` (por defecto usa `${PLUGIN_DATA}`). |\n| `AGY_MEMORY_MAX_INJECT_CHARS` | Límite máximo de caracteres del `systemMessage` inyectado en `SessionStart` (por defecto `3200`). |\n| `AGY_MEMORY_APP_HTML` | Ruta a un `index.html` alternativo para iterar la interfaz de la MCP App sin recompilar el servidor. |\n\n## Estructura del proyecto\n\n```text\nagy-project-memory/\n├── plugin.json                  # Manifiesto oficial del plugin\n├── hooks.json                   # Registro del hook SessionStart\n├── mcp_config.json              # Configuración Stdio del servidor MCP\n├── assets/logo.svg              # Ícono del plugin\n├── rules/AGENTS.md              # Regla activa para todos los chats\n├── skills/project-memory/       # Skill operativa bajo demanda\n├── src/\n│   ├── core/                    # SQLite WAL, FTS5, paths y formateador\n│   ├── hooks/                   # Script ejecutable SessionStart\n│   └── mcp/                     # Servidor MCP y herramientas modelo/app\n├── ui/                          # MCP App en React + Vite singlefile\n├── scripts/install.mjs          # Instalador multiplataforma del plugin\n└── tests/                       # Pruebas de DB, FTS5, hook E2E y MCP\n```\n\n## Licencia y autoría\n\nDistribuido bajo licencia **MIT**. Consulta [LICENSE](LICENSE) para más detalles.\n\nDesarrollado por **Terry Cuenca (`@tcuenca1`)**.\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 101,
+        "snippet": "execSync('npm install --omit=dev --no-audit --no-fund', { cwd: targetDir, stdio: 'inherit', });",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/scripts/install.mjs#L101"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.ts",
+        "line": 135,
+        "snippet": "db.exec('PRAGMA journal_mode = WAL;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/db.ts#L135"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.ts",
+        "line": 137,
+        "snippet": "db.exec('PRAGMA foreign_keys = ON;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/db.ts#L137"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.ts",
+        "line": 138,
+        "snippet": "db.exec('PRAGMA busy_timeout = 5000;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/db.ts#L138"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.ts",
+        "line": 158,
+        "snippet": "db.exec('BEGIN IMMEDIATE;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/db.ts#L158"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.ts",
+        "line": 160,
+        "snippet": "db.exec(SCHEMA_V1_SQL);",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/db.ts#L160"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.ts",
+        "line": 165,
+        "snippet": "db.exec('COMMIT;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/db.ts#L165"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/db.ts",
+        "line": 167,
+        "snippet": "db.exec('ROLLBACK;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/db.ts#L167"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/repository.ts",
+        "line": 244,
+        "snippet": "this.db.exec('BEGIN IMMEDIATE;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/repository.ts#L244"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/repository.ts",
+        "line": 280,
+        "snippet": "this.db.exec('COMMIT;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/repository.ts#L280"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/repository.ts",
+        "line": 282,
+        "snippet": "this.db.exec('ROLLBACK;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/repository.ts#L282"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/repository.ts",
+        "line": 526,
+        "snippet": "this.db.exec('BEGIN IMMEDIATE;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/repository.ts#L526"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/repository.ts",
+        "line": 557,
+        "snippet": "this.db.exec('COMMIT;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/repository.ts#L557"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/repository.ts",
+        "line": 559,
+        "snippet": "this.db.exec('ROLLBACK;');",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/repository.ts#L559"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 71,
+        "snippet": "fs.unlinkSync(targetDir);",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/scripts/install.mjs#L71"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 73,
+        "snippet": "fs.rmSync(targetDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/scripts/install.mjs#L73"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 81,
+        "snippet": "fs.unlinkSync(targetDir);",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/scripts/install.mjs#L81"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/core/paths.ts",
+        "line": 14,
+        "snippet": "* Prioridad: argumento explícito > AGY_MEMORY_DATA_DIR > PLUGIN_DATA > fallback en ~/.gemini/config/plugin-data/.",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/2f8b3529224a43600ed9b4046bbb4d87d500eebf/src/core/paths.ts#L14"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "2f8b3529224a43600ed9b4046bbb4d87d500eebf",
+      "scannedAt": "2026-12-05T18:12:07.353Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    }
+  ]
+}

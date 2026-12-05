@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "aurelianvolturi/openai-suite",
-  "sha": "58258b23fa15fa7aad362a241ce0655d4940e678",
+  "sha": "f354fd0f20c397bcb5883ba3830075944a2971ea",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-05T12:15:10.183Z",
+  "scannedAt": "2026-12-05T18:13:25.695Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "openai-suite",
     "displayName": "OpenAI & Codex Suite",
-    "version": "2.1.3",
+    "version": "2.1.5",
     "minAppVersion": "2.34.0",
     "mcpServers": [
       {
@@ -145,8 +145,8 @@
     ],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.svg\" alt=\"OpenAI & Codex Suite\" width=\"96\" height=\"96\" />\n  <h1>OpenAI &amp; Codex Suite for Antigravity</h1>\n  <p>Codex CLI and OpenAI Platform API tools, a low-quota worker, and an interactive dashboard.</p>\n  <img src=\"https://img.shields.io/badge/version-2.1.3-10A37F\" alt=\"Version 2.1.3\" />\n  <img src=\"https://img.shields.io/badge/node-%3E%3D20.3-2563EB\" alt=\"Node >= 20.3\" />\n</div>\n\n## Quick start\n\nInstall Node.js 20.3.0 or later and, for Codex tools, install the Codex CLI and authenticate with `codex login` using your ChatGPT account. Then:\n\n```bash\ngit clone https://github.com/aurelianvolturi/openai-suite.git ~/.gemini/config/plugins/openai-suite\ncd ~/.gemini/config/plugins/openai-suite\nnpm ci --omit=dev\n```\n\nAntigravity discovers the plugin in its global plugins directory. Open `customization://openai-suite`, or use **Customizations → Installed → OpenAI & Codex Suite**. In the `api` server's **OpenAI API Key (for OpenAI Platform API)** field, enter your Platform API key, `env` to inherit a shell-exported `OPENAI_API_KEY`, or `skip` for Codex-only use. Antigravity may leave a newly installed plugin disabled until you fill the field and toggle the plugin on. Codex calls use the local ChatGPT subscription login by default.\n\nAfter an update, reinstall dependencies and restart `openai-suite_codex` and `openai-suite_api` in MCP Servers settings or reload Antigravity:\n\n```bash\ngit pull\nnpm ci --omit=dev\n```\n\n## Two independent MCP servers\n\n| Server | Authentication / billing | Tools and loading |\n| --- | --- | --- |\n| `openai-suite_codex` | Local Codex CLI and ChatGPT subscription by default | `codex_run` and `codex_review` eager; `codex_resume`, `codex_fork`, queue, status and worktree tools lazy. Long run, review, resume and fork calls run in the background. |\n| `openai-suite_api` | Optional OpenAI Platform API key | Responses, image, audio and model tools all lazy. Responses, image and audio operations run in the background. |\n\nThe split avoids sending API tool schemas to the main model on every turn. Both servers use Node stdio and a 1,800-second timeout.\n\nFor new coding or investigation tasks use `codex_run`; pass an explicit `cwd`, an appropriate `sandbox`, and optionally `model`, `effort`, `service_tier`, `approval_policy` and `approvals_reviewer`. Use `codex_resume` with the returned `thread_id` for follow-up, or `codex_fork` to branch its context. `worktree: true` requests a managed Git worktree. `codex_queue` supports queue management and `codex_worktrees` worktree inspection. `codex_review` supports standard, adversarial, design and two-pass reviews, including `scope: \"files\"` with `files` for static file review. It defaults to `service_tier: \"fast\"`.\n\n## Low-quota delegation and swarms\n\nTo keep main-model usage small, pass the task, exact `cwd` and options to:\n\n```text\ninvoke_subagent(TypeName=\"codex-worker\", Model=\"flash_lite\")\n```\n\nAlways supply `Model=\"flash_lite\"` explicitly. The worker forwards the task to the appropriate inherited MCP server and returns a compact result. Background tools report completion; avoid redundant `codex_status` or `codex_job_status` polling. Use parallel workers or parallel direct `codex_run` calls for parallel Codex work. `/swarm` uses Antigravity workers, defaulting to the coordinator's model, and does not provide native GPT workers; do not override `/swarm` worker models unless the user asks. `workspace: \"share\"` shares Antigravity directory storage; Codex's `worktree: true` requests a Git worktree. `swarm add{fork}` forks Antigravity worker context, while `codex_fork` forks a Codex thread. A swarm worker without MCP can fall back to local `codex exec`; its sessions are indexed into the dashboard.\n\nThe guardrail normally asks before `service_tier: \"ultrafast\"`. Opt out with `OPENAI_SUITE_ALLOW_ULTRAFAST=1` or set `{\"allow_ultrafast\": true}` in `PLUGIN_DATA/guardrails.json`. `run_workflow` automatically denies `ask` hook decisions, so plan for that when using guarded options. Respect other approval and sandbox settings.\n\n## OpenAI API\n\nThe `api` server declares the native `OPENAI_API_KEY` setup variable. Antigravity substitutes the form value into `OPENAI_SUITE_API_KEY`, preserving any shell-exported `OPENAI_API_KEY`. The API server uses the first usable key from `OPENAI_SUITE_API_KEY`, the inherited `OPENAI_API_KEY`, or `openai_api_key` in `PLUGIN_DATA/api-config.json`. Set `OPENAI_SUITE_DISABLE_API=1` to disable API functionality. OpenAI Platform API calls are billed separately from ChatGPT subscriptions.\n\n`openai_responses` supports SSE streaming, reasoning, structured output and continuation with `previous_response_id`; `openai_responses_get`, `openai_responses_cancel` and `openai_responses_compact` manage response lifecycles. Set `store: false` for privacy when storage is not needed; retrieval, continuation and background operation can depend on stored responses.\n\nUse `openai_image_generate` and `openai_image_edit` with `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, or `gpt-image-1` where available. Supply an output path and the appropriate format and transparency options. Use `openai_audio_transcribe` for speech to text and `openai_audio_speech` for speech output. Plan for the announced January–February 2027 sunsets of `tts-1`, `whisper-1` and `gpt-4o-transcribe*`: migrate transcription to `gpt-transcribe` where available and select a supported TTS model. `openai_list_models` shows models available to your API account.\n\n## Dashboard\n\nOpen `customization://openai-suite` or `openai_suite_dashboard` to view the tabbed OpenAI & Codex Dashboard. It combines live MCP jobs with local Codex CLI jobs indexed from `~/.codex/sessions`, token counts, and an API-equivalent USD cost estimator. For subscription-backed Codex jobs, the estimator is a comparison with API pricing, not the actual ChatGPT subscription bill. The MCP App also provides a review viewer and image preview.\n\n## Slash commands\n\n| Command | Purpose |\n| --- | --- |\n| `/codex-rescue` | Delegate coding, debugging and investigation to Codex. |\n| `/codex-review` | Review changes, commits or static files. |\n| `/codex-swarm` | Coordinate parallel Codex and Antigravity workers. |\n| `/openai-image` | Generate or edit image assets. |\n| `/openai-responses` | Use Responses, streaming and conversation continuation. |\n| `/openai-audio` | Transcribe audio or generate speech. |\n| `/openai-dashboard` | Open the jobs and usage dashboard. |\n\nThe plugin also includes the `codex-worker` subagent, a concise always-on rule, and a pre-tool guardrail hook.\n\n## Development\n\n```bash\nnpm ci\nnpm run start:codex  # stdio MCP server\nnpm run start:api    # stdio MCP server\nnpm run check:syntax # all scripts/**/*.mjs and hooks/*.mjs\nnpm run check:ui     # rebuild and verify the committed UI bundle\nnpm test\n```\n\nCI checks Ubuntu, macOS and Windows with Node 20 and 22; it verifies JSON, syntax, the UI bundle, tests, and both servers' MCP initialization and tool discovery after `npm ci --omit=dev`.\n\n## License\n\n[MIT](LICENSE)\n",
-  "latestReleaseNotes": "## What's New in v2.1.3\n\n### Added\n- **Durable Code Review history (`PLUGIN_DATA/reviews.json`):** `codex_review` now persists up to 30 completed reviews (atomic `0600` writes, covering single-pass, `two-pass`, and plain-text reviews while skipping empty no-change runs). Review history is delivered app-only via `app_refresh_dashboard` (`structuredContent.recent_reviews`) and `openai_suite_dashboard` (`_meta.recent_reviews`), and remains omitted from model-visible `codex_status`.\n- **Automatic Review tab population & history switcher in MCP App UI:** Opening the **Review** tab from the side pane or sidebar now automatically loads the latest saved review instead of showing `\"No review loaded.\"`, with a compact recent-review selector, **Refresh** button, metadata chips (`mode`, `scope`, speed tier, `tok/s`, est. USD), and an output-file shortcut while preserving filters and selections across quiet refreshes.\n\n### Fixed\n- **Fixed macOS & Windows `app_open_local_file` validation failures:** Canonicalized recorded `assets.json` paths alongside allowed roots (`realpath.native` / `realpath`) with Windows case folding so `/var` ↔ `/private/var` (macOS) and 8.3 short paths like `RUNNER~1` ↔ `runneradmin` (Windows) validate reliably while still blocking symlink escapes.\n- **Preserved original thread models in `codex_resume` & `codex_fork`:** Omitting `model` now omits `-m` so Codex CLI continues with the thread's recorded model without a model-mismatch warning, while still attributing reported model usage accurately.\n\n### Testing\n- Expanded automated test suite from 101 to **110 passing tests** (+9 regression tests covering symlinked/case-folded file opening, review persistence/isolation/UI rendering, and resume/fork model preservation).\n\n**Full Changelog:** https://github.com/aurelianvolturi/openai-suite/compare/v2.1.2...v2.1.3\n",
+  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.svg\" alt=\"OpenAI & Codex Suite\" width=\"96\" height=\"96\" />\n  <h1>OpenAI &amp; Codex Suite for Antigravity</h1>\n  <p>Codex CLI and OpenAI Platform API tools, a low-quota worker, and an interactive dashboard.</p>\n  <img src=\"https://img.shields.io/badge/version-2.1.5-10A37F\" alt=\"Version 2.1.5\" />\n  <img src=\"https://img.shields.io/badge/node-%3E%3D20.3-2563EB\" alt=\"Node >= 20.3\" />\n</div>\n\n## Quick start\n\nInstall Node.js 20.3.0 or later and, for Codex tools, install the Codex CLI and authenticate with `codex login` using your ChatGPT account. Then:\n\n```bash\ngit clone https://github.com/aurelianvolturi/openai-suite.git ~/.gemini/config/plugins/openai-suite\ncd ~/.gemini/config/plugins/openai-suite\nnpm ci --omit=dev\n```\n\nAntigravity discovers the plugin in its global plugins directory. Open `customization://openai-suite`, or use **Customizations → Installed → OpenAI & Codex Suite**. In the `api` server's **OpenAI API Key (for OpenAI Platform API)** field, enter your Platform API key, `env` to inherit a shell-exported `OPENAI_API_KEY`, or `skip` for Codex-only use. Antigravity may leave a newly installed plugin disabled until you fill the field and toggle the plugin on. Codex calls use the local ChatGPT subscription login by default.\n\nAfter an update, reinstall dependencies and restart `openai-suite_codex` and `openai-suite_api` in MCP Servers settings or reload Antigravity:\n\n```bash\ngit pull\nnpm ci --omit=dev\n```\n\n## Two independent MCP servers\n\n| Server | Authentication / billing | Tools and loading |\n| --- | --- | --- |\n| `openai-suite_codex` | Local Codex CLI and ChatGPT subscription by default | `codex_run` and `codex_review` eager; `codex_resume`, `codex_fork`, queue, status and worktree tools lazy. Long run, review, resume and fork calls run in the background. |\n| `openai-suite_api` | Optional OpenAI Platform API key | Responses, image, audio and model tools all lazy. Responses, image and audio operations run in the background. |\n\nThe split avoids sending API tool schemas to the main model on every turn. Both servers use Node stdio and a 1,800-second timeout.\n\nFor new coding or investigation tasks use `codex_run`; pass an explicit `cwd`, an appropriate `sandbox`, and optionally `model`, `effort`, `service_tier`, `approval_policy` and `approvals_reviewer`. Use `codex_resume` with the returned `thread_id` for follow-up, or `codex_fork` to branch its context. `worktree: true` requests a managed Git worktree. `codex_queue` supports queue management and `codex_worktrees` worktree inspection. `codex_review` supports standard, adversarial, design and two-pass reviews, including `scope: \"files\"` with `files` for static file review. It defaults to `service_tier: \"fast\"`.\n\n## Low-quota delegation and swarms\n\nTo keep main-model usage small, pass the task, exact `cwd` and options to:\n\n```text\ninvoke_subagent(TypeName=\"codex-worker\", Model=\"flash_lite\")\n```\n\nAlways supply `Model=\"flash_lite\"` explicitly. The worker forwards the task to the appropriate inherited MCP server and returns a compact result. Background tools report completion; avoid redundant `codex_status` or `codex_job_status` polling. Use parallel workers or parallel direct `codex_run` calls for parallel Codex work. `/swarm` uses Antigravity workers, defaulting to the coordinator's model, and does not provide native GPT workers; do not override `/swarm` worker models unless the user asks. `workspace: \"share\"` shares Antigravity directory storage; Codex's `worktree: true` requests a Git worktree. `swarm add{fork}` forks Antigravity worker context, while `codex_fork` forks a Codex thread. A swarm worker without MCP can fall back to local `codex exec`; its sessions are indexed into the dashboard.\n\nThe guardrail normally asks before `service_tier: \"ultrafast\"`. Opt out with `OPENAI_SUITE_ALLOW_ULTRAFAST=1` or set `{\"allow_ultrafast\": true}` in `PLUGIN_DATA/guardrails.json`. `run_workflow` automatically denies `ask` hook decisions, so plan for that when using guarded options. Respect other approval and sandbox settings.\n\n## OpenAI API\n\nThe `api` server declares the native `OPENAI_API_KEY` setup variable. Antigravity substitutes the form value into `OPENAI_SUITE_API_KEY`, preserving any shell-exported `OPENAI_API_KEY`. Setting `skip` (or `none`) opts out of API key usage even if a shell or file key exists; setting `env` uses only the shell-exported `OPENAI_API_KEY`; leaving the field unset falls back from `OPENAI_API_KEY` to `openai_api_key` in `PLUGIN_DATA/api-config.json`. Set `OPENAI_SUITE_DISABLE_API=1` to disable API functionality. The `codex` server is intentionally isolated from the `api` server's Plugin Settings key: `codex_*(use_api_key: true)` reads only a shell-exported `OPENAI_API_KEY` or `PLUGIN_DATA/api-config.json`. OpenAI Platform API calls are billed separately from ChatGPT subscriptions.\n\n`openai_responses` supports SSE streaming, reasoning, structured output and continuation with `previous_response_id`; `openai_responses_get`, `openai_responses_cancel` and `openai_responses_compact` manage response lifecycles. Set `store: false` for privacy when storage is not needed; retrieval, continuation and background operation can depend on stored responses.\n\nUse `openai_image_generate` and `openai_image_edit` with `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, or `gpt-image-1` where available. Supply an output path and the appropriate format and transparency options. Use `openai_audio_transcribe` (defaults to `gpt-transcribe`) for speech to text and `openai_audio_speech` for speech output. Plan for the announced January–February 2027 sunsets of `tts-1`, `whisper-1` and `gpt-4o-transcribe*`. `openai_list_models` shows models available to your API account.\n\n## Dashboard\n\nOpen `customization://openai-suite` or `openai_suite_dashboard` to view the tabbed OpenAI & Codex Dashboard. It combines live MCP jobs with local Codex CLI jobs indexed from `~/.codex/sessions`, token counts, and an API-equivalent USD cost estimator. For subscription-backed Codex jobs, the estimator is a comparison with API pricing, not the actual ChatGPT subscription bill. The MCP App also provides a review viewer and image preview.\n\n## Slash commands\n\n| Command | Purpose |\n| --- | --- |\n| `/codex-rescue` | Delegate coding, debugging and investigation to Codex. |\n| `/codex-review` | Review changes, commits or static files. |\n| `/codex-swarm` | Coordinate parallel Codex and Antigravity workers. |\n| `/openai-image` | Generate or edit image assets. |\n| `/openai-responses` | Use Responses, streaming and conversation continuation. |\n| `/openai-audio` | Transcribe audio or generate speech. |\n| `/openai-dashboard` | Open the jobs and usage dashboard. |\n\nThe plugin also includes the `codex-worker` subagent, a concise always-on rule, and a pre-tool guardrail hook.\n\n## Development\n\n```bash\nnpm ci\nnpm run start:codex  # stdio MCP server\nnpm run start:api    # stdio MCP server\nnpm run check:syntax # all scripts/**/*.mjs and hooks/*.mjs\nnpm run check:ui     # rebuild and verify the committed UI bundle\nnpm test\n```\n\nCI checks Ubuntu, macOS and Windows with Node 20 and 22; it verifies JSON, syntax, the UI bundle, tests, and both servers' MCP initialization and tool discovery after `npm ci --omit=dev`.\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "## What's Changed\n\n### Fixed\n- **Restored visible Before/After comparison slider in Images gallery:** Anchored `.compare` inside `.asset-stage` (`position: absolute; inset: 8px; flex-direction: column`) and positioned both `.compare-before` and `.compare-after` images absolutely (`inset: 0`) so high-resolution images no longer push the `<input type=\"range\">` slider past `.asset-stage`'s `overflow: hidden` boundary, and improved slider track contrast on dark/checker stages.\n- **Eliminated transient Windows `EPIPE` test flake:** Drained stdin in the `CODEX_FIXTURE` test helper when invoked with `-` so fast fixture exits on Windows Node 22 never race `child.stdin.end(prompt)`.\n\n**Full Changelog**: https://github.com/aurelianvolturi/openai-suite/compare/v2.1.4...v2.1.5",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -166,7 +166,7 @@
         "file": "hooks.json",
         "line": 10,
         "snippet": "node ./hooks/pre-tool-guard.mjs",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/hooks.json#L10"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/hooks.json#L10"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -177,7 +177,7 @@
         "file": "hooks/pre-tool-guard.mjs",
         "line": 31,
         "snippet": "let toolName = DIRECT_TOOL.exec(name)?.[1];",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/hooks/pre-tool-guard.mjs#L31"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/hooks/pre-tool-guard.mjs#L31"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -188,7 +188,7 @@
         "file": "scripts/lib/codex-runner.mjs",
         "line": 59,
         "snippet": "spawnSync(\"taskkill\", [\"/PID\", String(child.pid), \"/T\"], { windowsHide: true, timeout: 1000 });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/codex-runner.mjs#L59"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/codex-runner.mjs#L59"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -199,7 +199,7 @@
         "file": "scripts/lib/codex-runner.mjs",
         "line": 74,
         "snippet": "spawnSync(\"taskkill\", [\"/PID\", String(child.pid), \"/T\", \"/F\"], { windowsHide: true, timeout: 2000 });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/codex-runner.mjs#L74"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/codex-runner.mjs#L74"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -210,7 +210,7 @@
         "file": "scripts/lib/codex-runner.mjs",
         "line": 129,
         "snippet": "return spawn(invocation.command, invocation.args, { cwd: options.cwd, env: codexEnv(options.env, options.use_api_key), detached: process.platform !== \"win32\", windowsHide: true, st",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/codex-runner.mjs#L129"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/codex-runner.mjs#L129"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -221,7 +221,7 @@
         "file": "scripts/lib/codex-sessions.mjs",
         "line": 503,
         "snippet": "while ((part = word.exec(inner))) {",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/codex-sessions.mjs#L503"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/codex-sessions.mjs#L503"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -230,9 +230,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/config.mjs",
-        "line": 445,
+        "line": 505,
         "snippet": "const child = spawn( invocation.command, invocation.args, { env, windowsHide: true, stdio: [\"pipe\", \"pipe\", \"pipe\"] } );",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/config.mjs#L445"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/config.mjs#L505"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -241,9 +241,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/config.mjs",
-        "line": 521,
+        "line": 579,
         "snippet": "while ((m = tableRe.exec(tomlContent)) !== null) {",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/config.mjs#L521"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/config.mjs#L579"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -252,9 +252,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/config.mjs",
-        "line": 527,
+        "line": 585,
         "snippet": "while ((m = inlineStartRe.exec(tomlContent)) !== null) {",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/config.mjs#L527"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/config.mjs#L585"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -263,9 +263,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/config.mjs",
-        "line": 595,
+        "line": 653,
         "snippet": "const m = /^\\s*(model|model_reasoning_effort|service_tier)\\s*=\\s*([\"'])([^\"']+)\\2\\s*(?:#.*)?$/.exec(line);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/config.mjs#L595"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/config.mjs#L653"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -276,7 +276,7 @@
         "file": "scripts/lib/git-context.mjs",
         "line": 199,
         "snippet": "const match = /^([0-9]+|-)\\t([0-9]+|-)\\t([\\s\\S]+)$/.exec(field);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/git-context.mjs#L199"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/git-context.mjs#L199"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -287,7 +287,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 291,
         "snippet": "const marker = markers.length === 1 && /^(\\d+)-[\\da-f-]+$/.exec(markers[0]);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L291"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L291"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -298,7 +298,7 @@
         "file": "scripts/lib/pricing.mjs",
         "line": 133,
         "snippet": "const family = /(?:^|-)(astra|sol|terra|luna)(?:-|$)/.exec(base)?.[1];",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/pricing.mjs#L133"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/pricing.mjs#L133"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -309,7 +309,7 @@
         "file": "scripts/lib/ui-app.mjs",
         "line": 190,
         "snippet": "const child = spawn(command, args, options);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/ui-app.mjs#L190"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/ui-app.mjs#L190"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -320,7 +320,7 @@
         "file": "scripts/lib/ui-app.mjs",
         "line": 454,
         "snippet": "const count = /^\\d+/.exec(rolloutFiles)?.[0] ?? sessionsCount;",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/ui-app.mjs#L454"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/ui-app.mjs#L454"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -329,9 +329,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "ui/src/app.js",
-        "line": 251,
+        "line": 253,
         "snippet": "const [, authority, pathname = \"/\"] = /^file:\\/\\/([^/]*)(\\/.*)?$/is.exec(filename);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/ui/src/app.js#L251"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/ui/src/app.js#L253"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -342,7 +342,7 @@
         "file": "scripts/lib/codex-runner.mjs",
         "line": 313,
         "snippet": "fs.unlinkSync(filePath);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/codex-runner.mjs#L313"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/codex-runner.mjs#L313"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -353,7 +353,7 @@
         "file": "scripts/lib/codex-runner.mjs",
         "line": 662,
         "snippet": "const stream = fs.createWriteStream(file, { flags: \"a\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/codex-runner.mjs#L662"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/codex-runner.mjs#L662"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -362,9 +362,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/config.mjs",
-        "line": 402,
+        "line": 451,
         "snippet": "fs.writeFileSync(tmpPath, content, { encoding: \"utf8\", mode: 0o600, flag: \"wx\" });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/config.mjs#L402"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/config.mjs#L451"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -373,20 +373,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/config.mjs",
-        "line": 405,
+        "line": 454,
         "snippet": "fs.rmSync(tmpPath, { force: true });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/config.mjs#L405"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/lib/config.mjs",
-        "line": 495,
-        "snippet": "await fsp.writeFile(hashPath, `${keyHash}\\n`, { encoding: \"utf8\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/config.mjs#L495"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/config.mjs#L454"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -397,7 +386,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 231,
         "snippet": "await fsp.unlink(path.join(jobsDir, `${job.job_id}${suffix}`));",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L231"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L231"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -408,7 +397,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 255,
         "snippet": "await fsp.unlink(file);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L255"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L255"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -419,7 +408,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 276,
         "snippet": "await fsp.writeFile(path.join(staging, owner), \"\", { flag: \"wx\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L276"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L276"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -430,7 +419,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 293,
         "snippet": "if (abandoned) await fsp.rm(path.join(lock, markers[0]), { force: true });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L293"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L293"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -441,7 +430,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 302,
         "snippet": "await fsp.unlink(path.join(lock, owner));",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L302"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L302"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -452,7 +441,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 308,
         "snippet": "await fsp.rm(staging, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L308"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L308"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -463,7 +452,7 @@
         "file": "scripts/lib/jobs-store.mjs",
         "line": 474,
         "snippet": "await fsp.appendFile(ledgerPath, separator + data + \"\\n\", { encoding: \"utf8\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/jobs-store.mjs#L474"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/jobs-store.mjs#L474"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -472,9 +461,9 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "scripts/lib/openai-api.mjs",
-        "line": 106,
+        "line": 107,
         "snippet": "const res = await fetch(url, { ...init, signal });",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/openai-api.mjs#L106"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/openai-api.mjs#L107"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -483,9 +472,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/openai-api.mjs",
-        "line": 227,
+        "line": 228,
         "snippet": "await fsp.writeFile(file, bytes);",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/scripts/lib/openai-api.mjs#L227"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/scripts/lib/openai-api.mjs#L228"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -496,11 +485,24 @@
         "file": "ui/build.mjs",
         "line": 47,
         "snippet": "fs.writeFileSync(outHtml, html, \"utf8\");",
-        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/58258b23fa15fa7aad362a241ce0655d4940e678/ui/build.mjs#L47"
+        "githubBlobUrl": "https://github.com/aurelianvolturi/openai-suite/blob/f354fd0f20c397bcb5883ba3830075944a2971ea/ui/build.mjs#L47"
       }
     ]
   },
   "history": [
+    {
+      "version": "2.1.5",
+      "sha": "f354fd0f20c397bcb5883ba3830075944a2971ea",
+      "scannedAt": "2026-12-05T18:13:25.695Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "2.1.3",
       "sha": "58258b23fa15fa7aad362a241ce0655d4940e678",

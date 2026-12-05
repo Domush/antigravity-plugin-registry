@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "HelloWorldGitHub114/agy-smart-title",
-  "sha": "db4b4ee91466c2e8ae170c769ba38cdfb499c9e1",
+  "sha": "de86e1d9b17907d0e6e041405c7b57ef4ae893b6",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-05T06:17:21.348Z",
+  "scannedAt": "2026-12-05T18:12:55.241Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-smart-title",
     "displayName": "Smart Title · 会话智能标题",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "minAppVersion": null,
     "mcpServers": [
       {
@@ -51,8 +51,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"./assets/logo.svg\" width=\"72\" height=\"72\" alt=\"Smart Title Logo\" />\n</p>\n\n<h1 align=\"center\">Smart Title · Antigravity 会话智能标题</h1>\n\n<p align=\"center\">\n  为 Google Antigravity 提供自动、精准、多语言友好的会话标题生成与跟随更新插件。\n</p>\n\n<p align=\"center\">\n  <img src=\"https://img.shields.io/badge/version-0.3.2-2563eb\" alt=\"Version 0.3.2\" />\n  <img src=\"https://img.shields.io/badge/node-%3E%3D20.0.0-16a34a\" alt=\"Node.js >= 20\" />\n  <img src=\"https://img.shields.io/badge/dependencies-0-0f766e\" alt=\"Zero Dependencies\" />\n  <img src=\"https://img.shields.io/badge/license-MIT-475569\" alt=\"MIT License\" />\n</p>\n\n<p align=\"center\">\n  <strong>简体中文</strong> · <a href=\"./README.en.md\">English</a>\n</p>\n\n---\n\n## 解决什么问题\n\n- **首轮漏起标题**：首轮遇到网络波动或超时后，会话标题长期停留在完整的第一句用户输入。\n- **多语言对话被起错语种标题**：中文或其他非英语对话，侧边栏常被默认起成英文标题。\n- **长对话主题演进**：聊到后半段新增了重要内容，标题却仍停留在开头的话题。\n\n## 三种生成引擎\n\n可在侧边栏「引擎设置」中随时切换，所有修改自动保存：\n\n| 引擎模式 | 原理与上下文 | 数据发送去向 | 是否需要外部 Key |\n| :--- | :--- | :--- | :--- |\n| **随主模型更新**（默认） | 冷却到期时向轨迹末尾追加轻量提醒，由当前主模型调用本地 MCP 工具 `set_conversation_title`（仅在本模式下暴露） | 仅随当前主对话走 Antigravity 本身，不额外发送到第三方接口 | 不需要 |\n| **Google Gemini API** | 后台 `Stop` Hook 异步调用 Gemini 接口（`x-goog-api-key` 请求头），主对话零 Token 消耗 | 清洗后的对话摘录发送至配置的 Gemini 接口地址 | 需要（支持免费层模型） |\n| **OpenAI 兼容 API** | 后台异步调用任意兼容 `/v1/chat/completions` 的服务端点 | 清洗后的对话摘录发送至配置的接口地址（本机 Ollama 仅留本机） | 需要（本机 Ollama 可免填） |\n\n## 核心特性\n\n- **100% 官方公开通道**：所有标题读写均通过 Antigravity 官方 `ConversationService`（`GetConversation` / `ListConversations` / `UpdateConversation`）完成。\n- **KV Cache 友好**：`随主模型更新` 仅在轨迹末尾按冷却间隔追加提醒，保持前文前缀稳定；外部 API 模式完全在后台 Sidecar 独立执行，且不暴露 MCP 工具。\n- **全语种适配与统一标题长度**：提示词自适应全语种及混排对话，仅补全模式下通过大模型单次核验覆盖任意语种纠偏；提供单一「标题长度」三档（简短 / 适中 / 偏长）与按完整字形簇计算的显示列宽兜底；管理面板默认中文并自动为非中文环境切换英文。\n- **一键拉取模型与同 Key 备用回退**：支持从接口拉取可用模型列表并在可搜索下拉框中点选；可配置同 Key 下的可选备用模型，主模型遇 `429` 或 `5xx` 时自动切换；切换不同域名服务时自动清除旧 Key 继承。\n- **安全与并发护栏**：远端端点禁止通过明文 HTTP 发送密钥并禁止自动跨源重定向；写回前复查最新会话标题与锁定状态，防止覆盖生成期间的手动改名；用户手动锁定的会话永久保留不被裁剪。\n- **全自动代理路由**：自动识别进程环境变量（`HTTPS_PROXY` / `HTTP_PROXY`）与 Windows 系统代理（兼容常见代理客户端与 TUN 模式），同时固定直连 `127.0.0.1` 与 `localhost`。\n- **绿色零依赖**：纯原生 Node.js ESM 实现，零第三方 npm 依赖；配置与状态统一存放在独立插件数据目录（类 Unix 系统以 `0600` / `0700` 权限保护）。\n\n## 工作原理\n\n### 链路 A：随主模型更新（默认）\n\n1. 当主模型即将响应且距离上次更新超过设定冷却时间时，`hooks/pre-invocation-hook.mjs` 在轨迹末尾追加一条简短提醒。\n2. 主模型在正常处理任务的同时，调用本地 stdio MCP 工具 `set_conversation_title`（`mcp/server.mjs`）。该工具仅在启用且处于本模式时暴露，并校验宿主提供的活动会话归属。\n3. MCP 服务将新标题转发至 Sidecar 的 `/internal/set-title`，经开关、引擎模式、锁定状态、更新上限与极性感知相似度检查后，调用 `ConversationService/UpdateConversation` 写入标题。\n\n### 链路 B：外部 API 后台更新\n\n1. 每轮对话正常结束后，`hooks/stop-hook.mjs` 在数毫秒内向本地队列落盘一条事件并唤醒 Sidecar，随即返回 `{}`，不阻塞界面。\n2. Sidecar（`sidecars/smart_title/main.mjs`）通过原子重命名认领队列任务，检查锁定、冷却、轮数冻结与预占调用额度。\n3. 从受信任的 `transcript.jsonl` 读取对话（默认不超过 16 MiB 完整解析，超长文件取头尾切片），按配置上限打包为结构化 JSON 发给标题引擎；写回前再次复查最新标题与锁定状态后更新标题。\n\n## 安装、更新与卸载\n\n环境要求：**Node.js 20+**。\n\n### 方式一：通过 AGY Market 一键安装（推荐）\n\n在 [AGY Market](https://github.com/azwosile/agy-market) 侧边栏点击顶栏 **「链接添加」** 粘贴本仓库地址，或直接运行：\n\n```bash\nnpx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/agy-smart-title\n```\n\n### 方式二：从源码本地安装与热重载\n\n```bash\n# 安装或同步最新代码到 ~/.gemini/config/plugins/agy-smart-title\n# 采用实体目录同步以兼容 Windows Sidecar 发现，并通过带安全令牌的内部握手通知旧 Sidecar 退出由宿主拉起新版\nnpm run install:local\n\n# 查看安装与运行状态（输出自动隐藏内部令牌）\nnpm run status\n\n# 干净卸载（默认保留用户配置；如需连同配置与日志一并移除，追加 -- --purge-data）\nnpm run uninstall:local\n```\n\n安装完成后：\n- 在 Antigravity 右侧辅助栏（Aux Pane）的「+」菜单中打开 **Smart Title** 即可进行可视化管理；\n- 也可点击 [Smart Title](sidecar://agy-smart-title/smart_title/) 打开面板，或前往 [插件管理](customization://agy-smart-title) 启停插件。\n\n## 配置与数据存储说明\n\n- 面板内所有设置修改后自动保存（右上角状态胶囊短暂显示「已保存」），界面自动按系统语言展示中文或英文。\n- 「标题长度」提供 **简短 / 适中 / 偏长** 三档；**上下文上限（字）**、**最大输出 Token**、**单会话更新上限** 均采用「留空即不限」设计。\n- 持久化数据路径按优先级解析：`AGY_SMART_TITLE_DATA_DIR` > 宿主 `PLUGIN_DATA` > 默认目录：\n  - Windows：`%USERPROFILE%\\.gemini\\antigravity\\plugin_data\\<插件目录名>\\`\n  - macOS / Linux：`~/.gemini/antigravity/plugin_data/<插件目录名>/`\n- **API Key 存储方式**：你在面板中填写的 API Key 以本机明文 JSON 形式保存在上述目录的 `config.json` 中（macOS / Linux 自动设为 `0600` 仅当前用户可读，面板返回时脱敏展示）；如不希望密钥落盘，也可以留空密钥框，直接配置环境变量名（如 `GEMINI_API_KEY`）。\n\n## 目录结构\n\n```text\nagy-smart-title/\n├── assets/logo.svg               # 插件矢量 Logo 与面板小图标\n├── hooks/\n│   ├── pre-invocation-hook.mjs   # PreInvocation Hook（随主模型更新提醒）\n│   └── stop-hook.mjs             # Stop Hook（外部 API 后台队列投递）\n├── lib/\n│   ├── config.mjs                # 配置加载、校验、按来源隔离凭据与预设\n│   ├── conversation-api.mjs      # 官方 ConversationService 本地 RPC 客户端\n│   ├── install-cli.mjs           # 跨平台安装 / 卸载 / 状态检查 CLI\n│   ├── paths.mjs                 # 插件数据目录、路径归属校验与原子读写\n│   ├── providers.mjs             # Gemini 与 OpenAI 兼容引擎实现\n│   ├── proxy-fetch.mjs           # 代理自动识别、总超时与防跨源跳转请求封装\n│   ├── state.mjs                 # 会话状态、永久用户锁与调用频控账本\n│   ├── title-engine.mjs          # 标题调度、双检锁定保护与极性感知防抖\n│   └── transcript.mjs            # 会话记录解析与严格预算打包\n├── mcp/server.mjs                # 零依赖 stdio MCP Server（set_conversation_title）\n├── sidecars/smart_title/\n│   ├── main.mjs                  # Sidecar HTTP 服务与原子队列消费者\n│   ├── sidecar.json              # Sidecar 声明与 Aux Pane 视图配置\n│   └── ui.html                   # 中英自适应深浅色管理面板前端\n├── skills/agy-smart-title/       # 内置助手 Skill\n├── test/                         # Node.js 原生离线单测与集成测试\n├── hooks.json                    # Hook 注册清单\n├── mcp_config.json               # MCP Server 注册清单\n└── plugin.json                   # 插件元数据清单\n```\n\n## 测试与校验\n\n```bash\n# 运行离线单测与集成测试（不消耗任何外部 API 额度）\nnpm test\n\n# 使用官方 Antigravity CLI 做严格清单校验\nagy plugin validate . --strict\n```\n\n## 开源协议\n\n[MIT](./LICENSE)\n",
-  "latestReleaseNotes": "﻿## Smart Title v0.3.2\n\n### Highlights\n- **All-language single-pass fallback review**: Replaced fixed script-list heuristics in \fallback-only mode with a single LLM review pass (currentTitle + cleaned transcript capped at 4,000 chars) returning KEEP or a corrected title in any language, then recording \fallbackChecked so subsequent turns make zero extra calls.\n- **Main-model \fallback-only refinement**: hooks/pre-invocation-hook.mjs now issues a direct title-setting reminder and stops injecting on all subsequent turns once lastAutoTitle or \fallbackChecked is recorded.\n\n### Verification\n- \npm test: 22/22 passed\n- \u0007gy plugin validate --strict: passed\n- Asset \u0007gy-smart-title.tar.gz SHA-256: `20af6f5990679bc0379bc5af662968097c0f4240a926dfe33b546dc353861e7e`\r\n",
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"./assets/logo.svg\" width=\"72\" height=\"72\" alt=\"Smart Title Logo\" />\n</p>\n\n<h1 align=\"center\">Smart Title · Antigravity 会话智能标题</h1>\n\n<p align=\"center\">\n  为 Google Antigravity 提供自动、精准、多语言友好的会话标题生成与跟随更新插件。\n</p>\n\n<p align=\"center\">\n  <img src=\"https://img.shields.io/badge/version-0.3.3-2563eb\" alt=\"Version 0.3.3\" />\n  <img src=\"https://img.shields.io/badge/node-%3E%3D20.0.0-16a34a\" alt=\"Node.js >= 20\" />\n  <img src=\"https://img.shields.io/badge/dependencies-0-0f766e\" alt=\"Zero Dependencies\" />\n  <img src=\"https://img.shields.io/badge/license-MIT-475569\" alt=\"MIT License\" />\n</p>\n\n<p align=\"center\">\n  <strong>简体中文</strong> · <a href=\"./README.en.md\">English</a>\n</p>\n\n---\n\n## 解决什么问题\n\n- **首轮漏起标题**：首轮遇到网络波动或超时后，会话标题长期停留在完整的第一句用户输入。\n- **多语言对话被起错语种标题**：中文或其他非英语对话，侧边栏常被默认起成英文标题。\n- **长对话主题演进**：聊到后半段新增了重要内容，标题却仍停留在开头的话题。\n\n## 三种生成引擎\n\n可在侧边栏「引擎设置」中随时切换，所有修改自动保存：\n\n| 引擎模式 | 原理与上下文 | 数据发送去向 | 是否需要外部 Key |\n| :--- | :--- | :--- | :--- |\n| **随主模型更新**（默认） | 冷却到期时向轨迹末尾追加轻量提醒，由当前主模型调用本地 MCP 工具 `set_conversation_title`（仅在本模式下暴露） | 仅随当前主对话走 Antigravity 本身，不额外发送到第三方接口 | 不需要 |\n| **Google Gemini API** | 后台 `Stop` Hook 异步调用 Gemini 接口（`x-goog-api-key` 请求头），主对话零 Token 消耗 | 清洗后的对话摘录发送至配置的 Gemini 接口地址 | 需要（支持免费层模型） |\n| **OpenAI 兼容 API** | 后台异步调用任意兼容 `/v1/chat/completions` 的服务端点 | 清洗后的对话摘录发送至配置的接口地址（本机 Ollama 仅留本机） | 需要（本机 Ollama 可免填） |\n\n## 核心特性\n\n- **100% 官方公开通道**：所有标题读写均通过 Antigravity 官方 `ConversationService`（`GetConversation` / `ListConversations` / `UpdateConversation`）完成。\n- **KV Cache 友好**：`随主模型更新` 仅在轨迹末尾按冷却间隔追加提醒，保持前文前缀稳定；外部 API 模式完全在后台 Sidecar 独立执行，且不暴露 MCP 工具。\n- **全语种适配与统一标题长度**：提示词自适应全语种及混排对话，仅补全模式下通过大模型单次核验覆盖任意语种纠偏；提供单一「标题长度」三档（简短 / 适中 / 偏长）与按完整字形簇计算的显示列宽兜底；管理面板默认中文并自动为非中文环境切换英文。\n- **一键拉取模型与同 Key 备用回退**：支持从接口拉取可用模型列表并在可搜索下拉框中点选；可配置同 Key 下的可选备用模型，主模型遇 `429` 或 `5xx` 时自动切换；切换不同域名服务时自动清除旧 Key 继承。\n- **安全与并发护栏**：远端端点禁止通过明文 HTTP 发送密钥并禁止自动跨源重定向；写回前复查最新会话标题与锁定状态，防止覆盖生成期间的手动改名；用户手动锁定的会话永久保留不被裁剪。\n- **全自动代理路由**：自动识别进程环境变量（`HTTPS_PROXY` / `HTTP_PROXY`）与 Windows 系统代理（兼容常见代理客户端与 TUN 模式），同时固定直连 `127.0.0.1` 与 `localhost`。\n- **绿色零依赖**：纯原生 Node.js ESM 实现，零第三方 npm 依赖；配置与状态统一存放在独立插件数据目录（类 Unix 系统以 `0600` / `0700` 权限保护）。\n\n## 工作原理\n\n### 链路 A：随主模型更新（默认）\n\n1. 当主模型即将响应且距离上次更新超过设定冷却时间时，`hooks/pre-invocation-hook.mjs` 在轨迹末尾追加一条简短提醒。\n2. 主模型在正常处理任务的同时，调用本地 stdio MCP 工具 `set_conversation_title`（`mcp/server.mjs`）。该工具仅在启用且处于本模式时暴露，并校验宿主提供的活动会话归属。\n3. MCP 服务将新标题转发至 Sidecar 的 `/internal/set-title`，经开关、引擎模式、锁定状态、更新上限与极性感知相似度检查后，调用 `ConversationService/UpdateConversation` 写入标题。\n\n### 链路 B：外部 API 后台更新\n\n1. 每轮对话正常结束后，`hooks/stop-hook.mjs` 在数毫秒内向本地队列落盘一条事件并唤醒 Sidecar，随即返回 `{}`，不阻塞界面。\n2. Sidecar（`sidecars/smart_title/main.mjs`）通过原子重命名认领队列任务，检查锁定、冷却、单会话更新上限与预占调用额度。\n3. 从受信任的 `transcript.jsonl` 读取对话（默认不超过 16 MiB 完整解析，超长文件取头尾切片），按配置上限打包为结构化 JSON 发给标题引擎；写回前再次复查最新标题与锁定状态后更新标题。\n\n## 安装、更新与卸载\n\n环境要求：**Node.js 20+**。\n\n### 方式一：通过 AGY Market 一键安装（推荐）\n\n在 [AGY Market](https://github.com/azwosile/agy-market) 侧边栏点击顶栏 **「链接添加」** 粘贴本仓库地址，或直接运行：\n\n```bash\nnpx --yes github:azwosile/agy-market add https://github.com/HelloWorldGitHub114/agy-smart-title\n```\n\n### 方式二：从源码本地安装与热重载\n\n```bash\n# 安装或同步最新代码到 ~/.gemini/config/plugins/agy-smart-title\n# 采用实体目录同步以兼容 Windows Sidecar 发现，并通过带安全令牌的内部握手通知旧 Sidecar 退出由宿主拉起新版\nnpm run install:local\n\n# 查看安装与运行状态（输出自动隐藏内部令牌）\nnpm run status\n\n# 干净卸载（默认保留用户配置；如需连同配置与日志一并移除，追加 -- --purge-data）\nnpm run uninstall:local\n```\n\n安装完成后：\n- 在 Antigravity 右侧辅助栏（Aux Pane）的「+」菜单中打开 **Smart Title** 即可进行可视化管理；\n- 也可点击 [Smart Title](sidecar://agy-smart-title/smart_title/) 打开面板，或前往 [插件管理](customization://agy-smart-title) 启停插件。\n\n## 配置与数据存储说明\n\n- 面板内所有设置修改后自动保存（右上角状态胶囊短暂显示「已保存」），界面自动按系统语言展示中文或英文。\n- 「标题长度」提供 **简短 / 适中 / 偏长** 三档；**上下文上限（字）**、**最大输出 Token**、**单会话更新上限** 均采用「留空即不限」设计。\n- 持久化数据路径按优先级解析：`AGY_SMART_TITLE_DATA_DIR` > 宿主 `PLUGIN_DATA` > 默认目录：\n  - Windows：`%USERPROFILE%\\.gemini\\antigravity\\plugin_data\\<插件目录名>\\`\n  - macOS / Linux：`~/.gemini/antigravity/plugin_data/<插件目录名>/`\n- **API Key 存储方式**：你在面板中填写的 API Key 以本机明文 JSON 形式保存在上述目录的 `config.json` 中（macOS / Linux 自动设为 `0600` 仅当前用户可读，面板返回时脱敏展示）；如不希望密钥落盘，也可以留空密钥框，直接配置环境变量名（如 `GEMINI_API_KEY`）。\n\n## 目录结构\n\n```text\nagy-smart-title/\n├── assets/logo.svg               # 插件矢量 Logo 与面板小图标\n├── hooks/\n│   ├── pre-invocation-hook.mjs   # PreInvocation Hook（随主模型更新提醒）\n│   └── stop-hook.mjs             # Stop Hook（外部 API 后台队列投递）\n├── lib/\n│   ├── config.mjs                # 配置加载、校验、按来源隔离凭据与预设\n│   ├── conversation-api.mjs      # 官方 ConversationService 本地 RPC 客户端\n│   ├── install-cli.mjs           # 跨平台安装 / 卸载 / 状态检查 CLI\n│   ├── paths.mjs                 # 插件数据目录、路径归属校验与原子读写\n│   ├── providers.mjs             # Gemini 与 OpenAI 兼容引擎实现\n│   ├── proxy-fetch.mjs           # 代理自动识别、总超时与防跨源跳转请求封装\n│   ├── state.mjs                 # 会话状态、永久用户锁与调用频控账本\n│   ├── title-engine.mjs          # 标题调度、双检锁定保护与极性感知防抖\n│   └── transcript.mjs            # 会话记录解析与严格预算打包\n├── mcp/server.mjs                # 零依赖 stdio MCP Server（set_conversation_title）\n├── sidecars/smart_title/\n│   ├── main.mjs                  # Sidecar HTTP 服务与原子队列消费者\n│   ├── sidecar.json              # Sidecar 声明与 Aux Pane 视图配置\n│   └── ui.html                   # 中英自适应深浅色管理面板前端\n├── skills/agy-smart-title/       # 内置助手 Skill\n├── test/                         # Node.js 原生离线单测与集成测试\n├── hooks.json                    # Hook 注册清单\n├── mcp_config.json               # MCP Server 注册清单\n└── plugin.json                   # 插件元数据清单\n```\n\n## 测试与校验\n\n```bash\n# 运行离线单测与集成测试（不消耗任何外部 API 额度）\nnpm test\n\n# 使用官方 Antigravity CLI 做严格清单校验\nagy plugin validate . --strict\n```\n\n## 开源协议\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "﻿## Smart Title v0.3.3\n\n### Highlights\n- **Eager MCP tool registration**: Added `_meta: { \"antigravity/alwaysLoad\": true }` to `set_conversation_title` so Antigravity registers this single lightweight tool directly in Main-Model mode while still exposing an empty tool list when paused or using external APIs.\n- **Strict XML structured output protocol**: External API engines now request and validate `<title>...</title>` (and `<keep/>` in `fallback-only` review mode), stripping control/BiDi characters and rejecting malformed text, truncated thinking output, or upstream plain-text error messages for clean failover and retry.\n- **Unified completion state & fail-closed unlock**: Separated manual-rename baseline (`lastAutoTitle`) from completion tracking (`autoUpdateCount > 0 || fallbackChecked`) across Hook, Sidecar, and `applyDirectTitle`; `/api/lock` unlock now fails closed (HTTP 502) if reading the live host title fails.\n- **Pure LLM language handling & transparent caps**: Removed local language-guessing regex (`detectDominantLanguage`) and hidden 60-turn freeze so evolving long conversations follow explicit panel controls; `fallback-only` rewrites bypass the 0.72 similarity threshold so word-order translations (e.g., `React Configuration` → `Configuration React`) apply cleanly.\n- **MCP protocol & version hygiene**: Centralized runtime versions from `package.json`, negotiated supported MCP protocol versions, started `list_changed` watching post-initialization, and returned JSON-RPC `-32602` errors for unknown tools or invalid arguments.\n\n### Verification\n- `npm test`: 22/22 passed\n- `agy plugin validate --strict`: passed\n- Asset `agy-smart-title.tar.gz` SHA-256: `d65c016e6ab4ba15954b16e4c578cf0c5bcea265b1b0501cdc4676a296740b72`\r\n",
   "securityReport": {
     "riskTier": "elevated",
     "capabilities": [
@@ -71,7 +71,7 @@
         "file": "lib/install-cli.mjs",
         "line": 112,
         "snippet": "if (existsSync(p)) rmSync(p, { force: true });",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/install-cli.mjs#L112"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/install-cli.mjs#L112"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -82,7 +82,7 @@
         "file": "lib/install-cli.mjs",
         "line": 116,
         "snippet": "if (existsSync(p)) rmSync(p, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/install-cli.mjs#L116"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/install-cli.mjs#L116"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -93,7 +93,7 @@
         "file": "lib/install-cli.mjs",
         "line": 152,
         "snippet": "unlinkSync(linkPath);",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/install-cli.mjs#L152"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/install-cli.mjs#L152"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -104,7 +104,7 @@
         "file": "lib/install-cli.mjs",
         "line": 175,
         "snippet": "try { rmSync(join(targetDir, 'plugin.json'), { force: true }); } catch {}",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/install-cli.mjs#L175"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/install-cli.mjs#L175"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -115,7 +115,7 @@
         "file": "lib/install-cli.mjs",
         "line": 178,
         "snippet": "rmSync(targetDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/install-cli.mjs#L178"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/install-cli.mjs#L178"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -126,7 +126,7 @@
         "file": "lib/install-cli.mjs",
         "line": 200,
         "snippet": "else rmSync(TARGET_DIR, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/install-cli.mjs#L200"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/install-cli.mjs#L200"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -137,7 +137,7 @@
         "file": "lib/paths.mjs",
         "line": 132,
         "snippet": "writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\\n', opts);",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/paths.mjs#L132"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/paths.mjs#L132"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -148,7 +148,7 @@
         "file": "lib/paths.mjs",
         "line": 136,
         "snippet": "try { unlinkSync(tmpPath); } catch {}",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/paths.mjs#L136"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/paths.mjs#L136"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -159,7 +159,7 @@
         "file": "lib/proxy-fetch.mjs",
         "line": 317,
         "snippet": "const httpsReq = https.request({ hostname: targetUrlObj.hostname, port: targetPort, method, path: `${targetUrlObj.pathname}${targetUrlObj.search}`, headers, createConnection: () =>",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/proxy-fetch.mjs#L317"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/proxy-fetch.mjs#L317"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -170,7 +170,7 @@
         "file": "lib/proxy-fetch.mjs",
         "line": 360,
         "snippet": "const res = await fetch(urlObj.toString(), fetchInit);",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/proxy-fetch.mjs#L360"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/proxy-fetch.mjs#L360"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -181,7 +181,7 @@
         "file": "lib/state.mjs",
         "line": 155,
         "snippet": "appendFileSync(this.logPath, line + '\\n', 'utf8');",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/state.mjs#L155"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/state.mjs#L155"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -190,9 +190,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "sidecars/smart_title/main.mjs",
-        "line": 155,
+        "line": 156,
         "snippet": "if (existsSync(original)) unlinkSync(orphan);",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/sidecars/smart_title/main.mjs#L155"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/sidecars/smart_title/main.mjs#L156"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -201,9 +201,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "sidecars/smart_title/main.mjs",
-        "line": 190,
+        "line": 191,
         "snippet": "try { unlinkSync(claimed); } catch {}",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/sidecars/smart_title/main.mjs#L190"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/sidecars/smart_title/main.mjs#L191"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -214,7 +214,7 @@
         "file": "lib/install-cli.mjs",
         "line": 6,
         "snippet": "* 实体目录拷贝安装至 ~/.gemini/config/plugins/agy-smart-title；",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/install-cli.mjs#L6"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/install-cli.mjs#L6"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -225,11 +225,23 @@
         "file": "lib/paths.mjs",
         "line": 19,
         "snippet": "* 解析 Antigravity 应用数据根目录（默认 ~/.gemini/antigravity）。",
-        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/db4b4ee91466c2e8ae170c769ba38cdfb499c9e1/lib/paths.mjs#L19"
+        "githubBlobUrl": "https://github.com/HelloWorldGitHub114/agy-smart-title/blob/de86e1d9b17907d0e6e041405c7b57ef4ae893b6/lib/paths.mjs#L19"
       }
     ]
   },
   "history": [
+    {
+      "version": "0.3.3",
+      "sha": "de86e1d9b17907d0e6e041405c7b57ef4ae893b6",
+      "scannedAt": "2026-12-05T18:12:55.241Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound"
+      ]
+    },
     {
       "version": "0.3.2",
       "sha": "db4b4ee91466c2e8ae170c769ba38cdfb499c9e1",

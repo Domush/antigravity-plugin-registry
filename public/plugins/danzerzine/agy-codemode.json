@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "danzerzine/agy-codemode",
-  "sha": "acf0d862865bc570f42c182562338dbfa77882bd",
+  "sha": "2f92e2211604db9a34efdefeb89f05c07bec578c",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-05T12:13:25.965Z",
+  "scannedAt": "2026-12-05T18:11:11.469Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "codemode",
     "displayName": "CodeMode",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "minAppVersion": null,
     "mcpServers": [
       {
@@ -84,10 +84,11 @@
     "oauthProviders": []
   },
   "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.svg\" width=\"96\" height=\"96\" alt=\"agy-codemode logo\" />\n  <h1>agy-codemode v2.0.0</h1>\n  <p><strong>Token-first CodeMode plugin for Google Antigravity</strong> — collapse workspace discovery, symbol-sliced reads, multi-file edits, test checks, Git, and MCP calls into a single atomic JS/TS turn.</p>\n\n  <p>\n    <a href=\"README.md\"><strong>English</strong></a> ·\n    <a href=\"README.ru.md\">Русский</a> ·\n    <a href=\"docs/architecture.md\">Architecture</a> ·\n    <a href=\"skills/codemode/references/api-reference.md\">API Reference</a> ·\n    <a href=\"CHANGELOG.md\">Changelog</a>\n  </p>\n\n  <p><code>Antigravity Plugin v2.0.0</code> · <code>Node.js 18+</code> · <code>0 Dependencies</code> · <code>MIT</code></p>\n</div>\n\n---\n\n## Highlights in v2.0\n\n- **Single-Turn Pipeline Architecture (`inspect` + `execute`)**: Cuts `tools/list` schema footprint in half while steering models to combine `locate -> readSymbol -> batchEdit -> check` in **one** atomic call instead of splitting read/edit/test across multiple turns (legacy `edit_files`, `run_checks`, and `git_ops` aliases remain supported on `tools/call`).\n- **Declarative Batch Primitives**:\n  - `outline()` now extracts **JS/TS class methods**, arrow functions, and exact `line..endLine` boundaries.\n  - `readSymbol(path, \"Class.method\")` reads only the target method/function with line numbers.\n  - `grep(query, { filesOnly: true, contextLines: 2 })` avoids follow-up `readMany()` turns.\n  - `batchEdit([...])` applies fuzzy-aware replacements across N files atomically with a compact digest.\n  - `check(\"npm test\")` strips passing test spam and extracts structured `{ file, line, message }` diagnostics + tail on failure.\n- **Zero 2x Serialization Bloat & Head+Tail Output Slicing**: Non-enumerable `.text`/`.absolutePath` getters cut `read`/`readMany`, `fetch`, and JSON MCP/Serena return payloads by **50%+**; `utf8HeadTailSlice` preserves trailing stack traces on truncation; `verifySyntax: true` auto-rolls back broken JS/TS/JSON edits.\n\n---\n\n## Benchmarks (Independent A/B Evaluation)\n\nEvaluated in isolated Git worktrees comparing `hybrid` mode (default, zero-denial 2-turn compression) against a clean baseline with CodeMode disabled (`control_clean`), using raw transcript token/cost accounting and a blind cross-family pairwise diff judge:\n\n### 6-Task Representative Suite (12 runs across Go, Python, TypeScript/Bun)\n\n| Metric | Baseline (no plugin) | CodeMode `hybrid` | Delta |\n|---|---:|---:|---:|\n| **Pass rate** | `5/6` (83.3%) | `5/6` (83.3%) | parity |\n| **Total cost** | `$0.1330` | `$0.0868` | **−34.8%** |\n| **Cost / solved task** | `$0.0266` | `$0.0174` | **−34.6%** |\n| **Uncached input tokens** | `438,338` | `262,485` | **−40.1%** |\n| **Cache-read tokens** | `2,119,972` | `1,162,836` | **−45.1%** |\n| **Output tokens** | `59,109` | `49,946` | **−15.5%** |\n| **Turns (p50 / total)** | `11.0` / `65` | `7.0` / `45` | **−36.4% / −30.8%** |\n| **Wall-clock (p50 / total)** | `73.8s` / `435.2s` | `58.2s` / `357.9s` | **−21.1% / −17.8%** |\n| **Tool calls** | `85` | `39` | **−54.1%** |\n| **Gate denials / rollbacks** | `0 / 0` | `0 / 0` | zero friction |\n| **Blind diff judge** | `1` win | **`2` wins** (`1` tie, `1` split) | **2–1** |\n\n<details>\n<summary>Per-task breakdown &amp; 2-repeat confirmation</summary>\n\n| Task | Pass | Turns | Wall-clock | Cost (USD) |\n|---|---|---:|---:|---:|\n| Go bugfix + unit test | `PASS → PASS` | `12 → 7` | `65.6s → 76.0s` | `$0.0220 → $0.0111` (**−49.8%**) |\n| Python analytics fix | `PASS → PASS` | `15 → 13` | `113.3s → 96.7s` | `$0.0290 → $0.0256` (**−11.9%**) |\n| TS/Bun CLI feature A | `PASS → PASS` | `14 → 7` | `90.9s → 54.4s` (**−40.2%**) | `$0.0296 → $0.0142` (**−52.0%**) |\n| TS/Bun CLI feature B | `FAIL → FAIL` | `10 → 6` | `82.1s → 62.0s` (**−24.5%**) | `$0.0234 → $0.0154` (**−34.2%**) |\n| Python validator guard + test | `PASS → PASS` | `9 → 7` | `58.9s → 45.6s` (**−22.6%**) | `$0.0195 → $0.0125` (**−35.9%**) |\n| Go+Python codebase audit | `PASS → PASS` | `5 → 5` | `24.5s → 23.2s` | `$0.0094 → $0.0080` (**−14.9%**) |\n\nOn a 2-repeat run of the 3-task core suite (12 runs), `hybrid` achieved `6/6` (100%) vs `5/6` (83.3%) pass rate, **−33.0%** cost per solved task (`$0.0199` vs `$0.0297`), **−20.2%** total wall-clock (`501.0s` vs `627.8s`), and **3–0** blind judge wins.\n\n</details>\n\n---\n\n## Quick Start\n\n```bash\ngit clone https://github.com/danzerzine/agy-codemode.git ~/.gemini/config/plugins/codemode\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs doctor\nnode ~/.gemini/config/plugins/codemode/tests/verify-plugin.mjs\nnode ~/.gemini/config/plugins/codemode/tests/benchmark.mjs\n```\n\nMonitor live Desktop file/shell actions or view cumulative token savings:\n\n```bash\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs watch\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs stats\n```\n\n---\n\n## License\n\n[MIT](LICENSE)\n",
-  "latestReleaseNotes": "## What's New in v2.0.0\n\n### Zero-Denial `hybrid` Mode & Friction Reduction\n- `hybrid` mode is now strictly zero-denial (`decision: \"allow\"`): native tools are never blocked, while streak tracking and lightweight pre-invocation nudges (`threshold >= 3`) remain active.\n- Hard blocking remains strictly in `strict` mode.\n\n### VM Ergonomics & Cross-Tool Compatibility\n- Added VM sandbox aliases (`readFile`, `writeFile`, `editFile`, `listDir`, `findFiles`, `searchFiles`) and flexible path parameter aliases (`path`, `file`, `filePath`, `filename`, `TargetFile`, `dir`, etc.).\n- Added VM-side return hydration (`read().text` / `.lines`, `Array`-returning `glob()` with `.matches` / `.files`, `grep().files`).\n- Expanded safe read-only `check()` and `shell()` commands inside `inspect()` (`git status|diff|log|show|rev-parse|branch`, `go test/vet`, `bun test`, `vitest`, `jest`, `mypy`, `eslint`, etc.).\n\n### Inline Output Cap & 2-Turn Prompt Compression\n- Lowered default `maxOutputBytes` to `9500` to stay under inline MCP spill thresholds while avoiding premature elisions.\n- Enabled `suppressSuccessTrace: true` by default and tightened `rules/AGENTS.md` (v2.3) so models invoke `inspect` / `execute` directly without extra schema-read turns.\n\n### Windows (`win32`) Compatibility\n- Fixed `shell()` on Windows to invoke `cmd.exe /d /s /c \"<command>\"` with `windowsVerbatimArguments: true` and `windowsHide: true`, preventing quote mangling on commands such as `node -e \"...\"`.\n- Hardened `tests/verify-plugin.mjs` child-process shutdown, temp-directory cleanup, and cross-platform quoting; all 15/15 test groups pass cleanly on both macOS and Windows.\n\n### A/B Benchmark Results\n- **6-task representative multi-language suite** (`hybrid` vs plugin-disabled baseline): **−34.8%** total USD cost, **−40.1%** uncached input tokens, **−45.1%** cache-read tokens, **−36.4%** median turns, **−21.1%** median wall time, **−54.1%** tool calls, **0** hook denials, equal solve rate.\n- **2-repeat confirmation suite** (`hybrid` vs plugin-disabled baseline): **−19.6%** total USD cost, **−33.0%** USD per solved task, **100%** vs **83.3%** solve rate.\n\n**Full Changelog**: https://github.com/danzerzine/agy-codemode/compare/v1.5.0...v2.0.0\n",
+  "latestReleaseNotes": "## What's New in v2.1.0\n\n### Added\n- **Weekly Trajectory Trace Report (`tools/trace-report.py`)**: Builds a weekly CodeMode usage report from Antigravity CLI conversation databases and logs, skipping temporary eval sessions, comparing consecutive N-day windows, and appending summary JSON lines to `evals/history.jsonl`.\n- **Plugin Sync Script (`scripts/sync-plugin.sh`)**: Helper script for syncing plugin files.\n\n### Changed\n- **Honest Telemetry Naming**: Renamed estimated filtered-output metric to `filteredOutputTokensEstimate` in `scripts/lib/engine.mjs`, `scripts/cli.mjs`, and `tests/verify-plugin.mjs`.\n- **Tool-Choice Rule by Call Count**: Updated `rules/AGENTS.md` to batch based on tool call count (3+ reads/searches or 2+ edits/checks) rather than file count.\n\n### Fixed\n- **Model-Friendly Return Shapes, Sandbox Globals & Host Crash Guard**: Improved return shapes (array-like `grep`/`glob`/`list`, string-like `read`), added sandbox web globals and `require` hints, added host crash guard in `scripts/mcp-server.mjs`, and updated hook/engine handling in `scripts/hooks-handler.mjs` and `scripts/lib/engine.mjs`.\n\n**Full Changelog**: https://github.com/danzerzine/agy-codemode/compare/v2.0.0...v2.1.0\n",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
+      "accesses_gemini_dir",
       "fs_write_workspace",
       "mcp_local_exec",
       "process_spawn",
@@ -103,7 +104,7 @@
         "file": "hooks.json",
         "line": 17,
         "snippet": "node ./scripts/hooks-handler.mjs pre-tool",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/hooks.json#L17"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/hooks.json#L17"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
@@ -114,7 +115,7 @@
         "file": "hooks.json",
         "line": 29,
         "snippet": "node ./scripts/hooks-handler.mjs post-tool",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/hooks.json#L29"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/hooks.json#L29"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -125,7 +126,7 @@
         "file": "scripts/cli.mjs",
         "line": 21,
         "snippet": "const res = spawnSync(cmd, [\"--version\"], { stdio: \"ignore\" });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/cli.mjs#L21"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/cli.mjs#L21"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -136,7 +137,7 @@
         "file": "scripts/hooks-handler.mjs",
         "line": 157,
         "snippet": "const grepMatch = /\\bgrep(?:_search)?\\s*\\(\\s*(?:\\{[^}]*?\\b(?:query|Query|pattern)\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]|[\"'`]([^\"'`]+)[\"'`])/.exec( code );",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/hooks-handler.mjs#L157"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/hooks-handler.mjs#L157"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -147,7 +148,7 @@
         "file": "scripts/hooks-handler.mjs",
         "line": 165,
         "snippet": "const globMatch = /\\b(?:glob|find_by_name)\\s*\\(\\s*(?:\\{[^}]*?\\b(?:pattern|Pattern)\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]|[\"'`]([^\"'`]+)[\"'`])/.exec( code );",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/hooks-handler.mjs#L165"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/hooks-handler.mjs#L165"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -158,7 +159,7 @@
         "file": "scripts/hooks-handler.mjs",
         "line": 179,
         "snippet": "const checkMatch = /\\bcheck\\s*\\(\\s*(?:\\{[^}]*?\\bcommand\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]|[\"'`]([^\"'`]+)[\"'`])?/.exec( code );",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/hooks-handler.mjs#L179"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/hooks-handler.mjs#L179"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -169,7 +170,7 @@
         "file": "scripts/hooks-handler.mjs",
         "line": 186,
         "snippet": "const shellMatch = /\\b(?:shell|bash|run_command)\\s*\\(\\s*(?:\\{[^}]*?\\b(?:command|CommandLine)\\s*:\\s*[\"'`]([^\"'`]+)[\"'`]|[\"'`]([^\"'`]+)[\"'`])/.exec( code );",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/hooks-handler.mjs#L186"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/hooks-handler.mjs#L186"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -178,9 +179,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/engine.mjs",
-        "line": 344,
+        "line": 392,
         "snippet": "const toolMatch = /^([A-Za-z0-9_.]+)\\s*(?:\\[(.*)\\])?$/.exec(trace[i]);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L344"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L392"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -189,9 +190,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/engine.mjs",
-        "line": 354,
+        "line": 402,
         "snippet": "const m2 = /^([A-Za-z0-9_.]+)\\s*(?:\\[(.*)\\])?$/.exec(trace[j]);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L354"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L402"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -200,9 +201,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/lib/engine.mjs",
-        "line": 735,
+        "line": 786,
         "snippet": "const cdMatch = /^cd\\s+([A-Za-z0-9._\\/\\-]+)\\s*&&\\s*(.+)$/.exec(s);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L735"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L786"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -213,7 +214,7 @@
         "file": "scripts/lib/mcp-bridge.mjs",
         "line": 219,
         "snippet": "this.child = spawn(command, args, { cwd: spawnCwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/mcp-bridge.mjs#L219"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/mcp-bridge.mjs#L219"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -224,7 +225,7 @@
         "file": "scripts/lib/mcp-bridge.mjs",
         "line": 257,
         "snippet": "const match = /Content-Length:\\s*(\\d+)/i.exec(headerStr);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/mcp-bridge.mjs#L257"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/mcp-bridge.mjs#L257"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -235,7 +236,7 @@
         "file": "scripts/lib/mcp-bridge.mjs",
         "line": 533,
         "snippet": "const unresolvedMatch = /\\$\\{([A-Za-z0-9_]+)\\}/.exec(serialized);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/mcp-bridge.mjs#L533"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/mcp-bridge.mjs#L533"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -246,7 +247,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 308,
         "snippet": "const m = /^[ \\t]*/.exec(l);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L308"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L308"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -257,7 +258,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 444,
         "snippet": "const parenMatch = /^([^\\s:(]+\\.[A-Za-z0-9]+)\\((\\d+),(\\d+)\\):\\s*(.+)$/.exec(line);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L444"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L444"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -268,7 +269,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 455,
         "snippet": "const colonMatch = /^([^\\s:]+\\.[A-Za-z0-9]+):(\\d+)(?::(\\d+))?:\\s*(?:error|warning|ERR|FAIL)?[:\\s]*(.+)$/i.exec( line );",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L455"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L455"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -279,7 +280,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 469,
         "snippet": "const failSuite = /^(?:FAIL|FAILED|ERROR)\\s+(.+)$/.exec(line);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L469"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L469"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -290,7 +291,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 844,
         "snippet": "const indent = /^[ \\t]*/.exec(line)?.[0]?.length ?? 0;",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L844"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L844"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -301,7 +302,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 850,
         "snippet": "const m = p.re.exec(line);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L850"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L850"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -312,7 +313,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 878,
         "snippet": "const ind = /^[ \\t]*/.exec(l)?.[0]?.length ?? 0;",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L878"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L878"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -323,7 +324,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 891,
         "snippet": "const m = /^(#{1,4})\\s+(.+)$/.exec(lines[idx]);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L891"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L891"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -334,7 +335,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 930,
         "snippet": "const m = p.re.exec(line);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L930"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L930"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -345,7 +346,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 973,
         "snippet": "const m = p.re.exec(line);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L973"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L973"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -356,7 +357,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 995,
         "snippet": "const mm = methodRe.exec(line);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L995"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L995"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -367,7 +368,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 1221,
         "snippet": "? (/^[ \\t]*/.exec(firstContentLine)?.[0] ?? \"\").slice(0, winIndent)",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L1221"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1221"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -378,7 +379,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 1818,
         "snippet": "const child = spawn(\"git\", gitArgs, { cwd, stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L1818"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1818"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -389,7 +390,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 1948,
         "snippet": "? spawn(process.env.comspec || \"cmd.exe\", [\"/d\", \"/s\", \"/c\", `\"${command}\"`], { cwd, env: childEnv, stdio: [\"ignore\", \"pipe\", \"pipe\"], windowsVerbatimArguments: true, windowsHide: ",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L1948"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1948"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -400,7 +401,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 1955,
         "snippet": ": spawn(\"bash\", [\"--noprofile\", \"--norc\", \"-c\", command], { cwd, env: childEnv, stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L1955"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1955"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -411,7 +412,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 2222,
         "snippet": "child = spawn(\"rg\", args, { stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L2222"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L2222"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -422,7 +423,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 2272,
         "snippet": "const match = /^(.+?):(\\d+):(.*)$/.exec(line);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L2272"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L2272"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -433,7 +434,7 @@
         "file": "scripts/lib/ts-strip.mjs",
         "line": 241,
         "snippet": "while ((match = headerRegex.exec(text)) !== null) {",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/ts-strip.mjs#L241"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/ts-strip.mjs#L241"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -444,7 +445,18 @@
         "file": "scripts/mcp-server.mjs",
         "line": 368,
         "snippet": "const m = /Content-Length:\\s*(\\d+)/i.exec(headerStr);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/mcp-server.mjs#L368"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/mcp-server.mjs#L368"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "tools/trace-report.py",
+        "line": 141,
+        "snippet": "try: commit = subprocess.run([\"git\", \"-C\", os.path.dirname(__file__), \"rev-parse\", \"--short\", \"HEAD\"], capture_output=True, text=True).stdout.strip()",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/tools/trace-report.py#L141"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -455,7 +467,7 @@
         "file": "scripts/cli.mjs",
         "line": 135,
         "snippet": "if (!fs.existsSync(feedPath)) fs.writeFileSync(feedPath, \"\", \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/cli.mjs#L135"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/cli.mjs#L135"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -464,9 +476,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/hooks-handler.mjs",
-        "line": 294,
+        "line": 296,
         "snippet": "fs.writeFileSync(fp, JSON.stringify(state), \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/hooks-handler.mjs#L294"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/hooks-handler.mjs#L296"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -477,7 +489,7 @@
         "file": "scripts/lib/config.mjs",
         "line": 54,
         "snippet": "fs.writeFileSync(fp, JSON.stringify(payload), \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/config.mjs#L54"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/config.mjs#L54"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -488,7 +500,7 @@
         "file": "scripts/lib/config.mjs",
         "line": 264,
         "snippet": "fs.writeFileSync(targetPath, JSON.stringify(next, null, 2) + \"\\n\", \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/config.mjs#L264"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/config.mjs#L264"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -497,9 +509,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/engine.mjs",
-        "line": 490,
+        "line": 538,
         "snippet": "fs.writeFileSync(fp, nextStateJson, \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L490"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L538"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -508,9 +520,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/engine.mjs",
-        "line": 504,
+        "line": 552,
         "snippet": "fs.unlinkSync(fp);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L504"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L552"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -519,9 +531,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/engine.mjs",
-        "line": 524,
+        "line": 572,
         "snippet": "fs.appendFileSync(fp, line, \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L524"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L572"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -530,9 +542,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/engine.mjs",
-        "line": 528,
+        "line": 576,
         "snippet": "fs.writeFileSync(fp, lines.join(\"\\n\") + \"\\n\", \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L528"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L576"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -541,9 +553,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/engine.mjs",
-        "line": 559,
+        "line": 610,
         "snippet": "if (fs.existsSync(fp)) fs.unlinkSync(fp);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L559"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L610"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -552,9 +564,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/engine.mjs",
-        "line": 582,
+        "line": 633,
         "snippet": "fs.writeFileSync(fp, JSON.stringify(next, null, 2) + \"\\n\", \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/engine.mjs#L582"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L633"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -565,7 +577,7 @@
         "file": "scripts/lib/mcp-bridge.mjs",
         "line": 505,
         "snippet": "fs.writeFileSync(fp, JSON.stringify(this.diskSchemaCache), \"utf8\");",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/mcp-bridge.mjs#L505"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/mcp-bridge.mjs#L505"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -576,7 +588,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 251,
         "snippet": "await fsp.writeFile(tmpPath, strContent, { encoding: \"utf8\", mode });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L251"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L251"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -587,7 +599,7 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 255,
         "snippet": "if (fs.existsSync(tmpPath)) await fsp.unlink(tmpPath);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L255"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L255"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -598,11 +610,68 @@
         "file": "scripts/lib/tools-builtin.mjs",
         "line": 598,
         "snippet": "await fsp.unlink(absPath);",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/acf0d862865bc570f42c182562338dbfa77882bd/scripts/lib/tools-builtin.mjs#L598"
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L598"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "tools/trace-report.py",
+        "line": 160,
+        "snippet": "open(a.out, \"w\").write(text)",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/tools/trace-report.py#L160"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "tools/trace-report.py",
+        "line": 162,
+        "snippet": "with open(a.history, \"a\") as f: f.write(json.dumps(rec, ensure_ascii=False) + \"\\n\")",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/tools/trace-report.py#L162"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "tools/trace-report.py",
+        "line": 4,
+        "snippet": "Reads ~/.gemini/antigravity-cli/conversations/*.db (read-only) and cli logs,",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/tools/trace-report.py#L4"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "tools/trace-report.py",
+        "line": 21,
+        "snippet": "AGY = os.path.expanduser(\"~/.gemini/antigravity-cli\")",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/tools/trace-report.py#L21"
       }
     ]
   },
   "history": [
+    {
+      "version": "2.1.0",
+      "sha": "2f92e2211604db9a34efdefeb89f05c07bec578c",
+      "scannedAt": "2026-12-05T18:11:11.469Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "2.0.0",
       "sha": "acf0d862865bc570f42c182562338dbfa77882bd",
