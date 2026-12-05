@@ -1,0 +1,554 @@
+{
+  "schemaVersion": 1,
+  "id": "souhhcong/antigravity-context-monitor",
+  "sha": "87bd997be4fb42e3634c2155f7b42cefcaf94de9",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-05T12:14:49.935Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "context-monitor",
+    "displayName": "Context Monitor",
+    "version": "1.3.1",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "context-intelligence-beta",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "read_file|view_file",
+        "type": "command",
+        "command": "node ./hooks/context-hooks.mjs PreToolUse",
+        "prompt": null,
+        "timeout": 10
+      }
+    ],
+    "skills": [
+      {
+        "name": "context-intelligence",
+        "slashCommand": "/context-intelligence",
+        "description": "Inspects the active Antigravity session's live context window, prompt cache health, optimal compaction timing, top context hogs, stale/duplicate file reads, cost/quota, and subagent footprint using a local zero-network CLI. Use when the use",
+        "disableModelInvocation": false,
+        "file": "skills/context-intelligence/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/context-intelligence"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"Antigravity Context Monitor logo\" width=\"76\" height=\"76\" />\n\n# Antigravity Context Monitor\n\n**Live session context window telemetry for Google Antigravity — in your side pane, using 0 extra LLM tokens.**\n\n[![Tests](https://github.com/souhhcong/antigravity-context-monitor/actions/workflows/test.yml/badge.svg)](https://github.com/souhhcong/antigravity-context-monitor/actions/workflows/test.yml)\n[![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/souhhcong.antigravity-context-monitor.svg?label=VS%20Code%20Marketplace&colorB=4c8bf5)](https://marketplace.visualstudio.com/items?itemName=souhhcong.antigravity-context-monitor)\n[![VS Code Installs](https://vsmarketplacebadges.dev/installs-short/souhhcong.antigravity-context-monitor.svg?colorB=22c55e)](https://marketplace.visualstudio.com/items?itemName=souhhcong.antigravity-context-monitor)\n[![Open VSX Version](https://img.shields.io/open-vsx/v/souhhcong/antigravity-context-monitor?label=Open%20VSX&color=4c8bf5)](https://open-vsx.org/extension/souhhcong/antigravity-context-monitor)\n[![Open VSX Downloads](https://img.shields.io/open-vsx/dt/souhhcong/antigravity-context-monitor?color=22c55e)](https://open-vsx.org/extension/souhhcong/antigravity-context-monitor)\n[![Zero Dependencies](https://img.shields.io/badge/dependencies-zero-22c55e)](#)\n[![LLM Overhead](https://img.shields.io/badge/LLM_overhead-0_tokens-4c8bf5)](#how-it-works)\n[![License: MIT](https://img.shields.io/badge/license-MIT-a1a1aa)](LICENSE)\n\n<br />\n\n<img src=\"assets/preview.png\" alt=\"Context Monitor Overview tab\" width=\"270\" />\n<img src=\"assets/preview-history.png\" alt=\"Context Monitor History tab\" width=\"270\" />\n<img src=\"assets/preview-cache.png\" alt=\"Context Monitor Cache tab\" width=\"270\" />\n\n</div>\n\n---\n\n## Features\n\n- **Clean Tab Layout (`Overview` / `History` / `Cache` / `Beta`)** — Keeps **Overview** focused on active context and cache stats, **History** on **Turn history** and **Top context hogs**, and **Cache** on an empirical binned **Cache survival** step chart (with scale break after 5m, longest hit, and self-eviction / effort-switch detection), plus **Beta** for the opt-in agent features.\n- **Clean Category Breakdown** — Automatically sorts active categories largest-first across **Assistant**, **Thinking**, **Files**, **Terminal**, **Skills**, **Web**, **MCP tools**, **System prompt**, **Summary** (after `/compact`), **User messages**, and **Free space** with linked hover highlighting.\n- **`Compact alert` Threshold** — Set a token (`128K`–`512K`) or percentage (`75%`–`85%`) reminder to show a marker on the usage bar, a reference line in Turn history, and a `Compact ready` indicator when reached.\n- **Optimal Compaction Point (`Auto`)** — The `Auto` compact alert picks the cheapest point to compact from your own transcripts, with no extra LLM calls. It learns your post-compaction base, growth per turn, summary size and recovery turns, then minimizes the cycle-cost model from LangWatch's *Context Tax* study, weighted by the model's prices when they are known (cheap cached re-reads vs. the fresh input and output a compaction and its recovery pay), falling back to plain token counts otherwise. It is a heuristic estimate, and the tooltip says which basis (priors or learned, token or dollar weighting) it used. The usage bar and Turn history show the near-optimal band (within 10% of the cheapest point), and the menu reads `Auto (Learned ~186K)` once a few compactions back it (`Est.` before that). The target leans later for building and code understanding and earlier for PR driving, and it is capped at 85% of the window. Inside the band, `Cheap to compact` appears when the cache is already cold or much of the context is reclaimable. A manual alert below the learned floor is flagged as too early. When the window itself is too small (its 85% cap is below the floor), Auto shows `Window < floor` at the cap instead of `Compact ready`. Hover the button for the numbers behind it.\n- **Multi-Model Turn History** — Interactive SVG sparkline with separate per-model series lines and a clickable legend to isolate models in Orchestrator sessions, plus zero-shift hover inspection.\n- **Top Context Hogs** — Ranks up to 8 largest individual file reads, shell outputs, web searches, edits, and plans in the session. Hover one to select the turn that added it in **Turn history**.\n- **Live Cache Telemetry** — Tracks prompt cache hit rate, cached prefix, **Adaptive Learned Cache TTL** (automatically learns fixed cutoffs vs. variable LRU eviction per model from local transcripts, with manual `5m`–`1h` overrides), **Cache-Bust Autopsy** (saved vs. wasted re-prefill tokens and sparkline bust markers for TTL expiry, prefix mutation, model switches, and compaction), new input, last output, and total output using **0 extra LLM tokens**.\n- **Compaction ROI & Re-Read Thrash** — Hover a compaction in Turn history to see `412K → 18K (−96%) · 3 files re-read (+19K)`: files the agent read again in the 10 turns after compacting that it had already read before. Many re-reads mean you compacted too early.\n- **\"Why Did My Cache Break?\"** — Cache misses of any gap name their likely cause on hover (a loaded `SKILL.md`, a plugin/MCP tool-set change, a harness `SYSTEM_MESSAGE`, a harness re-prompt, a rewind, or no visible cause). Harness-driven resets are explained without counting as busts, and the `Cache drops` tooltip breaks prefix mutations down by cause. Misses with no visible cause are judged against the model's effective TTL (learned, or your manual override): past it they read `TTL expired`, just under it `Likely TTL expired`, well under it `Cache evicted?`, and without timestamps `cause unknown`, so uncertain causes are never reported as TTL expiry.\n- **Cost & Cache Savings** — Estimated session cost, what cache hits saved and drops cost, and in Orchestrator sessions how much delegating to the executor saved versus running every turn on the Orchestrator. Claude rates are list prices; rates for Antigravity's internal models are marked `≈` estimates. Override them in `~/.gemini/context-monitor-pricing.json` (or the file named by `AGY_CTX_PRICING_FILE`), e.g. `{ \"hydrogen\": { \"input\": 1.25, \"cachedInput\": 0.125, \"output\": 10 } }` in USD per million tokens.\n- **Subagent Footprint** — Sessions that spawn subagents (`invoke_subagent`) get a collapsible **Subagents** rollup (count, total tokens, cache %, cost, and one row per child) read lazily from the child transcripts, kept apart from the parent's context bar; the status bar never switches to a running child. Rollups past 24 children say which totals are partial. Children that start on an inherited context of 150K+ or run 72+ turns are flagged.\n- **Configurable Context Ceiling** — Click the window limit (e.g. `512K`) to switch between **Auto** and fixed ceilings (`128K`, `200K`, `256K`, `400K`, `512K`, `1M`, `2M`). **Auto** is where Antigravity compacts the conversation on its own, which can be well below the model's window: Gemini 4 models have a 1M window but compact at `512K`. If you set `AGY_CLI_AUTO_COMPACT_OVERRIDE` (a token count, `800K`/`0.5M`, or `80%`), Auto follows it; models without such a threshold use their full window.\n- **Native Antigravity Theme** — Adapts seamlessly to Antigravity's light/dark theme tokens and typography (`Google Sans Flex`).\n\n## Quick Install\n\n### Via Antigravity CLI\n\n```bash\nagy plugin install https://github.com/souhhcong/antigravity-context-monitor\n```\n\n### Manual Install\n\n```bash\ngit clone https://github.com/souhhcong/antigravity-context-monitor.git ~/.gemini/config/plugins/context-monitor\n```\n\nOnce installed, open the **+** menu in Antigravity's right-hand auxiliary pane and select **Context**.\n\n### Antigravity IDE / VS Code Extension\n\nThe VS Code Antigravity extension does not currently host aux-pane sidecars, so a companion extension in [`vscode-extension/`](vscode-extension/README.md) reuses the same parser and UI, with a Status Bar indicator and session switcher.\n\nInstall it from the **[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=souhhcong.antigravity-context-monitor)** or **[Open VSX](https://open-vsx.org/extension/souhhcong/antigravity-context-monitor)** (Antigravity IDE, VSCodium, Cursor), or search for **Antigravity Context & Cache Monitor** in the Extensions view:\n\n```bash\ncode --install-extension souhhcong.antigravity-context-monitor             # VS Code\nantigravity-ide --install-extension souhhcong.antigravity-context-monitor  # Antigravity IDE\n```\n\nEach `.vsix` is also attached to the matching [GitHub release](https://github.com/souhhcong/antigravity-context-monitor/releases/latest).\n\nOr build it from source:\n\n```bash\nnode vscode-extension/scripts/package-vsix.mjs\ncode --install-extension vscode-extension/antigravity-context-monitor-*.vsix --force\n```\n\nIt automatically follows your newest active Antigravity session.\n\n## How It Works\n\nAntigravity Context Monitor runs a lightweight, read-only local Node sidecar (`sidecars/context_monitor/main.mjs`) with zero external npm dependencies:\n\n1. Locates the active conversation's `transcript_full.jsonl` (falling back to `transcript.jsonl`) inside Antigravity's local data directory.\n2. Parses step-level token counts (`input_tokens`, `cache_read_tokens`, `output_tokens`) and attributes context growth across categories while preserving exact token sums and handling compaction drops.\n3. Caches parsed snapshots by file stat ETag so polling stays fast and lightweight.\n4. Makes **zero** outbound network requests and **zero** LLM calls.\n\n## Agent Self-Inspection Skill\n\nAlongside the side-pane UI, the plugin bundles an on-demand `context-intelligence` skill ([`skills/context-intelligence/SKILL.md`](skills/context-intelligence/SKILL.md)) backed by a local zero-dependency CLI (`skills/context-intelligence/scripts/inspect.mjs`). The CLI is a [Beta feature](#beta-features-opt-in): until **Self-inspection CLI** is checked it only prints how to turn it on.\n\n- **Zero idle overhead:** Progressive disclosure keeps the skill out of the prompt until needed, and it runs locally inside Antigravity's standard sandbox with 0 network calls.\n- **Compact telemetry for the agent:** Reports active context, growth rate, compaction band/status, cache warmth and drops, reclaimable stale/duplicate reads, top context hogs, cost/quota, and subagent flags:\n\n```bash\nnode skills/context-intelligence/scripts/inspect.mjs --conversation \"<conversation-id>\" --app-data-dir \"<app-data-dir>\"\n```\n\n- **Benchmarking (`bench/run-bench.mjs`):** Compare existing transcripts at 0 extra quota with `node bench/run-bench.mjs score --control <id> --treatment <id>`, or preview/run budgeted A/B scenarios with `node bench/run-bench.mjs run --dry-run`. Every run gets a throwaway workspace (a git worktree, or a copy of `--worktree-base` outside git); each treatment run stages this checkout in that workspace's `.agents/plugins/` folder and the control runs without it; the harness refuses to start while the plugin is installed and enabled in your profile (it would load in both arms), checks that the plugin's hooks ran only in the treatment, and counts the quota of failed runs toward `--max-usd`. Pick which Beta features the treatment arm turns on with `--beta <flag,...|all|none>` (default `selfInspectionSkill`); the control arm runs with all of them off.\n\n## Beta Features (opt-in)\n\nOpen the **Beta** tab (sidecar or VS Code extension) to turn on features that feed the same telemetry back to the agent. All six are **off by default**: until one is checked, the plugin's lifecycle hooks (`hooks.json`, `hooks/context-hooks.mjs`) answer `{}` without reading any transcript and inject **0 tokens**.\n\n| Feature | Flag | Hook | What the agent gets |\n| :--- | :--- | :--- | :--- |\n| Compaction nudge | `compactionNudge` | `PreInvocation` | When context is `Cheap to compact` or `Compact ready`, a note to wrap up the current step and suggest `/compact`. |\n| Duplicate read guard | `duplicateReadGuard` | `PreToolUse` (`read_file\\|view_file`) | A re-read of a range that is still in context and unchanged on disk is blocked once with the reason; the same read retried goes through, so the agent never gets stuck. |\n| Runaway output alert | `runawayOutputAlert` | `PreInvocation` | When one tool step adds 25K+ tokens, a nudge toward filtered or paged output (`head`, `grep`, `StartLine`/`EndLine`). |\n| Heavy-context subagent nudge | `heavyContextSubagentNudge` | `PreInvocation` | At 150K+ context growing 5K+ per turn, a suggestion to delegate broad read-only work to a fresh `research` subagent. |\n| Quota pressure nudge | `quotaPressureNudge` | `PreInvocation` | When the active model group has 20% or less of its cached 5h or weekly quota left, a note to keep steps lean. |\n| Self-inspection CLI | `selfInspectionSkill` | — | Unlocks `inspect.mjs` for the `context-intelligence` skill. |\n\n- Each advisory fires **at most once per compaction cycle** per conversation (state lives in the plugin's data directory, or the OS temp directory), starts with `[Context Intelligence]`, and shows up on the Cache tab as a `Context Intelligence nudge` when it changes the prompt prefix.\n- Settings are stored in `~/.gemini/context-monitor-beta.json` (override the path with `AGY_CTX_BETA_CONFIG`), shared by the sidecar, the VS Code extension, the hooks and the CLI.\n\n## FAQ\n\n### If conversation context is shared between models in Orchestrator mode, why are there separate prompt caches?\n\nThe **conversation text** is shared, while the **server-side prompt cache (KV cache)** is separate per model. Think of context as one shared notebook on the table—both models read from and write to the same conversation history—whereas prompt caching is each model's own 5-minute short-term memory of the internal neural-network state (KV tensors) from pages it already processed. Because different models have different weights, one model cannot reuse another model's KV cache, so each model keeps its own cached prefix and independent ~5-minute TTL.\n\n### Why do context tokens spike on the planning model and drop on the execution model?\n\nDuring plan-execute handoffs, the planning model keeps its own prior thinking/thought-signature blocks intact so its prefix cache stays hot across switches. The execution model cannot consume another model's thought blocks and strips them (alongside minor differences in plan vs. execution tool/system prompts), so its input count drops on handoff and rises again when switching back. That gap grows as thinking accumulates and resets after `/compact`.\n\n### Does Cache TTL reset on every message turn?\n\nYes. Each new turn for a model refreshes that model's timer (and `/compact` resets caches to `Reset`). Because providers vary and rarely publish exact TTL rules—some use fixed cutoffs (5m, 15m, 1h) while others use capacity-based LRU caches—Antigravity Context Monitor automatically learns each model's effective TTL window and variance from prefix-retention gaps across your recent local transcripts (starting from a 5m prior until enough boundary samples are observed), or lets you pin a manual window (`5m`–`1h`).\n\n### Does `Compact alert` trigger `/compact` automatically?\n\nNo—it is a visual threshold and reminder only (showing a marker on the usage bar, a reference line in **Turn history**, and a `Compact ready` badge when reached). Antigravity's plugin and sidecar APIs do not currently allow plugins to invoke `/compact` or override the built-in compaction threshold programmatically.\n\n## Development & Testing\n\n```bash\n# Run unit tests (Node built-in test runner)\nnode --test\n\n# Validate plugin manifest & structure strictly (expects `hooks 1`)\nagy plugin validate --strict .\n```\n\n## License\n\n[MIT](LICENSE) © 2026 souhhcong\n",
+  "latestReleaseNotes": "## What's Changed\n* Keep Auto session selection off subagents and label capped rollups by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/12\n* Catch mid-file transcript rewrites and keep cross-session learning fresh by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/15\n* Classify cache misses by visible cause and the effective TTL by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/13\n* Dollar-weight the compaction optimizer; no Compact ready below the floor by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/14\n* Address minor review notes from #12 and #15 by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/17\n* Share one VS Code poll, budget sibling parsing, clarify estimates, drop web fonts, decouple publishing by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/16\n* Isolate subagent extension test from WSL Windows profile by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/18\n* Add context-intelligence skill, bench harness, and opt-in Beta features by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/19\n* Hotfix WSL bench test; run less CI on PRs by @souhhcong in https://github.com/souhhcong/antigravity-context-monitor/pull/20\n\n\n**Full Changelog**: https://github.com/souhhcong/antigravity-context-monitor/compare/v1.3.0...v1.3.1",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "process_spawn",
+      "prompt_mentions_shell",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bench/run-bench.mjs",
+        "line": 362,
+        "snippet": "const m = /\\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\b/i.exec(text);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L362"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bench/run-bench.mjs",
+        "line": 370,
+        "snippet": "return spawnSync(cmd, fullArgs, { cwd, encoding: 'utf8', env });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L370"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bench/run-bench.mjs",
+        "line": 454,
+        "snippet": "const res = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: dir, encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L454"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bench/run-bench.mjs",
+        "line": 469,
+        "snippet": "execFileSync('git', ['worktree', 'add', '--detach', workDir, 'HEAD'], { cwd: baseDir, stdio: 'pipe' });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L469"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bench/run-bench.mjs",
+        "line": 477,
+        "snippet": "execFileSync('git', ['worktree', 'remove', '--force', workDir], { cwd: baseDir, stdio: 'pipe' });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L477"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bench/run-bench.mjs",
+        "line": 623,
+        "snippet": "const vRes = spawnSync(scenario.verify, { cwd: workDir, shell: true, encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L623"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"context-intelligence-beta\" executes a shell command on PreToolUse (matcher: read_file|view_file).",
+        "file": "hooks.json",
+        "line": 16,
+        "snippet": "node ./hooks/context-hooks.mjs PreToolUse",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/hooks.json#L16"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "hooks/context-hooks.mjs",
+        "line": 160,
+        "snippet": "const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--refresh-usage', path], { detached: true, stdio: 'ignore', env, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/hooks/context-hooks.mjs#L160"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/context_monitor/app.js",
+        "line": 3012,
+        "snippet": "const m = /<svg[^>]*\\swidth=\"(\\d+)\"[^>]*\\sheight=\"(\\d+)\"/.exec(String(svg));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/app.js#L3012"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 1647,
+        "snippet": "const m = /^(\\d+(?:\\.\\d+)?)\\s*([kKmM%]?)$/.exec(v);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L1647"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 2152,
+        "snippet": "execFile(bin, ['usage', '--json'], { timeout: 15_000, maxBuffer: 1024 * 1024, signal }, (err, stdout) => { try { if (!err && stdout) { const parsed = parseAgyUsageOutput(stdout, Da",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L2152"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "skills/context-intelligence/scripts/inspect.mjs",
+        "line": 76,
+        "snippet": "const m = /^(\\d+(?:\\.\\d+)?)(k|m)?$/.exec(s);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/skills/context-intelligence/scripts/inspect.mjs#L76"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "vscode-extension/extension.cjs",
+        "line": 193,
+        "snippet": "const pct = /^pct:(\\d{1,3})$/.exec(v);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/extension.cjs#L193"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "vscode-extension/media/app.js",
+        "line": 3012,
+        "snippet": "const m = /<svg[^>]*\\swidth=\"(\\d+)\"[^>]*\\sheight=\"(\\d+)\"/.exec(String(svg));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/media/app.js#L3012"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "vscode-extension/scripts/package-vsix.mjs",
+        "line": 170,
+        "snippet": "execFileSync(process.execPath, [join(__dirname, 'sync-shared.mjs')], { stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/scripts/package-vsix.mjs#L170"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 1647,
+        "snippet": "const m = /^(\\d+(?:\\.\\d+)?)\\s*([kKmM%]?)$/.exec(v);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L1647"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 2152,
+        "snippet": "execFile(bin, ['usage', '--json'], { timeout: 15_000, maxBuffer: 1024 * 1024, signal }, (err, stdout) => { try { if (!err && stdout) { const parsed = parseAgyUsageOutput(stdout, Da",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L2152"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bench/run-bench.mjs",
+        "line": 414,
+        "snippet": "rmSync(dest, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L414"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bench/run-bench.mjs",
+        "line": 482,
+        "snippet": "rmSync(tempRoot, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L482"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bench/run-bench.mjs",
+        "line": 568,
+        "snippet": "writeFileSync(betaFile, JSON.stringify(betaConfigForArm(enabled, opts.beta || [])));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L568"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bench/run-bench.mjs",
+        "line": 579,
+        "snippet": "rmSync(pluginStageDir(workDir, opts.pluginName), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L579"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bench/run-bench.mjs",
+        "line": 651,
+        "snippet": "rmSync(betaDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L651"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bench/run-bench.mjs",
+        "line": 700,
+        "snippet": "writeFileSync(opts.out, JSON.stringify(result, null, 2));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/bench/run-bench.mjs#L700"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/context-hooks.mjs",
+        "line": 70,
+        "snippet": "writeFileSync(tmp, JSON.stringify(data));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/hooks/context-hooks.mjs#L70"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/context-hooks.mjs",
+        "line": 456,
+        "snippet": "appendFileSync(env.AGY_CTX_BENCH_PROBE, `${argv[0] || 'hook'}\\n`);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/hooks/context-hooks.mjs#L456"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 1964,
+        "snippet": "writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\\n`);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L1964"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 2199,
+        "snippet": "writeFileSync(filePath, JSON.stringify(data, null, 2));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L2199"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "vscode-extension/scripts/package-vsix.mjs",
+        "line": 180,
+        "snippet": "rmSync(outPath, { force: true });",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/scripts/package-vsix.mjs#L180"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "vscode-extension/scripts/package-vsix.mjs",
+        "line": 181,
+        "snippet": "writeFileSync(outPath, buildZip(entries));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/scripts/package-vsix.mjs#L181"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 1964,
+        "snippet": "writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\\n`);",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L1964"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 2199,
+        "snippet": "writeFileSync(filePath, JSON.stringify(data, null, 2));",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L2199"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "sidecars/context_monitor/app.js",
+        "line": 1368,
+        "snippet": "const overrideHint = 'Prices: built-in table; override in ~/.gemini/context-monitor-pricing.json';",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/app.js#L1368"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 991,
+        "snippet": "* Looks in `~/.gemini/*` on every OS (macOS, Linux, Windows `%USERPROFILE%`).",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L991"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 1889,
+        "snippet": "* `~/.gemini/context-monitor-pricing.json` (re-read only when it changes).",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L1889"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 1931,
+        "snippet": "/** `$AGY_CTX_BETA_CONFIG`, else `~/.gemini/context-monitor-beta.json`. */",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L1931"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "sidecars/context_monitor/parser.mjs",
+        "line": 2035,
+        "snippet": "/** Quota overrides from `$AGY_CTX_PRICING_FILE`, else `~/.gemini/context-monitor-pricing.json`. */",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/sidecars/context_monitor/parser.mjs#L2035"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/context-intelligence/SKILL.md",
+        "line": 18,
+        "snippet": "Run from the skill directory (or resolve the path to `./scripts/inspect.mjs` relative to this `SKILL.md`) with your current `Conversation ID` and `App Data Directory` from `<user_i",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/skills/context-intelligence/SKILL.md#L18"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "skills/context-intelligence/scripts/inspect.mjs",
+        "line": 149,
+        "snippet": "' -d, --app-data-dir <dir> Antigravity app data dir (e.g. ~/.gemini/antigravity)',",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/skills/context-intelligence/scripts/inspect.mjs#L149"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "vscode-extension/media/app.js",
+        "line": 1368,
+        "snippet": "const overrideHint = 'Prices: built-in table; override in ~/.gemini/context-monitor-pricing.json';",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/media/app.js#L1368"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 991,
+        "snippet": "* Looks in `~/.gemini/*` on every OS (macOS, Linux, Windows `%USERPROFILE%`).",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L991"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 1889,
+        "snippet": "* `~/.gemini/context-monitor-pricing.json` (re-read only when it changes).",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L1889"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 1931,
+        "snippet": "/** `$AGY_CTX_BETA_CONFIG`, else `~/.gemini/context-monitor-beta.json`. */",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L1931"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "vscode-extension/shared/parser.mjs",
+        "line": 2035,
+        "snippet": "/** Quota overrides from `$AGY_CTX_PRICING_FILE`, else `~/.gemini/context-monitor-pricing.json`. */",
+        "githubBlobUrl": "https://github.com/souhhcong/antigravity-context-monitor/blob/87bd997be4fb42e3634c2155f7b42cefcaf94de9/vscode-extension/shared/parser.mjs#L2035"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.3.1",
+      "sha": "87bd997be4fb42e3634c2155f7b42cefcaf94de9",
+      "scannedAt": "2026-12-05T12:14:49.935Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

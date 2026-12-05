@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "kittors/agy-keel",
-  "sha": "af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e",
+  "sha": "7b6b3db47528c004f8b9ea38c11deb443941fc0a",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-05T06:17:56.391Z",
+  "scannedAt": "2026-12-05T12:15:22.535Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-keel",
     "displayName": "Keel",
-    "version": "0.4.2",
+    "version": "0.5.0",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [],
@@ -29,14 +29,16 @@
     ],
     "mcpServerNames": [],
     "agentNames": [],
-    "hookEvents": []
+    "hookEvents": [
+      "PreInvocation"
+    ]
   },
   "credentials": {
     "envVars": [],
     "oauthProviders": []
   },
   "readmeMarkdown": "<p align=\"center\">\n  <img src=\"./assets/logo.svg\" width=\"80\" height=\"80\" alt=\"Keel logo\" />\n</p>\n\n<h1 align=\"center\">Keel (<code>agy-keel</code>)</h1>\n\n<p align=\"center\">\n  <strong>Single-process microkernel suite for Antigravity 2.0 — non-disruptive memory relief, 4-level session process manager, live session spotlight, real-time concurrency &amp; SQLite telemetry, Satin micro-interactions, and SHA-256 verified online updates.</strong>\n</p>\n\n<p align=\"center\">\n  <strong>English</strong> · <a href=\"./README_ZH.md\">简体中文</a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/kittors/agy-keel/actions/workflows/ci.yml\"><img src=\"https://github.com/kittors/agy-keel/actions/workflows/ci.yml/badge.svg\" alt=\"CI Status\" /></a>\n  <a href=\"https://github.com/kittors/agy-keel/releases\"><img src=\"https://img.shields.io/github/v/release/kittors/agy-keel?display_name=tag&color=2f75c3\" alt=\"Latest Release\" /></a>\n  <img src=\"https://img.shields.io/badge/TypeScript-100%25%20Pure-2f75c3.svg\" alt=\"100% Pure TypeScript\" />\n  <img src=\"https://img.shields.io/badge/runtime%20deps-0-2f75c3.svg\" alt=\"Zero Runtime Dependencies\" />\n  <img src=\"https://img.shields.io/badge/node-%3E%3D22.18-2f75c3.svg\" alt=\"Node.js >= 22.18\" />\n  <img src=\"https://img.shields.io/badge/client%20shell-%3C25KB-047857.svg\" alt=\"Client Shell Under 25KB\" />\n  <a href=\"./LICENSE\"><img src=\"https://img.shields.io/badge/license-MIT-3f3f46.svg\" alt=\"MIT License\" /></a>\n</p>\n\n---\n\n## Overview & Engineering Philosophy\n\nStacking multiple standalone Antigravity plugins typically spawns 3+ Node sidecars, duplicate CDP WebSocket loops, megabytes of eagerly injected renderer scripts, a dozen `MutationObserver` loops, and 350–750 MB of background RAM overhead.\n\n**Keel** replaces that sprawl with **one strictly budgeted microkernel sidecar** built on 100% pure TypeScript with zero third-party runtime dependencies:\n\n| Dimension | Traditional Multi-Plugin Stack | Keel (`agy-keel`) |\n| :--- | :--- | :--- |\n| **Background Footprint** | 3+ Node sidecars + extra MCP servers (`350–750 MB`) | **1 unified microkernel sidecar** (`--max-old-space-size=48`) |\n| **CDP Transport** | Redundant WebSocket polling loops | **1 shared `SharedCdpHub`** with target deduplication |\n| **Renderer Injection** | `~1.7 MB` eager bundle + `11` observers | **`< 25 KB` core shell + 1 throttled `MutationObserver`**; disabled modules = **0 bytes** |\n| **Telemetry Engine** | In-memory JSON arrays resident in V8 heap | **Built-in `node:sqlite` incremental cursor DB** with constant heap |\n| **Motion & Loading UX** | Blank flashes & abrupt layout shifts | **1:1 geometric skeletons** (viewport-synced shimmer, 300ms grace, anti-flash hold) &amp; **Satin `NumberFlow`** odometer motion |\n| **Updates & Delivery** | Manual tarballs & opaque changelogs | **One-click SHA-256 verified online updater** with rendered bilingual Markdown release notes &amp; zero-restart hot reload |\n\n### Microkernel Architecture\n\n```text\nAntigravity 2.0 Host (Electron / Hub + language_server)\n   │  ▲\n   │  │  < 25 KB Core Shell + On-Demand Remote Slices (0 B when disabled)\n   ▼  │  1 Shared CDP Hub (Heap GC, Memory Purge, Spotlight, UX, Quota)\n┌─────────────────────────────────────────────────────────────────────────┐\n│                    Keel Single-Process Microkernel                      │\n│                (127.0.0.1 ephemeral port + random token)                │\n├──────────────────────┬───────────────────────┬──────────────────────────┤\n│  LazyModuleRegistry  │   Telemetry & Quota   │   Platform & Delivery    │\n│  • Memory Guard      │   • node:sqlite WAL   │   • CDP Cold Bootstrap   │\n│  • Session Spotlight │   • Sweep-Line RPM &  │   • Dock Zero-Relaunch   │\n│  • Telemetry Store   │     Concurrency Peak  │   • Online Updater       │\n│  • Workspace Slices  │   • Multi-Acct Quota  │     (SHA-256 + Rollback) │\n│  • Full zh-CN i18n   │   • Codex Local Quota │   • Satin Web UI (6 Tabs)│\n└──────────────────────┴───────────────────────┴──────────────────────────┘\n```\n\n---\n\n## Core Capabilities (100% Lazy-Loaded)\n\nEvery subsystem is managed by `LazyModuleRegistry`. Toggling any module off stops its timers, releases memory, and injects **0 bytes** into Antigravity.\n\n### 1. Non-Disruptive Memory & FD Guard\n- **One-click Safe Memory Relief (zero session interruption)**: Directly accessible from the Monitor alert banner, expanded alert cards, and the Core Engine row in Processes. Runs a 5-step safe pipeline without ever touching `language_server` or active conversation tasks:\n  1. Gentle Renderer V8 GC (`HeapProfiler.collectGarbage`) + Chromium `Memory.forciblyPurgeMemory` across all windows and webviews.\n  2. Lossless archiving of idle `brain/` PNG screenshot hotspots and stale `antigravity-cli` SQLite databases into `~/.gemini/archive/` with tar integrity checks and one-click restore.\n  3. Cleanup of orphaned `ppid=1` sidecars and expired large spill files.\n  4. Selective graceful restart of runaway third-party managed sidecars exceeding thresholds.\n  5. Automatic `GOMEMLIMIT` / `GOGC` launcher limit healing and microkernel heap trimming.\n- **Smart limit-aware alerting**: Respects the active running `GOMEMLIMIT` and suppresses noisy false-positive warnings when memory is safely cooling below its ceiling, while surfacing exact `MB` breakdown tooltips on hover.\n- **Process-tree attribution**: Aligns with macOS `phys_footprint` across Core Engine (`language_server`), Renderer windows, GPU/Main process, plugin sidecars, and session child tasks.\n\n### 2. 4-Level Session Process & Project Service Workbench\nSwitch seamlessly across **`System Processes` | `Session Services` | `Port Services`**:\n- **`Project -> Session -> Category -> Service` hierarchy**: Aggregates multi-session project work into 5 clear operational categories (`Dev & API Services`, `Data & Container Services`, `Build & Test Tasks`, `AI Models & Browsers`, `Background & Terminal Tasks`) and automatically collapses homogeneous worker pools under the same parent (e.g. Vitest/Jest parallel workers) into a single `×N` card with one-click group stop.\n- **Detached local service discovery**: Detects both direct Antigravity child processes and detached `ppid=1` workspace dev servers (`IsDaemon` / `nohup`) while filtering system daemons and desktop apps.\n- **Instant preview & 4-stage tactile stop**: Recognizes 22 runtime SVG logos, probes local HTTP/HTTPS endpoints for one-click built-in browser preview or copy, and provides four-stage stop confirmation at **project, session, category, or process** scope (arm pop + 3.2s countdown rail + scope highlight + `Esc`/outside-click cancel + smooth collapse exit + frosted Toast).\n\n### 3. Incremental SQLite Telemetry, Per-Minute Concurrency & Multi-Account Quota\n- **Real-time per-minute concurrency & RPM**: Sweep-line interval analysis computes live **1-minute concurrency peak**, **requests per minute (RPM)**, **currently in-flight concurrency**, **5-minute average RPM**, and **period peaks**, displayed live in both **Usage** and **Requests** with `NumberFlow` motion.\n- **80ms exact-value tooltips everywhere**: Hover any abbreviated metric (`20.07K`, `5.03B`, `\\$2,009.81`, donut centers, model shares, table rows, quota chips, or GB memory readouts) to inspect exact integer counts, token breakdowns (input / cache read / output), and 4-decimal USD + CNY equivalents.\n- **Full analytics suite**: Dual-month custom date range picker (`24h`, `Today`, `7d`, `This Month`, `30d`, `All`, `Custom`), 53-week activity heatmap, model health stability rails, TTFT P50/P90, short-interval cache-drop flagging, SQL-paginated request explorer, multi-account quota tracking, and local Codex 5h/weekly quota rings.\n\n### 4. Satin Micro-Interactions & 1:1 Geometric Skeletons\n- **Zero blank flashes across all 6 views**: Usage, Requests, Quota, Monitor, Processes (all 3 scopes), and Settings ship with 1:1 geometrically matched skeletons sharing a single viewport-locked shimmer (`background-attachment: fixed`), 300ms fast-response grace window (zero skeleton flicker when fast), anti-flash minimum hold, and 32ms staggered reveal choreography.\n- **Satin `NumberFlow` odometer digits**: Only changed digits roll (up on increase, down on decrease), staggering right-to-left from the ones place (`30ms`), with smooth `0px`-width slot insertion/removal, vertical SVG `<feGaussianBlur>` motion blur on hero KPIs, `DOMMatrixReadOnly` mid-flight continuation, automatic SVG filter cleanup, and full `prefers-reduced-motion` support.\n\n### 5. Live Session Spotlight & Minimal Composer Indicators\n- **Swarm & virtual-scroll resilient**: Reads host Redux `trajectorySummaries` directly and attributes active Swarm subagent workers back to their coordinator root, ensuring waiting/running sessions never drop out of the collapsible **Active Dock** during sidebar virtual scrolling.\n- **Native three-state indicators & 2x2 hover card**: Brand blue (running + live timer), amber (waiting + wait-time deduction), emerald (recently completed `✓`), plus hover token/cache/cost/speed telemetry.\n- **Single-row Composer bar**: Native 9-part **Context Window** breakdown popover and frameless `tok/s` **Session Stats** popover (with automatic yield if Powertools is detected).\n\n### 6. Native Workspace Enhancements, Complete zh-CN UI & One-Click Online Updates\n- **One-click SHA-256 verified online updater**: Built directly into **Settings -> Appearance -> Online Updates** (with a subtle top-bar badge dot when a new release arrives). Fetches GitHub Releases, renders clean XSS-safe **Markdown release notes** (zero raw Markdown syntax), automatically adapts UI and changelog language (**English / 简体中文**) to the system locale or user preference, verifies `SHA256SUMS.txt`, atomically swaps files with automatic rollback on failure, and hot-reloads Keel with zero Antigravity restart.\n- **Comprehensive Antigravity 2.38 zh-CN localization**: High-coverage on-demand dictionaries (`i18n-settings` & `i18n-ext`) with case/whitespace-normalized matching covering General, Application, Appearance, Shortcuts, Notifications, Models, Environments, Browser, Permissions, Automations, and Plugins while strictly excluding chat prose and code blocks.\n- **12 on-demand workspace slices**: Collision-free file context menu (VS Code / Cursor with line number, Finder, quote, copy, with `Shift`+Right-Click native passthrough), SSH paste extractor, automatic **long-text & non-image large-file/media (`mp4`/`mov`/`xlsx`/`pdf`/`zip`) to local `file://` link** converter (always keeping native image paste intact with configurable high-clarity compression for >1 MB images to speed up AI vision responses, plus an opt-in >9 batch images to absolute paths toggle) preventing context overflow, drag-and-drop folder project creation, streaming full-text search, in-place message edit & fork, strict-whitelist auto-approve, managed session rules, bilingual thinking translation, `/btw` side-chat, custom font/bubble tint swatches, and live `custom.css`.\n\n---\n\n## Installation & Upgrade\n\n### Prerequisites\n- **Antigravity 2.0** (macOS recommended; cross-platform support for Windows & Linux core workflows)\n- **Node.js `>= 22.18.0`** (uses native TypeScript type stripping and built-in `node:sqlite`)\n\n### Install\n\n```bash\n# Option 1: Official Antigravity CLI (Recommended)\nagy plugin install https://github.com/kittors/agy-keel\nagy plugin enable agy-keel\n\n# Option 2: Verified Release Archive\n# Download agy-keel-v0.4.0.tar.gz and SHA256SUMS.txt from GitHub Releases\nsha256sum -c SHA256SUMS.txt\ntar -xzf agy-keel-v0.4.0.tar.gz && cd agy-keel-v0.4.0 && sh ./install.sh\nagy plugin enable agy-keel\n\n# Option 3: Local Development Symlink\ngit clone https://github.com/kittors/agy-keel.git && cd agy-keel\nsh ./install.sh --link\nagy plugin enable agy-keel\n```\n\n### Upgrade (Zero Antigravity Restart)\n- **In-app one-click update**: Open **Keel Settings -> Appearance -> Online Updates** (or click the version badge / top-bar update dot) and press **Update Now**.\n- **CLI hot reload**:\n  ```bash\n  agy plugin disable agy-keel && sleep 1 && agy plugin enable agy-keel\n  ```\n\n### Automatic CDP Bootstrap & Optional Dock Zero-Relaunch\nBy default (**Settings -> Keel -> Modules -> Auto-enable debug port on cold start**), Keel detects a fresh cold start without `--remote-debugging-port` (only when zero conversations are active) and relaunches once cleanly with `--remote-debugging-port=0`, `GOMEMLIMIT`, and `GOGC`—without modifying `/Applications/Antigravity.app`. macOS users can also toggle the optional **Dock Zero-Relaunch** launcher in Settings.\n\n---\n\n## Local Data, Security & Privacy\n\nKeel binds exclusively to `127.0.0.1` with a per-session random authentication token. Zero conversation content, prompts, or credentials ever leave your machine. Online update downloads enforce a strict HTTPS GitHub host allowlist and mandatory SHA-256 verification.\n\n| Path | Purpose |\n| :--- | :--- |\n| `~/.gemini/config/plugins/agy-keel` | Installed plugin directory |\n| `~/.gemini/antigravity/keel/config.json` | Module toggles, language, and threshold settings (`0600`) |\n| `~/.gemini/antigravity/keel/usage.sqlite` | Incremental SQLite telemetry index (WAL mode) |\n| `~/.gemini/antigravity/keel/custom.css` | Optional live workspace stylesheet |\n| `~/.gemini/archive/` | Lossless `.tar.gz` screenshot & CLI DB archives (preserved on uninstall) |\n\n---\n\n## Development & Architectural Quality Gates\n\nEvery release must pass strict automated gates:\n\n```bash\nnpm run typecheck   # tsc --noEmit (100% pure TypeScript)\nnpm run verify      # Version sync, 0 JS files, <= 400 lines/file, shell <= 25 KB, inline <= 160 KB, 1 MutationObserver, 0 Satin violations\nnpm test            # Full node:test unit & integration suite\nnpm run pack:plugin # Build distributable .tar.gz, .zip, and SHA256SUMS.txt\n```\n\n---\n\n## Uninstall\n\n```bash\nsh ./uninstall.sh               # Remove plugin and Keel cache\nsh ./uninstall.sh --keep-config # Keep config.json and usage.sqlite for future reinstall\n```\n\nUninstalling never touches Antigravity conversations, lossless archives (`~/.gemini/archive/`), or other plugins.\n",
-  "latestReleaseNotes": "<!-- lang:zh -->\n## 核心修复与新增功能\n\n### 1. 修复高清图片（如微信原图）被误转为文件链接的问题\n- **图片始终原生直传**：将所有图片文件（`image/*` 及 `.jpg` / `.png` / `.webp` / `.heic` / `.gif` / `.avif` 等）从大文件体积转链接规则中彻底豁免。微信复制或访达拖入的高清原图不再被转为 `file://` 地址，默认始终走 Antigravity 原生图片上传与多模态识图。\n- **保留非图片防溢出保护**：视频（`.mp4` / `.mov` / `.mkv` 等）、音频、`.xlsx` / `.xls` / `.csv` / `.pdf` / `.docx` / 压缩包等非图片大文件及超长文本仍默认自动压成本地文件链接。\n\n### 2. 新增「超大图片高清压缩」与可调压缩比（加速 AI 识图响应）\n- **画质无损感、毫秒级本地压缩**（默认开启）：在输入框粘贴或拖入超 `1 MB` 的静态图片（如 6.2 MB 微信原图、5K 高分屏截图）时，在浏览器本地通过高质量 Canvas 重采样与智能 `WebP` / `JPEG` 择优压缩后再无缝注入原生图片上传，大幅缩小传输体积（常见可省 80%~95%）让 AI 响应更快。\n- **可自定义压缩画质档位**：在 **设置 → 增强** 中提供 `极清 92%`（长边 2560px）、`高清 85%`（默认推荐，长边 2048px）、`省流 75%`（长边 1600px）、`极速 65%`（长边 1280px）四档画质调节。\n- **多重画质与安全保护**：自动跳过 `< 1 MB` 小图、`GIF` 动图与 `SVG` 矢量图；PNG 自动检测透明通道防止透明底变黑；若压缩后体积节省不足 8% 自动退回原图，绝不做负优化。\n\n### 3. 新增「批量图片超限自动输出绝对路径」开关（默认关闭）与常规绝对路径优化\n- 在 **设置 → 增强** 中新增默认关闭的 `批量图片超限自动输出绝对路径` 开关与 `批量图片触发张数`（默认超过 `9` 张即第 10 张起触发，可选 `5 / 9 / 15 / 20 张`）。\n- 长文本、非图片大文件以及开启后的超限批量图片统一输出干净常规的纯本机绝对路径（每行一条，不再带 `[name](file:///...)` 括号与 `%XX` 编码）；若来源为微信等应用临时沙盒目录（如 `~/Library/Containers/.../RWTemp/`），自动转存至稳定本地目录避免失效。\n\n### 校验与产物\n- 通过 `npm run typecheck`、`npm run verify`、`69/69` 单元测试、`agy plugin validate --strict` 与真实浏览器压图、放行、超 9 张全链路验收。\n- 安装包校验和详见附件 `SHA256SUMS.txt`。\n<!-- /lang:zh -->\n\n---\n\n<!-- lang:en -->\n## Fixes & New Features in v0.4.2\n\n### 1. Keep All Native Image Pastes Intact (Including High-Res WeChat Images)\n- **Never collapse images by file size**: Exempted all image formats (`image/*`, `.jpg`, `.png`, `.webp`, `.heic`, `.gif`, `.avif`, etc.) from the large-file link converter. High-resolution images copied from WeChat or Finder now always flow straight into Antigravity's native multimodal image upload.\n- **Non-image context protection retained**: Long text, videos (`.mp4`/`.mov`/`.mkv`), spreadsheets/docs (`.xlsx`/`.pdf`/`.docx`), archives, and oversized non-image files continue converting to local `file://` links by default.\n\n### 2. High-Clarity Local Image Compression with Configurable Quality Tiers\n- **Faster AI vision responses without visible quality loss** (enabled by default): Static raster images over `1 MB` pasted or dropped into the composer are compressed locally in milliseconds via high-quality Canvas resampling and alpha-aware `WebP` / `JPEG` selection before seamlessly re-entering native image upload (often reducing 6 MB+ photos by 80%–95%).\n- **Configurable quality ratio in Settings -> Enhance**: Choose between `92% Ultra` (2560px max edge), `85% Crisp` (default, 2048px), `75% Compact` (1600px), and `65% Fast` (1280px).\n- **Smart safeguards**: Skips `< 1 MB` images, animated `GIF`s, and `SVG`s; detects PNG transparency so alpha stays intact; automatically falls back to the original image if size reduction is under 8%.\n\n### 3. Opt-In Batch Images (> 9) to Absolute Paths & Clean Native Paths\n- Added an opt-in **Batch Images to Absolute Paths** switch (default `off`) and threshold (`5 / 9 / 15 / 20`, default `> 9`) under **Settings -> Enhance**.\n- Long text, non-image large files, and opt-in >9 image batches now emit clean native absolute paths (one per line without `file://` wrapper noise), and ephemeral app sandbox paths (e.g. WeChat `RWTemp`) are automatically copied to a stable local folder.\n\n### Verification & Checksums\n- Verified with `npm run typecheck`, `npm run verify`, `69/69` unit tests, `agy plugin validate --strict`, and live browser compression & paste-flow QA.\n- Verify download integrity using the attached `SHA256SUMS.txt`.\n<!-- /lang:en -->\n",
+  "latestReleaseNotes": "<!-- lang:zh -->\n### 深度减负与交互体验升级（v0.5.0）\n- **后台闲置预览页「安全关闭 + 一键清闲置」**：\n  - 修复 [cdp-protocol.ts](https://github.com/kittors/agy-keel/blob/main/src/core/cdp-protocol.ts) 中 `classifyPageTarget` 优先级（主窗口含 `Keel` 标题不再误判为插件面板），并建立严格关闭白名单（永久保护主窗口、插件面板、`devtools` 与系统 `data:` 视图）。\n  - 新增 `POST /api/memory/close-page` 与 `POST /api/memory/close-idle-pages`，进程页「渲染窗口 JS 堆」按页面性质拆清动作：后台闲置图片/网页预览页支持四阶段二次确认直接关闭（彻底销毁渲染进程与图片解码位图），区块头支持「清闲置 (N)」一键批量清理外部预览页（自动保护本地开发预览页）；主窗口与插件面板保留「整理」并诚实反馈 V8 基线状态；空白系统占位视图改为只读「系统内置」。\n- **全格式截图与临时媒体无损归档引擎升级**：\n  - [archive-ops.ts](https://github.com/kittors/agy-keel/blob/main/src/modules/memory-guard/archive-ops.ts) 从仅扫 `.png` 升级为全图片格式（`.png / .jpg / .jpeg / .webp`）+ 数量/体积双阈值（单会话 `>= 15 MB` 即可纳入无损 `.tar.gz` 归档与一键还原），彻底填补旧版大量 `.jpg/.webp` 与分散截图漏扫盲区。\n  - 新增 `cleanIdleTempMedia`，在「体检并归档」与定时守护中自动安全清理闲置非活跃会话的 `.tempmediaStorage` 与 `browser_sandbox` 临时截图，严格保护活跃会话与常规文档。\n- **长对话视口外渲染休眠（主窗口 + GPU 双减负）**：\n  - 新增默认开启、可在设置页「排版与面板布局」随时切换的 `ux.longChatRenderTrim`，通过浏览器原生 CSS `content-visibility: auto; contain-intrinsic-size: auto 140px;` 跳过视口外历史消息块的布局与 GPU 光栅化层，零 JS 开销、不影响搜索与复制。\n- **核心引擎 `GOMEMLIMIT` 稳态智能告警校准**：\n  - 当 `language_server` 已生效 `GOMEMLIMIT` 且内存增速平稳（`<= 120 MB/h`）时，自动按软上限正常波动区间（1.15x 预警 / 1.45x 高危）校准告警线，消除 3 GB 限额稳态工作时的假红报警，同时对快速内存上涨保持即时预警。\n- **用量页窄屏筛选栏「零换位、零跳动」确定性布局**：\n  - 将筛选栏拆分为 `.keel-filter-picks` 与 `.keel-filter-meta` 语义分组：宽屏单行展开，窄屏（`<= 680px`）固定锁定为第 1 行「时间 + 账号」、第 2 行「日期跨度（左）+ 实时并发胶囊（右）」，切换任意时间范围或长账号名彻底告别换行跳动。\n\n### 验证与兼容性\n- 覆盖 82 项自动化单测（新增 v0.5.0 页面白名单、全格式媒体归档与临时清理、`GOMEMLIMIT` 校准、长对话休眠 CSS 与窄屏布局回归测试），通过 `tsc --noEmit`、`npm run verify` 与 `agy plugin validate --strict`。\n<!-- /lang:zh -->\n\n<!-- lang:en -->\n### Deep Memory Relief & UX Polish (v0.5.0)\n- **Safe close & batch cleanup for idle background webviews / image previews**:\n  - Fixed `classifyPageTarget` precedence so Antigravity hub windows mentioning `Keel` are never misclassified as plugin panels, and added strict target allowlisting (protecting hub windows, plugin panels, DevTools, and `data:` placeholders).\n  - Added `POST /api/memory/close-page` and `POST /api/memory/close-idle-pages`. Renderer pages now show context-appropriate actions: 4-stage confirmed **Close** for closable image/web previews (freeing their renderer processes & decoded bitmaps), header **Clear Idle (N)** for external previews (auto-sparing local dev previews), **Trim** with honest baseline feedback for protected windows/panels, and read-only **Built-in** badge for empty system placeholders.\n- **Full-format screenshot archiving & idle temp media cleanup**:\n  - Upgraded `archive-ops.ts` from `.png`-only to `.png / .jpg / .jpeg / .webp` with dual count/size (`>= 15 MB`) eligibility for lossless `.tar.gz` archiving & one-click restore.\n  - Added `cleanIdleTempMedia` to safely purge expired `.tempmediaStorage` and `browser_sandbox` captures from idle conversations while preserving active sessions and normal artifacts.\n- **Long-chat offscreen render trimming (`content-visibility: auto`)**:\n  - Added `ux.longChatRenderTrim` (enabled by default, toggleable in Settings → Layout) using native CSS `content-visibility: auto; contain-intrinsic-size: auto 140px;` to skip offscreen layout & GPU rasterization without deleting DOM or breaking search/copy.\n- **Steady-state `GOMEMLIMIT` health alert calibration**:\n  - Calibrated core engine warning/critical thresholds around active `GOMEMLIMIT` during steady states (`<= 120 MB/h`) to eliminate false red alerts while still flagging rapid memory leaks immediately.\n- **Deterministic zero-shift Usage filter bar on narrow panes**:\n  - Structured `.keel-filter-row` into `.keel-filter-picks` and `.keel-filter-meta`: single row on wide viewports, deterministic 2-row layout (`<= 680px`) with date span left-aligned and live concurrency pill right-aligned — zero wrapping or layout shifts across range switches.\n\n### Verification\n- Passed all 82 automated tests, `tsc --noEmit`, `npm run verify`, and `agy plugin validate --strict`.\n<!-- /lang:en -->\n",
   "securityReport": {
     "riskTier": "elevated",
     "capabilities": [
@@ -55,9 +57,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/pack-plugin.ts",
-        "line": 42,
+        "line": 43,
         "snippet": "execFileSync('tar', ['-czf', tarPath, '-C', distDir, stageName]);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/scripts/pack-plugin.ts#L42"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/scripts/pack-plugin.ts#L43"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -66,9 +68,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "scripts/pack-plugin.ts",
-        "line": 43,
+        "line": 44,
         "snippet": "execFileSync('zip', ['-rq', zipPath, stageName], { cwd: distDir });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/scripts/pack-plugin.ts#L43"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/scripts/pack-plugin.ts#L44"
       },
       {
         "id": "CODE_JS_DYNAMIC_EXEC",
@@ -79,7 +81,7 @@
         "file": "scripts/verify-release.ts",
         "line": 118,
         "snippet": "new Function(fullBundle.code);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/scripts/verify-release.ts#L118"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/scripts/verify-release.ts#L118"
       },
       {
         "id": "CODE_JS_DYNAMIC_EXEC",
@@ -90,7 +92,7 @@
         "file": "scripts/verify-release.ts",
         "line": 134,
         "snippet": "new Function(slice.code);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/scripts/verify-release.ts#L134"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/scripts/verify-release.ts#L134"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -101,7 +103,7 @@
         "file": "src/client/composer/index.ts",
         "line": 16,
         "snippet": "const m = /\\/c\\/([a-zA-Z0-9_-]{6,64})/.exec(location.pathname || '')",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/composer/index.ts#L16"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/composer/index.ts#L16"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -112,7 +114,7 @@
         "file": "src/client/i18n/index.ts",
         "line": 61,
         "snippet": "const m = re.exec(raw);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/i18n/index.ts#L61"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/i18n/index.ts#L61"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -123,7 +125,7 @@
         "file": "src/client/shell/drawer.ts",
         "line": 69,
         "snippet": "const m = /^\\/c\\/([a-zA-Z0-9_-]+)/.exec(location.pathname || '');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/shell/drawer.ts#L69"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/shell/drawer.ts#L69"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -134,7 +136,7 @@
         "file": "src/client/ux/btw-sidechat.ts",
         "line": 12,
         "snippet": "const m = /\\/c\\/([a-zA-Z0-9_-]{6,64})/.exec(location.pathname || '');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/ux/btw-sidechat.ts#L12"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/ux/btw-sidechat.ts#L12"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -145,7 +147,7 @@
         "file": "src/client/ux/btw-sidechat.ts",
         "line": 157,
         "snippet": "const m = /^\\/btw\\s+([\\s\\S]+)$/i.exec(raw);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/ux/btw-sidechat.ts#L157"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/ux/btw-sidechat.ts#L157"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -156,7 +158,7 @@
         "file": "src/client/ux/file-menu.ts",
         "line": 27,
         "snippet": "const m = /^L(\\d+)/i.exec(clean.slice(hashIdx + 1));",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/ux/file-menu.ts#L27"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/ux/file-menu.ts#L27"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -167,7 +169,7 @@
         "file": "src/client/ux/file-menu.ts",
         "line": 31,
         "snippet": "const colonMatch = /^((?:\\/|~\\/)[^\\s\"'`<>:]+):(\\d+)(?::\\d+)?$/.exec(clean);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/ux/file-menu.ts#L31"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/ux/file-menu.ts#L31"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -178,7 +180,7 @@
         "file": "src/client/ux/file-menu.ts",
         "line": 62,
         "snippet": "const m = /(?:^|[\\s([{\"'`,;])((?:\\/|~\\/)[a-zA-Z0-9._\\-\\/\\u4e00-\\u9fa5]+\\.[a-zA-Z][a-zA-Z0-9]{0,11})(?::(\\d+))?(?=$|[\\s)\\]}\"'`,;])/.exec(stripped);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/ux/file-menu.ts#L62"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/ux/file-menu.ts#L62"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -189,7 +191,7 @@
         "file": "src/client/ux/input-helpers.ts",
         "line": 71,
         "snippet": "const hostPortMatch = /^(\\[[0-9a-fA-F:]+\\]|[^:\\s]+):(\\d{1,5})$/.exec(cleanHost);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/ux/input-helpers.ts#L71"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/ux/input-helpers.ts#L71"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -200,7 +202,7 @@
         "file": "src/client/ux/session-actions.ts",
         "line": 77,
         "snippet": "const m = /\\/c\\/([a-zA-Z0-9_-]{6,64})/.exec(location.pathname || '');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/ux/session-actions.ts#L77"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/ux/session-actions.ts#L77"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -211,7 +213,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 70,
         "snippet": "const m = /^\\s*(\\d+)\\s+(\\d+)\\s+([0-9:-]+)\\s+(.+)$/.exec(String(line || ''));",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L70"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L70"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -222,7 +224,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 82,
         "snippet": "const appMatch = /^(.*?\\/[^/]*Antigravity[^/]*\\.app)\\/Contents\\/MacOS\\/Antigravity(?:\\s+-|$)/.exec(cmd);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L82"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L82"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -233,7 +235,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 96,
         "snippet": "const m = /^\\s*(\\d+)\\s+(\\d+)\\s+([0-9:-]+)\\s+(.+)$/.exec(String(line || ''));",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L96"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L96"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -244,7 +246,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 103,
         "snippet": "const exeMatch = /^(\\S*\\/antigravity)(?:\\s+-|$)/i.exec(cmd);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L103"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L103"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -255,7 +257,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 147,
         "snippet": "const mDate = /\\/Date\\((\\d+)\\)\\//.exec(rawDate);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L147"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L147"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -266,7 +268,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 212,
         "snippet": "const child = spawn('/bin/sh', ['-c', script, 'keel-relaunch', String(hostProc.pid), appPath, gomemlimit, gogc, logFile, delayArg], { detached: true, stdio: 'ignore', env: cleanEnv",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L212"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L212"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -277,7 +279,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 240,
         "snippet": "const child = spawn('/bin/sh', ['-c', script, 'keel-relaunch', String(hostProc.pid), hostProc.execPath, gomemlimit, gogc], { detached: true, stdio: 'ignore', env: cleanEnv });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L240"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L240"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -288,7 +290,7 @@
         "file": "src/core/cdp-host-process.ts",
         "line": 262,
         "snippet": "const child = spawn('powershell.exe', [ '-NoProfile', '-WindowStyle', 'Hidden', '-Command', `& { ${ps} } -TargetPid ${hostProc.pid} -Exe '${hostProc.execPath.replace(/'/g, \"''\")}' ",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-host-process.ts#L262"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-host-process.ts#L262"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -297,9 +299,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/core/cdp-protocol.ts",
-        "line": 73,
+        "line": 133,
         "snippet": "const pluginMatch = /^plugin:\\/\\/([^/?#]+)/i.exec(rawUrl) || /^plugin:\\/\\/([^/?#]+)/i.exec(rawTitle);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-protocol.ts#L73"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-protocol.ts#L133"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -308,9 +310,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/core/cdp-protocol.ts",
-        "line": 83,
+        "line": 143,
         "snippet": "const localMatch = /^(?:https?:\\/\\/)?(?:127\\.0\\.0\\.1|localhost):(\\d+)/i.exec(rawUrl)",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-protocol.ts#L83"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-protocol.ts#L143"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -319,9 +321,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/core/cdp-protocol.ts",
-        "line": 84,
+        "line": 144,
         "snippet": "|| /^(?:https?:\\/\\/)?(?:127\\.0\\.0\\.1|localhost):(\\d+)/i.exec(rawTitle);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-protocol.ts#L84"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-protocol.ts#L144"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -332,7 +334,7 @@
         "file": "src/core/conv-summary-index.ts",
         "line": 94,
         "snippet": "try { db.exec('PRAGMA busy_timeout = 120;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/conv-summary-index.ts#L94"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/conv-summary-index.ts#L94"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -343,7 +345,7 @@
         "file": "src/core/conv-summary-index.ts",
         "line": 201,
         "snippet": "try { db?.exec('PRAGMA shrink_memory;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/conv-summary-index.ts#L201"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/conv-summary-index.ts#L201"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -354,7 +356,7 @@
         "file": "src/core/dock-launcher.ts",
         "line": 69,
         "snippet": "while ((m = tokenRe.exec(xml)) !== null) {",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/dock-launcher.ts#L69"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/dock-launcher.ts#L69"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -365,7 +367,7 @@
         "file": "src/core/dock-launcher.ts",
         "line": 87,
         "snippet": "const urlMatch = /<key>_CFURLString<\\/key>\\s*<string>([^<]*)<\\/string>/.exec(block);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/dock-launcher.ts#L87"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/dock-launcher.ts#L87"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -376,7 +378,7 @@
         "file": "src/core/dock-launcher.ts",
         "line": 88,
         "snippet": "const labelMatch = /<key>file-label<\\/key>\\s*<string>([^<]*)<\\/string>/.exec(block);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/dock-launcher.ts#L88"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/dock-launcher.ts#L88"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -387,7 +389,7 @@
         "file": "src/core/updater-apply.ts",
         "line": 107,
         "snippet": "? spawn('cmd', ['/c', cmd], { detached: true, stdio: 'ignore' })",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/updater-apply.ts#L107"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/updater-apply.ts#L107"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -398,7 +400,7 @@
         "file": "src/core/updater-apply.ts",
         "line": 108,
         "snippet": ": spawn('sh', ['-c', cmd], { detached: true, stdio: 'ignore' });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/updater-apply.ts#L108"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/updater-apply.ts#L108"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -409,7 +411,7 @@
         "file": "src/modules/memory-guard/health-eval.ts",
         "line": 6,
         "snippet": "const m = /^(\\d+(?:\\.\\d+)?)\\s*(MiB|GiB|MB|GB)$/i.exec(String(raw || '').trim());",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/health-eval.ts#L6"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/health-eval.ts#L6"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -418,9 +420,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/modules/memory-guard/service.ts",
-        "line": 122,
+        "line": 123,
         "snippet": "execFile('osascript', ['-e', `display notification \"${sBody}\" with title \"${sTitle}\" subtitle \"${sSub}\"`], { timeout: 5000 }, () => {});",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/service.ts#L122"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/service.ts#L123"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -431,7 +433,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 57,
         "snippet": "const m = /\\/([^/\\s]+)\\/node_modules\\b/i.exec(String(args || ''));",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L57"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L57"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -442,7 +444,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 122,
         "snippet": "const jar = /([^/\\s]+\\.jar)\\b/i.exec(s)?.[1];",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L122"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L122"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -453,7 +455,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 134,
         "snippet": "const tool = /\\b(clang|gcc|g\\+\\+|cmake|ninja|make)\\b/i.exec(s)?.[1] || '构建';",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L134"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L134"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -464,7 +466,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 141,
         "snippet": "const script = /([^/\\s]+\\.py)\\b/i.exec(s)?.[1];",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L141"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L141"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -475,7 +477,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 154,
         "snippet": "const hint = /([^/\\s]+\\.(?:ts|tsx|js|mjs))\\b/i.exec(s)?.[1] || proj;",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L154"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L154"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -486,7 +488,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 158,
         "snippet": "const hint = /([^/\\s]+\\.(?:ts|js))\\b/i.exec(s)?.[1] || proj;",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L158"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L158"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -497,7 +499,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 162,
         "snippet": "const tool = /\\b(tsc|tsx|ts-node|esbuild|swc)\\b/i.exec(s)?.[1] || 'TS';",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L162"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L162"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -508,7 +510,7 @@
         "file": "src/modules/memory-guard/task-classifier.ts",
         "line": 172,
         "snippet": "const hint = /([^/\\s]+\\.(?:mjs|cjs|js|ts))\\b/i.exec(s)?.[1] || proj;",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/task-classifier.ts#L172"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/task-classifier.ts#L172"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -519,7 +521,7 @@
         "file": "src/modules/memory-guard/workspace-index.ts",
         "line": 170,
         "snippet": "while ((m = wsRe.exec(tail)) !== null) {",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/workspace-index.ts#L170"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/workspace-index.ts#L170"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -530,7 +532,7 @@
         "file": "src/modules/memory-guard/workspace-index.ts",
         "line": 175,
         "snippet": "while ((m = cmdRe.exec(tail)) !== null) {",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/workspace-index.ts#L175"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/workspace-index.ts#L175"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -541,7 +543,7 @@
         "file": "src/modules/spotlight/transcript-parser.ts",
         "line": 201,
         "snippet": "for (let m: RegExpExecArray | null; (m = BG_TASK_END_RE.exec(content)) !== null;) {",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/spotlight/transcript-parser.ts#L201"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/spotlight/transcript-parser.ts#L201"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -552,7 +554,7 @@
         "file": "src/modules/spotlight/transcript-parser.ts",
         "line": 209,
         "snippet": "for (let sm: RegExpExecArray | null; (sm = SYSTEM_SENDER_RE.exec(content)) !== null;) {",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/spotlight/transcript-parser.ts#L209"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/spotlight/transcript-parser.ts#L209"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -563,7 +565,7 @@
         "file": "src/modules/spotlight/transcript-parser.ts",
         "line": 220,
         "snippet": "for (let em: RegExpExecArray | null; (em = SUBAGENT_ERROR_ID_RE.exec(content)) !== null;) {",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/spotlight/transcript-parser.ts#L220"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/spotlight/transcript-parser.ts#L220"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -574,7 +576,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 52,
         "snippet": "db.exec(` PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -512; PRAGMA mmap_size = 0; PRAGMA temp_store = DEFAULT; PRAGMA wal_autocheckpoint = 200; CREA",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L52"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L52"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -585,7 +587,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 101,
         "snippet": "if (!cols.has('account_email')) db.exec(\"ALTER TABLE requests ADD COLUMN account_email TEXT NOT NULL DEFAULT '';\");",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L101"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L101"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -596,7 +598,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 102,
         "snippet": "if (!cols.has('error_msg')) db.exec(\"ALTER TABLE requests ADD COLUMN error_msg TEXT NOT NULL DEFAULT '';\");",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L102"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L102"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -607,7 +609,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 103,
         "snippet": "if (!cols.has('retries')) db.exec('ALTER TABLE requests ADD COLUMN retries INTEGER NOT NULL DEFAULT 0;');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L103"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L103"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -618,7 +620,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 104,
         "snippet": "db.exec('DELETE FROM file_cursors; DELETE FROM requests; PRAGMA user_version = 3;');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L104"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L104"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -629,7 +631,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 108,
         "snippet": "if (!cols.has('sig')) db.exec(\"ALTER TABLE requests ADD COLUMN sig TEXT NOT NULL DEFAULT '';\");",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L108"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L108"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -640,7 +642,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 109,
         "snippet": "if (!cols.has('is_duplicate')) db.exec('ALTER TABLE requests ADD COLUMN is_duplicate INTEGER NOT NULL DEFAULT 0;');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L109"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L109"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -651,7 +653,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 110,
         "snippet": "db.exec(` UPDATE requests SET sig = CASE WHEN (input_tokens + cache_read_tokens + output_tokens) > 0 THEN model || '|' || idx || '|' || CAST(ROUND(ts_ms / 10000.0) AS INTEGER) || '",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L110"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L110"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -662,7 +664,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 128,
         "snippet": "db.exec(` CREATE INDEX IF NOT EXISTS idx_requests_account_ts ON requests(account_email, ts_ms DESC); CREATE INDEX IF NOT EXISTS idx_requests_sig ON requests(sig); CREATE INDEX IF N",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L128"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L128"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -673,7 +675,7 @@
         "file": "src/modules/telemetry/sqlite.ts",
         "line": 153,
         "snippet": "db.exec(` UPDATE requests SET is_duplicate = 0 WHERE is_duplicate != 0; UPDATE requests SET is_duplicate = 1 WHERE sig != '' AND rowid NOT IN ( SELECT MIN(rowid) FROM requests WHER",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sqlite.ts#L153"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sqlite.ts#L153"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -684,7 +686,7 @@
         "file": "src/modules/telemetry/step-stats.ts",
         "line": 41,
         "snippet": "srcDb.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=150; PRAGMA cache_size=-256; PRAGMA mmap_size=0;');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/step-stats.ts#L41"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/step-stats.ts#L41"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -695,7 +697,7 @@
         "file": "src/modules/telemetry/step-stats.ts",
         "line": 98,
         "snippet": "try { srcDb?.exec('PRAGMA shrink_memory;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/step-stats.ts#L98"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/step-stats.ts#L98"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -706,7 +708,7 @@
         "file": "src/modules/telemetry/step-stats.ts",
         "line": 108,
         "snippet": "srcDb.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=100; PRAGMA cache_size=-64; PRAGMA mmap_size=0;');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/step-stats.ts#L108"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/step-stats.ts#L108"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -717,7 +719,7 @@
         "file": "src/modules/telemetry/step-stats.ts",
         "line": 114,
         "snippet": "try { srcDb?.exec('PRAGMA shrink_memory;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/step-stats.ts#L114"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/step-stats.ts#L114"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -726,9 +728,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/modules/telemetry/store.ts",
-        "line": 141,
+        "line": 142,
         "snippet": "try { db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA shrink_memory;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/store.ts#L141"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/store.ts#L142"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -739,7 +741,7 @@
         "file": "src/modules/telemetry/sync.ts",
         "line": 91,
         "snippet": "srcDb.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=250; PRAGMA cache_size=-256; PRAGMA mmap_size=0;');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L91"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L91"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -750,7 +752,7 @@
         "file": "src/modules/telemetry/sync.ts",
         "line": 289,
         "snippet": "store.exec('BEGIN');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L289"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L289"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -761,7 +763,7 @@
         "file": "src/modules/telemetry/sync.ts",
         "line": 299,
         "snippet": "store.exec('COMMIT');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L299"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L299"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -772,7 +774,7 @@
         "file": "src/modules/telemetry/sync.ts",
         "line": 301,
         "snippet": "try { store.exec('ROLLBACK'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L301"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L301"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -783,7 +785,7 @@
         "file": "src/modules/telemetry/sync.ts",
         "line": 307,
         "snippet": "try { srcDb?.exec('PRAGMA shrink_memory;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L307"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L307"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -792,9 +794,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/modules/telemetry/sync.ts",
-        "line": 354,
+        "line": 360,
         "snippet": "try { store.exec('PRAGMA wal_checkpoint(PASSIVE);'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L354"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L360"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -803,9 +805,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/modules/telemetry/sync.ts",
-        "line": 356,
+        "line": 362,
         "snippet": "try { store.exec('PRAGMA shrink_memory;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L356"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L362"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -814,9 +816,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/modules/telemetry/sync.ts",
-        "line": 369,
+        "line": 375,
         "snippet": "srcDb.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=150; PRAGMA cache_size=-128; PRAGMA mmap_size=0;');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L369"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L375"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -825,9 +827,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "src/modules/telemetry/sync.ts",
-        "line": 377,
+        "line": 383,
         "snippet": "try { srcDb?.exec('PRAGMA shrink_memory;'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/telemetry/sync.ts#L377"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/telemetry/sync.ts#L383"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -838,7 +840,7 @@
         "file": "src/server/routes-config.ts",
         "line": 166,
         "snippet": "execFile(opener, args, { timeout: 4000 }, () => {});",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/server/routes-config.ts#L166"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/server/routes-config.ts#L166"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -849,7 +851,7 @@
         "file": "src/server/routes-ux.ts",
         "line": 220,
         "snippet": "execFile(cmd, cmdArgs, { timeout: 4000 }, () => {});",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/server/routes-ux.ts#L220"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/server/routes-ux.ts#L220"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -860,7 +862,7 @@
         "file": "scripts/pack-plugin.ts",
         "line": 15,
         "snippet": "rmSync(distDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/scripts/pack-plugin.ts#L15"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/scripts/pack-plugin.ts#L15"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -869,9 +871,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/pack-plugin.ts",
-        "line": 44,
+        "line": 45,
         "snippet": "rmSync(stageDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/scripts/pack-plugin.ts#L44"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/scripts/pack-plugin.ts#L45"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -880,9 +882,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/pack-plugin.ts",
-        "line": 54,
+        "line": 55,
         "snippet": "writeFileSync(join(distDir, 'SHA256SUMS.txt'), sums);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/scripts/pack-plugin.ts#L54"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/scripts/pack-plugin.ts#L55"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -893,7 +895,7 @@
         "file": "src/client/shell/core.ts",
         "line": 42,
         "snippet": "return fetch(`${shellRt.boot.baseUrl}${path}`, Object.assign({}, opts, { headers }))",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/client/shell/core.ts#L42"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/client/shell/core.ts#L42"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -902,9 +904,20 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "src/core/cdp-protocol.ts",
-        "line": 107,
+        "line": 81,
+        "snippet": "const res = await fetch(`http://127.0.0.1:${port}/json/close/${encodeURIComponent(target.id)}`, { signal: controller.signal });",
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-protocol.ts#L81"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/core/cdp-protocol.ts",
+        "line": 167,
         "snippet": "const res = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: controller.signal });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-protocol.ts#L107"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-protocol.ts#L167"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -913,9 +926,9 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "src/core/cdp-protocol.ts",
-        "line": 135,
+        "line": 195,
         "snippet": "const ws = new WebSocket(wsUrl);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/cdp-protocol.ts#L135"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/cdp-protocol.ts#L195"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -924,9 +937,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/core/config.ts",
-        "line": 211,
+        "line": 212,
         "snippet": "writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\\n`, { flag: 'wx', mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/config.ts#L211"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/config.ts#L212"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -935,9 +948,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/core/config.ts",
-        "line": 214,
+        "line": 215,
         "snippet": "try { rmSync(tmp, { force: true }); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/config.ts#L214"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/config.ts#L215"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -948,7 +961,7 @@
         "file": "src/core/dock-launcher.ts",
         "line": 222,
         "snippet": "try { rmSync(tmpPlist, { force: true }); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/dock-launcher.ts#L222"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/dock-launcher.ts#L222"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -959,7 +972,7 @@
         "file": "src/core/launcher.ts",
         "line": 64,
         "snippet": "writeFileSync(join(contentsDir, 'Info.plist'), infoPlist, { mode: 0o644 });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/launcher.ts#L64"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/launcher.ts#L64"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -970,7 +983,7 @@
         "file": "src/core/launcher.ts",
         "line": 66,
         "snippet": "writeFileSync(binPath, script, { mode: 0o755 });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/launcher.ts#L66"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/launcher.ts#L66"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -981,7 +994,7 @@
         "file": "src/core/launcher.ts",
         "line": 73,
         "snippet": "if (existsSync(appPath)) rmSync(appPath, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/launcher.ts#L73"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/launcher.ts#L73"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -992,7 +1005,7 @@
         "file": "src/core/updater-apply.ts",
         "line": 49,
         "snippet": "const req = https.get( rawUrl, { headers: { 'User-Agent': 'agy-keel-updater/1.0', Accept: 'application/octet-stream,*/*' }, timeout: 45_000 }, res => { const code = res.statusCode ",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/updater-apply.ts#L49"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/updater-apply.ts#L49"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1003,7 +1016,7 @@
         "file": "src/core/updater-apply.ts",
         "line": 186,
         "snippet": "writeFileSync(tarPath, tarBuf);",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/updater-apply.ts#L186"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/updater-apply.ts#L186"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1014,7 +1027,7 @@
         "file": "src/core/updater-apply.ts",
         "line": 200,
         "snippet": "try { rmSync(pluginRoot, { recursive: true, force: true }); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/updater-apply.ts#L200"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/updater-apply.ts#L200"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1025,7 +1038,7 @@
         "file": "src/core/updater-apply.ts",
         "line": 204,
         "snippet": "try { rmSync(backupDir, { recursive: true, force: true }); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/updater-apply.ts#L204"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/updater-apply.ts#L204"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1036,7 +1049,18 @@
         "file": "src/core/updater-apply.ts",
         "line": 215,
         "snippet": "try { rmSync(stageDir, { recursive: true, force: true }); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/core/updater-apply.ts#L215"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/core/updater-apply.ts#L215"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/hooks/session-rules-hook.ts",
+        "line": 46,
+        "snippet": "writeFileSync(filePath, `${JSON.stringify(Object.fromEntries(entries))}\\n`, { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/hooks/session-rules-hook.ts#L46"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1045,9 +1069,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/modules/memory-guard/archive-ops.ts",
-        "line": 181,
+        "line": 185,
         "snippet": "if (count < item.pngs.length) { unlinkSync(tarPath); continue; }",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/archive-ops.ts#L181"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/archive-ops.ts#L185"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1056,9 +1080,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/modules/memory-guard/archive-ops.ts",
-        "line": 182,
+        "line": 186,
         "snippet": "for (const p of item.pngs) { try { unlinkSync(p.full); } catch {} }",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/archive-ops.ts#L182"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/archive-ops.ts#L186"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1067,9 +1091,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/modules/memory-guard/archive-ops.ts",
-        "line": 310,
+        "line": 314,
         "snippet": "if (st.isFile() && (nowMs - st.mtimeMs) > maxAgeMs) { unlinkSync(full); removed++; }",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/archive-ops.ts#L310"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/archive-ops.ts#L314"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/modules/memory-guard/archive-ops.ts",
+        "line": 344,
+        "snippet": "try { unlinkSync(f.full); filesRemoved++; convRemoved++; freedBytes += f.size; } catch {}",
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/archive-ops.ts#L344"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1080,7 +1115,7 @@
         "file": "src/modules/memory-guard/launchd.ts",
         "line": 117,
         "snippet": "writeFileSync(scriptPath, buildMaintenanceScript(), { mode: 0o755 });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/launchd.ts#L117"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/launchd.ts#L117"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1091,7 +1126,7 @@
         "file": "src/modules/memory-guard/launchd.ts",
         "line": 119,
         "snippet": "writeFileSync(LAUNCH_AGENT_PLIST, buildPlistXml({ nodeBin: process.execPath, scriptPath, logPath, intervalSec }), { mode: 0o644 });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/launchd.ts#L119"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/launchd.ts#L119"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1102,7 +1137,7 @@
         "file": "src/modules/memory-guard/launchd.ts",
         "line": 137,
         "snippet": "writeFileSync(scriptPath, buildMaintenanceScript(), { mode: 0o755 });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/launchd.ts#L137"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/launchd.ts#L137"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -1113,44 +1148,25 @@
         "file": "src/modules/memory-guard/launcher-guard.ts",
         "line": 110,
         "snippet": "if (updated !== original) writeFileSync(status.path, updated, { mode: 0o755 });",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/launcher-guard.ts#L110"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/modules/memory-guard/launcher-guard.ts",
-        "line": 121,
-        "snippet": "writeFileSync(`${status.path}.pre-keel.bak`, original, 'utf8');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/launcher-guard.ts#L121"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/modules/memory-guard/launcher-guard.ts",
-        "line": 122,
-        "snippet": "writeFileSync(status.path, updated, 'utf8');",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/launcher-guard.ts#L122"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/modules/memory-guard/launcher-guard.ts",
-        "line": 127,
-        "snippet": "try { writeFileSync(status.path, original, 'utf8'); } catch {}",
-        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e/src/modules/memory-guard/launcher-guard.ts#L127"
+        "githubBlobUrl": "https://github.com/kittors/agy-keel/blob/7b6b3db47528c004f8b9ea38c11deb443941fc0a/src/modules/memory-guard/launcher-guard.ts#L110"
       }
     ]
   },
   "history": [
+    {
+      "version": "0.5.0",
+      "sha": "7b6b3db47528c004f8b9ea38c11deb443941fc0a",
+      "scannedAt": "2026-12-05T12:15:22.535Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "contains_minified",
+        "dynamic_code_exec",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    },
     {
       "version": "0.4.2",
       "sha": "af405c9fc952c2ebdd331d409e5e4d2b4fde3d4e",
