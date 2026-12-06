@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 1,
+  "id": "21646533/codex-plugin-antigravity",
+  "sha": "c675bf0bc0ebff7883483483f863dd47c0643886",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-06T12:15:29.137Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "codex-companion",
+    "displayName": "Codex Companion",
+    "version": "1.0.6",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "codex-companion",
+        "slashCommand": "/codex-companion",
+        "description": "Run OpenAI Codex locally from Antigravity via the shared Codex App Server runtime. Use whenever the user asks to call Codex, get a second opinion from Codex, run a Codex code review or adversarial review, delegate debugging/research/coding ",
+        "disableModelInvocation": false,
+        "file": "skills/codex-companion/SKILL.md"
+      }
+    ],
+    "agents": [
+      {
+        "name": "codex-rescue",
+        "description": "Thin forwarding subagent that delegates debugging, root-cause diagnosis, second-opinion analysis, or bounded coding tasks to the local OpenAI Codex CLI via the codex-companion runtime. Use when you want Codex to investigate or patch a probl",
+        "mainAgent": true,
+        "subagent": true,
+        "file": "agents/codex-rescue.md"
+      }
+    ]
+  },
+  "collisions": {
+    "slashCommands": [
+      "/codex-companion"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [
+      "codex-rescue"
+    ],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Codex Plugin for Google Antigravity (`codex-companion`)\n\n[![Node.js >= 18.18](https://img.shields.io/badge/Node.js-%3E%3D18.18-339933.svg)](https://nodejs.org/)\n[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)\n\n**English** | [Tiếng Việt](./README.vi.md)\n\nUse **OpenAI Codex** directly from inside **Google Antigravity** for read-only code reviews, skeptical adversarial design reviews, delegated debugging/implementation tasks, and detached background job management.\n\nAdapted from OpenAI's official [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc) for Claude Code, rebuilt as a **native Antigravity plugin** (`plugin.json` + `skills/` + `agents/`) with zero npm runtime dependencies and Windows-hardened process/IPC handling.\n\n---\n\n## What You Get\n\n- **Native Antigravity Skill (`codex-companion`)**: Automatically triggers when you ask Antigravity to consult Codex, run a Codex review, perform an adversarial challenge review, delegate a fix, or inspect Codex jobs.\n- **Native Antigravity Subagent (`codex-rescue`)**: Isolated forwarding subagent for handing deep debugging, root-cause diagnosis, or bounded coding tasks to Codex without cluttering your main thread.\n- **Complete Companion Runtime (`scripts/codex-companion.mjs`)**:\n  - `setup` — checks Node.js, Codex CLI, ChatGPT/API authentication, and shared runtime status.\n  - `review` — read-only code review powered by Codex's built-in reviewer (uncommitted changes or `--base <ref>`).\n  - `adversarial-review` — steerable challenge review that stress-tests architecture, tradeoffs, race conditions, and edge cases using a strict JSON output schema.\n  - `task` — delegates read-only investigation or write-capable (`--write`) implementation with `--resume-last`, `--fresh`, `--model`, `--effort`, and `--prompt-file`.\n  - `status`, `result`, `cancel` — tracks foreground and detached `--background` jobs, fetches saved reports, and interrupts running turns cleanly.\n  - `broker <status|start|stop>` — manages the shared persistent `codex app-server` daemon (Windows named pipes / Unix domain sockets).\n- **GPT-5.4 / Codex Prompting Playbook**: Bundled XML prompt blocks, recipes, and anti-patterns under `skills/codex-companion/references/`.\n\n---\n\n## Requirements\n\n- **Google Antigravity** (Desktop IDE or CLI)\n- **ChatGPT subscription (including Free) or an OpenAI API key** — usage counts toward your Codex limits ([pricing](https://developers.openai.com/codex/pricing))\n- **Node.js 18.18 or later**\n- **OpenAI Codex CLI** (`npm install -g @openai/codex`)\n\n---\n\n## Install\n\n### Option 1: One-Line Installer (Recommended)\n\n**Windows (PowerShell):**\n```powershell\nirm https://raw.githubusercontent.com/21646533/codex-plugin-antigravity/main/install.ps1 | iex\n```\n\n**macOS / Linux:**\n```bash\ncurl -fsSL https://raw.githubusercontent.com/21646533/codex-plugin-antigravity/main/install.sh | bash\n```\n\n### Option 2: Direct `git clone` into Antigravity's Global Plugins Folder\n\nBecause this repository is already structured as a native Antigravity plugin at its root, cloning directly into `~/.gemini/config/plugins/codex-companion` activates it automatically on your next turn (no restart required):\n\n**Windows (PowerShell):**\n```powershell\ngit clone https://github.com/21646533/codex-plugin-antigravity.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-companion\"\n```\n\n**macOS / Linux:**\n```bash\ngit clone https://github.com/21646533/codex-plugin-antigravity.git \"$HOME/.gemini/config/plugins/codex-companion\"\n```\n\n### Install & Sign In to Codex CLI (if not done yet)\n\n```bash\nnpm install -g @openai/codex\ncodex login\n```\n\nAlternative login methods if browser callback is blocked or you prefer API billing:\n```bash\n# Device-code browser flow\ncodex login --device-auth\n\n# OpenAI API key (PowerShell)\n\"sk-your-api-key\" | codex login --with-api-key\n\n# OpenAI API key (macOS / Linux)\nprintf '%s' \"$OPENAI_API_KEY\" | codex login --with-api-key\n```\n\nVerify everything is ready:\n```powershell\n# Windows\nnode \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-companion\\scripts\\codex-companion.mjs\" setup --cwd .\n\n# macOS / Linux\nnode \"$HOME/.gemini/config/plugins/codex-companion/scripts/codex-companion.mjs\" setup --cwd .\n```\n\nYou should see `Status: ready`.\n\n---\n\n## Usage in Antigravity\n\nOnce installed, Antigravity automatically discovers the **`codex-companion`** skill and **`codex-rescue`** subagent on your next conversation turn. You can simply talk to Antigravity naturally:\n\n- *\"Ask Codex to review my uncommitted changes\"* → runs `review` (read-only)\n- *\"Run a Codex adversarial review against `main` focusing on auth and race conditions\"* → runs `adversarial-review`\n- *\"Delegate investigating why this integration test is flaky to Codex\"* → runs `task` or `codex-rescue`\n- *\"Have Codex apply the smallest safe fix for this bug\"* → runs `task --write`\n- *\"Check Codex job status / get the last Codex result / cancel the running Codex job\"* → runs `status` / `result` / `cancel`\n\n---\n\n## Direct CLI Reference\n\nSet a shortcut variable for brevity:\n```powershell\n# Windows PowerShell\n$CC = \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-companion\\scripts\\codex-companion.mjs\"\n```\n```bash\n# macOS / Linux\nCC=\"$HOME/.gemini/config/plugins/codex-companion/scripts/codex-companion.mjs\"\n```\n\n### `setup`\nChecks Node.js, npm, `codex` CLI, `codex app-server`, active ChatGPT/API login, and broker status.\n```bash\nnode \"$CC\" setup --cwd .\nnode \"$CC\" setup --cwd . --json\n```\n\n### `review`\nRuns Codex's built-in read-only code reviewer against local Git state (uncommitted working tree or branch diff). Does not modify files and does not accept custom focus text.\n```bash\nnode \"$CC\" review --cwd .\nnode \"$CC\" review --cwd . --base main\nnode \"$CC\" review --cwd . --scope working-tree\nnode \"$CC\" review --cwd . --background\n```\n\n### `adversarial-review`\nRuns a **steerable, skeptical challenge review** that questions architecture, hidden assumptions, failure modes, and tradeoffs, returning structured severity-ordered findings validated against `schemas/review-output.schema.json`. Strictly read-only.\n```bash\nnode \"$CC\" adversarial-review --cwd .\nnode \"$CC\" adversarial-review --cwd . --base main \"challenge whether this caching and retry design can corrupt state\"\nnode \"$CC\" adversarial-review --cwd . --background \"look for race conditions, auth bypasses, and partial failures\"\n```\n\n### `task`\nDelegates diagnosis, research, planning, or write-capable implementation (`--write`) to Codex. Works in both Git and non-Git directories.\n```bash\n# Read-only diagnosis\nnode \"$CC\" task --cwd . \"investigate why the tests started failing\"\n\n# Write-capable fix (workspace-write sandbox)\nnode \"$CC\" task --cwd . --write \"fix the failing test with the smallest safe patch\"\n\n# Continue the most recent Codex thread in this workspace\nnode \"$CC\" task --cwd . --resume-last --write \"apply the top fix from the previous run\"\n\n# Choose model / reasoning effort explicitly (`spark` -> `gpt-5.3-codex-spark`)\nnode \"$CC\" task --cwd . --model gpt-5.4-mini --effort medium \"diagnose the flaky integration test\"\nnode \"$CC\" task --cwd . --model spark --write \"fix the typo and rerun tests\"\n\n# Long-running detached background task\nnode \"$CC\" task --cwd . --background --write \"investigate and fix the regression\"\n\n# Complex multiline prompt from file (recommended on Windows PowerShell)\nnode \"$CC\" task --cwd . --write --prompt-file ./prompt.txt\n```\n\n### `status`, `result`, and `cancel`\nMonitor, fetch, or abort background jobs (for `review`, `adversarial-review`, and `task`):\n```bash\n# List active & recent jobs\nnode \"$CC\" status --cwd .\nnode \"$CC\" status --cwd . --all\n\n# Watch/wait for a specific job until completion\nnode \"$CC\" status --cwd . <job-id> --wait\n\n# Print stored final output + Codex resume command\nnode \"$CC\" result --cwd . [job-id]\n\n# Interrupt active Codex turn and kill detached worker tree\nnode \"$CC\" cancel --cwd . [job-id]\n```\n\n### `broker`\nManage the shared persistent `codex app-server` daemon per workspace:\n```bash\nnode \"$CC\" broker status --cwd .\nnode \"$CC\" broker start --cwd .\nnode \"$CC\" broker stop --cwd .\n```\n\n---\n\n## Typical Flows\n\n### Review Before Shipping\n```bash\nnode \"$CC\" review --cwd .\n```\n\n### Stress-Test a High-Risk Change\n```bash\nnode \"$CC\" adversarial-review --cwd . --base main \"audit auth boundaries, rollback safety, and concurrency\"\n```\n\n### Run Long Jobs in the Background\n```bash\nnode \"$CC\" adversarial-review --cwd . --background\nnode \"$CC\" task --cwd . --background \"investigate the flaky integration test\"\nnode \"$CC\" status --cwd .\nnode \"$CC\" result --cwd . <job-id>\n```\n\n---\n\n## Codex Configuration (`config.toml`)\n\nThe plugin invokes your local `codex` binary through `codex app-server` and automatically inherits your standard Codex configuration:\n\n- User-level config: `~/.codex/config.toml`\n- Project-level overrides (when trusted): `.codex/config.toml`\n\nExample `.codex/config.toml`:\n```toml\nmodel = \"gpt-5.4-mini\"\nmodel_reasoning_effort = \"high\"\n```\n\nSee the official [Codex Configuration Reference](https://developers.openai.com/codex/config-reference) for all supported options.\n\n### Continuing Work Directly Inside Codex CLI\n\nEvery finished `task` and `result` prints the persistent thread ID:\n```text\nCodex session ID: 01a249c8-...\nResume in Codex: codex resume 01a249c8-...\n```\nRun `codex resume <threadId>` in your terminal to open that exact conversation interactively in Codex CLI.\n\n---\n\n## Enhancements Over Upstream `codex-plugin-cc`\n\n| Area | Improvement in `codex-plugin-antigravity` |\n| :--- | :--- |\n| **Antigravity Native Bundle** | Packaged with native `plugin.json`, `skills/codex-companion/SKILL.md`, and `agents/codex-rescue.md` (zero Claude Code runtime dependencies). |\n| **Windows Process Spawning** | `lib/process.mjs` directly unwraps npm `.cmd` shims (`codex.cmd` → `node.exe .../codex.js`) with `shell: false` and `windowsHide: true`, eliminating Node `[DEP0190]` warnings, `cmd.exe` quoting hazards, and console window flashes. |\n| **True Detached Background Reviews** | Adds `review-worker` so `review --background` and `adversarial-review --background` detach cleanly just like `task --background`. |\n| **Persistent Job State** | Persists job history and resumable threads in `~/.codex/antigravity-companion/state` (overridable via `CODEX_COMPANION_DATA`) instead of volatile temp folders. |\n| **Broker Lifecycle CLI** | Adds `broker status\\|start\\|stop` for explicit control of the shared `codex app-server` named pipe / Unix socket daemon. |\n\n---\n\n## FAQ\n\n### Do I need a separate Codex account for this plugin?\nNo. It reuses your local `codex` CLI login state (`codex login` with ChatGPT or an OpenAI API key).\n\n### Does it run a separate Codex runtime or install extra npm packages?\nNo. It has **zero npm runtime dependencies** and delegates directly to your local `codex` CLI via `codex app-server`.\n\n### Will my existing `config.toml`, API key, or custom `openai_base_url` still work?\nYes. All `~/.codex/config.toml` and project `.codex/config.toml` settings apply automatically.\n\n### How do I run the unit tests?\n```bash\nnpm test\n```\n\n### How do I uninstall or disable it?\n- Disable or manage it inside Antigravity's **Customizations / Plugins** page (`Codex Companion`).\n- Or remove the folder `~/.gemini/config/plugins/codex-companion`.\n\n---\n\n## License & Attribution\n\nLicensed under the [Apache License 2.0](./LICENSE).\nAdapted from OpenAI's [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc) — see [NOTICE](./NOTICE) for upstream attribution.\n",
+  "latestReleaseNotes": "## Highlights\n\nNative **Google Antigravity** adaptation of [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc), rebuilt with zero external npm dependencies and hardened Windows + POSIX runtime support.\n\n### What's Included\n- **Native Antigravity Skill (`codex-companion`)**: Run `setup`, `review`, `adversarial-review`, `task`, `status`, `result`, `cancel`, and `broker` directly from Antigravity.\n- **Native Antigravity Subagent (`codex-rescue`)**: Isolated forwarding subagent for delegating deep debugging, diagnosis, or bounded `--write` patches to your local Codex CLI.\n- **GPT-5.4 / Codex Prompting Playbook**: Bundled XML prompt blocks, recipes, and anti-patterns.\n- **Windows-Hardened Runtime**:\n  - Unwraps npm `.cmd` shims (`codex.cmd` → `node.exe .../codex.js`) with `shell: false` and `windowsHide: true`, eliminating Node `[DEP0190]` deprecation warnings and `cmd.exe` quoting bugs.\n  - True detached `--background` worker support for `review`, `adversarial-review`, and `task`.\n  - Persistent workspace state in `~/.codex/antigravity-companion/state`.\n  - Shared `codex app-server` broker lifecycle CLI (`broker status|start|stop`).\n- **One-Line Installers**: `install.ps1` (Windows PowerShell) and `install.sh` (macOS/Linux), plus bilingual documentation (`README.md` & `README.vi.md`).\n\n### Quick Install\n\n**Windows (PowerShell):**\n```powershell\nirm https://raw.githubusercontent.com/21646533/codex-plugin-antigravity/main/install.ps1 | iex\n```\n\n**macOS / Linux:**\n```bash\ncurl -fsSL https://raw.githubusercontent.com/21646533/codex-plugin-antigravity/main/install.sh | bash\n```\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/codex-companion.mjs",
+        "line": 688,
+        "snippet": "const child = spawn(process.execPath, [scriptPath, workerSubcommand, \"--cwd\", cwd, \"--job-id\", jobId], { cwd, env: process.env, detached: true, stdio: \"ignore\", windowsHide: true }",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/codex-companion.mjs#L688"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/app-server.mjs",
+        "line": 207,
+        "snippet": "this.proc = spawn(invocation.command, invocation.args, { cwd: this.cwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"], shell: invocation.shell, windowsHide: true, windowsVerbatimArguments: ",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/app-server.mjs#L207"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/broker-lifecycle.mjs",
+        "line": 73,
+        "snippet": "const child = spawn(process.execPath, [scriptPath, \"serve\", \"--endpoint\", endpoint, \"--cwd\", cwd, \"--pid-file\", pidFile], { cwd, env, detached: true, stdio: [\"ignore\", logFd, logFd",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/broker-lifecycle.mjs#L73"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/lib/process.mjs",
+        "line": 125,
+        "snippet": "const result = spawnSync(invocation.command, invocation.args, { cwd: options.cwd, env: options.env, encoding: \"utf8\", input: options.input, maxBuffer: options.maxBuffer, stdio: opt",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/process.mjs#L125"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/app-server-broker.mjs",
+        "line": 45,
+        "snippet": "fs.writeFileSync(pidFile, `${process.pid}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/app-server-broker.mjs#L45"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/app-server-broker.mjs",
+        "line": 109,
+        "snippet": "fs.unlinkSync(listenTarget.path);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/app-server-broker.mjs#L109"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/app-server-broker.mjs",
+        "line": 112,
+        "snippet": "fs.unlinkSync(pidFile);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/app-server-broker.mjs#L112"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/broker-lifecycle.mjs",
+        "line": 105,
+        "snippet": "fs.writeFileSync(resolveBrokerStateFile(cwd), `${JSON.stringify(session, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/broker-lifecycle.mjs#L105"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/broker-lifecycle.mjs",
+        "line": 111,
+        "snippet": "fs.unlinkSync(stateFile);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/broker-lifecycle.mjs#L111"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/broker-lifecycle.mjs",
+        "line": 232,
+        "snippet": "fs.unlinkSync(pidFile);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/broker-lifecycle.mjs#L232"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/broker-lifecycle.mjs",
+        "line": 240,
+        "snippet": "fs.unlinkSync(logFile);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/broker-lifecycle.mjs#L240"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/broker-lifecycle.mjs",
+        "line": 250,
+        "snippet": "fs.unlinkSync(target.path);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/broker-lifecycle.mjs#L250"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/fs.mjs",
+        "line": 18,
+        "snippet": "fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/fs.mjs#L18"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/state.mjs",
+        "line": 95,
+        "snippet": "fs.unlinkSync(filePath);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/state.mjs#L95"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/state.mjs",
+        "line": 121,
+        "snippet": "fs.writeFileSync(resolveStateFile(cwd), `${JSON.stringify(nextState, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/state.mjs#L121"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/state.mjs",
+        "line": 176,
+        "snippet": "fs.writeFileSync(jobFile, `${JSON.stringify(payload, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/state.mjs#L176"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/state.mjs",
+        "line": 186,
+        "snippet": "fs.unlinkSync(jobFile);",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/state.mjs#L186"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/tracked-jobs.mjs",
+        "line": 41,
+        "snippet": "fs.appendFileSync(logFile, `[${nowIso()}] ${normalized}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/tracked-jobs.mjs#L41"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/tracked-jobs.mjs",
+        "line": 48,
+        "snippet": "fs.appendFileSync(logFile, `\\n[${nowIso()}] ${title}\\n${String(body).trimEnd()}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/tracked-jobs.mjs#L48"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/tracked-jobs.mjs",
+        "line": 53,
+        "snippet": "fs.writeFileSync(logFile, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/21646533/codex-plugin-antigravity/blob/c675bf0bc0ebff7883483483f863dd47c0643886/scripts/lib/tracked-jobs.mjs#L53"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.6",
+      "sha": "c675bf0bc0ebff7883483483f863dd47c0643886",
+      "scannedAt": "2026-12-06T12:15:29.137Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn"
+      ]
+    }
+  ]
+}

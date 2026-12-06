@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "id": "hooosberg/antigravity-ios-simulator",
+  "sha": "dd64221fbb4e68732a80b4906616617eab84a2e7",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-06T12:14:10.287Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "ios-simulator-pane",
+    "displayName": "iOS Simulator",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "ios-simulator-pane",
+        "slashCommand": "/ios-simulator-pane",
+        "description": "Build, install, and test iOS apps side-by-side using the headless iOS Simulator side pane (`ios-simulator-pane`), mirroring CoreSimulator IOSurface frames and forwarding touch/hardware input.",
+        "disableModelInvocation": false,
+        "file": "skills/ios-simulator-pane/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/ios-simulator-pane"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Antigravity iOS Simulator (`antigravity-ios-simulator`)\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](./LICENSE)\n[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Xcode-555?style=flat-square)](#requirements)\n[![Antigravity Plugin](https://img.shields.io/badge/Antigravity-Side%20Pane%20Plugin-4285F4?style=flat-square)](#installation)\n\n**English** · [简体中文](./README.zh-CN.md)\n\n> Built by **Hooosberg** — Independent developer & AI-era builder.  \n> Blog & build notes: **[hooosberg.com](https://hooosberg.com)** · GitHub: **[@hooosberg](https://github.com/hooosberg)**\n\nA lightweight **headless iOS Simulator plugin** for **Antigravity** on macOS. It mirrors the booted iOS Simulator directly inside Antigravity's side pane via `CoreSimulator` `IOSurface` (no `Simulator.app` window required), forwards touch and hardware buttons via Indigo HID, and features a built-in **Traffic-Light FIFO Queue (`sim-gate`)** that caps active simulators to **1 at a time** across concurrent AI chats—preventing RAM overload and freezes on Apple Silicon Macs (such as M1 16GB).\n\n<p align=\"center\">\n  <img src=\"./assets/screenshot.png\" alt=\"Antigravity iOS Simulator Side Pane with Traffic-Light FIFO Queue\" width=\"480\" />\n</p>\n\n## Features\n\n- **Traffic-Light Single-Instance Queue (`sim-gate`)**: When multiple AI agent chats build and test iOS projects concurrently, a global mutex enforces a strict **max 1 active simulator** limit with visual traffic-light indicators (Green = Idle / 0 RAM, Amber = Active, Red+Amber = Queued), FIFO queuing, same-device warm handoff, idle auto-shutdown (`2m / 3m / 5m / 10m`), one-click **Kill All**, and crash/TTL deadlock recovery.\n- **Headless Live Mirroring (`sim-capture`)**: Streams GPU-downscaled JPEG frames directly from `CoreSimulator`'s `IOSurface` without launching `Simulator.app`. Adjustable FPS cap (`15 / 20 / 30 / 60 fps`), auto-drops to `0 fps` on static screens, and sleeps when idle.\n- **Direct Touch & Hardware Input (`sim-input`)**: Click, drag, swipe, Home, Lock/Wake, Rotate, and one-click Screenshot via `SimulatorKit` Indigo HID.\n- **Per-Simulator Audio Mute (`sim-mute`)**: Mutes only the booted iOS Simulator via macOS CoreAudio Process Tap (`CATapMuted`), leaving Mac system volume and other apps untouched.\n- **Foldable `iPhone Duo` Controls (`sim-duo-helper`)**: Cover/Inner screen switching, quick posture buttons (`0° / 90° / 180°`), continuous hinge slider, and virtual HID touch routing.\n- **Zero npm Runtime Dependencies**: Pure Node.js ESM + native Swift/Objective-C helpers compiled locally on your Mac.\n\n## Requirements\n\n- **macOS** (Apple Silicon or Intel; CoreAudio Process Tap mute requires macOS 14.2+)\n- **Xcode** & Command Line Tools (`xcrun simctl`, `swiftc`, `clang`)\n- **Node.js** 20+\n- **Antigravity** with local plugin support\n\n## Installation\n\n```bash\ngit clone https://github.com/hooosberg/antigravity-ios-simulator.git\ncd antigravity-ios-simulator\n./scripts/install.sh\n```\n\nThe install script compiles the native helpers (`sim-capture`, `sim-input`, `sim-mute`) locally, installs the plugin to `~/.gemini/config/plugins/ios-simulator-pane`, and symlinks the traffic controller CLI to `~/.local/bin/sim-gate`.\n\nMake sure `~/.local/bin` is in your `PATH`, then enable **iOS Simulator** in Antigravity's Plugins Manager.\n\n## Usage (`sim-gate` Traffic Control CLI)\n\nWrap build/install/test commands with `sim-gate` instead of calling raw `xcrun simctl boot` so concurrent chats queue automatically and free RAM on exit:\n\n```bash\n# FIFO queue -> boot 1 simulator -> run command -> auto-shutdown or warm-handoff on exit\nsim-gate run --owner \"Chat-A (Auth)\" --udid auto -- bash -c '\n  xcrun simctl launch \"$SIM_UDID\" com.example.MyApp\n'\n\n# Check active holder, FIFO queue, and booted simulator count\nsim-gate status\n\n# Non-blocking probe (exits with code 2 and reports current holder + queue if busy)\nsim-gate acquire --owner \"Chat-B (Checkout)\" --udid auto --no-wait\n\n# Emergency cleanup: shut down all simulators and clear queue locks\nsim-gate shutdown-all\n```\n\n## Project Structure\n\n```text\nantigravity-ios-simulator/\n├── plugin.json                        # Antigravity plugin manifest\n├── assets/                            # Plugin icon & README screenshot\n├── scripts/\n│   ├── build-helpers.sh               # Compiles native macOS helpers\n│   └── install.sh                     # Builds and installs plugin + sim-gate CLI\n├── skills/ios-simulator-pane/\n│   └── SKILL.md                       # Agent runbook & traffic-control rules\n└── sidecars/ios_simulator/\n    ├── sidecar.json                   # Antigravity sidecar UI entrypoint\n    ├── main.mjs                       # Sidecar server & lifecycle manager\n    ├── sim-gate.mjs                   # Global single-instance FIFO controller\n    ├── test-sim-gate.mjs              # Concurrency & crash-recovery test suite\n    ├── index.html / app.js / styles.css\n    └── helpers/\n        ├── sim-capture.swift          # CoreSimulator IOSurface frame streamer\n        ├── sim-input.m                # Indigo HID touch & button injector\n        ├── sim-mute.m                 # CoreAudio Process Tap simulator mute\n        └── sim-duo-helper.m           # Foldable iPhone Duo hinge & touch helper\n```\n\n## Running Tests\n\n```bash\nnode sidecars/ios_simulator/test-sim-gate.mjs\n```\n\n## Acknowledgements\n\n- Indigo HID wire format inspired by [facebook/idb](https://github.com/facebook/idb) (`FBSimulatorIndigoHID`)\n- Foldable hinge & multi-display HID references: [artemnovichkov/hinge](https://github.com/artemnovichkov/hinge) and [skarol/duoctl](https://github.com/skarol/duoctl)\n\n## License\n\n[MIT License](./LICENSE) © 2026 Hooosberg\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/main.mjs",
+        "line": 484,
+        "snippet": "const proc = spawn('xcrun', ['simctl', 'spawn', udid, binPath, 'daemon'], { stdio: ['pipe', 'pipe', 'pipe'], });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/main.mjs#L484"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/main.mjs",
+        "line": 647,
+        "snippet": "const proc = spawn(CAPTURE_BIN, [], { stdio: ['pipe', 'pipe', 'pipe'] });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/main.mjs#L647"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/main.mjs",
+        "line": 753,
+        "snippet": "const proc = spawn(INPUT_BIN, [], { stdio: ['pipe', 'ignore', 'pipe'] });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/main.mjs#L753"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/main.mjs",
+        "line": 861,
+        "snippet": "const proc = spawn(MUTE_BIN, ['--udid', udid], { stdio: ['pipe', 'pipe', 'pipe'] });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/main.mjs#L861"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/sim-gate.mjs",
+        "line": 1002,
+        "snippet": "const child = spawn(commandAfterDash[0], commandAfterDash.slice(1), { stdio: 'inherit', env: { ...process.env, SIM_UDID: acq.udid, SIM_DEVICE_NAME: acq.deviceName, SIM_LEASE_ID: le",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/sim-gate.mjs#L1002"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 34,
+        "snippet": "const child = spawn(process.execPath, [GATE_CLI, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L34"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 119,
+        "snippet": "const holder = spawn( process.execPath, [GATE_CLI, 'run', '--owner', 'Project-Alpha', '--udid', UDID_A, '--', process.execPath, '-e', 'setTimeout(()=>{}, 2500)'], { env, stdio: ['i",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L119"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 177,
+        "snippet": "const crasher = spawn( process.execPath, [GATE_CLI, 'run', '--owner', 'Crash-Chat', '--udid', UDID_A, '--', process.execPath, '-e', 'setTimeout(()=>{}, 30000)'], { env, stdio: ['ig",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L177"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/ios_simulator/app.js",
+        "line": 275,
+        "snippet": "const res = await fetch('/api/status?t=' + Date.now());",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/app.js#L275"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/ios_simulator/app.js",
+        "line": 366,
+        "snippet": "const res = await fetch(`/api/frame?since=${lastFrameSeq}&t=${Date.now()}`, { cache: 'no-store' });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/app.js#L366"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/sim-gate.mjs",
+        "line": 125,
+        "snippet": "writeFileSync(tmp, JSON.stringify(state, null, 2) + '\\n', 'utf-8');",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/sim-gate.mjs#L125"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/sim-gate.mjs",
+        "line": 143,
+        "snippet": "writeFileSync( join(lockDir, 'owner.json'), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf-8' );",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/sim-gate.mjs#L143"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/sim-gate.mjs",
+        "line": 172,
+        "snippet": "rmSync(lockDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/sim-gate.mjs#L172"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/sim-gate.mjs",
+        "line": 188,
+        "snippet": "rmSync(lockDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/sim-gate.mjs#L188"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/sim-gate.mjs",
+        "line": 282,
+        "snippet": "writeFileSync(tmp, JSON.stringify(list, null, 2), 'utf-8');",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/sim-gate.mjs#L282"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 62,
+        "snippet": "writeFileSync( workerScript, `import { appendFileSync, readFileSync, existsSync } from 'node:fs'; const [owner, ms] = process.argv.slice(2); const mockFile = process.env.SIM_GATE_D",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L62"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 113,
+        "snippet": "rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L113"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 139,
+        "snippet": "rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L139"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 171,
+        "snippet": "rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L171"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 201,
+        "snippet": "rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L201"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 224,
+        "snippet": "rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L224"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 231,
+        "snippet": "writeFileSync( join(dir, 'mock-simulators.json'), JSON.stringify([ { udid: UDID_A, name: 'iPhone 18 Pro', booted: true }, { udid: UDID_B, name: 'iPhone 17 Pro', booted: true }, { u",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L231"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 248,
+        "snippet": "rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L248"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 256,
+        "snippet": "writeFileSync( workerScript, `import { appendFileSync } from 'node:fs'; const [owner] = process.argv.slice(2); appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ ev: 'in',",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L256"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ios_simulator/test-sim-gate.mjs",
+        "line": 301,
+        "snippet": "rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/hooosberg/antigravity-ios-simulator/blob/dd64221fbb4e68732a80b4906616617eab84a2e7/sidecars/ios_simulator/test-sim-gate.mjs#L301"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "dd64221fbb4e68732a80b4906616617eab84a2e7",
+      "scannedAt": "2026-12-06T12:14:10.287Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

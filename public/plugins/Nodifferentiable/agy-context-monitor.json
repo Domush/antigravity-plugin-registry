@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 1,
+  "id": "Nodifferentiable/agy-context-monitor",
+  "sha": "39a266107de0282426cce3f838b5a563e98ba4d7",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-06T12:15:32.009Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "context-monitor",
+    "displayName": "Context Monitor",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "monitor",
+        "runtimeName": "context-monitor_monitor",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/mcp-launcher.mjs",
+          "--data-dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "context-monitor",
+        "slashCommand": "/context-monitor",
+        "description": "打开或查询精确上下文窗口占用、缓存命中率、历史累计 Token 消耗与每步平均 tok/s 速度面板。当用户提到打开上下文监控、查看 Token 占用/缓存率/生成速度时使用。",
+        "disableModelInvocation": false,
+        "file": "skills/context-monitor/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/context-monitor"
+    ],
+    "mcpServerNames": [
+      "context-monitor_monitor"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PostInvocation",
+      "PreInvocation",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<a href=\"https://github.com/Nodifferentiable/antigravity-plugins\">\n  <img src=\"https://img.shields.io/badge/Part_of-Antigravity_Plugins_%26_Skills_Suite-38bdf8?style=for-the-badge&logo=google&logoColor=white\" alt=\"Part of Antigravity Plugins & Skills Suite\" />\n</a>\n\n<br /><br />\n\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/logo-dark.svg\" />\n  <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/logo-light.svg\" />\n  <img src=\"assets/logo.svg\" alt=\"Context Monitor logo\" width=\"96\" height=\"96\" />\n</picture>\n\n# Context Monitor (`agy-context-monitor`)\n\n**Zero-intrusion observability for Google Antigravity — exact context window occupancy, 3-way cache hit rates, API-proportional credit math (`1 : 0.1 : 5`), and millisecond `tok/s` generation speed.**\n\n<p>\n  <a href=\"./LICENSE\"><img src=\"https://img.shields.io/badge/License-MIT-10b981.svg\" alt=\"License: MIT\" /></a>\n  <img src=\"https://img.shields.io/badge/Python-%E2%89%A53.10-3776ab.svg\" alt=\"Python >= 3.10\" />\n  <img src=\"https://img.shields.io/badge/Node.js-%E2%89%A520_(optional)-339933.svg\" alt=\"Node.js >= 20 optional\" />\n  <img src=\"https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-6366f1.svg\" alt=\"Windows | macOS | Linux\" />\n</p>\n\n<p>\n  <strong>English</strong> · <a href=\"./README.zh-CN.md\">简体中文</a> · <a href=\"./INSTALL_FOR_AGENT.md\">Agent Install Guide</a>\n</p>\n\n</div>\n\n---\n\n## Why Context Monitor?\n\nAntigravity sessions grow fast across multi-step tool calls. Without live visibility, it is hard to know how close you are to a `/compact` boundary, whether prompt caching is actually hitting after warm-up, how fast each model step streams, or how much equivalent quota a turn consumed.\n\n**Context Monitor** reads Antigravity's native `transcript.jsonl` logs and lightweight lifecycle hooks (`PreInvocation`, `PostInvocation`, `Stop`) using **pure Python 3.10+ stdlib** — with zero core bundle (`app.asar`) modifications and zero external runtime network requests.\n\n<div align=\"center\">\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/architecture-dark.svg\" />\n  <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/architecture-light.svg\" />\n  <img src=\"assets/architecture-dark.svg\" alt=\"Context Monitor Architecture\" width=\"100%\" />\n</picture>\n</div>\n\n---\n\n## Core Metrics & Features\n\n1. **Exact Context Window Occupancy**\n   - Reads `input_tokens + cache_read_tokens + output_tokens` directly from native `transcript.jsonl`.\n   - Tracks progress against both your configurable soft reminder threshold (`150k / 200k / 500k / 1M`, default `200k`) and the `1M` (`1,048,576`) context ceiling, nudging `/compact` when approaching the threshold.\n2. **3-Way Cache Hit Rate Analytics**\n   - Breaks down prompt & generation structure across **Cache Read** (ephemeral cache hit), **Uncached New Input** (newly ingested / cache-write baseline), and **Model Output**.\n   - Reports **Latest Step Hit Rate**, **Session Overall Hit Rate**, and **Warm-Up Hit Rate** (excluding cold-start Step 1), plus cumulative tokens saved via caching.\n3. **API-Equivalent Credit Math (`1 : 0.1 : 5`)**\n   - Normalizes raw token counts into API-proportional equivalent credits:\n     `1 × uncached_new_input + 0.1 × cache_read + 5 × output`.\n   - Aggregated per command turn (latest completed or currently running turn), per session, Today, Last 7 Days, and All-Time via an incremental `history_cache.json`.\n4. **Millisecond `tok/s` Generation Speed**\n   - `PreInvocation`, `PostInvocation`, and `Stop` hooks record exact millisecond invocation durations (`Hook ms` in `timings.jsonl`), automatically falling back to `transcript.jsonl` step timestamp deltas (`log_sec`) for historical sessions.\n5. **Interactive MCP App Dashboard**\n   - Self-contained `dashboard.html` served over stdio MCP (`open_context_monitor` / `ui://context-monitor/dashboard.html`) in Antigravity's Aux Pane or Fullscreen sidebar.\n   - Polls every 2s, auto-follows the active conversation, adapts to host Light/Dark themes, plots Context Growth & `tok/s` SVG trend charts, and lists per-step timing details.\n6. **Zero-Token Per-Turn Inline Status Strip**\n   - Appends a compact single-line summary below each final turn reply via `PostInvocation` (`user_markdown` with empty `systemMessage`), consuming **0** model context tokens. Toggleable anytime from the dashboard footer.\n7. **Customizable Floating Top-Bar Capsule *(Windows-Native Enhancement)***\n   - `topbar_overlay.pyw` renders a borderless, DPI-aware, chroma-key rounded capsule docked onto Antigravity's empty titlebar strip (`Context | Cache | tok/s | Last/Current Turn | Today`).\n   - Left-click to open details & the **`🎨 Style`** live customizer (6 presets, custom color picker, shape, size, font, opacity, progress bar & dot toggles); drag horizontally to adjust offset; right-click for quick actions.\n\n---\n\n## Cross-Platform Support Matrix\n\n| Capability | Windows | macOS | Linux | Notes |\n| :--- | :---: | :---: | :---: | :--- |\n| **Interactive MCP Dashboard** (`dashboard.html`) | ✅ | ✅ | ✅ | Aux Pane & Fullscreen via `server.py` |\n| **Context, 3-Way Cache & `1:0.1:5` Analytics** | ✅ | ✅ | ✅ | Pure Python `>= 3.10` stdlib (`metrics.py`) |\n| **Per-Turn Zero-Token Status Strip & `Hook ms`** | ✅ | ✅ | ✅ | `hooks_runner.py` + `hooks.json` |\n| **One-Command Installers & `doctor` CLI** | ✅ | ✅ | ✅ | `install.ps1`, `install.sh`, `scripts/install.mjs`, `setup_local.py` |\n| **Floating Top-Bar Capsule** (`topbar_overlay.pyw`) | ✅ | — | — | Windows-native Win32 + Tkinter enhancement (skipped safely on macOS/Linux) |\n\n---\n\n## Quick Start\n\n### Prerequisites\n- **Python `>= 3.10`** (on Windows, avoid Microsoft Store `WindowsApps` stubs and enable **tcl/tk** for the floating top-bar capsule).\n- **Node.js `>= 20`** *(recommended for the cross-platform wrapper & zero-setup launchers; `install.ps1` / `install.sh` also fall back directly to Python if Node is absent)*.\n\n### One-Command Install\n\n**Windows (PowerShell)**\n```powershell\nirm https://raw.githubusercontent.com/Nodifferentiable/agy-context-monitor/main/install.ps1 | iex\n```\n\n**macOS / Linux (POSIX Shell)**\n```sh\ncurl -fsSL https://raw.githubusercontent.com/Nodifferentiable/agy-context-monitor/main/install.sh | sh\n```\n\n### Local Clone & CLI Management\n\n```sh\ngit clone https://github.com/Nodifferentiable/agy-context-monitor.git\ncd agy-context-monitor\n\n# Install into ~/.gemini/config/plugins/context-monitor (preserves existing user settings)\nnode scripts/install.mjs install\n\n# Verify Python >= 3.10, tkinter, hooks.json, mcp_config.json, and dashboard.html\nnode scripts/install.mjs doctor\n\n# Install into a custom directory or validate a project workspace context\nnode scripts/install.mjs install --target-dir /path/to/context-monitor\n\n# Uninstall plugin files (preserves plugin_data/context-monitor/settings.json)\nnode scripts/install.mjs uninstall\n```\n\n> Direct Python invocation is also supported everywhere: `python3 -X utf8 -u setup_local.py [--doctor | --uninstall | --target-dir <dir>]`.\n\n---\n\n## Usage in Antigravity\n\n- **Open Auxiliary / Fullscreen Dashboard**: Click `+` in the top-right Aux Pane -> **Context Monitor**, select **Context Monitor** from the left sidebar, or ask the agent `\"open context monitor\"`.\n- **Customize Windows Floating Top-Bar Capsule**:\n  - **Left-click** the capsule to view session/history breakdown and click **`🎨 样式` (Style)** to switch presets or customize colors, shapes, fonts, and opacity.\n  - **Drag horizontally** to reposition along the titlebar (saved automatically).\n  - **Right-click** for quick refresh, position/style reset, or toggle off (re-enable anytime from the dashboard footer or `start_topbar.vbs`).\n\n---\n\n## Data Directory & Privacy\n\nAll runtime timing records and preferences stay strictly local under `$PLUGIN_DATA` (fallback: `~/.gemini/antigravity/plugin_data/context-monitor/`):\n- `settings.json` — inline badge toggle, top-bar overlay enable/offset/style, and `/compact` soft threshold\n- `timings.jsonl` — millisecond hook durations keyed by `(conversationId, stepIndex)`\n- `active_session.json` / `active_invocations.json` — live generation state\n- `history_cache.json` — incremental daily / 7-day / all-time rollups\n- `overlay_status.json` — Windows top-bar health heartbeat\n\nContext Monitor makes **zero** outbound network requests at runtime. See [SECURITY.md](./SECURITY.md) for details.\n\n---\n\n## Development & Testing\n\n```sh\n# Run Python unit tests + privacy & integrity checks\nnpm test\n\n# Run Python unit tests directly via Node wrapper\nnode scripts/run-tests.mjs\n\n# Rebuild dashboard.html from build_dashboard.py (optional, prebuilt in repo)\npython3 build_dashboard.py\n```\n\nSee [CONTRIBUTING.md](./CONTRIBUTING.md), [CHANGELOG.md](./CHANGELOG.md), and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).\n\n---\n\n## Antigravity Plugins & Skills Suite\n\n| Repository | Focus | Link |\n| :--- | :--- | :--- |\n| **antigravity-plugins** | Suite index, unified installers & shared standards | [Nodifferentiable/antigravity-plugins](https://github.com/Nodifferentiable/antigravity-plugins) |\n| **agy-memory-harness** | 5-track isolated/global memory, skill forge & live trajectory translator | [Nodifferentiable/agy-memory-harness](https://github.com/Nodifferentiable/agy-memory-harness) |\n| **agy-context-monitor** *(this repo)* | Context window, 3-way cache hit rate, `1:0.1:5` credits & `tok/s` telemetry | [Nodifferentiable/agy-context-monitor](https://github.com/Nodifferentiable/agy-context-monitor) |\n| **agy-cua-desktop** | 5-tier script-first desktop automation, COM introspection & guardrails | [Nodifferentiable/agy-cua-desktop](https://github.com/Nodifferentiable/agy-cua-desktop) |\n| **agy-github** | Zero-plaintext-token GitHub MCP proxy, REST/GraphQL & 4-tier safety guard | [Nodifferentiable/agy-github](https://github.com/Nodifferentiable/agy-github) |\n",
+  "latestReleaseNotes": "## `agy-context-monitor` v1.0.0\n\n**Compute, Cache & Token Velocity Telemetry Layer for Google Antigravity** (Part of [Antigravity Plugins & Skills Suite](https://github.com/Nodifferentiable/antigravity-plugins))\n\n### Highlights / 核心亮点\n- **Exact Context Window Fill & 3-Way Cache Hit Rate**: Real-time breakdown across Ephemeral Cache Read, Cache Write, and Uncached Input tokens from native transcripts.\n- **API-Equivalent Credit Estimator (`1 : 0.1 : 5`)**: Accurate API credit equivalent tracking across turns, sessions, and global history.\n- **Millisecond `tok/s` Generation Speed & Token Totals**: Per-step and session-average generation throughput telemetry.\n- **Interactive MCP Dashboard & Windows Topbar Capsule**: Cross-platform MCP telemetry viewer (`Windows | macOS | Linux`) paired with a customizable floating desktop capsule (`topbar_overlay.pyw`) on Windows.\n- **Cross-Platform Flattened Repo**: Root `plugin.json` (`name: \"context-monitor\"` preserved), CWD-independent absolute hook path setup, non-`WindowsApps` real Python `>= 3.10` discovery, and `irm | iex` / `curl | sh` installers.\n\nCo-authored by **Nodifferentiable** & **huxin-li**.",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "overlay_launcher.py",
+        "line": 125,
+        "snippet": "proc = subprocess.Popen( [str(exe), \"-X\", \"utf8\", str(script_path), f\"--data-dir={resolved}\"], cwd=str(_HERE), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subproces",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/overlay_launcher.py#L125"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 106,
+        "snippet": "const res = spawnSync(py.executable, pyArgs, { stdio: \"inherit\", windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/scripts/install.mjs#L106"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/mcp-launcher.mjs",
+        "line": 20,
+        "snippet": "const res = spawnSync(py.executable, args, { stdio: \"inherit\", windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/scripts/mcp-launcher.mjs#L20"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/python-discover.mjs",
+        "line": 32,
+        "snippet": "const res = spawnSync(candidate, [\"-c\", PROBE_SNIPPET], { encoding: \"utf8\", windowsHide: true, timeout: 5000, });",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/scripts/python-discover.mjs#L32"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/python-discover.mjs",
+        "line": 127,
+        "snippet": "const pyLauncher = spawnSync(\"py\", [\"-3\", \"-c\", \"import sys; print(sys.executable)\"], { encoding: \"utf8\", windowsHide: true, timeout: 3000, });",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/scripts/python-discover.mjs#L127"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/run-tests.mjs",
+        "line": 18,
+        "snippet": "const res = spawnSync( py.executable, [\"-X\", \"utf8\", \"-m\", \"unittest\", \"discover\", \"-s\", \"test\", \"-p\", \"test_*.py\", \"-v\"], { cwd: pluginRoot, stdio: \"inherit\", windowsHide: true, }",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/scripts/run-tests.mjs#L18"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "build_dashboard.py",
+        "line": 30,
+        "snippet": "with urllib.request.urlopen(req, timeout=30) as resp:",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/build_dashboard.py#L30"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "build_dashboard.py",
+        "line": 39,
+        "snippet": "VENDOR_JS.write_text(js_text, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/build_dashboard.py#L39"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "build_dashboard.py",
+        "line": 1244,
+        "snippet": "OUTPUT_HTML.write_text(html, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/build_dashboard.py#L1244"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "metrics.py",
+        "line": 85,
+        "snippet": "tmp_path.write_text(text, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/metrics.py#L85"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "setup_local.py",
+        "line": 121,
+        "snippet": "with urllib.request.urlopen(req, timeout=1.5) as resp:",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/setup_local.py#L121"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "setup_local.py",
+        "line": 186,
+        "snippet": "(target_dir / \"mcp_config.json\").write_text( json.dumps(mcp_cfg, ensure_ascii=False, indent=2) + \"\\n\", encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/setup_local.py#L186"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "setup_local.py",
+        "line": 200,
+        "snippet": "(target_dir / \"hooks.json\").write_text( json.dumps(hooks_cfg, ensure_ascii=False, indent=2) + \"\\n\", encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/setup_local.py#L200"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "setup_local.py",
+        "line": 205,
+        "snippet": "(target_dir / \"python_env.json\").write_text( json.dumps( {\"python\": str(py_exe), \"pythonw\": str(pyw_exe), \"platform\": sys.platform}, ensure_ascii=False, indent=2, ) + \"\\n\", encodin",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/setup_local.py#L205"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "setup_local.py",
+        "line": 222,
+        "snippet": "(target_dir / \"start_topbar.vbs\").write_text(\"\\r\\n\".join(vbs_lines) + \"\\r\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/setup_local.py#L222"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "setup_local.py",
+        "line": 287,
+        "snippet": "shutil.rmtree(target_dir)",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/setup_local.py#L287"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/install.mjs",
+        "line": 20,
+        "snippet": "install Install or update plugin into ~/.gemini/config/plugins/context-monitor (default)",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/scripts/install.mjs#L20"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "setup_local.py",
+        "line": 3,
+        "snippet": "Supports installing/updating to `~/.gemini/config/plugins/context-monitor/`",
+        "githubBlobUrl": "https://github.com/Nodifferentiable/agy-context-monitor/blob/39a266107de0282426cce3f838b5a563e98ba4d7/setup_local.py#L3"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "39a266107de0282426cce3f838b5a563e98ba4d7",
+      "scannedAt": "2026-12-06T12:15:32.009Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "id": "luw2007/nooa-context",
+  "sha": "bff436ef44c3990147a849cd0e30376c8f04cf90",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-06T12:14:30.903Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "nooa-context",
+    "displayName": "NOOA Context",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "nooa",
+        "runtimeName": "nooa-context_nooa",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "./server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "nooa-context",
+        "slashCommand": "/nooa-context",
+        "description": "Cache-safe model-driven context management for Antigravity IDE (inspired by NVIDIA NOOA, arXiv:2611.34147). Supports slash subcommands (/nooa-context new, /nooa-context compact, /nooa-context export) to start a clean relay conversation, pre",
+        "disableModelInvocation": false,
+        "file": "skills/nooa-context/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/nooa-context"
+    ],
+    "mcpServerNames": [
+      "nooa-context_nooa"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# nooa-context (NOOA Context)\n\nEnglish | [简体中文](./README.zh-CN.md)\n\nA zero-dependency, cache-safe model-driven context management and quantifiable telemetry plugin for **Google Antigravity IDE / Antigravity 2.0**, inspired by NVIDIA's **NOOA** (`NVIDIA-NeMo/labs-OO-Agents`) and *\"Letting Models Manage Their Own Context: Where We Stand\"* (`arXiv:2611.34147`).\n\n## Core Philosophy & Lineage\n\n- **Model-Driven over Harness-Driven (NVIDIA NOOA Paradigm)**: Instead of rigid harness rules that blindly truncate tool outputs or force compaction on fixed schedules, `nooa-context` hands context governance back to the model via a lightweight Context API (`nooa_status`, `nooa_archive`, `nooa_retrieve`, `nooa_checkpoint`) paired with objective, non-blocking physical signals and full **semantic veto** authority.\n- **Translated for Cloud Prefix Caching**: Original NOOA mid-history edits rely on local inference-engine Suffix KV Cache Reuse (e.g., SGLang). Cloud APIs only support prefix caching, where mutating middle turns causes cache thrashing. `nooa-context` translates NOOA into **strictly append-only trajectories** (`>=95%` warm hit rate), externalized SQLite FTS5 working memory, and high-ROI clean resets (`/compact` or Zero-Inference Recovery Pack relay). See [docs/CACHE_ANALYSIS.md](./docs/CACHE_ANALYSIS.md).\n- **Clear Ecosystem Boundary (Session Lifecycle, Not Tool-Call Interception)**:\n  - Upstream search (`agy-fast`, `argo`), `PreToolUse` I/O guards (`context-mode`, `agy-tune`), and shell compressors (`rtk`) constrain *single-step* I/O bloat.\n  - `nooa-context` stays strictly out of `PreToolUse` interception and owns **session-level lifecycle & Prompt Cache economics**: real `transcript.jsonl` bill attribution, milestone memory, and deciding *when* to continue, archive, or relay cleanly.\n\n## Why `nooa-context`?\n\n- **Composable & Conflict-Free**: Leaves `context-mode`, `agy-powertools`, `agy-fast`, and `rtk` untouched. Pair single-step I/O guards with `nooa-context` for session-level budget awareness, milestone archiving, clean checkpoint relay, and quantifiable per-request context drill-down.\n- **Zero Prompt Cache Thrashing**: Keeps the main conversation strictly append-only (`>=95%` warm cache hit rate) and stays silent (`{}`) below the active-token floor and during cooldowns.\n\n## Architecture\n\n1. **Telemetry, Multi-Track & Dynamic TTL Engine (`lib/transcript.mjs`, `lib/breakdown.mjs`, `lib/ttl-estimator.mjs`)**: Reads `transcript.jsonl` / `transcript_full.jsonl` to compute exact `activeContextTokens = input_tokens + cache_read_tokens`, per-track Orchestrator (`Plan` / `Exec`) and model-switch attribution, empirical per-model Prompt Cache TTL via recency-weighted PAV survival regression, range-aware duplicate `read_file` detection, and 5-category + per-tool request breakdown scaled against the model window.\n2. **Quantifiable History Sidecar (`sidecars/telemetry/`)**: Zero-dependency Antigravity Sidecar living exclusively in the Right Auxiliary Pane (`AUX_PANE`, keeping the left sidebar clean), rendering a Budget Hero Card, live Cache TTL countdown pill, dual-axis interactive SVG timeline (`Active Context` + `Cache Hit %`), 100-cell window dot matrix, localized English / Chinese UI with automatic locale detection, 5 MIT color palettes with host theme auto-sync, global/per-session strategy presets, and click-to-drill-down Request Anatomy.\n3. **Configurable Non-Blocking Governance Hook (`hooks/pre-invocation.mjs`, `lib/config.mjs`)**: Stays silent (`{}`) below `minActiveTokens` and during cooldowns; emits non-blocking `<nooa_context_signal>` notices only on configurable soft-envelope crossings (`envelope_notice`) or TTL-expired cold windows with reclaimable bloat (`cold_window_piggyback`), with full semantic veto rules, retry caps, and zero-inference offline recovery packs.\n4. **SQLite FTS5 Archive & Checkpoint Store (`lib/store.mjs`)**: Zero-dependency `node:sqlite` WAL store for signal compliance state, FTS5-indexed milestone summaries (with automatic multi-token `LIKE` fallback on Node builds without FTS5), and LSM-merged checkpoints.\n5. **MCP Server (`server.mjs`)**: Exposes `nooa_status`, `nooa_archive`, `nooa_retrieve`, and `nooa_checkpoint`.\n\n## Slash Subcommands\n\nTrigger the three Sidecar Hero actions directly from chat at **0 tokens / 0 reads** via `PreInvocation` interception (supports `/nooa-context`, short alias `/nc`, and Antigravity slash-pill syntax; `compact` and `export` auto-copy to the system clipboard on macOS, Windows, and Linux when clipboard utilities are present).\n\n| Command | Short Alias | Sidecar Button | Action |\n| :--- | :--- | :--- | :--- |\n| `/nooa-context new` | `/nc new` | `Relay` | Build zero-inference recovery pack and start a clean new conversation via `ConversationService/CreateConversation` |\n| `/nooa-context compact` | `/nc compact` | `/compact` | Generate and auto-copy a ready-to-run `/compact` command anchored on NOOA archives and duplicate-read diagnostics |\n| `/nooa-context export` | `/nc export` | `Export` | Save and auto-copy the full LSM-merged markdown handoff pack |\n\n## Strategy Presets & Configuration\n\nConfigurable via Sidecar UI (`POST /api/config`, global or per-session override), `settings.json`, or `NOOA_CTX_*` environment variables:\n\n| Preset | Governance Floor (`minActiveTokens`) | Soft Reminder (`envelopeTokens`) | Archive Step (`deltaVarTokens`) | Tool Velocity / Dup Read / Cooldown / Cold Reclaim |\n| :--- | :--- | :--- | :--- | :--- |\n| `tight` | `120K` | `180K` | `30K` | `8K/turn` · `4K` · `5 turns` · `18K` |\n| `balanced` (default) | `250K` | `350K` | `50K` | `12K/turn` · `8K` · `8 turns` · `30K` |\n| `relaxed` | `300K` | `460K` | `80K` | `20K/turn` · `15K` · `12 turns` · `50K` |\n\nEnvironment variables: `NOOA_CTX_MIN_ACTIVE_TOKENS`, `NOOA_CTX_ENVELOPE_TOKENS`, `NOOA_CTX_MODEL_WINDOW`, `NOOA_CTX_DELTA_VAR_TOKENS`, `NOOA_CTX_TOOL_VELOCITY_TOKENS`, `NOOA_CTX_DUP_RECLAIM_TOKENS`, `NOOA_CTX_MIN_COLD_RECLAIM_TOKENS`, `NOOA_CTX_TTL_SECONDS` (`auto` or seconds), `NOOA_CTX_COOLDOWN_TURNS`, `NOOA_CTX_MAX_RETRIES`, `NOOA_CTX_CACHE_HIT_WATERMARK_PCT`, `NOOA_CTX_PAUSED`, `NOOA_CTX_LANG`, `NOOA_CTX_DB_PATH`.\n\n## Acknowledgements\n\n- **NVIDIA NOOA & Paper (`arXiv:2611.34147`)**: [NVIDIA-NeMo/labs-OO-Agents](https://github.com/NVIDIA-NeMo/labs-OO-Agents) — *\"Letting Models Manage Their Own Context: Where We Stand\"* inspired the model-driven watermark, milestone archive/retrieve, and clean checkpoint relay architecture.\n- **Antigravity-Context-Window-Monitor (MIT)**: [AGI-is-going-to-arrive/Antigravity-Context-Window-Monitor](https://github.com/AGI-is-going-to-arrive/Antigravity-Context-Window-Monitor) — The quantifiable telemetry layer (`lib/breakdown.mjs` & `sidecars/telemetry/`) adapts and trims its MIT-licensed Turn Diagnostics (`cold/partial/warm` & additive Antigravity token semantics), Context Window Breakdown model, and Antigravity Sidecar pattern, while intentionally omitting quota polling, CDP overlays, VSIX, Swarm tracking, and global rules editors to stay minimal and conflict-free alongside `agy-powertools`. See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).\n\n## Installation\n\nRequires **Node.js `>= 22.13.0`** (uses built-in unflagged `node:sqlite`).\n\n### Option A: Clone directly into Antigravity Plugins (macOS / Linux / Windows)\n\n```bash\ngit clone https://github.com/luw2007/nooa-context.git ~/.gemini/config/plugins/nooa-context\n```\n\n### Option B: Symlink from a local working copy (macOS / Linux)\n\n```bash\ngit clone https://github.com/luw2007/nooa-context.git\nln -sfn \"$(pwd)/nooa-context\" ~/.gemini/config/plugins/nooa-context\n```\n\n### Verify\n\n```bash\ncd ~/.gemini/config/plugins/nooa-context\nnpm test\n```\n\nOnce installed, Antigravity automatically loads the MCP tools (`nooa-context_nooa`), `PreInvocation` hook, skill (`/nooa-context`), and right-pane telemetry Sidecar (`NOOA Context` in the Auxiliary Pane).\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "Documentation: [English README](https://github.com/luw2007/nooa-context/blob/main/README.md) | [Chinese README](https://github.com/luw2007/nooa-context/blob/main/README.zh-CN.md)\n\n## Highlights\n\n- **Cache-Safe Model-Driven Governance (NVIDIA NOOA Paradigm)**: Strictly append-only context management (`>=95%` warm Prompt Cache hit rate) paired with non-blocking physical signals (`envelope_notice`, `cold_window_piggyback`) and full semantic veto authority.\n- **Dynamic Per-Model Cache TTL Estimation**: Empirical recency-weighted PAV survival regression over local conversation history (`lib/ttl-estimator.mjs`), plus multi-track Orchestrator (`Plan` / `Exec`) and model-switch attribution.\n- **Zero-Dependency SQLite Store & MCP Server**: Built on Node.js `>=22.13.0` `node:sqlite` (WAL + FTS5 with automatic multi-token `LIKE` fallback) exposing `nooa_status`, `nooa_archive`, `nooa_retrieve`, and LSM-merged `nooa_checkpoint` with `ConversationService` relay.\n- **Right-Pane Quantifiable Telemetry Sidecar**: Interactive dual-axis context and cache timeline, 100-cell window dot matrix, per-request 5-category and tool drill-down, automatic English / Chinese locale detection, and 5 MIT color palettes.\n- **Zero-Token Slash Subcommands**: `/nooa-context new|compact|export` (alias `/nc`) intercepted locally via `PreInvocation` at 0 model tokens.\n\n## Requirements\n\n- Google Antigravity IDE / Antigravity 2.0\n- Node.js `>= 22.13.0`\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "hooks/pre-invocation.mjs",
+        "line": 54,
+        "snippet": "execFileSync(cmd, args, opts);",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/hooks/pre-invocation.mjs#L54"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/recovery-pack.mjs",
+        "line": 46,
+        "snippet": "const raw = execFileSync(\"git\", [\"-C\", repoRoot, \"status\", \"--short\", \"--branch\"], { timeout: 150, encoding: \"utf8\", stdio: [\"ignore\", \"pipe\", \"ignore\"] });",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/recovery-pack.mjs#L46"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 64,
+        "snippet": "db.exec(\"PRAGMA journal_mode = WAL;\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/store.mjs#L64"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 65,
+        "snippet": "db.exec(\"PRAGMA busy_timeout = 3000;\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/store.mjs#L65"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 86,
+        "snippet": "this.db.exec(` CREATE TABLE IF NOT EXISTS watermarks ( conversation_id TEXT PRIMARY KEY, last_tier INTEGER NOT NULL DEFAULT 0, last_active_tokens INTEGER NOT NULL DEFAULT 0, update",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/store.mjs#L86"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 137,
+        "snippet": "this.db.exec(` CREATE VIRTUAL TABLE IF NOT EXISTS archives_fts USING fts5( archive_id UNINDEXED, conversation_id UNINDEXED, tag, scope, summary, raw_pointers, tokenize='porter unic",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/store.mjs#L137"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 375,
+        "snippet": "this.db.exec(\"BEGIN IMMEDIATE;\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/store.mjs#L375"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 402,
+        "snippet": "this.db.exec(\"COMMIT;\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/store.mjs#L402"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/store.mjs",
+        "line": 414,
+        "snippet": "this.db.exec(\"ROLLBACK;\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/store.mjs#L414"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/pre-invocation.mjs",
+        "line": 85,
+        "snippet": "fs.writeFileSync(outPath, markdown + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/hooks/pre-invocation.mjs#L85"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/pre-invocation.mjs",
+        "line": 96,
+        "snippet": "fs.writeFileSync(outPath, markdown + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/hooks/pre-invocation.mjs#L96"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/pre-invocation.mjs",
+        "line": 224,
+        "snippet": "fs.writeFileSync(dedupPath, JSON.stringify(seen), \"utf8\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/hooks/pre-invocation.mjs#L224"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "hooks/pre-invocation.mjs",
+        "line": 327,
+        "snippet": "const res = await fetch(`http://${lsAddress}/product.v1.ConversationService/CreateConversation`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/hooks/pre-invocation.mjs#L327"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/pre-invocation.mjs",
+        "line": 429,
+        "snippet": "fs.writeFileSync(packPath, markdown + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/hooks/pre-invocation.mjs#L429"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/config.mjs",
+        "line": 371,
+        "snippet": "fs.writeFileSync(cfgPath, JSON.stringify(next, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/config.mjs#L371"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "lib/relay.mjs",
+        "line": 48,
+        "snippet": "const res = await fetch(`http://${lsAddress}/product.v1.ConversationService/GetConversation`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Ver",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/relay.mjs#L48"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "lib/relay.mjs",
+        "line": 75,
+        "snippet": "const res = await fetch(`http://${lsAddress}/product.v1.ConversationService/ListConversations`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-V",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/relay.mjs#L75"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/ttl-estimator.mjs",
+        "line": 317,
+        "snippet": "fs.writeFileSync(tmpPath, JSON.stringify(cacheObj), \"utf8\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/ttl-estimator.mjs#L317"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server.mjs",
+        "line": 372,
+        "snippet": "const res = await fetch(`http://${lsAddress}/product.v1.ConversationService/CreateConversation`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/server.mjs#L372"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server.mjs",
+        "line": 427,
+        "snippet": "fs.writeFileSync(filePath, markdown + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/server.mjs#L427"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/telemetry/server.mjs",
+        "line": 108,
+        "snippet": "const res = await fetch(`http://${addr}/product.v1.ConversationService/ListConversations`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Versio",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/sidecars/telemetry/server.mjs#L108"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/telemetry/server.mjs",
+        "line": 448,
+        "snippet": "const res = await fetch(`http://${lsAddress}/product.v1.ConversationService/CreateConversation`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/sidecars/telemetry/server.mjs#L448"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "lib/prefix-audit.mjs",
+        "line": 134,
+        "snippet": "{ label: \"global:~/.gemini/skills\", dir: path.join(geminiHome, \"skills\") },",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/prefix-audit.mjs#L134"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "lib/prefix-audit.mjs",
+        "line": 135,
+        "snippet": "{ label: \"global:~/.gemini/config/skills\", dir: path.join(geminiHome, \"config\", \"skills\") },",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/prefix-audit.mjs#L135"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "lib/prefix-audit.mjs",
+        "line": 136,
+        "snippet": "{ label: \"cli:~/.gemini/antigravity-cli/skills\", dir: path.join(geminiHome, \"antigravity-cli\", \"skills\") }",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/prefix-audit.mjs#L136"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "lib/transcript.mjs",
+        "line": 8,
+        "snippet": "* standard ~/.gemini/{antigravity,antigravity-ide,antigravity-cli} locations.",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/transcript.mjs#L8"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "lib/transcript.mjs",
+        "line": 107,
+        "snippet": "* Scan local ~/.gemini/{antigravity,antigravity-ide,antigravity-cli}/brain",
+        "githubBlobUrl": "https://github.com/luw2007/nooa-context/blob/bff436ef44c3990147a849cd0e30376c8f04cf90/lib/transcript.mjs#L107"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "bff436ef44c3990147a849cd0e30376c8f04cf90",
+      "scannedAt": "2026-12-06T12:14:30.903Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
