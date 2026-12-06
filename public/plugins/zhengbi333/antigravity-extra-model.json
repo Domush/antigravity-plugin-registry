@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "id": "zhengbi333/antigravity-extra-model",
+  "sha": "fc845371d2af48aa61c549bb6f5223fa71ca48b4",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-06T06:16:42.550Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "extra-model",
+    "displayName": "Extra Model / 额外模型",
+    "version": "0.5.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "extra_model",
+        "runtimeName": "extra-model_extra_model",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/server.mjs",
+          "--data-dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "extra-model",
+        "slashCommand": "/extra-model",
+        "description": "Discover and invoke user-configured third-party LLM endpoints (OpenAI-compatible, Anthropic, Gemini) via the Extra Model MCP server, manage adaptive reasoning tiers and dispatch policy (auto vs manual), integrate extra models into /swarm or",
+        "disableModelInvocation": false,
+        "file": "skills/extra-model/SKILL.md"
+      }
+    ],
+    "agents": [
+      {
+        "name": "extra-model-worker",
+        "description": "Dedicated ultra-lightweight worker subagent that gathers focused codebase context and delegates multi-turn reasoning, architecture review, debugging, or multimodal analysis to user-configured third-party models via the Extra Model MCP serve",
+        "mainAgent": true,
+        "subagent": true,
+        "file": "agents/extra-model-worker.md"
+      }
+    ]
+  },
+  "collisions": {
+    "slashCommands": [
+      "/extra-model"
+    ],
+    "mcpServerNames": [
+      "extra-model_extra_model"
+    ],
+    "agentNames": [
+      "extra-model-worker"
+    ],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Extra Model (`额外模型`) — Antigravity Plugin\n\n[![CI](https://github.com/zhengbi333/antigravity-extra-model/actions/workflows/ci.yml/badge.svg)](https://github.com/zhengbi333/antigravity-extra-model/actions/workflows/ci.yml)\n[![Release](https://img.shields.io/github/v/release/zhengbi333/antigravity-extra-model)](https://github.com/zhengbi333/antigravity-extra-model/releases/latest)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n\nEnglish | [简体中文](./README.zh-CN.md)\n\n**What is this?**  \nGoogle Antigravity does not natively let you plug in your own third-party API URLs and keys (OpenAI, Claude, DeepSeek, OpenRouter, Ollama, etc.). **Extra Model** solves this cleanly inside the official plugin system:\n\n- **Use your own URL & API keys directly inside Antigravity**: Configure custom endpoints, auto-fetch models, toggle individual models, and set modality & reasoning effort tiers from a built-in sidebar panel—no third-party cloud login, no client patching, and zero telemetry.\n- **Turn external models into subagents & `/swarm` teammates**: Antigravity's native agent remains your hands (reading/editing files and running commands), while automatically or manually dispatching architecture reviews, hard debugging, multimodal analysis, and `/swarm` worker roles to your configured GPT, Claude, DeepSeek, or local models.\n- *(Note on scope: This is an official, ToS-compliant MCP App plugin—not a binary patch that replaces Antigravity's top-bar primary model dropdown.)*\n\n---\n\n## Features\n\n- **100% Native Plugin & MCP App UI (Zero Host Patching)**  \n  Ships as a standard Antigravity plugin (`plugin.json` + Stdio MCP + `ui://` MCP App). Opens directly from the Antigravity **left sidebar** or **side-pane `+` menu** as **Extra Model · 额外模型**, automatically following light/dark themes and supporting **English / 简体中文** switching.\n- **Clean Lifecycle (Zero Orphan Processes)**  \n  Runs purely over Stdio managed by the Antigravity Language Server—exits automatically on `stdin` EOF/close or termination signals, with no background HTTP daemon.\n- **Strict Local API Key Isolation & Zero Telemetry**  \n  Contains **zero** telemetry, analytics, or external upload code. API keys stay locally inside `${PLUGIN_DATA}/providers.json` (or env vars). All provider CRUD, connectivity checks, and `/models` fetches use `visibility: [\"app\"]` tools invisible to the LLM—**your raw API keys never enter the conversation context**.\n- **Auto Model Discovery, Modalities & 6-Tier Reasoning Effort**  \n  One-click `/models` discovery + manual model additions, per-model enable/disable switches, modality tags (`text`, `vision`, `reasoning`, `tools`, `long_context`, `image_gen`), and per-model reasoning effort tiers (`auto`, `none`, `low`, `medium`, `high`, `xhigh`) mapped across OpenAI, Anthropic (`thinking.budget_tokens`), and Gemini (`thinkingConfig.thinkingBudget`).\n- **Smart Collaboration, Light-Shell Subagent & `/swarm` Ready**  \n  Includes an always-on orchestration rule (`rules/AGENTS.md`), a lightweight worker subagent (`agents/extra-model-worker.md`, `flash` shell using zero-copy `filePaths` to delegate real reasoning to your third-party models without burning Antigravity output tokens copy-pasting code), and a one-click topbar toggle between:\n  - **Auto (`智能协同`)**: Proactively delegates large architecture reviews, hard debugging, and `/swarm` Coordinator-bridged cross-model reviews to enabled extra models, choosing `low`/`medium`/`high`/`xhigh` dynamically when a model's tier is set to `auto`.\n  - **Manual (`仅手动`)**: Calls third-party APIs only when you explicitly ask.\n- **Multi-Turn Sessions & Full-Protocol Prompt Caching**  \n  Supports optional in-memory `sessionId` continuity and zero-copy `filePaths` on `call_extra_model` so follow-up turns preserve identical prefixes for upstream caching without spending Antigravity tokens copying code, automatically sends OpenAI `prompt_cache_key` (with fallback retry) and Anthropic `cache_control: { type: \"ephemeral\" }` breakpoints, and reports cached/cache-write token counts directly in tool output.\n- **Built-in Release Update Self-Check (Opt-Out Anytime)**  \n  Checks GitHub public Releases every 12 hours when you open the panel (zero background daemon, zero user/config/key data sent—can be turned off with one click). When a newer release exists, shows a red-dot indicator, full release notes, and a one-click copyable upgrade prompt for Antigravity Agent, plus a manual **Check Now** button.\n\n---\n\n## Requirements\n\n- **Google Antigravity** (Desktop App, IDE, or `agy` CLI)\n- **Node.js 20+** (`node` available on `PATH`)\n\n---\n\n## Installation\n\n### Method 1: Ask Antigravity Agent to Install Automatically (Recommended)\n\nOpen any Antigravity chat and paste the following prompt:\n\n```text\nPlease install the Antigravity plugin from https://github.com/zhengbi333/antigravity-extra-model:\n1. Download the latest prebuilt release zip (extra-model-v*.zip) from https://github.com/zhengbi333/antigravity-extra-model/releases/latest and extract its `extra-model` folder directly into `~/.gemini/config/plugins/extra-model/`.\n2. If no release asset is accessible, clone https://github.com/zhengbi333/antigravity-extra-model.git into a temporary folder, run `npm install && npm run build && npm run install-plugin`, then verify via `GetAllPlugins` and `RefreshMcpServers` that `extra-model` and `extra-model_extra_model` are READY.\n3. Do not modify any Antigravity host binaries or global config.json manually.\n```\n\n---\n\n### Method 2: Manual Installation\n\n#### Option A — Zero-Build Install from GitHub Releases (Simplest, No `npm install` Needed)\n\nBecause `dist/server.mjs` and `dist/app.html` are pre-bundled into standalone files with **zero runtime `node_modules`**, you do not need to install dependencies or build anything:\n\n1. Download the latest `extra-model-v*.zip` from the repository's [Releases](https://github.com/zhengbi333/antigravity-extra-model/releases/latest) page.\n2. Extract the `extra-model` folder directly into your Antigravity plugins directory:\n   - **Windows**: `C:\\Users\\<YourUsername>\\.gemini\\config\\plugins\\extra-model`\n   - **macOS / Linux**: `~/.gemini/config/plugins/extra-model`\n3. (Or extract anywhere and run `./install.ps1` on Windows / `bash ./install.sh` on macOS & Linux.)\n4. Open **Extra Model · 额外模型** from the Antigravity left sidebar or side-pane `+` menu.\n\n#### Option B — Build & Install from Source\n\n```bash\ngit clone https://github.com/zhengbi333/antigravity-extra-model.git extra_model\ncd extra_model\nnpm install\nnpm run build\nnpm test\nnpm run install-plugin\n```\n\n*(Alternatively, run `.\\install.ps1` on Windows or `bash ./install.sh` on macOS/Linux after cloning.)*\n\n---\n\n## Quick Start\n\n1. **Open the panel**: Click **Extra Model · 额外模型** in Antigravity's left sidebar (or side-pane `+` menu), or say `\"Open Extra Model manager\"` in chat.\n2. **Add a provider**: Pick a preset (OpenAI Relay, DeepSeek, OpenRouter, Anthropic, Gemini, Ollama), paste your `Base URL` and `API Key`, and click **Save & Fetch Models**.\n3. **Enable models & capabilities**: Toggle on only the models you want Gemini to access, adjust modality chips (`Text`, `Vision`, `Reasoning`, `Tools`, etc.), and pick a reasoning effort tier (`Auto`, `Off`, `Low`, `Med`, `High`, `Max`).\n4. **Use in chat or `/swarm`**:\n   - `\"List my enabled extra models and their capabilities\"`\n   - `\"Have my configured GPT model review this architecture at high reasoning\"`\n   - In `/swarm` with **Auto** dispatch enabled, the coordinator automatically assigns enabled external models to heterogeneous worker roles.\n   - Switch the topbar toggle to **Manual** anytime to prevent automatic background API calls.\n\n---\n\n## Privacy & Zero-Telemetry Guarantee\n\n- **No data collection or phone-home**: There is zero telemetry, analytics, crash reporting, or remote update checking in either the MCP server or UI.\n- **Only contacts your configured URLs**: Outbound HTTP requests are sent exclusively to the `Base URL` endpoints you explicitly configure (`src/providers.ts`).\n- **Strict sandbox & key isolation**: The UI runs under `default-src 'none'` CSP, and key management tools use `visibility: [\"app\"]` so raw API keys never appear in LLM context. See [SECURITY.md](./SECURITY.md) for full details.\n\n---\n\n## Building a GitHub Release Zip (For Maintainers)\n\n```bash\nnpm run build\nnpm test\nnpm run package-release\n```\n\nOr simply push a semver tag (e.g. `git tag v0.4.0 && git push origin v0.4.0`) and `.github/workflows/release.yml` will build, test, and publish the release zip automatically.\n\n---\n\n## Project Structure\n\n```text\nextra_model/\n├── plugin.json                    # Antigravity plugin manifest\n├── mcp_config.json                # Stdio MCP server config (${PLUGIN_ROOT} / ${PLUGIN_DATA})\n├── assets/logo.svg                # Plugin icon\n├── rules/AGENTS.md                # Always-on dispatch, adaptive reasoning & /swarm rules\n├── agents/extra-model-worker.md   # Dedicated subagent worker for third-party model dispatch\n├── skills/extra-model/SKILL.md    # Skill guide for Extra Model tools\n├── src/                           # TypeScript MCP Server & OpenAI/Anthropic/Gemini clients\n├── ui/                            # Self-contained bilingual MCP App UI (ZH / EN)\n├── scripts/                       # build.mjs, install-plugin.mjs, package-release.mjs\n├── install.ps1 / install.sh       # One-step manual installers\n├── tests/                         # End-to-end MCP, protocol, key-isolation & EOF exit tests\n├── SECURITY.md                    # Local-first privacy & security guarantees\n└── CONTRIBUTING.md                # Developer & PR checklist\n```\n\n## Google Antigravity Compliance\n\nThis plugin runs strictly through Antigravity's official **Plugins, MCP Apps, Skills, Rules, and Custom Agents** interfaces. It does **not** patch Antigravity binaries, extract Google OAuth tokens, or expose Antigravity as an external API proxy. Users remain responsible for complying with the terms of any third-party API providers they configure.\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## 更新内容 / What's New in v0.5.0\n\n- **内置 12 小时 Release 自检更新（可一键关闭）**：打开「额外模型」面板时默认每 12 小时纯只读查询一次 GitHub 公开 Release，0 后台常驻、绝不上传任何本地配置、API Key 或设备信息。\n- **红点提醒 & 更新内容预览**：发现更高版本 Release 时，顶栏版本按钮自动亮红点并弹出顶部提醒条；展开更新面板可直接查看该 Release 的更新日志正文与发布时间。\n- **一键复制给 Antigravity Agent 升级**：面板内置中/英双语升级提示词，复制发给 Agent 即可自动更新插件并完整保留本地 `providers.json` 与密钥配置。\n- **一键手动自检**：支持随时点击「一键自检」立即检查最新版本，即使关闭自动检查仍可手动触发。\n\n### English Summary\n- **Built-in 12-hour Release Self-Check (opt-out anytime)**: Lazy read-only check against GitHub's public Releases API when opening the panel (zero background daemon, zero local config/API key upload).\n- **Red-dot Indicator & Release Notes Preview**: Highlights the topbar version trigger with a red dot and banner when a newer release is found, displaying release notes directly inside the panel.\n- **One-Click Copyable Agent Upgrade Prompt**: Generates a bilingual upgrade prompt that safely updates `~/.gemini/config/plugins/extra-model/` while preserving your local `providers.json` and keys.\n\n**Full Changelog**: https://github.com/zhengbi333/antigravity-extra-model/compare/v0.4.1...v0.5.0",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/package-release.mjs",
+        "line": 62,
+        "snippet": "execFileSync( 'powershell.exe', [ '-NoProfile', '-Command', `Compress-Archive -Path \"${stageDir}\" -DestinationPath \"${zipPath}\" -Force`, ], { stdio: 'inherit' }, );",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/scripts/package-release.mjs#L62"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/package-release.mjs",
+        "line": 72,
+        "snippet": "execFileSync('zip', ['-rq', zipPath, 'extra-model'], { cwd: releaseRoot, stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/scripts/package-release.mjs#L72"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/providers.ts",
+        "line": 381,
+        "snippet": "const match = /^data:(image\\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(trimmed);",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/src/providers.ts#L381"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build.mjs",
+        "line": 51,
+        "snippet": "await fs.writeFile(path.join(distDir, 'app.html'), finalHtml, 'utf8');",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/scripts/build.mjs#L51"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/package-release.mjs",
+        "line": 32,
+        "snippet": "await fs.rm(stageDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/scripts/package-release.mjs#L32"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/package-release.mjs",
+        "line": 58,
+        "snippet": "await fs.rm(zipPath, { force: true });",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/scripts/package-release.mjs#L58"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/providers.ts",
+        "line": 239,
+        "snippet": "const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), });",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/src/providers.ts#L239"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/store.ts",
+        "line": 321,
+        "snippet": "await fs.writeFile(tmpPath, payload, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/src/store.ts#L321"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/store.ts",
+        "line": 327,
+        "snippet": "await fs.unlink(tmpPath).catch(() => {});",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/src/store.ts#L327"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/updater.ts",
+        "line": 140,
+        "snippet": "const response = await fetch(releasesApiUrl, { method: 'GET', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'antigravity-extra-model-update-check', }, signal: Abo",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/src/updater.ts#L140"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/updater.ts",
+        "line": 85,
+        "snippet": "`1. 优先下载该 Release 的预构建压缩包（extra-model-v*.zip），将其中的 extra-model 文件夹覆盖更新到 ~/.gemini/config/plugins/extra-model/（注意：不要删除或修改 ~/.gemini/config/extra-model-data/providers.json，保留我现有的渠道和密",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/src/updater.ts#L85"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/updater.ts",
+        "line": 92,
+        "snippet": "`1. Prefer downloading the prebuilt release zip (extra-model-v*.zip) and extracting its extra-model/ folder over ~/.gemini/config/plugins/extra-model/ (IMPORTANT: preserve my exist",
+        "githubBlobUrl": "https://github.com/zhengbi333/antigravity-extra-model/blob/fc845371d2af48aa61c549bb6f5223fa71ca48b4/src/updater.ts#L92"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.5.0",
+      "sha": "fc845371d2af48aa61c549bb6f5223fa71ca48b4",
+      "scannedAt": "2026-12-06T06:16:42.550Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

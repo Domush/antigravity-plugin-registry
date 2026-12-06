@@ -1,0 +1,430 @@
+{
+  "schemaVersion": 1,
+  "id": "627150795/dsh-swarm",
+  "sha": "3c58566b2d25e5b05aad5d9ca4cb762e72175f0e",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-06T06:16:54.390Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "dsh-swarm",
+    "displayName": "DSH 蜂群",
+    "version": "0.1.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "swarm",
+        "runtimeName": "dsh-swarm_swarm",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "dsh-swarm",
+        "slashCommand": "/dsh-swarm",
+        "description": "当用户想启动“不消耗或极少消耗 Gemini Token 的多模型蜂群”、“用 dsh 里的模型组建多 Agent 团队协作”、 或在复杂编程任务中让多个外部模型（如 deepseek-v4-pro、glm-5.4、kimi-k3.1-pro 等）互相审查接力时激活。",
+        "disableModelInvocation": false,
+        "file": "skills/dsh-swarm/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/dsh-swarm"
+    ],
+    "mcpServerNames": [
+      "dsh-swarm_swarm"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "**简体中文** | [English](./README.en.md)\n\n# DSH 蜂群 (`dsh-swarm`)\n\n面向 **Google Antigravity** 的异构多模型蜂群（Swarm）MCP 插件与交互面板，由本机 **DeepSeek Harness (`dsh`)** 驱动后台 Worker 协作。\n\n> **核心价值**：主对话（如 Gemini）仅负责**任务编排与最终验收**；所有后台 Worker（`deepseek-v4-pro`、`glm-5.4`、`kimi-k3.1-pro`、`hy4std` 等）之间的编码、测试、互审与 `@mention` 自动接力全部在本机 `dsh` 进程内闭环完成，**中间多轮协作消耗 0 Gemini Token**，并实时镜像到 Antigravity 官方原装 `Swarm` 侧边栏面板。\n\n---\n\n## 核心特性\n\n1. **0 Gemini Token 去中心化 `@mention` 协作**\n   - 每个 `dsh` Worker 自动注入轻量级 stdio 看板桥接工具（`mcp__swarm__board_read` / `board_post` / `team_status` / `spawn_helper`）。\n   - 成员在共享看板发帖 `@队友` 时，后台守护进程自动按持久化 `sessionId` 唤醒目标 `dsh` 会话接力修改或复审，主对话无需介入。\n2. **官方原装 `Swarm` 面板 + 自研 `DSH 蜂群` 双面板协同**\n   - 零侵入按协议向会话 `.system_generated/swarm/` 写入轻量化镜像，激活 Antigravity 官方 `Swarm` 面板的 **Overview、Board、Members、Graph**。\n   - 配套开启自研 **`DSH 蜂群` MCP App 交互侧边栏**，补齐**完整实时 Trace 查看**、**0 Gemini Token 人类直接 `@` 指挥**、**在线切换模型**、**中断/合并/销毁**与**模型策略配置**。\n3. **Git Worktree 安全隔离与一键合并**\n   - 支持 `inherit`（共享工作区，适合审查/只读）、`share`（携带未提交改动隔离）、`branch`（从 `HEAD` 拉取独立干净分支并行写码）三种模式，收敛后自动合并回主工作区。\n4. **持久化的「自动 / 按角色自定义」模型策略**\n   - **自动模式**：由主 Agent 根据子任务性质自动挑最合适的 `dsh` 模型。\n   - **自定义模式**：按 `architect` / `coder` / `reviewer` / `tester` / `researcher` / `default` 六个角色槽位绑定固定模型（单个角色仍可设回 `auto`），持久化落盘并自动校验生效。\n5. **自动继承 `dsh-connect-workbuddy` 账号池与自动切号**\n   - 启动 Worker 时自动继承桌面端 `desktop/cordis.patch.yml` 的双区账号池配置（如 `pool.enabled` 与 `memberAccountIds`），与本机 `$DSH_HOME` 共享实时限频/耗尽冷却记录，单个账号额度耗尽或限频时底层自动切换备用账号重试。\n6. **自动 `[done]` 结案兜底**\n   - 调用 `action=\"finish\"` 结案时，自动为未显式以 `[done]` 结尾的成员补发完结标记，确保官方 `Swarm` 面板全部任务干净收敛、不误报 `Running`。\n\n---\n\n## 工作流程概览\n\n```text\n用户下达复杂需求\n   │\n   ▼\n主对话 (Gemini)\n   ├── 1. action=\"new\" + dsh_swarm_panel({}) ──▶ 同步点亮 官方 Swarm 面板 + DSH 蜂群交互面板\n   ├── 2. action=\"add\" × N（按全局模型策略分配模型 + Git Worktree 隔离）\n   └── 3. action=\"wait\"（主对话静默等待，不轮询）\n          │\n          ▼\n   后台守护进程 & dsh Worker 进程池（0 Gemini Token）\n     @coder (deepseek-v4-pro) ──@reviewer──▶ @reviewer (glm-5.4)\n          ▲                                       │\n          └──────── 发现边界问题，自动 @coder 返工 ◀┘\n                                                  │ 全员进入 waiting\n                                                  ▼\n主对话 (Gemini) 醒来收尾\n   ├── 4. action=\"merge\" 合并所有 Worktree 代码回主工作区\n   ├── 5. 运行构建/单测最终验收\n   └── 6. action=\"finish\"（自动补全 [done] + 发布结案摘要）\n```\n\n### 双面板职责对照\n\n| 使用场景 | 推荐面板 | 说明 |\n| :--- | :--- | :--- |\n| 全局目标、蜂巢状态、谁在 `@` 谁的拓扑图 | 官方原装 **`Swarm`** 面板 | 纯监控展示，实时同步步骤与 `@mention` 连线 |\n| 查看单只小蜜蜂完整推理过程与工具调用 | **`DSH 蜂群`** 交互面板 | 「实时追踪」标签页选择对应成员 |\n| **0 Gemini Token** 直接指挥某成员改需求 | **`DSH 蜂群`** 交互面板 | 「共享看板」底部直接输入 `@coder ...` 发送 |\n| 招募新成员 / 切换模型 / 合并分支 / 中断销毁 | **`DSH 蜂群`** 交互面板 | 「蜂群成员」标签页直接操作 |\n| 配置以后默认的自动或分角色模型规则 | **`DSH 蜂群`** 交互面板 | 「模型策略」标签页一键切换 |\n\n---\n\n## 环境要求\n\n- **Node.js**：20 及以上（建议 22+ / 24+）\n- **Git**：已安装并可在命令行调用（用于 `share` / `branch` Worktree 隔离）\n- **Google Antigravity**：支持插件与 MCP Apps 的桌面端\n- **DeepSeek Harness (`@deepseek-ai/dsh`)**：已全局安装 `dsh`，且在本机完成了模型登录与账号配置（如 `dsh-connect-workbuddy`）\n\n---\n\n## AI Agent 一键安装（推荐）\n\n用户可以直接把下面这段话发给 **Google Antigravity**（或任意支持终端的 AI Coding Agent），让 Agent 自动拉取、构建并自检：\n\n```text\n请帮我从 https://github.com/627150795/dsh-swarm 安装这个 Antigravity 插件：\n1. 克隆仓库到 ~/.gemini/config/plugins/dsh-swarm（Windows 如需放其他盘，请同时用 mklink /J 目录联接到 %USERPROFILE%\\.gemini\\config\\plugins\\dsh-swarm）；\n2. 进入插件目录执行 npm install 和 npm run build；\n3. 检查本机 @deepseek-ai/dsh 是否可用，并运行 node dist/cli.mjs models 确认能读出模型列表（若桌面端使用 dsh-connect-workbuddy 插件，请确认 ~/.dsh/profiles/headless 也安装了同版本插件）；\n4. 完成后引导我在 Plugins 里启用 `DSH 蜂群`（必要时提示重启 Antigravity 以加载 MCP 工具与侧边栏）。\n```\n\nAgent 将自动完成：\n1. `git clone https://github.com/627150795/dsh-swarm.git ~/.gemini/config/plugins/dsh-swarm`\n2. `npm install && npm run build`\n3. `node dist/cli.mjs models` 验证本机 `dsh` 发现与模型目录读取\n4. 提示你在 Antigravity 的 **Plugins** 页面启用 **`DSH 蜂群`**（或重启一次客户端挂载 MCP 工具）\n\n---\n\n## 安装与启用\n\n### 1. 克隆到 Antigravity 插件目录\n\n将仓库克隆到 Antigravity 的默认配置插件目录（Windows 亦可通过 `mklink /J` 目录联接挂载）：\n\n```bash\ngit clone https://github.com/627150795/dsh-swarm.git ~/.gemini/config/plugins/dsh-swarm\ncd ~/.gemini/config/plugins/dsh-swarm\n```\n\n> **Windows PowerShell 目录联接示例**（如源码存放在其他盘符）：\n> ```powershell\n> git clone https://github.com/627150795/dsh-swarm.git E:\\path\\to\\dsh-swarm\n> cmd /c mklink /J \"$env:USERPROFILE\\.gemini\\config\\plugins\\dsh-swarm\" \"E:\\path\\to\\dsh-swarm\"\n> ```\n\n### 2. 安装依赖并构建\n\n```bash\nnpm install\nnpm run typecheck\nnpm run build\n```\n\n构建完成后会在 `dist/` 目录产出：\n- `dist/mcp-server.mjs`（MCP 服务及后台守护进程入口）\n- `dist/cli.mjs`（等价 CLI 入口，与守护进程互通）\n- `dist/worker-board-mcp.mjs`（注入 Worker 的看板 MCP 桥）\n- `dist/app.html`（单文件自包含交互面板）\n\n### 3. 在 Antigravity 中启用\n\n1. 打开 Antigravity 的 **Plugins** 管理页面，启用 **`DSH 蜂群` (`dsh-swarm`)**（如已打开过请重新开关一次或重启客户端以刷新 MCP 工具挂载）。\n2. 开始新对话后，直接用自然语言提出协作需求即可，例如：\n   - “用 DSH 蜂群帮我重构 `src/auth` 模块并补齐单元测试，审查通过后合并。”\n   - “用 DSH 蜂群，本次临时用 `deepseek-v4-pro` 写代码、`kimi-k3.1-pro` 写测试、`glm-5.4` 审查。”\n\n---\n\n## CLI 与守护进程快捷命令\n\n`cli.mjs` 与 MCP Server 共享同一后台守护进程，适合脚本化检查或备用调用：\n\n```bash\n# 查看当前活跃蜂群状态与模型策略\nnode dist/cli.mjs status\n\n# 列出本机 dsh 可用模型目录\nnode dist/cli.mjs models\n\n# 切换模型分配策略（自动 / 按角色自定义）\nnode dist/cli.mjs policy --policyMode custom --roleModels '{\"coder\":\"deepseek-v4-pro\",\"reviewer\":\"glm-5.4\"}'\nnode dist/cli.mjs policy --policyMode auto\n\n# 运行端到端冒烟验证（会真实调用本机 dsh 模型）\nnode scripts/verify-e2e.mjs\n```\n\n---\n\n## 可选环境变量\n\n| 变量名 | 用途 | 默认值 |\n| :--- | :--- | :--- |\n| `DSH_HOME` | 指定本机 `.dsh` 配置根目录 | `~/.dsh` |\n| `DSH_BIN_JS` | 手动指定 `@deepseek-ai/dsh/lib/bin.js` 路径 | 自动从 `PATH` / Node 同级 / `npm root -g` 探测 |\n| `DSH_SWARM_ROOT` | 手动覆盖插件根目录 | 自动识别（穿透软链接/目录联接） |\n| `DSH_SWARM_DATA_DIR` | 自定义运行状态、Worktree 与策略存储目录 | `<PLUGIN_ROOT>/data` |\n| `DSH_SWARM_VERIFY_REPO` | 指定 `verify-e2e.mjs` 临时测试仓库路径 | 系统临时目录下的 `dsh-swarm-verify` |\n\n---\n\n## 目录结构\n\n```text\ndsh-swarm/\n├── assets/                   # 插件图标资源\n├── scripts/\n│   ├── build.mjs             # esbuild 构建脚本\n│   └── verify-e2e.mjs        # MCP + Worktree + @mention 端到端验证脚本\n├── skills/dsh-swarm/\n│   └── SKILL.md              # Antigravity Skill 行为指引\n├── src/\n│   ├── cli/cli.ts            # 共享守护 CLI 入口\n│   ├── server/\n│   │   ├── daemon-client.ts  # 守护进程 HTTP 客户端\n│   │   ├── dsh-catalog.ts    # dsh CLI 发现、模型目录与账号池读取\n│   │   ├── index.ts          # MCP Server 与 App 资源注册\n│   │   ├── native-ui-sync.ts # Antigravity 官方 Swarm 面板协议镜像\n│   │   ├── orchestrator.ts   # 蜂群状态机、@mention 唤醒与 Worktree 编排\n│   │   ├── paths.ts          # 跨平台统一路径与数据目录解析\n│   │   ├── state.ts          # 蜂群状态与模型策略持久化\n│   │   ├── types.ts          # 核心类型定义\n│   │   └── worktree.ts       # Git Worktree 创建、Diff 与合并\n│   ├── ui/                   # 自研 MCP App 交互侧边栏源码\n│   └── worker/               # 注入 dsh Worker 的零依赖 stdio MCP 桥\n├── mcp_config.json           # Antigravity MCP 服务清单\n├── plugin.json               # Antigravity 插件元信息\n├── package.json\n└── tsconfig.json\n```\n\n---\n\n## 开源协议\n\n[MIT License](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 23,
+        "snippet": "execFileSync(\"git\", [\"init\"], { cwd: TEST_REPO });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L23"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 24,
+        "snippet": "execFileSync(\"git\", [\"config\", \"user.email\", \"test@example.com\"], { cwd: TEST_REPO });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L24"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 25,
+        "snippet": "execFileSync(\"git\", [\"config\", \"user.name\", \"Test\"], { cwd: TEST_REPO });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L25"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 26,
+        "snippet": "execFileSync(\"git\", [\"add\", \"-A\"], { cwd: TEST_REPO });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L26"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 27,
+        "snippet": "execFileSync(\"git\", [\"commit\", \"-m\", \"init\"], { cwd: TEST_REPO });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L27"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/server/daemon-client.ts",
+        "line": 45,
+        "snippet": "const child = spawn(process.execPath, [mcpServerPath, \"--daemon\"], { detached: true, stdio: \"ignore\", windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/daemon-client.ts#L45"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/server/orchestrator.ts",
+        "line": 1064,
+        "snippet": "const child = spawn(process.execPath, args, { cwd: worker.workspaceDir, env: { ...process.env, DSH_HOME: catalog.dshHome, DSH_PERMISSION_MODE: \"danger-full-access\", }, stdio: [\"pip",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/orchestrator.ts#L1064"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/server/orchestrator.ts",
+        "line": 1115,
+        "snippet": "const headingMatch = /\\*\\*([^*\\n]{3,60})\\*\\*/.exec(ev.text);",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/orchestrator.ts#L1115"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/server/worktree.ts",
+        "line": 93,
+        "snippet": "const child = execFile( \"git\", [\"apply\", \"--allow-empty\", \"--whitespace=nowarn\", \"-\"], { cwd: worktreePath, maxBuffer: 16 * 1024 * 1024 }, (err) => { if (err) rejectApply(err); els",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/worktree.ts#L93"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/server/worktree.ts",
+        "line": 225,
+        "snippet": "const child = execFile( \"git\", [\"apply\", \"--whitespace=nowarn\", \"-\"], { cwd: repoTop, maxBuffer: 16 * 1024 * 1024 }, (err) => { if (err) rejectApply(err); else resolveApply(); }, )",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/worktree.ts#L225"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/server/worktree.ts",
+        "line": 247,
+        "snippet": "const child = execFile( \"git\", [\"apply\", \"--whitespace=nowarn\", \"-\"], { cwd: repoTop, maxBuffer: 16 * 1024 * 1024 }, (err) => { if (err) rejectApply(err); else resolveApply(); }, )",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/worktree.ts#L247"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build.mjs",
+        "line": 69,
+        "snippet": "writeFileSync(outHtmlPath, finalHtml, \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/build.mjs#L69"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 20,
+        "snippet": "rmSync(TEST_REPO, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L20"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 22,
+        "snippet": "writeFileSync(join(TEST_REPO, \"README.md\"), \"# DSH Swarm E2E Verify\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 177,
+        "snippet": "rmSync(TEST_REPO, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L177"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 180,
+        "snippet": "rmSync(join(PLUGIN_ROOT, \"data\", \"swarms\", `${createdSwarmId}.json`), { force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L180"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 181,
+        "snippet": "rmSync(join(PLUGIN_ROOT, \"data\", \"patches\", createdSwarmId), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L181"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/verify-e2e.mjs",
+        "line": 182,
+        "snippet": "rmSync(join(PLUGIN_ROOT, \"data\", \"active-swarm.json\"), { force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/scripts/verify-e2e.mjs#L182"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/server/daemon-client.ts",
+        "line": 24,
+        "snippet": "const res = await fetch(`${info.apiUrl}/internal/health`, { signal: controller.signal, });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/daemon-client.ts#L24"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/native-ui-sync.ts",
+        "line": 46,
+        "snippet": "writeFileSync(tmpPath, content, \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/native-ui-sync.ts#L46"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/native-ui-sync.ts",
+        "line": 145,
+        "snippet": "writeFileSync(boardPath, allLines ? `${allLines}\\n` : \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/native-ui-sync.ts#L145"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/native-ui-sync.ts",
+        "line": 163,
+        "snippet": "appendFileSync(boardPath, `${lines}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/native-ui-sync.ts#L163"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/native-ui-sync.ts",
+        "line": 165,
+        "snippet": "writeFileSync(boardPath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/native-ui-sync.ts#L165"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/native-ui-sync.ts",
+        "line": 193,
+        "snippet": "appendFileSync( transcriptFile, `${JSON.stringify({ step_index: idx, ...record })}\\n`, \"utf8\", );",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/native-ui-sync.ts#L193"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/orchestrator.ts",
+        "line": 148,
+        "snippet": "writeFileSync( DAEMON_INFO_PATH, JSON.stringify( { pid: process.pid, apiUrl: this.internalApiUrl, updatedAt: Date.now(), }, null, 2, ), \"utf8\", );",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/orchestrator.ts#L148"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/orchestrator.ts",
+        "line": 170,
+        "snippet": "rmSync(DAEMON_INFO_PATH, { force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/orchestrator.ts#L170"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/orchestrator.ts",
+        "line": 976,
+        "snippet": "writeFileSync(patchPath, yaml.dump(patchDoc, { lineWidth: 120 }), \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/orchestrator.ts#L976"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/state.ts",
+        "line": 87,
+        "snippet": "writeFileSync(tmpPath, JSON.stringify(data, null, 2), \"utf8\");",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/state.ts#L87"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/worktree.ts",
+        "line": 76,
+        "snippet": "rmSync(worktreePath, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/worktree.ts#L76"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/worktree.ts",
+        "line": 280,
+        "snippet": "rmSync(worker.worktreePath, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/worktree.ts#L280"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/worktree.ts",
+        "line": 295,
+        "snippet": "rmSync(worker.worktreePath, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/server/worktree.ts#L295"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/worker/worker-board-mcp.ts",
+        "line": 134,
+        "snippet": "const response = await fetch(`${args.api}${path}`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\" }, body: JSON.stringify({ swarmId: args.swarm, workerName: args.w",
+        "githubBlobUrl": "https://github.com/627150795/dsh-swarm/blob/3c58566b2d25e5b05aad5d9ca4cb762e72175f0e/src/worker/worker-board-mcp.ts#L134"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "3c58566b2d25e5b05aad5d9ca4cb762e72175f0e",
+      "scannedAt": "2026-12-06T06:16:54.390Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

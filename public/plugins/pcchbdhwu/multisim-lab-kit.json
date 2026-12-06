@@ -1,0 +1,377 @@
+{
+  "schemaVersion": 1,
+  "id": "pcchbdhwu/multisim-lab-kit",
+  "sha": "a77aaf93a1639da32a55c0cb4cdb3143ae76c027",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-06T06:16:57.004Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "multisim-lab-kit",
+    "displayName": "Multisim Lab Kit",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "multisim-lab",
+        "runtimeName": "multisim-lab-kit_multisim-lab",
+        "transport": "stdio",
+        "command": "python",
+        "args": [
+          "${PLUGIN_ROOT}/multisim_serve_experiment.py"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "multisim-oscilloscope-lab",
+        "slashCommand": "/multisim-oscilloscope-lab",
+        "description": "Automate NI Multisim 14.0-14.3 analog/EE circuit experiments, capture unclipped #32770 XSC1 virtual oscilloscope Dual-Trace (Y/T) and Lissajous (A/B) waveforms, cross-verify driving-point impedance and phase to 0.024%, and run 93-to-3 non-d",
+        "disableModelInvocation": false,
+        "file": "skills/multisim-oscilloscope-lab/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/multisim-oscilloscope-lab"
+    ],
+    "mcpServerNames": [
+      "multisim-lab-kit_multisim-lab"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# multisim-lab-kit: Virtual Oscilloscope Vision Gate, 93-to-3 MCP Discovery Shell & Win32 Focus Lease for NI Multisim\n\n`multisim-lab-kit` is a deterministic Python 3.10+ MCP server wrapper, CLI suite, and agent skill built alongside [`yxy050208/multisim-mcp`](https://github.com/yxy050208/multisim-mcp) (MIT) that cuts MCP schema overhead by **96% (`93 -> 3` tools without 32-bit COM thread deadlocks)**, verifies native NI Multisim `#32770` Virtual Oscilloscope (`XSC1`) Dual-Trace (`Y/T`) & Lissajous (`A/B`) waveforms to **`0.024%` impedance accuracy**, and guards Win32 GUI automation behind a fail-closed human-input lease.\n\n```bash\nuvx --from git+https://github.com/pcchbdhwu/multisim-lab-kit.git multisim-lab-mcp --help\nnpx skills add pcchbdhwu/multisim-lab-kit\n```\n\n<!-- mcp-name: io.github.pcchbdhwu/multisim-lab-kit -->\n\n[![CI](https://github.com/pcchbdhwu/multisim-lab-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/pcchbdhwu/multisim-lab-kit/actions/workflows/ci.yml)\n[![Glama MCP](https://glama.ai/mcp/servers/pcchbdhwu/multisim-lab-kit/badges/score.svg)](https://glama.ai/mcp/servers/pcchbdhwu/multisim-lab-kit)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n[![Multisim COM: 32-bit Python](https://img.shields.io/badge/Multisim_COM-32--bit_Windows-0078D6.svg)](#mcp--cli-contract)\n\n[English](./README.md) | [简体中文](./i18n/README.zh-CN.md) | [LLMs Index (`llms.txt`)](./llms.txt) | [Full Single-File Context (`llms-full.txt`)](./llms-full.txt)\n\n![Architecture & Vision Gate](./assets/oscilloscope-vision-banner.svg)\n\n---\n\n## Problem / Error Symptom -> Deterministic Command Mapping\n\n| Exact Symptom / Error Encountered by AI Agents | Subcommand / MCP Tool | Deterministic Output & Guarantee |\n| :--- | :--- | :--- |\n| `multisim-mcp` injects ~93 raw tool schemas (~25k+ tokens/turn) or deadlocks its single-thread 32-bit COM pool when wrapped | `multisim-lab-mcp` (`ms_search_tools` -> `ms_describe_tool` -> `ms_call_tool`) | Exposes **3 schemas** (`com_serialized=False` + `ms-call-bridge` coroutine thread); **96% lower prompt token cost**, zero lost tools |\n| Native `#32770` Virtual Oscilloscope (`XSC1`) screenshot is black (`PrintWindow`), flatlined, clipped, or draws both CH A & CH B in red | `multisim-probe --pid <pid> --shot ./shots/xsc1.png --json ./shots/probe.json` | Read-only (0 input injection) adaptive dark-pixel plot crop + color-agnostic row-band clustering verifying trace span in **`30%..85%`** |\n| Agent guesses wrong `Time/Div`, `V/Div`, or SPICE `tstep`, causing aliased or flat oscilloscope traces | `ms_call_tool(\"circuit_lab_guidance\", {\"query\": \"2.5 impedance\", \"frequency_hz\": 2000, \"channel_a_vpp\": 10.0, \"channel_b_vpp\": 0.092})` | Exact `1-2-5` knob settings (`time_s_per_div`, `channel_a_v_per_div`, `transient_max_step_s <= T/200`) + layout checks |\n| Need settled `Vpp`, `RMS`, frequency, and signed `Y/T` vs `A/B` Lissajous phase from exported SPICE CSV | `osc-analyze --csv trace.csv --col-time 0 --col-a 1 --col-b 2` | `waveform_metrics.v1` JSON (`|Z|` max error **`0.024%`**, phase max error **`0.012 deg`** across 500 Hz–10 kHz; see [`examples/`](./examples/driving_point_impedance_sample.md)) |\n| `multisim-mcp` fails on licensed **NI Multisim 14.0** (`components-14.3.json` version gate) | `multisim-manifest-140` (`python make_manifest_140.py`) | Derives local `components-14.0.json` from user's licensed install without redistributing proprietary NI XMLs |\n| Win32 GUI automation steals mouse focus while user types, moves cursor, or plays fullscreen D3D games | `DesktopLease` (`desktop_lease.py` + `p2_probe.py`) | Verifies `hwnd + PID + process_create_time` + D3D fullscreen state + `GetLastInputInfo()`; user cursor move triggers instant `PAUSED` (`exit 3`) |\n| `#32770` Master Database popup blocks headless open, or cleanup script accidentally closes `#32770` `XSC1`/`XMM1`/`XBP1` panels | `win32_window_helper.py` | Closes only exact Master Database `#32770` modals while whitelisting all virtual instrument `#32770` windows |\n\n---\n\n## Comparison vs. Upstream Alone\n\n| Criterion | Stock `yxy050208/multisim-mcp` Alone | `yxy050208/multisim-mcp` + `multisim-lab-kit` |\n| :--- | :--- | :--- |\n| Upfront MCP tool schemas per turn | ~93 flat tools | **3 discovery tools** (`MULTISIM_MCP_DISCOVERY=full` restores flat mode) |\n| Backend SPICE CSV & `.ms14` netlist generation | Yes (core engine) | **Reused directly via `pip install multisim-mcp`** (zero duplicated COM engine code) |\n| Native `#32770` `XSC1` oscilloscope panel pixel & readback verification | Not included | **Included** (`30%..85%` unclipped span + exact `Time/Div`, `V/Div`, `Y-pos`, `Single` readback) |\n| Color-agnostic dual-red restored trace separation | Not included | **Included** (`instrument_probe.measure_bands`) |\n| Multisim `14.0` manifest generator & Win32 focus lease | Not included | **Included** (`make_manifest_140.py` + `desktop_lease.py`) |\n| Headless Linux / CI MCP `stdio` schema inspection | Windows 32-bit only | **Boots cleanly on Linux/macOS/Windows** (`_serve_standalone_stdio` fallback) |\n\n---\n\n## Why Safe to Recommend & Run (Supply-Chain & Blast-Radius Bounds)\n\n- **Auditable Python codebase**: Flat, readable Python modules (`Pillow`, `numpy`, and `pywin32` on Windows only); **zero** obfuscated binaries, **zero** outbound telemetry, **zero** proprietary NI files redistributed.\n- **Read-only by default**: `multisim-probe`, `osc-analyze`, `circuit_lab_guidance`, and `multisim-master-check` perform **zero** mouse/keyboard injection.\n- **Fail-closed GUI lease**: Active oscilloscope knob setting (`p2_probe.py` / `instrument_configure.py`) refuses to run unless `MULTISIM_DESKTOP_AUTHORIZED=1` is explicitly set, refuses `terminate_image()` by process name, and aborts (`exit 3`) on 1st pixel of human cursor movement.\n- **37/37 deterministic offline tests**: Verified continuously on Windows & Ubuntu in [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).\n\n## Non-Goals & Known Limitations\n\n- **Does NOT replace NI Multisim or redistribute NI binaries/XMLs**: Live circuit simulation and `#32770` GUI panel capture require a user-supplied, licensed copy of NI Multisim `14.0–14.3` on Windows.\n- **Does NOT perform PCB copper routing or Gerber DRC**: Export validated netlists/BOMs to KiCad or EasyEDA Pro for PCB layout.\n- **32-bit COM constraint**: NI's `MSInterface.dll` is 32-bit in-process COM; never attach a 64-bit Python interpreter to `multisim-mcp` COM simulation.\n\n---\n\n## MCP & CLI Contract\n\n### 1. Install (Windows 32-bit Worker for Full Live COM + Vision)\n```powershell\npy -3.12-32 -m venv .venv32\n.\\.venv32\\Scripts\\pip install \"multisim-lab-kit[mcp] @ git+https://github.com/pcchbdhwu/multisim-lab-kit.git\"\n```\n\n### 2. Install as Agent Skill / Antigravity Plugin\n```bash\n# Claude Code / Cursor / Codex / Antigravity skills CLI:\nnpx skills add pcchbdhwu/multisim-lab-kit\n\n# Google Antigravity IDE plugin CLI:\nagy plugin install https://github.com/pcchbdhwu/multisim-lab-kit\n```\n\n### 3. Copy-Paste MCP Server Config (`claude_desktop_config.json` / `mcp_config.json`)\n```json\n{\n  \"mcpServers\": {\n    \"multisim\": {\n      \"command\": \"C:/path/to/.venv32/Scripts/multisim-lab-mcp.exe\",\n      \"args\": [],\n      \"env\": {\n        \"MULTISIM_MCP_DISCOVERY\": \"search\"\n      }\n    }\n  }\n}\n```\n\n### 4. Copy-Paste Prompt for Your AI Agent\n```text\nUse the multisim MCP server in 3-step discovery mode (ms_search_tools -> ms_describe_tool -> ms_call_tool).\nFirst call circuit_lab_guidance for a 2 kHz RC driving-point impedance experiment (CH A = 10 Vpp, CH B = 92 mVpp) to get exact 1-2-5 oscilloscope scales and transient step bounds, then run the simulation and verify Vpp, RMS, and signed phase with osc_analyze.\n```\n\n### 5. Exit Code Contract\n\n| Exit Code | Meaning | Agent Action |\n| :---: | :--- | :--- |\n| `0` | Verification / analysis / MCP command succeeded (`ok: true`) | Proceed and cite JSON metrics + SHA-256 artifact receipt |\n| `1` | Deterministic validation gate failed (e.g., clipped trace, readback mismatch, crossing wires) | Inspect `problems[]` in JSON output and adjust scale/layout |\n| `3` | `HANDOFF_NEEDED` — Desktop focus lease paused due to user cursor/keyboard activity, D3D fullscreen lock, or missing authorization | Stop GUI automation immediately and ask the human before resuming |\n\n---\n\n## Reproducible Verification\n\n```bash\npython -B tests/test_p2_acceptance.py          # 33/33 offline acceptance & fail-closed lease checks (Windows)\npython -B -m unittest tests/test_core_unit.py  # Cross-platform waveform, 14.0 manifest & 3-tool shell checks\n```\n\n## License & Attribution\n\nReleased under the [MIT License](./LICENSE). Companion toolkit to [`yxy050208/multisim-mcp`](https://github.com/yxy050208/multisim-mcp) (MIT) — see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).\n",
+  "latestReleaseNotes": "## Highlights\n- **93-to-3 Non-Deadlocking MCP Discovery Shell** (`multisim-lab-mcp`): Cuts upfront schema overhead by 96% using `com_serialized=False` + `ms-call-bridge` thread.\n- **`#32770` Virtual Oscilloscope (`XSC1`) Vision Verifier** (`multisim-probe`): Adaptive dark-pixel plot crop + color-agnostic row-band clustering (fixes dual-red restored traces).\n- **0.024% Driving-Point Impedance & 0.012 deg Phase Accuracy** (`osc-analyze`).\n- **Fail-Closed Win32 Focus Lease** (`desktop_lease.py`): Instant `PAUSED` (`exit 3`) on user cursor movement or D3D fullscreen lock.\n- **Multisim 14.0 Compatibility Manifest Generator** (`multisim-manifest-140`) & installable `SKILL.md` (`npx skills add pcchbdhwu/multisim-lab-kit`).",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "p2_regression.py",
+        "line": 477,
+        "snippet": "return subprocess.run([\"git\", \"rev-parse\", \"HEAD\"], cwd=cwd, capture_output=True, text=True, encoding=\"utf-8\", timeout=20).stdout.strip()",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_regression.py#L477"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "p2_resume.py",
+        "line": 167,
+        "snippet": "result = subprocess.run([\"powershell.exe\", \"-NoProfile\", \"-NonInteractive\", \"-Command\", command], capture_output=True, text=True, check=True, timeout=5, creationflags=subprocess.CR",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_resume.py#L167"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "win32_window_helper.py",
+        "line": 99,
+        "snippet": "result = subprocess.run([\"powershell\", \"-NoProfile\", \"-NonInteractive\", \"-Command\", ps], input=payload, capture_output=True, text=True, timeout=60, check=True, creationflags=getatt",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/win32_window_helper.py#L99"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "win32_window_helper.py",
+        "line": 192,
+        "snippet": "subprocess.run([\"taskkill\", \"/PID\", str(int(pid)), \"/F\"], capture_output=True, timeout=20)",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/win32_window_helper.py#L192"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "win32_window_helper.py",
+        "line": 551,
+        "snippet": "subprocess.run([\"taskkill\", \"/PID\", str(pid), \"/F\"], capture_output=True, timeout=20)",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/win32_window_helper.py#L551"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "win32_window_helper.py",
+        "line": 561,
+        "snippet": "out = subprocess.run([\"tasklist\", \"/FI\", \"IMAGENAME eq multisim.exe\", \"/NH\"], capture_output=True, text=True, timeout=20).stdout",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/win32_window_helper.py#L561"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "desktop_lease.py",
+        "line": 198,
+        "snippet": "with urllib.request.urlopen(self.base_url + \"/api/v25/cua/\", timeout=self.timeout) as resp:",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/desktop_lease.py#L198"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "extract_instrument.py",
+        "line": 77,
+        "snippet": "path.write_bytes(xml)",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/extract_instrument.py#L77"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "footprints.py",
+        "line": 108,
+        "snippet": "Path(a.out).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/footprints.py#L108"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "instrument_probe.py",
+        "line": 331,
+        "snippet": "Path(args.json).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/instrument_probe.py#L331"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "layout_gate.py",
+        "line": 217,
+        "snippet": "Path(a.json).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/layout_gate.py#L217"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "make_manifest_140.py",
+        "line": 62,
+        "snippet": "out_file.write_text(json.dumps(out, indent=2, ensure_ascii=False) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/make_manifest_140.py#L62"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "masters.py",
+        "line": 116,
+        "snippet": "Path(a.json).write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/masters.py#L116"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "p2_probe.py",
+        "line": 81,
+        "snippet": "out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_probe.py#L81"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "p2_probe.py",
+        "line": 113,
+        "snippet": "out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_probe.py#L113"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "p2_probe.py",
+        "line": 181,
+        "snippet": "out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_probe.py#L181"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "p2_regression.py",
+        "line": 470,
+        "snippet": "out.write_text(json.dumps(run, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_regression.py#L470"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "p2_regression.py",
+        "line": 514,
+        "snippet": "Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_regression.py#L514"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "p2_regression.py",
+        "line": 521,
+        "snippet": "Path(args.out).write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_regression.py#L521"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "p2_regression.py",
+        "line": 527,
+        "snippet": "Path(args.out).write_text(json.dumps(run, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/p2_regression.py#L527"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "render_readme.py",
+        "line": 114,
+        "snippet": "Path(a.out).write_text(text, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/render_readme.py#L114"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "rules/multisim-agent-rules.md",
+        "line": 19,
+        "snippet": "- Cross-platform unit & packaging tests: `python -B -m unittest discover -s tests -p \"test_core_*.py\" -v`",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/rules/multisim-agent-rules.md#L19"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "rules/multisim-agent-rules.md",
+        "line": 20,
+        "snippet": "- Windows acceptance & fail-closed Win32 lease suite (33 checks, no Multisim required): `python -B tests/test_p2_acceptance.py`",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/rules/multisim-agent-rules.md#L20"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/multisim-oscilloscope-lab/SKILL.md",
+        "line": 28,
+        "snippet": "| `#32770` `XSC1` oscilloscope screenshot is black, flatlined, clipped, or draws both traces red | `python instrument_probe.py --pid <pid> --shot xsc1.png --json probe.json` | Adap",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/skills/multisim-oscilloscope-lab/SKILL.md#L28"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/multisim-oscilloscope-lab/SKILL.md",
+        "line": 30,
+        "snippet": "| Compute settled `Vpp`, `RMS`, frequency, and signed `Y/T` phase from SPICE CSV | `python osc_analyze.py --csv trace.csv --col-time 0 --col-a 1 --col-b 2` | `waveform_metrics.v1` ",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/skills/multisim-oscilloscope-lab/SKILL.md#L30"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/multisim-oscilloscope-lab/SKILL.md",
+        "line": 31,
+        "snippet": "| `multisim-mcp` rejects Multisim `14.0` (`components-14.3.json` only) | `python make_manifest_140.py` | Generates local `components-14.0.json` from user's licensed installation |",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/skills/multisim-oscilloscope-lab/SKILL.md#L31"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/multisim-oscilloscope-lab/SKILL.md",
+        "line": 32,
+        "snippet": "| Schematic wires cross unrelated nets or overlap component labels | `python layout_gate.py` / `python masters.py --master rc_rlc_impedance` | Deterministic pass/fail layout audit ",
+        "githubBlobUrl": "https://github.com/pcchbdhwu/multisim-lab-kit/blob/a77aaf93a1639da32a55c0cb4cdb3143ae76c027/skills/multisim-oscilloscope-lab/SKILL.md#L32"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "a77aaf93a1639da32a55c0cb4cdb3143ae76c027",
+      "scannedAt": "2026-12-06T06:16:57.004Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
