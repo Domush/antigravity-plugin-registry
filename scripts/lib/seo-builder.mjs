@@ -43,7 +43,7 @@ export function formatIsoDateOrNull(raw) {
   if (!raw) return null;
   const ms = Date.parse(raw);
   if (Number.isNaN(ms)) return null;
-  return new Date(ms).toISOString();
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 function escapeXml(value) {
@@ -68,7 +68,9 @@ export function renderRobotsTxt(siteBaseUrl) {
  */
 export function renderSitemapXml(siteBaseUrl, indexDoc) {
   const base = normalizeSiteBaseUrl(siteBaseUrl);
-  const generatedIso = formatIsoDateOrNull(indexDoc?.generatedAt) || new Date().toISOString();
+  const generatedIso =
+    formatIsoDateOrNull(indexDoc?.generatedAt) ||
+    new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const plugins = Array.isArray(indexDoc?.plugins) ? indexDoc.plugins : [];
 
   const urls = [

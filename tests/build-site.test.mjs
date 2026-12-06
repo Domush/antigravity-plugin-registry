@@ -228,6 +228,8 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
         sitemap,
         /<loc>https:\/\/domush\.github\.io\/antigravity-plugin-registry\/plugins\/beta\/top-star-plugin\/<\/loc>/
       );
+      assert.match(sitemap, /<lastmod>2026-12-06T12:00:00Z<\/lastmod>/);
+      assert.doesNotMatch(sitemap, /<lastmod>[^<]*\.\d+Z<\/lastmod>/);
     } finally {
       await fs.rm(distDir, { recursive: true, force: true });
     }
