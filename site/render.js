@@ -1,4 +1,4 @@
-import { shouldTruncateDescription } from "./filters.js";
+import { buildPluginPath, shouldTruncateDescription } from "./filters.js";
 
 // ---------------------------------------------------------------------------
 // Formatting, Icon, Stat & Card DOM Rendering Helpers
@@ -201,22 +201,43 @@ export function renderStats(state) {
     : "Community Registry";
 }
 
-export function renderCard(p, state) {
+/**
+ * Build a safe relative or base-prefixed href (`./plugins/<owner>/<repo>/`) for a plugin ID.
+ * Returns "" when the identifier is invalid or unsafe.
+ */
+export function buildPluginHref(pluginId, basePrefix = "./") {
+  const rel = buildPluginPath(pluginId);
+  if (!rel) return "";
+  const cleanBase = typeof basePrefix === "string" && basePrefix ? basePrefix : "./";
+  const normalized = cleanBase.endsWith("/") ? cleanBase : `${cleanBase}/`;
+  return `${normalized}${rel}`;
+}
+
+export function renderCard(p, state, { basePrefix = "./" } = {}) {
   const risk = p.security?.riskTier || "unverified";
   const isSaved = Boolean(state.bookmarks?.has?.(p.id));
   const isExpanded = Boolean(state.expandedIds?.has?.(p.id));
   const caps = (p.security?.capabilities || []).slice(0, 3);
   const repoHref = safeHttpUrl(p?.repoUrl);
   const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
+  const pluginHref = buildPluginHref(p?.id, basePrefix);
   const summaryText = p.summary || "No description provided.";
   const showDescToggle = shouldTruncateDescription(summaryText);
 
-  return `
-    <article class="card">
-      <div class="card-head">
-        <div class="card-identity">
-          ${renderPluginIcon(p)}
-          <button
+  const titleEl = pluginHref
+    ? `<a
+            class="card-title-link"
+            href="${esc(pluginHref)}"
+            data-open-plugin="${esc(p.id)}"
+            data-open-tab="readme"
+            title="${esc(`Open ${p.name} details and README`)}"
+          >
+            <span class="card-name">${esc(p.name)}</span>
+            <span class="card-sub">
+              ${esc(p.author?.login || "unknown")} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
+            </span>
+          </a>`
+    : `<button
             type="button"
             class="card-title-btn"
             data-open-plugin="${esc(p.id)}"
@@ -227,7 +248,54 @@ export function renderCard(p, state) {
             <span class="card-sub">
               ${esc(p.author?.login || "unknown")} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
             </span>
-          </button>
+          </button>`;
+
+  const riskBadgeEl = pluginHref
+    ? `<a
+          class="badge risk-${esc(risk)}"
+          href="${esc(pluginHref)}#audit"
+          data-open-plugin="${esc(p.id)}"
+          data-open-tab="audit"
+          title="${esc(riskTooltip(risk))}"
+        >
+          Risk: ${esc(risk)}
+        </a>`
+    : `<button
+          type="button"
+          class="badge risk-${esc(risk)}"
+          data-open-plugin="${esc(p.id)}"
+          data-open-tab="audit"
+          title="${esc(riskTooltip(risk))}"
+        >
+          Risk: ${esc(risk)}
+        </button>`;
+
+  const detailsActionEl = pluginHref
+    ? `<a
+            class="btn btn-details"
+            href="${esc(pluginHref)}"
+            data-open-plugin="${esc(p.id)}"
+            data-open-tab="readme"
+            title="View README, install instructions, and security audit"
+          >
+            Details
+          </a>`
+    : `<button
+            type="button"
+            class="btn btn-details"
+            data-open-plugin="${esc(p.id)}"
+            data-open-tab="readme"
+            title="View README, install instructions, and security audit"
+          >
+            Details
+          </button>`;
+
+  return `
+    <article class="card">
+      <div class="card-head">
+        <div class="card-identity">
+          ${renderPluginIcon(p)}
+          ${titleEl}
         </div>
         <button
           type="button"
@@ -251,15 +319,7 @@ export function renderCard(p, state) {
       </div>
 
       <div class="pill-row">
-        <button
-          type="button"
-          class="badge risk-${esc(risk)}"
-          data-open-plugin="${esc(p.id)}"
-          data-open-tab="audit"
-          title="${esc(riskTooltip(risk))}"
-        >
-          Risk: ${esc(risk)}
-        </button>
+        ${riskBadgeEl}
         ${p.surface?.hasSidebarUi ? `<span class="badge badge-accent" title="Provides a sidebar UI panel inside Antigravity">Sidebar UI</span>` : ""}
         ${p.requiresCredentials ? `<span class="badge risk-elevated" title="Requires API keys or OAuth credentials">API Key / OAuth</span>` : ""}
         ${caps.map((c) => `<span class="badge" title="${esc(capTooltip(c))}">${esc(capLabel(c))}</span>`).join("")}
@@ -267,15 +327,7 @@ export function renderCard(p, state) {
 
       <div class="card-foot">
         <div class="card-actions">
-          <button
-            type="button"
-            class="btn btn-details"
-            data-open-plugin="${esc(p.id)}"
-            data-open-tab="readme"
-            title="View README, install instructions, and security audit"
-          >
-            Details
-          </button>
+          ${detailsActionEl}
           <button
             type="button"
             class="btn btn-secondary"

@@ -178,7 +178,7 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
     assert.match(expandedHtml, /<p class="card-summary is-expanded"/);
     assert.match(expandedHtml, /class="desc-toggle" data-toggle-desc="acme\/sample-plugin" aria-expanded="true"[^>]*>Show less<\/button>/);
 
-    // Valid repoUrl enables Copy CLI and renders safe GitHub anchor.
+    // Valid repoUrl enables Copy CLI, renders safe GitHub anchor, and links to per-plugin static page.
     assert.match(
       collapsedHtml,
       /data-copy="agy plugin install https:\/\/github\.com\/acme\/sample-plugin"/
@@ -186,6 +186,14 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
     assert.match(
       collapsedHtml,
       /href="https:\/\/github\.com\/acme\/sample-plugin"[\s\S]*rel="noopener noreferrer"[\s\S]*GitHub &nearr;/
+    );
+    assert.match(
+      collapsedHtml,
+      /class="card-title-link"\s+href="\.\/plugins\/acme\/sample-plugin\/"/
+    );
+    assert.match(
+      collapsedHtml,
+      /class="btn btn-details"\s+href="\.\/plugins\/acme\/sample-plugin\/"/
     );
   });
 });
@@ -385,7 +393,12 @@ describe("site/index.html — structural hooks and accessibility contract", () =
     assert.match(toggleBtnMatch[0], /\baria-expanded="(?:true|false)"/);
 
     assert.match(html, /<div\b[^>]*\bid="filter-drawer"[^>]*>/);
+    assert.match(html, /<link\b[^>]*\brel="canonical"[^>]*>/);
+    assert.match(html, /<link\b[^>]*\bhref="\.\/favicon\.ico"[^>]*>/);
     assert.match(html, /<link\b[^>]*\bhref="\.\/icon\.svg"[^>]*>/);
+    assert.match(html, /<link\b[^>]*\bhref="\.\/site\.webmanifest"[^>]*>/);
+    assert.match(html, /<meta\b[^>]*\bproperty="og:title"[^>]*>/);
+    assert.match(html, /<script\b[^>]*\btype="application\/ld\+json"[^>]*>/);
     assert.match(html, /<img\b[^>]*\bsrc="\.\/icon\.svg"[^>]*>/);
 
     const detailDrawerMatch = html.match(/<aside\b[^>]*\bid="detail-drawer"[^>]*>/);

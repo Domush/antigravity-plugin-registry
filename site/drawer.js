@@ -1,3 +1,4 @@
+import { buildPluginPath } from "./filters.js";
 import { renderMarkdown } from "./markdown.js";
 import {
   capLabel,
@@ -12,7 +13,7 @@ import {
 // ---------------------------------------------------------------------------
 // Slide-Over Plugin Detail, Security Audit & README Drawer Rendering
 // ---------------------------------------------------------------------------
-function getReleaseInfo(plugin) {
+export function getReleaseInfo(plugin) {
   const rel = plugin?.release && typeof plugin.release === "object" ? plugin.release : {};
   return {
     sha: typeof rel.sha === "string" ? rel.sha.trim() : "",
@@ -23,7 +24,7 @@ function getReleaseInfo(plugin) {
   };
 }
 
-function renderInstallTab(p, detail, { cliCmd, clientPluginRepo, caps }) {
+export function renderInstallTab(p, detail, { cliCmd, clientPluginRepo, caps }) {
   const envVars = detail?.credentials?.envVars || [];
   const oauth = detail?.credentials?.oauthProviders || [];
   const slashCmds = detail?.collisions?.slashCommands || [];
@@ -102,7 +103,7 @@ function renderInstallTab(p, detail, { cliCmd, clientPluginRepo, caps }) {
   `;
 }
 
-function renderAuditTab(detail, findings) {
+export function renderAuditTab(detail, findings) {
   const history = detail?.history || [];
   return `
     <section class="panel">
@@ -185,7 +186,7 @@ function renderAuditTab(detail, findings) {
   `;
 }
 
-function renderReadmeTab(p, detail) {
+export function renderReadmeTab(p, detail) {
   const release = getReleaseInfo(p);
   const mdOpts = {
     linkMode: "anchor",
@@ -214,9 +215,26 @@ function renderReadmeTab(p, detail) {
 }
 
 /**
+ * Compute the canonical share URL for a plugin using clean per-plugin paths.
+ */
+export function buildPluginShareUrl(pluginId, { siteBaseUrl = "" } = {}) {
+  const relPath = buildPluginPath(pluginId);
+  if (siteBaseUrl) {
+    const normalizedBase = siteBaseUrl.endsWith("/") ? siteBaseUrl : `${siteBaseUrl}/`;
+    return relPath ? `${normalizedBase}${relPath}` : normalizedBase;
+  }
+  const origin = globalThis.window?.location?.origin || "";
+  const pathname = globalThis.window?.location?.pathname || "/";
+  if (!relPath) return `${origin}${pathname}`;
+  const cleanPath = pathname.replace(/plugins\/[^/]+\/[^/]+\/?$/, "");
+  const basePath = cleanPath.endsWith("/") ? cleanPath : `${cleanPath}/`;
+  return `${origin}${basePath}${relPath}`;
+}
+
+/**
  * Render the slide-over plugin detail drawer content for the currently selected plugin.
  */
-export function renderDrawerContent(state, { registryGithubRepo, clientPluginRepo }) {
+export function renderDrawerContent(state, { registryGithubRepo, clientPluginRepo, siteBaseUrl = "" }) {
   if (!state.drawer.open) return;
   const container = document.getElementById("drawer-inner");
   const p = (state.index.plugins || []).find((x) => x.id === state.drawer.pluginId);
@@ -244,7 +262,7 @@ export function renderDrawerContent(state, { registryGithubRepo, clientPluginRep
   const findings = detail?.securityReport?.findings || [];
   const caps = detail?.securityReport?.capabilities || p.security?.capabilities || [];
   const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
-  const shareUrl = `${window.location.origin}${window.location.pathname}?plugin=${encodeURIComponent(p.id)}`;
+  const shareUrl = buildPluginShareUrl(p.id, { siteBaseUrl });
   const reportHref = registryHref
     ? safeHttpUrl(
         `${registryHref.replace(/\/+$/, "")}/issues/new?title=${encodeURIComponent(`Report plugin: ${p.id}`)}` +

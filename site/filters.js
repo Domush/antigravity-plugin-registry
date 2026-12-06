@@ -4,6 +4,7 @@
  */
 
 export const DESCRIPTION_TRUNCATE_LIMIT = 95;
+export const PLUGIN_ID_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 const VALID_SURFACES = new Set([
   "all",
@@ -19,6 +20,60 @@ const VALID_SORTS = new Set(["stars", "updated", "risk", "name"]);
 function assertStateObject(state, fnName) {
   if (!state || typeof state !== "object") {
     throw new TypeError(`${fnName} requires a state object.`);
+  }
+}
+
+/**
+ * Validate an owner/repo plugin identifier without allowing dot-segments or path traversal.
+ */
+export function isValidPluginId(pluginId) {
+  if (typeof pluginId !== "string" || !PLUGIN_ID_RE.test(pluginId)) return false;
+  const [owner, repo] = pluginId.split("/");
+  return owner !== "." && owner !== ".." && repo !== "." && repo !== "..";
+}
+
+/**
+ * Build a relative per-plugin directory path (`plugins/<owner>/<repo>/`) for a valid plugin ID.
+ * Returns "" for invalid or unsafe identifiers.
+ */
+export function buildPluginPath(pluginId) {
+  if (!isValidPluginId(pluginId)) return "";
+  const [owner, repo] = pluginId.split("/");
+  return `plugins/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/`;
+}
+
+/**
+ * Extract a validated `owner/repo` plugin ID from a pathname relative to basePathname.
+ * Returns null if the pathname does not point to a per-plugin page.
+ */
+export function parsePluginPath(pathname = "", basePathname = "/") {
+  if (typeof pathname !== "string") {
+    throw new TypeError("parsePluginPath requires a string pathname.");
+  }
+  const normalizedBase =
+    typeof basePathname === "string" && basePathname.startsWith("/")
+      ? basePathname.endsWith("/")
+        ? basePathname
+        : `${basePathname}/`
+      : "/";
+
+  let rel = pathname;
+  if (rel.startsWith(normalizedBase)) {
+    rel = rel.slice(normalizedBase.length);
+  } else if (rel.startsWith("/")) {
+    rel = rel.slice(1);
+  }
+
+  const match = rel.match(/^plugins\/([^/?#]+)\/([^/?#]+)\/?$/);
+  if (!match) return null;
+
+  try {
+    const owner = decodeURIComponent(match[1]);
+    const repo = decodeURIComponent(match[2]);
+    const id = `${owner}/${repo}`;
+    return isValidPluginId(id) ? id : null;
+  } catch {
+    return null;
   }
 }
 
@@ -68,7 +123,7 @@ export function shouldTruncateDescription(summaryText) {
 }
 
 /**
- * Parse URL query parameters into validated filter and deep-link state.
+ * Parse URL query parameters into validated filter state.
  */
 export function parseFilterParams(search = "") {
   if (typeof search !== "string") {
@@ -87,12 +142,11 @@ export function parseFilterParams(search = "") {
     sort: VALID_SORTS.has(rawSort) ? rawSort : "stars",
     noCreds: params.get("nocreds") === "1",
     bookmarksOnly: params.get("saved") === "1",
-    plugin: params.get("plugin") || null,
   };
 }
 
 /**
- * Build URLSearchParams representing the current non-default filter and drawer state.
+ * Build URLSearchParams representing the current non-default filter state.
  */
 export function buildFilterSearchParams(state) {
   assertStateObject(state, "buildFilterSearchParams");
@@ -104,7 +158,6 @@ export function buildFilterSearchParams(state) {
   if (state.sort && state.sort !== "stars") params.set("sort", state.sort);
   if (state.noCreds) params.set("nocreds", "1");
   if (state.bookmarksOnly) params.set("saved", "1");
-  if (state.drawer?.open && state.drawer?.pluginId) params.set("plugin", state.drawer.pluginId);
   return params;
 }
 

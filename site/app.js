@@ -6,11 +6,13 @@ import {
 import { renderDrawerContent } from "./drawer.js";
 import {
   buildFilterSearchParams,
+  buildPluginPath,
   createSequenceGuard,
   formatFilterToggleLabel,
   getActiveFilterCount,
   hasActiveResettableFilters,
   parseFilterParams,
+  parsePluginPath,
 } from "./filters.js";
 import {
   esc,
@@ -25,6 +27,11 @@ import {
 // ---------------------------------------------------------------------------
 const REGISTRY_GITHUB_REPO = "https://github.com/Domush/antigravity-plugin-registry";
 const CLIENT_PLUGIN_REPO = "https://github.com/Domush/antigravity-community-marketplace";
+const SITE_BASE_URL = new URL("./", import.meta.url);
+const SITE_BASE_PATH = SITE_BASE_URL.pathname;
+const DEFAULT_TITLE = document.title;
+const CANONICAL_LINK = document.querySelector('link[rel="canonical"]');
+const DEFAULT_CANONICAL_HREF = CANONICAL_LINK ? CANONICAL_LINK.getAttribute("href") || "" : "";
 
 // ---------------------------------------------------------------------------
 // State
@@ -108,6 +115,21 @@ function applyTheme(theme) {
 // ---------------------------------------------------------------------------
 // URL State Sync (Shareable Filtered Views & Deep-Linked Plugin Drawers)
 // ---------------------------------------------------------------------------
+function updateHeadForPlugin(plugin) {
+  if (plugin) {
+    document.title = `${plugin.name} — Antigravity Community Plugin Registry`;
+    const pluginPath = buildPluginPath(plugin.id);
+    if (CANONICAL_LINK && pluginPath) {
+      CANONICAL_LINK.setAttribute("href", new URL(pluginPath, SITE_BASE_URL).href);
+    }
+  } else {
+    document.title = DEFAULT_TITLE;
+    if (CANONICAL_LINK && DEFAULT_CANONICAL_HREF) {
+      CANONICAL_LINK.setAttribute("href", DEFAULT_CANONICAL_HREF);
+    }
+  }
+}
+
 function readUrlState() {
   const parsed = parseFilterParams(window.location.search);
   state.q = parsed.q;
@@ -130,13 +152,20 @@ function readUrlState() {
   document.getElementById("sort-select").value = state.sort;
   document.getElementById("chk-no-creds").checked = state.noCreds;
 
-  return parsed.plugin;
+  return parsePluginPath(window.location.pathname, SITE_BASE_PATH);
 }
 
 function syncUrlState({ push = false } = {}) {
-  const params = buildFilterSearchParams(state);
-  const qs = params.toString();
-  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  const pluginPath =
+    state.drawer?.open && state.drawer?.pluginId ? buildPluginPath(state.drawer.pluginId) : "";
+  let nextUrl;
+  if (pluginPath) {
+    nextUrl = `${SITE_BASE_PATH}${pluginPath}`;
+  } else {
+    const params = buildFilterSearchParams(state);
+    const qs = params.toString();
+    nextUrl = qs ? `${SITE_BASE_PATH}?${qs}` : SITE_BASE_PATH;
+  }
   if (push) window.history.pushState(null, "", nextUrl);
   else window.history.replaceState(null, "", nextUrl);
 }
@@ -202,7 +231,9 @@ function render() {
   if (filtered.length === 0) {
     grid.innerHTML = `<div class="empty-state">No plugins match your current search and filters.</div>`;
   } else {
-    grid.innerHTML = filtered.map((p) => renderCard(p, state)).join("");
+    grid.innerHTML = filtered
+      .map((p) => renderCard(p, state, { basePrefix: SITE_BASE_PATH }))
+      .join("");
   }
 }
 
@@ -210,6 +241,7 @@ function renderDrawer() {
   renderDrawerContent(state, {
     registryGithubRepo: REGISTRY_GITHUB_REPO,
     clientPluginRepo: CLIENT_PLUGIN_REPO,
+    siteBaseUrl: SITE_BASE_URL.href,
   });
 }
 
@@ -232,6 +264,7 @@ async function openDrawer(pluginId, { pushHistory = true, tab = "readme" } = {})
     error: null,
   };
   syncUrlState({ push: pushHistory });
+  updateHeadForPlugin(plugin);
 
   document.getElementById("drawer-backdrop").hidden = false;
   const drawerEl = document.getElementById("detail-drawer");
@@ -262,6 +295,7 @@ function closeDrawer() {
   const drawerEl = document.getElementById("detail-drawer");
   drawerEl.classList.remove("is-open");
   drawerEl.setAttribute("aria-hidden", "true");
+  updateHeadForPlugin(null);
   syncUrlState({ push: false });
 }
 
@@ -352,6 +386,13 @@ function bindEvents() {
     const el = e.target.closest("[data-open-plugin], [data-bookmark], [data-copy], [data-toggle-desc]");
     if (!el) return;
     if (el.dataset.openPlugin) {
+      if (
+        el.tagName === "A" &&
+        (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)
+      ) {
+        return;
+      }
+      e.preventDefault();
       const requestedTab = el.dataset.openTab;
       const tab = requestedTab === "install" || requestedTab === "audit" ? requestedTab : "readme";
       openDrawer(el.dataset.openPlugin, { tab });

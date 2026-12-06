@@ -6,7 +6,7 @@ Automated discovery, static security auditing, and cryptographic publishing pipe
 - **Submit or Refresh a Plugin:** [Open Issue-Ops Submission Form](https://github.com/Domush/antigravity-plugin-registry/issues/new?template=submit-plugin.yml)
 - **Companion Sidebar Client:** [Antigravity Community Marketplace Releases](https://github.com/Domush/antigravity-community-marketplace/releases/latest)
 
-Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, runs multi-layer static and AST security checks, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters, expandable plugin summaries, rich README rendering (including tables, badges, and sanitized images), and slide-over security audit and installation drawers.
+Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, runs multi-layer static and AST security checks, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters, expandable plugin summaries, rich README rendering (including tables, badges, and sanitized images), dedicated shareable plugin pages with search-engine-ready sitemaps and metadata, and slide-over security audit and installation drawers.
 
 ---
 
@@ -108,4 +108,10 @@ To validate a local registry output directory against all schema, size, and pari
 
 ```bash
 node ./scripts/validate-output.mjs ./registry-data/public
+```
+
+To build the static web portal pages, sitemap, and search metadata locally inside an assembled site output directory:
+
+```bash
+npm run build:site -- ./pages-dist
 ```

@@ -3,11 +3,14 @@ import { describe, it } from "node:test";
 import {
   DESCRIPTION_TRUNCATE_LIMIT,
   buildFilterSearchParams,
+  buildPluginPath,
   createSequenceGuard,
   formatFilterToggleLabel,
   getActiveFilterCount,
   hasActiveResettableFilters,
+  isValidPluginId,
   parseFilterParams,
+  parsePluginPath,
   shouldTruncateDescription,
 } from "../site/filters.js";
 
@@ -127,7 +130,6 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       sort: "stars",
       noCreds: false,
       bookmarksOnly: false,
-      plugin: null,
     });
     assert.deepEqual(parseFilterParams(""), {
       q: "",
@@ -137,12 +139,11 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       sort: "stars",
       noCreds: false,
       bookmarksOnly: false,
-      plugin: null,
     });
 
     assert.deepEqual(
       parseFilterParams(
-        "?q=git%20helper&cat=developer-tools&surface=mcp_stdio&risk=elevated&sort=updated&nocreds=1&saved=1&plugin=acme%2Fgit-helper"
+        "?q=git%20helper&cat=developer-tools&surface=mcp_stdio&risk=elevated&sort=updated&nocreds=1&saved=1"
       ),
       {
         q: "git helper",
@@ -152,7 +153,6 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
         sort: "updated",
         noCreds: true,
         bookmarksOnly: true,
-        plugin: "acme/git-helper",
       }
     );
 
@@ -167,7 +167,6 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
         sort: "stars",
         noCreds: false,
         bookmarksOnly: false,
-        plugin: null,
       }
     );
 
@@ -228,7 +227,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
     assert.equal(params.get("sort"), "name");
     assert.equal(params.get("nocreds"), "1");
     assert.equal(params.get("saved"), "1");
-    assert.equal(params.get("plugin"), "acme/vector-search");
+    assert.equal(params.has("plugin"), false);
 
     const hydrated = parseFilterParams(params.toString());
     assert.deepEqual(hydrated, {
@@ -239,7 +238,6 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       sort: "name",
       noCreds: true,
       bookmarksOnly: true,
-      plugin: "acme/vector-search",
     });
 
     for (const invalid of [null, undefined, "state", 99]) {
@@ -248,6 +246,32 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
         message: /buildFilterSearchParams requires a state object/,
       });
     }
+  });
+
+  it("isValidPluginId, buildPluginPath, and parsePluginPath enforce clean path routing and reject traversal", () => {
+    assert.equal(isValidPluginId("acme/sample-plugin"), true);
+    assert.equal(buildPluginPath("acme/sample-plugin"), "plugins/acme/sample-plugin/");
+    assert.equal(
+      parsePluginPath("/antigravity-plugin-registry/plugins/acme/sample-plugin/", "/antigravity-plugin-registry/"),
+      "acme/sample-plugin"
+    );
+    assert.equal(
+      parsePluginPath("/plugins/acme/sample-plugin", "/"),
+      "acme/sample-plugin"
+    );
+    assert.equal(parsePluginPath("/antigravity-plugin-registry/", "/antigravity-plugin-registry/"), null);
+
+    for (const badId of ["", "../etc", "acme/..", "acme/.", 'evil/"<script>', "only-one-part", null]) {
+      assert.equal(isValidPluginId(badId), false);
+      assert.equal(buildPluginPath(badId), "");
+    }
+
+    assert.equal(parsePluginPath("/plugins/acme/../", "/"), null);
+    assert.equal(parsePluginPath("/plugins/%ZZ/bad/", "/"), null);
+    assert.throws(() => parsePluginPath(null, "/"), {
+      name: "TypeError",
+      message: /parsePluginPath requires a string pathname/,
+    });
   });
 
   it("createSequenceGuard generates monotonic tokens and rejects stale or invalidated tokens", () => {

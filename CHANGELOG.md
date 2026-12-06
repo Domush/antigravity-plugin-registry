@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [1.0.5] - 2026-12-06
+
+### Added
+- **Dedicated Per-Plugin Pages & Search Discovery:** Added static per-plugin web pages with clean shareable URLs, an automatic XML sitemap, search crawler directives, social preview cards, rich structured metadata, and multi-size browser and mobile favicons so plugins are fast to load and easy to discover on search engines.
+
 ## [1.0.4] - 2026-12-01
 
 ### Added

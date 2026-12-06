@@ -7,6 +7,22 @@ import {
 const RISK_ORDER = { low: 0, elevated: 1, high: 2, unverified: 3 };
 
 /**
+ * Resolve a site-root-relative path using import.meta.url so fetches work across pushState routes.
+ */
+export function resolveSiteAssetUrl(relPath) {
+  const clean = String(relPath || "").replace(/^\.\//, "");
+  try {
+    const base = new URL("./", import.meta.url);
+    if (base.protocol === "http:" || base.protocol === "https:") {
+      return new URL(clean, base).href;
+    }
+  } catch {
+    // Fallback for non-HTTP environments
+  }
+  return `./${clean}`;
+}
+
+/**
  * Fetch and cryptographically verify index.json against index.json.sig (fail-closed).
  */
 export async function loadVerifiedRegistry(state, { onReady, onError }) {
@@ -40,7 +56,7 @@ export async function loadVerifiedRegistry(state, { onReady, onError }) {
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       const cacheMode = attempt === 1 ? "no-cache" : "reload";
-      const res = await fetch("./index.json", { cache: cacheMode });
+      const res = await fetch(resolveSiteAssetUrl("index.json"), { cache: cacheMode });
       if (!res.ok) throw new Error(`HTTP ${res.status} loading index.json`);
       rawBuf = await res.arrayBuffer();
 
@@ -50,7 +66,7 @@ export async function loadVerifiedRegistry(state, { onReady, onError }) {
       }
 
       try {
-        const sigRes = await fetch("./index.json.sig", { cache: "reload" });
+        const sigRes = await fetch(resolveSiteAssetUrl("index.json.sig"), { cache: "reload" });
         if (!sigRes.ok) {
           throw new Error(`Missing detached signature index.json.sig (HTTP ${sigRes.status}).`);
         }
@@ -106,7 +122,7 @@ export async function fetchVerifiedPluginDetail(plugin, detailCache) {
   if (!/^plugins\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\.json$/.test(detailPath)) {
     throw new Error(`Invalid detail path: ${detailPath}`);
   }
-  const res = await fetch(`./${detailPath}`);
+  const res = await fetch(resolveSiteAssetUrl(detailPath));
   if (!res.ok) throw new Error(`HTTP ${res.status} loading ${detailPath}`);
   const buf = await res.arrayBuffer();
 
