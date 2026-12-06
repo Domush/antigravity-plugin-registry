@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "linuxlemon256/ai-cli-bridge",
-  "sha": "dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d",
+  "sha": "dd6195c10f3a1e37760b1edda5d8148504fc24d4",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-05T06:16:39.219Z",
+  "scannedAt": "2026-12-05T23:53:35.489Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "ai-cli-bridge",
     "displayName": "AI CLI Bridge",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "minAppVersion": null,
     "mcpServers": [
       {
@@ -49,7 +49,7 @@
     "oauthProviders": []
   },
   "readmeMarkdown": "# AI CLI Bridge\n\nEnglish | [简体中文](./README.zh-CN.md)\n\nA **zero-dependency** Node.js MCP server (and complete Antigravity plugin) supporting both **stdio** and **Streamable HTTP** transports. It unifies **13 local/cloud AI CLIs and local Ollama** behind 4 structured MCP tools for single queries, parallel multi-model code reviews, session resume, and 3-round AI roundtable discussions.\n\n---\n\n## Highlights\n\n- **Zero external dependencies**: Single-file pure Node.js standard library (`server/index.mjs`, requires Node.js >= 18, no `npm install`).\n- **Dual transport modes**:\n  - **stdio** (default): No open port, auto-spawned & torn down by your MCP host, <80ms cold start.\n  - **Streamable HTTP** (`--http`): `POST /mcp` + `GET /healthz`, loopback-only by default, optional Bearer token (`timingSafeEqual`) & Origin CSRF protection.\n- **13 supported backends**: Claude Code, Codex CLI, Gemini CLI, DeepSeek Harness (`dsh-tui`), OpenCode, Grok Build, Qoder CN, MiniMax Code, Kimi Code, GitHub Copilot CLI, Tencent CodeBuddy, Antigravity CLI (`agy`), and local Ollama.\n- **Safe by default**:\n  - `permission_mode` defaults to `read-only` across every backend.\n  - Strict regex allowlists & shell metacharacter blocking prevent Windows `cmd.exe` and CLI option (`-`) injection.\n  - Hardened process management: async `stdin` EPIPE guard, POSIX process-group cleanup, Windows `taskkill /t /f`, 2 MB stream cap, and `os.tmpdir()` temp prompt files cleaned up in `finally`.\n- **Antigravity Plugin Extras**: Ships with proactive routing rules (`rules/AGENTS.md`), dual-track async subagent delegation, and a **3-round Multi-AI Roundtable Meeting Template** with pre-flight quota reminders and dropout resilience (`skills/ai-cli-bridge/SKILL.md`).\n\n---\n\n## Supported Backends (13)\n\n| `cli` | Tool | Headless Invocation | Default (`read-only`) | Write / Full Access | Session Resume | Notes |\n| :--- | :--- | :--- | :--- | :--- | :---: | :--- |\n| `claude` | Claude Code | `claude -p --output-format json` (`stdin`) | `--permission-mode plan` | `acceptEdits` / `--dangerously-skip-permissions` | Yes (`--resume` / `-c`) | Uses your local Claude Code auth/gateway |\n| `codex` | Codex CLI | `codex exec --skip-git-repo-check --json -` (`stdin`) | `--sandbox read-only` | `workspace-write` / `danger-full-access` | Yes (`exec resume`) | Default primary reviewer in plugin rules |\n| `gemini` | Gemini CLI | `gemini --skip-trust -p \"\" -o json` (`stdin`) | `--approval-mode plan` | `auto_edit` / `yolo` | Yes (`--resume`) | Headless workspace trust enabled |\n| `dsh-tui` | DeepSeek Harness | `dsh-tui dsh --profile headless --approval-policy never -` | `--permission-mode read-only` | `workspace-write` / `danger-full-access` | Yes (`--session-id`) | Compatible with newer DSH runtimes |\n| `opencode` | OpenCode CLI | `opencode run --format json -f <tmpfile>` | No `--auto` | `--auto` | Yes (`-s` / `-c`) | Uses `provider/model` format |\n| `grok` | Grok Build CLI | `grok --prompt-file <tmpfile> --output-format json` | `--permission-mode plan` | `acceptEdits` / `bypassPermissions` | Yes (`-r` / `-c`) | Auto-detects `~/.grok/bin/grok` |\n| `qodercn` | Qoder CN CLI | `qoderclicn -p --output-format json` (`stdin`) | No `--yolo` | `--yolo` | Yes (`--resume` / `-c`) | Auto-detects `~/.qoder-cn/bin/qoderclicn/qoderclicn.exe`, `qodercn`, `qoderclicn`, `qodercli`, `qoder` |\n| `minimax` | MiniMax Code | `mcode exec --input -` (`stdin`) | `--permission off` | `smart` / `full` | Yes (`--session` / `--continue`) | Auto-detects `~/.minimax-code/mcode` |\n| `kimi` | Kimi Code | `kimi -p <prompt> --output-format text` | `--plan` | `-y` / `--auto` | Yes (`-S` / `-c`) | Auto-detects `~/.kimi-code/bin/kimi` |\n| `copilot` | GitHub Copilot CLI | `copilot -s` (`stdin`) | No tool-approval flags | `--allow-all-tools` / `--yolo` | No | Pipes prompt via `stdin` without `-p` |\n| `codebuddy` | Tencent CodeBuddy | `codebuddy -p --output-format json` (`stdin`) | No `-y` | `-y` | Yes (`--resume` / `-c`) | Auto-detects `codebuddy` / `cbc` |\n| `agy` | Antigravity CLI | `agy --output-format json --disable-slash-commands ... -p <prompt>` | Headless auto-deny (no write flags) | `accept-edits` / `--dangerously-skip-permissions` | Yes (`--resume` / `-c`) | Defaults to `gemini-4-neon-medium`; supports Antigravity's Gemini and Claude/GPT pools via `model` |\n| `ollama` | Local Ollama | `POST /api/generate` (`stream: false, think: false`) | Inherently read-only | Read-only only | No | Loopback-only by default; defaults to official `qwen3.5:9b`; enforces official models (no `/`) and `<= 6.6 GB` fail-closed via `/api/tags` |\n\n---\n\n## MCP Tools Reference\n\n### 1. `list_clis`\nDetects all 13 backends, their resolved binary paths, and `supports_resume` status.\n- `include_version` (`boolean`, optional, default `false`): Probes each installed CLI with `--version` / `version`.\n\n### 2. `check_cli`\nRuns a quick version/runnability check on a single backend.\n- `cli` (`string`, required): One of the 13 supported CLI names.\n\n### 3. `ask_cli`\nRuns a single non-interactive prompt against one backend and returns structured JSON (`ok`, `exit_code`, `duration_ms`, `session_id`, `response`).\n- `cli` (`string`, required)\n- `prompt` (`string`, required)\n- `cwd` (`string`, optional): Working directory for repository-aware CLIs.\n- `permission_mode` (`\"read-only\" | \"workspace-write\" | \"full-access\"`, optional, default `\"read-only\"`)\n- `model` (`string`, optional): Override model (e.g. `o3`, `claude-sonnet-5-5-medium`, `qwen3.5:9b`, `provider/model`).\n- `session_id` (`string`, optional): Resume a previous session ID, or `\"latest\"` for the most recent session in `cwd`.\n- `timeout_ms` (`integer`, optional, default `180000`, max `600000`)\n- `raw_output` (`boolean`, optional, default `false`): Include raw stdout/stderr snippets for debugging.\n\nExample arguments:\n```json\n{\n  \"cli\": \"codex\",\n  \"prompt\": \"Review server/index.mjs for security edge cases.\",\n  \"cwd\": \"/path/to/repo\",\n  \"permission_mode\": \"read-only\"\n}\n```\n\n### 4. `compare_clis`\nQueries 2–13 backends in parallel using `Promise.allSettled` (one failure never breaks the batch).\n- `clis` (`string[]`, required, 2–13 unique CLI names)\n- `prompt` (`string`, required)\n- `cwd` (`string`, optional)\n- `permission_mode` (`string`, optional, default `\"read-only\"`)\n- `models` (`Record<string, string>`, optional): Per-CLI model overrides, e.g. `{ \"agy\": \"claude-sonnet-5-5-medium\", \"codex\": \"o3\" }`.\n- `timeout_ms` (`integer`, optional, default `180000`)\n\n---\n\n## Built-in Workflows (Antigravity Plugin)\n\nWhen installed as an Antigravity plugin, `ai-cli-bridge` also bundles:\n1. **Smart Routing Rules (`rules/AGENTS.md`)**:\n   - Complex code review, architecture trade-offs, and tough debugging → defaults to `codex`.\n   - Lightweight mechanical text tasks (translation, simple formatting) → local `ollama` (`qwen3.5:9b`, official models `<= 6 GB`), keeping high-judgment writing/polishing/summarization on the main model.\n   - `agy` calls → defaults to `gemini-4-neon-medium` and asks before switching to Antigravity's Claude/GPT pool.\n2. **Dual-Track Async Delegation (`skills/ai-cli-bridge/SKILL.md`)**:\n   - Launches a lightweight background subagent (`Model: \"flash\"` with MCP access) to wait for slower external CLIs while the main thread keeps coding.\n3. **3-Round Multi-AI Roundtable Meeting Template (`skills/ai-cli-bridge/SKILL.md`)**:\n   - **Pre-flight quota reminder**: States estimated calls (`N participants × 3 rounds`) before starting.\n   - **Round 1**: Blind independent positions via `compare_clis`.\n   - **Round 2**: Cross-critique via `ask_cli` with `session_id` resume.\n   - **Round 3**: Convergence & final vote → Chair synthesizes structured minutes.\n   - **Dropout resilience**: Automatically marks quota-exhausted / 429 / offline models without blind retries and continues gracefully with remaining participants.\n\n---\n\n## Installation\n\n### 1. Antigravity (Full Plugin: MCP + Skill + Rules)\n\nClone directly into Antigravity's plugins directory (Antigravity automatically discovers `plugin.json` and launches `server/index.mjs` from the plugin root):\n\n**macOS / Linux:**\n```bash\ngit clone https://github.com/linuxlemon256/ai-cli-bridge.git ~/.gemini/config/plugins/ai-cli-bridge\n```\n\n**Windows (PowerShell):**\n```powershell\ngit clone https://github.com/linuxlemon256/ai-cli-bridge.git \"$HOME\\.gemini\\config\\plugins\\ai-cli-bridge\"\n```\n\n### 2. Other AI CLIs & MCP Clients (Standalone MCP Server)\n\nClone to any permanent directory (no `.gemini` folder required):\n\n```bash\ngit clone https://github.com/linuxlemon256/ai-cli-bridge.git ~/tools/ai-cli-bridge\n```\n\nReplace `/path/to/ai-cli-bridge/server/index.mjs` below with your actual absolute path (e.g. `C:/tools/ai-cli-bridge/server/index.mjs` on Windows).\n\n#### Claude Code\n```bash\nclaude mcp add ai-cli-bridge -- node /path/to/ai-cli-bridge/server/index.mjs\n```\n\n#### Codex CLI\n```bash\ncodex mcp add ai-cli-bridge -- node /path/to/ai-cli-bridge/server/index.mjs\n```\n\n#### Gemini CLI\n```bash\ngemini mcp add ai-cli-bridge node /path/to/ai-cli-bridge/server/index.mjs\n```\n\n#### OpenCode\nAdd to your `opencode.json`:\n```json\n{\n  \"mcp\": {\n    \"ai-cli-bridge\": {\n      \"type\": \"local\",\n      \"command\": [\"node\", \"/path/to/ai-cli-bridge/server/index.mjs\"],\n      \"enabled\": true\n    }\n  }\n}\n```\n\n#### Grok Build / dsh-tui / Cursor / Claude Desktop / Windsurf / Any Standard MCP Client\nAdd to your client's `mcpServers` JSON configuration:\n```json\n{\n  \"mcpServers\": {\n    \"ai-cli-bridge\": {\n      \"command\": \"node\",\n      \"args\": [\"/path/to/ai-cli-bridge/server/index.mjs\"]\n    }\n  }\n}\n```\n\n> **Tip (Avoid Self-Recursion):** When registering `ai-cli-bridge` inside a CLI (e.g., Claude Code), use it to call *other* backends (`codex`, `gemini`, `ollama`, etc.) rather than invoking itself recursively.\n\n---\n\n## HTTP MCP Mode (Streamable HTTP)\n\nStart the HTTP MCP server from the project directory:\n\n```bash\nnode server/index.mjs --http\n```\n\n- Default endpoint: `http://127.0.0.1:3845/mcp` (`POST` JSON-RPC 2.0; returns `202 Accepted` for notifications).\n- Health check: `GET http://127.0.0.1:3845/healthz`.\n- Non-loopback binds (`--host 0.0.0.0`) **require** `AI_CLI_BRIDGE_HTTP_TOKEN` (enforced via `Authorization: Bearer <token>` with `crypto.timingSafeEqual`). Always place a reverse proxy with HTTPS in front of any remote bind.\n\nExample HTTP MCP client configuration:\n```json\n{\n  \"mcpServers\": {\n    \"ai-cli-bridge\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:3845/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer YOUR_TOKEN\"\n      }\n    }\n  }\n}\n```\n*(Omit `headers` for a loopback server without a token.)*\n\n---\n\n## Configuration & Environment Variables\n\n| Option / Env Var | Default | Description |\n| :--- | :--- | :--- |\n| `--http` / `AI_CLI_BRIDGE_TRANSPORT=http` | `stdio` | Switch transport from stdio to Streamable HTTP |\n| `--host <addr>` / `AI_CLI_BRIDGE_HTTP_HOST` | `127.0.0.1` | HTTP bind host (non-loopback requires token) |\n| `--port <num>` / `AI_CLI_BRIDGE_HTTP_PORT` | `3845` | HTTP bind port |\n| `AI_CLI_BRIDGE_HTTP_TOKEN` | *(unset)* | Require `Authorization: Bearer <token>` on all HTTP endpoints |\n| `OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama API base URL |\n| `AI_CLI_BRIDGE_ALLOW_REMOTE_OLLAMA` | *(unset)* | Set to `1` to allow non-loopback `OLLAMA_HOST` |\n\n---\n\n## Security & Data Boundaries\n\n- **Trusted local clients only**: This server trusts the local MCP client that spawns or connects to it; `permission_mode` defaults to `read-only`, while `workspace-write` / `full-access` are caller-controlled opt-ins.\n- **Cloud vs. local data flow**: Cloud CLIs transmit prompts (and workspace files when `cwd` is passed) to their configured upstream APIs; `ollama` stays strictly on loopback unless `AI_CLI_BRIDGE_ALLOW_REMOTE_OLLAMA=1` is set.\n- **Injection & temp file defenses**: `model` and `session_id` must start with alphanumeric characters and match strict allowlists; Windows `.cmd` invocations reject shell metacharacters and use `windowsVerbatimArguments: true`; temp prompt files (`grok`, `opencode`) live in `os.tmpdir()` and are deleted in `finally`.\n\n## Troubleshooting\n\n- **CLI shows `installed: false`**: Run `list_clis` and verify the CLI is installed in your `PATH` or its standard home directory (e.g. `~/.grok/bin`, `~/.qoder-cn/bin/qoderclicn`, `~/.kimi-code/bin`, `~/.minimax-code`).\n- **Ollama fails with size/official error**: Only official library models (without `/` prefix) `<= 6.6 GB` are allowed by default (e.g. `qwen3.5:9b`). Ensure `ollama serve` is running locally.\n- **Updates not taking effect in Antigravity**: Toggle the `ai-cli-bridge` plugin off and back on in Antigravity's Customizations page to restart the persistent MCP server process.\n\n## Uninstall\n\n- **Antigravity**: Disable or uninstall from the Customizations page, or remove `~/.gemini/config/plugins/ai-cli-bridge`.\n- **Other CLIs / Clients**: Remove the `ai-cli-bridge` MCP entry (e.g. `claude mcp remove ai-cli-bridge` / `codex mcp remove ai-cli-bridge`) and delete the cloned folder.\n\n## License\n\n[MIT](./LICENSE)\n",
-  "latestReleaseNotes": "## Bug Fixes\n- **Accurate empty/error/denied response handling**: Fixed `parseCliOutput` short-circuiting on empty string `result: \"\"` and added `status` (`error`/`failed`) plus `denied_actions` detection so auto-denied headless tool runs return `ok: false` with clear error diagnostics instead of silent empty success.\n- **Codex resume hardening**: Added `--skip-git-repo-check` and `-c sandbox_mode=...` to `codex exec resume` calls for consistent sandbox enforcement outside Git repos.\n- **Antigravity CLI (`agy`) read-only cleanup**: Removed `--mode plan` when combined with `--disable-slash-commands`, relying on headless auto-deny for read-only safety.\n- Synced `README.md` and `README.zh-CN.md`.\r\n",
+  "latestReleaseNotes": "## Bug Fixes & Improvements\n- **All 13 backends now support multi-turn session resume**:\n  - `minimax` (`mcode exec`): Added `--output-format json` so `session_id` is extracted on the first turn.\n  - `kimi`: Switched from `--output-format text` to `--output-format stream-json` with JSONL parsing for `session_id` extraction.\n  - `dsh-tui`: Added `--json` to `dsh --profile headless` and expanded JSONL parsing to extract `session_id` and assistant responses.\n  - `codex`: Fixed `codex exec resume` argument ordering (placing `-m <model>` before `<SESSION_ID>` / `--last`) and added `--all` for reliable cross-directory resume.\n  - `ollama` & `copilot`: Upgraded `ollama` to `/api/chat` with bounded in-memory LRU session history and added context-replay session continuity for `copilot`.\n- **`compare_clis` parallel resume**: Added `session_ids` map (`Record<string, string>`) so multi-model follow-ups and roundtable rounds can resume all participants in one parallel call.\r\n",
   "securityReport": {
     "riskTier": "elevated",
     "capabilities": [
@@ -66,9 +66,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "server/index.mjs",
-        "line": 253,
+        "line": 295,
         "snippet": "const killer = spawn(\"taskkill\", [\"/pid\", String(pid), \"/t\", \"/f\"], { stdio: \"ignore\", windowsHide: true, });",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L253"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L295"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -77,9 +77,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "server/index.mjs",
-        "line": 298,
+        "line": 340,
         "snippet": "child = spawn(process.env.ComSpec || \"cmd.exe\", [\"/d\", \"/s\", \"/c\", cmdLine], { cwd: cwd || process.cwd(), env: { ...process.env, NO_COLOR: \"1\", FORCE_COLOR: \"0\" }, stdio: [\"pipe\", ",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L298"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L340"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -88,9 +88,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "server/index.mjs",
-        "line": 306,
+        "line": 348,
         "snippet": "child = spawn(binary, args, { cwd: cwd || process.cwd(), env: { ...process.env, NO_COLOR: \"1\", FORCE_COLOR: \"0\" }, stdio: [\"pipe\", \"pipe\", \"pipe\"], detached: !isWin, windowsHide: t",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L306"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L348"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -99,9 +99,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "server/index.mjs",
-        "line": 1448,
+        "line": 1541,
         "snippet": "const match = /^https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?::(\\d+))?$/i.exec(origin);",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L1448"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L1541"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -110,9 +110,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
         "file": "server/index.mjs",
-        "line": 1462,
+        "line": 1555,
         "snippet": "const token = /^Bearer ([^\\s]+)$/i.exec(authorization ?? \"\")?.[1];",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L1462"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L1555"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -121,9 +121,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/index.mjs",
-        "line": 74,
+        "line": 116,
         "snippet": "fs.writeFileSync(filePath, content, { encoding: \"utf8\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L74"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L116"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -132,9 +132,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "server/index.mjs",
-        "line": 81,
+        "line": 123,
         "snippet": "if (fs.existsSync(filePath)) fs.unlinkSync(filePath);",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L81"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L123"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -143,9 +143,9 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "server/index.mjs",
-        "line": 806,
+        "line": 871,
         "snippet": "const tagsRes = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { redirect: \"error\", signal: AbortSignal.timeout(Math.min(10_000, timeoutMs)), });",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L806"
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L871"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -154,13 +154,25 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "server/index.mjs",
-        "line": 873,
-        "snippet": "const res = await fetch(`${OLLAMA_BASE_URL}/api/generate`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\" }, redirect: \"error\", body: JSON.stringify({ model: targe",
-        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d/server/index.mjs#L873"
+        "line": 944,
+        "snippet": "const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\" }, redirect: \"error\", body: JSON.stringify({ model: targetMod",
+        "githubBlobUrl": "https://github.com/linuxlemon256/ai-cli-bridge/blob/dd6195c10f3a1e37760b1edda5d8148504fc24d4/server/index.mjs#L944"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.4.2",
+      "sha": "dd6195c10f3a1e37760b1edda5d8148504fc24d4",
+      "scannedAt": "2026-12-05T23:53:35.489Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    },
     {
       "version": "1.4.1",
       "sha": "dc7b6bd488bad1e9d1a3c28fd7efa2aa629d1b8d",

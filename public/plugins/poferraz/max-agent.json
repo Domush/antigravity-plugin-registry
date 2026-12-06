@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "poferraz/max-agent",
-  "sha": "9de2d344b1fbe22e3b0a823bca66570bc4694885",
+  "sha": "8d11339ad36de09bbd98d20033ba7061e5ff7d00",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-05T18:11:54.961Z",
+  "scannedAt": "2026-12-05T23:53:41.927Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "max-agent",
@@ -18,7 +18,7 @@
         "event": "PreToolUse",
         "matcher": "run_command",
         "type": "command",
-        "command": "python3 -c 'import json, posixpath, re, shlex, sys\ntry:\n    raw_in = sys.stdin.read()\n    d = json.loads(raw_in) if raw_in.strip() else {}\n    if not isinstance(d, dict):\n        raise ValueError(\"not dict\")\nexcept Exception:\n    print(json.dumps({\"decision\": \"deny\", \"reason\": \"Blocked by max-agent PreToolUse gate: invalid hook input JSON\"}))\n    sys.exit(0)\ntc = d.get(\"toolCall\") if isinstance(d.get(\"toolCall\"), dict) else {}\nargs = tc.get(\"args\") if isinstance(tc.get(\"args\"), dict) else (d.get(\"args\") if isinstance(d.get(\"args\"), dict) else {})\ncmd = args.get(\"CommandLine\") or args.get(\"command\") or args.get(\"commandLine\") or args.get(\"cmd\") or \"\"\nif not isinstance(cmd, str):\n    print(json.dumps({\"decision\": \"deny\", \"reason\": \"Blocked by max-agent PreToolUse gate: non-string CommandLine\"}))\n    sys.exit(0)\nsq = chr(39)\nbt = chr(96)\nqchars = \"\\\"\" + sq\ndanger_rm = re.compile(r\"/+(?:\\*|\\.)?|~(?:/+(?:\\*|\\.)?)?|\\$\\{?HOME\\}?(?:/+(?:\\*|\\.)?)?|\\.\\.?(?:/+\\*?)?\")\nenv_secret_re = re.compile(r\"\\.env(?:\\.[A-Za-z0-9._-]+)?\")\nenv_inline_re = re.compile(r\"(?<![\\\\A-Za-z0-9_])\\.env(?:\\.[A-Za-z0-9._-]+)?\")\nssh_re = re.compile(r\"(?:^|/)\\.ssh(?:/|$)\")\ngit_path_re = re.compile(r\"(?:^|/)\\.git(?:/|$)\")\nssh_inline_re = re.compile(r\"(?:^|[^A-Za-z0-9_])\\.ssh(?:/|[\" + sq + r\"\\\"\\s,;)]|$)\")\nenv_exempt = {\".env.example\", \".env.sample\", \".env.template\"}\ndef norm_p(p):\n    np = p.strip().strip(qchars).replace(\"\\\\\", \"/\")\n    if np and not np.startswith((\"~\", \"$\")):\n        np = posixpath.normpath(np)\n    return np\ndef is_secret_tok(tok):\n    cands = []\n    for chunk in re.split(r\"[<>]+\", tok):\n        if not chunk:\n            continue\n        cands.append(chunk)\n        if \"=\" in chunk:\n            cands.append(chunk.split(\"=\", 1)[1])\n    for cand in cands:\n        cand = cand.lstrip(\"@\")\n        if not cand:\n            continue\n        norm_c = norm_p(cand)\n        base = norm_c.rstrip(\"/\").rsplit(\"/\", 1)[-1]\n        if env_secret_re.fullmatch(base) and base not in env_exempt:\n            return True\n        if ssh_re.search(norm_c):\n            return True\n    return False\ndef split_seqs_and_pipes(text):\n    seqs, pipes, buf, in_s, in_d, esc, i, n = [], [], [], False, False, False, 0, len(text)\n    while i < n:\n        ch = text[i]\n        if esc:\n            buf.append(ch); esc = False; i += 1; continue\n        if ch == \"\\\\\" and not in_s:\n            buf.append(ch); esc = True; i += 1; continue\n        if ch == sq and not in_d:\n            in_s = not in_s; buf.append(ch); i += 1; continue\n        if ch == \"\\\"\" and not in_s:\n            in_d = not in_d; buf.append(ch); i += 1; continue\n        if not in_s and not in_d:\n            if text[i:i+2] in (\"&&\", \"||\"):\n                pipes.append(\"\".join(buf).strip()); buf = []\n                if any(pipes):\n                    seqs.append([p for p in pipes if p])\n                pipes = []; i += 2; continue\n            if ch in (\";\", \"\\n\"):\n                pipes.append(\"\".join(buf).strip()); buf = []\n                if any(pipes):\n                    seqs.append([p for p in pipes if p])\n                pipes = []; i += 1; continue\n            if ch == \"|\":\n                pipes.append(\"\".join(buf).strip()); buf = []; i += 1; continue\n            if ch == \"&\" and (i == 0 or text[i-1] not in \"><\") and (i + 1 >= n or text[i+1] != \">\"):\n                pipes.append(\"\".join(buf).strip()); buf = []\n                if any(pipes):\n                    seqs.append([p for p in pipes if p])\n                pipes = []; i += 1; continue\n        buf.append(ch); i += 1\n    pipes.append(\"\".join(buf).strip())\n    if any(pipes):\n        seqs.append([p for p in pipes if p])\n    return seqs\ndef extract_subst(text):\n    subs, in_s, in_d, esc, i, n = [], False, False, False, 0, len(text)\n    while i < n:\n        ch = text[i]\n        if esc:\n            esc = False; i += 1; continue\n        if ch == \"\\\\\" and not in_s:\n            esc = True; i += 1; continue\n        if ch == sq and not in_d:\n            in_s = not in_s; i += 1; continue\n        if ch == \"\\\"\" and not in_s:\n            in_d = not in_d; i += 1; continue\n        if not in_s:\n            if text[i:i+2] == \"$(\":\n                depth_p, j, esc2 = 1, i + 2, False\n                while j < n and depth_p > 0:\n                    c2 = text[j]\n                    if esc2:\n                        esc2 = False\n                    elif c2 == \"\\\\\":\n                        esc2 = True\n                    elif c2 == \"(\":\n                        depth_p += 1\n                    elif c2 == \")\":\n                        depth_p -= 1\n                    j += 1\n                if depth_p == 0:\n                    subs.append(text[i+2:j-1])\n                i = j; continue\n            if ch == bt:\n                j = text.find(bt, i + 1)\n                if j != -1:\n                    subs.append(text[i+1:j])\n                    i = j + 1; continue\n        i += 1\n    return subs\ndef extract_code_cmds(code_str):\n    folded = re.sub(\"[\" + qchars + r\"]\\s*\\+\\s*[\" + qchars + \"]\", \"\", code_str)\n    lits, i, n = [], 0, len(folded)\n    while i < n:\n        ch = folded[i]\n        if ch in (sq, \"\\\"\", bt):\n            q = ch\n            if folded[i:i+3] == q * 3:\n                end = folded.find(q * 3, i + 3)\n                if end != -1:\n                    lits.append(folded[i+3:end]); i = end + 3; continue\n            j, esc2, buf2 = i + 1, False, []\n            while j < n:\n                c2 = folded[j]\n                if esc2:\n                    buf2.append(c2); esc2 = False\n                elif c2 == \"\\\\\":\n                    esc2 = True\n                elif c2 == q:\n                    break\n                else:\n                    buf2.append(c2)\n                j += 1\n            if j < n:\n                lits.append(\"\".join(buf2)); i = j + 1; continue\n        i += 1\n    lst_pat = \"(?:[\" + qchars + \"]([^\" + qchars + \"]+)[\" + qchars + r\"]\\s*,\\s*)?\\[([^\\[\\]]+)\\]\"\n    item_pat = \"[\" + qchars + \"]([^\" + qchars + \"]*)[\" + qchars + \"]\"\n    for m_lst in re.finditer(lst_pat, folded):\n        parts = []\n        if m_lst.group(1):\n            parts.append(m_lst.group(1))\n        for item in re.findall(item_pat, m_lst.group(2)):\n            parts.append(item)\n        if len(parts) >= 2:\n            lits.append(\" \".join(parts))\n    return lits\ndef is_bad(s, depth=0, xargs_root=False, xargs_ph=\"{}\"):\n    if depth > 6:\n        return False\n    for sub_cmd in extract_subst(s):\n        if is_bad(sub_cmd, depth + 1, xargs_root=xargs_root, xargs_ph=xargs_ph):\n            return True\n    for pipeline in split_seqs_and_pipes(s):\n        pipe_has_root = False\n        for seg in pipeline:\n            try:\n                toks = shlex.split(seg)\n            except ValueError:\n                toks = [w.strip(qchars) or w for w in seg.split()]\n            i, saw_xargs, seg_ph = 0, False, xargs_ph\n            while i < len(toks):\n                cur = toks[i]\n                base_cur = cur.rsplit(\"/\", 1)[-1]\n                if base_cur in (\"sudo\", \"doas\", \"pkexec\"):\n                    return True\n                if \"=\" in cur and not cur.startswith(\"-\"):\n                    if is_secret_tok(cur.split(\"=\", 1)[1]):\n                        return True\n                    i += 1\n                elif base_cur == \"env\":\n                    i += 1\n                    while i < len(toks):\n                        a = toks[i]\n                        if a == \"--\":\n                            i += 1; break\n                        if a in (\"-S\", \"--split-string\") and i + 1 < len(toks):\n                            if is_bad(toks[i + 1], depth + 1, xargs_root=xargs_root or pipe_has_root, xargs_ph=seg_ph):\n                                return True\n                            i += 2\n                        elif a in (\"-u\", \"--unset\", \"-C\", \"--chdir\", \"--argv0\") and i + 1 < len(toks):\n                            i += 2\n                        elif a.startswith(\"-\"):\n                            i += 1\n                        elif \"=\" in a:\n                            if is_secret_tok(a.split(\"=\", 1)[1]):\n                                return True\n                            i += 1\n                        else:\n                            break\n                elif base_cur == \"command\":\n                    i += 1\n                    while i < len(toks) and toks[i].startswith(\"-\"):\n                        if toks[i] == \"--\":\n                            i += 1; break\n                        i += 1\n                elif base_cur == \"xargs\":\n                    saw_xargs = True\n                    i += 1\n                    while i < len(toks):\n                        a = toks[i]\n                        if a == \"--\":\n                            i += 1; break\n                        if a == \"-I\" and i + 1 < len(toks):\n                            seg_ph = toks[i + 1] or \"{}\"; i += 2\n                        elif a.startswith(\"-I\") and len(a) > 2:\n                            seg_ph = a[2:]; i += 1\n                        elif a.startswith(\"--replace=\"):\n                            seg_ph = a.split(\"=\", 1)[1] or \"{}\"; i += 1\n                        elif a in (\"-n\", \"-P\", \"-L\", \"-s\", \"-d\", \"-E\", \"-a\", \"--max-args\", \"--max-procs\", \"--max-lines\", \"--max-chars\", \"--delimiter\", \"--eof\", \"--arg-file\", \"--replace\") and i + 1 < len(toks):\n                            i += 2\n                        elif a.startswith(\"-\"):\n                            i += 1\n                        else:\n                            break\n                elif base_cur == \"nice\":\n                    i += 1\n                    while i < len(toks) and toks[i].startswith(\"-\"):\n                        if toks[i] in (\"-n\", \"--adjustment\") and i + 1 < len(toks):\n                            i += 2\n                        else:\n                            i += 1\n                elif base_cur == \"timeout\":\n                    i += 1\n                    while i < len(toks) and toks[i].startswith(\"-\"):\n                        if toks[i] in (\"-s\", \"--signal\", \"-k\", \"--kill-after\") and i + 1 < len(toks):\n                            i += 2\n                        else:\n                            i += 1\n                    if i < len(toks) and not toks[i].startswith(\"-\"):\n                        i += 1\n                elif base_cur in (\"nohup\", \"time\", \"exec\", \"builtin\", \"ionice\", \"chrt\", \"setsid\", \"busybox\"):\n                    i += 1\n                else:\n                    break\n            t = toks[i:]\n            if not t:\n                continue\n            name = t[0].rsplit(\"/\", 1)[-1]\n            eff_xroot = xargs_root or (saw_xargs and pipe_has_root)\n            if name in (\"sh\", \"bash\", \"zsh\", \"dash\", \"ksh\"):\n                j = 1\n                while j < len(t):\n                    a = t[j]\n                    if a == \"--\":\n                        break\n                    if a in (\"-o\", \"+o\") and j + 1 < len(t):\n                        j += 2; continue\n                    if a.startswith(\"-\") and not a.startswith(\"--\") and \"c\" in a[1:]:\n                        k = j + 1\n                        if k < len(t) and t[k] == \"--\":\n                            k += 1\n                        if k < len(t) and is_bad(t[k], depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                            return True\n                        break\n                    if not a.startswith(\"-\"):\n                        break\n                    j += 1\n            if name == \"eval\":\n                ev_args = [a for a in t[1:] if a != \"--\"]\n                if ev_args and is_bad(\" \".join(ev_args), depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                    return True\n            if name.startswith(\"python\") or name in (\"node\", \"nodejs\", \"ruby\", \"perl\", \"awk\", \"eval\"):\n                for arg in t[1:]:\n                    for m in env_inline_re.finditer(arg):\n                        if m.group(0) not in env_exempt:\n                            return True\n                    if ssh_inline_re.search(arg):\n                        return True\n                    if name not in (\"eval\", \"awk\"):\n                        for code_cmd in extract_code_cmds(arg):\n                            if is_bad(code_cmd, depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                                return True\n            if any(is_secret_tok(tok) for tok in t):\n                return True\n            for ti, tok in enumerate(t):\n                if re.fullmatch(r\"(?:\\d+|&)?>>?\\|?\", tok) and ti + 1 < len(t):\n                    if git_path_re.search(norm_p(t[ti + 1])):\n                        return True\n                else:\n                    m_rd = re.match(r\"^(?:\\d+|&)?>>?\\|?(.+)$\", tok)\n                    if m_rd and git_path_re.search(norm_p(m_rd.group(1))):\n                        return True\n            if name == \"tee\":\n                if any(not a.startswith(\"-\") and git_path_re.search(norm_p(a)) for a in t[1:]):\n                    return True\n            elif name == \"dd\":\n                if any(a.startswith(\"of=\") and git_path_re.search(norm_p(a[3:])) for a in t[1:]):\n                    return True\n            elif name in (\"cp\", \"mv\", \"install\", \"ln\"):\n                dests = [a for a in t[1:] if not a.startswith(\"-\")]\n                for ti, a in enumerate(t[1:-1]):\n                    if a in (\"-t\", \"--target-directory\"):\n                        dests.append(t[ti + 2])\n                    elif a.startswith(\"--target-directory=\"):\n                        dests.append(a.split(\"=\", 1)[1])\n                if len(dests) >= 2 and git_path_re.search(norm_p(dests[-1])):\n                    return True\n            if name == \"rm\":\n                opts, pos, stop = [], [], False\n                for a in t[1:]:\n                    if a == \"--\" and not stop:\n                        stop = True\n                    elif not stop and a.startswith(\"-\") and a != \"-\":\n                        opts.append(a)\n                    else:\n                        pos.append(a)\n                has_r = any(o == \"--recursive\" or (not o.startswith(\"--\") and any(c in \"rR\" for c in o[1:])) for o in opts)\n                has_f = any(o == \"--force\" or (not o.startswith(\"--\") and \"f\" in o[1:]) for o in opts)\n                if has_r and has_f:\n                    for p in pos:\n                        np = norm_p(p)\n                        if danger_rm.fullmatch(p.strip(qchars)) or danger_rm.fullmatch(np):\n                            return True\n                    if eff_xroot and (not pos or any(seg_ph in p for p in pos)):\n                        return True\n            elif name == \"git\":\n                j = 1\n                while j < len(t):\n                    a = t[j]\n                    if a in (\"-C\", \"-c\", \"--git-dir\", \"--work-tree\", \"--namespace\", \"--exec-path\", \"--super-prefix\"):\n                        j += 2\n                    elif a.startswith(\"-\"):\n                        j += 1\n                    else:\n                        break\n                sub = t[j] if j < len(t) else \"\"\n                p = t[j + 1:]\n                if sub == \"reset\" and \"--hard\" in p:\n                    return True\n                if sub == \"push\":\n                    has_lease, has_del, pos_push = False, False, []\n                    for a in p:\n                        if a == \"--force\" or (a.startswith(\"-\") and not a.startswith(\"--\") and \"f\" in a[1:]):\n                            return True\n                        if a in (\"--delete\", \"-d\"):\n                            has_del = True\n                        elif a.startswith(\"--force-with-lease=\"):\n                            has_lease = True\n                            spec = a.split(\"=\", 1)[1]\n                            if not spec or spec.endswith(\":\"):\n                                return True\n                            ref = spec.split(\":\", 1)[0].strip().lower()\n                            if ref in (\"main\", \"master\", \"refs/heads/main\", \"refs/heads/master\") or ref.endswith((\"/main\", \"/master\")):\n                                return True\n                        elif a == \"--force-with-lease\":\n                            has_lease = True\n                        elif a.startswith(\"+\") and len(a) > 1:\n                            return True\n                        elif not a.startswith(\"-\"):\n                            pos_push.append(a)\n                    for a in pos_push:\n                        if \":\" in a:\n                            src_r, dst_r = a.split(\":\", 1)\n                            if dst_r.startswith(\"+\"):\n                                return True\n                            dst_clean = dst_r.lstrip(\"+\").strip().lower()\n                            if src_r == \"\" and (dst_clean in (\"main\", \"master\", \"refs/heads/main\", \"refs/heads/master\") or dst_clean.endswith((\"/main\", \"/master\"))):\n                                return True\n                    if has_lease or has_del:\n                        targets = pos_push[1:] if len(pos_push) >= 2 else pos_push\n                        for r in targets:\n                            dst = r.lower().split(\":\")[-1].lstrip(\"+\").strip()\n                            if dst in (\"main\", \"master\", \"refs/heads/main\", \"refs/heads/master\") or dst.endswith((\"/main\", \"/master\")):\n                                return True\n            pipe_has_root = pipe_has_root or any(danger_rm.fullmatch(tok.strip(qchars)) for tok in t[1:])\n    return False\nprint(json.dumps({\"decision\": \"deny\", \"reason\": f\"Blocked irreversible command by max-agent PreToolUse gate: {cmd.strip()}\"}) if is_bad(cmd) else json.dumps({\"decision\": \"allow\"}))'",
+        "command": "python3 -c 'import json, posixpath, re, shlex, sys\ntry:\n    raw_in = sys.stdin.read()\n    d = json.loads(raw_in) if raw_in.strip() else {}\n    if not isinstance(d, dict):\n        raise ValueError(\"not dict\")\nexcept Exception:\n    print(json.dumps({\"decision\": \"deny\", \"reason\": \"Blocked by max-agent PreToolUse gate: invalid hook input JSON\"}))\n    sys.exit(0)\ntc = d.get(\"toolCall\") if isinstance(d.get(\"toolCall\"), dict) else {}\nargs = tc.get(\"args\") if isinstance(tc.get(\"args\"), dict) else (d.get(\"args\") if isinstance(d.get(\"args\"), dict) else {})\ncmd = args.get(\"CommandLine\") or args.get(\"command\") or args.get(\"commandLine\") or args.get(\"cmd\") or \"\"\nif not isinstance(cmd, str):\n    print(json.dumps({\"decision\": \"deny\", \"reason\": \"Blocked by max-agent PreToolUse gate: non-string CommandLine\"}))\n    sys.exit(0)\nsq = chr(39)\nbt = chr(96)\nqchars = \"\\\"\" + sq\ndanger_rm = re.compile(r\"/+(?:\\*|\\.)?|~(?:/+(?:\\*|\\.)?)?|\\$\\{?HOME\\}?(?:/+(?:\\*|\\.)?)?|\\.\\.?(?:/+\\*?)?\")\nenv_secret_re = re.compile(r\"\\.env(?:\\.[A-Za-z0-9._-]+)?\", re.IGNORECASE)\nenv_inline_re = re.compile(r\"(?<![\\\\A-Za-z0-9_])\\.env(?:\\.[A-Za-z0-9._-]+)?\", re.IGNORECASE)\nssh_re = re.compile(r\"(?:^|/)\\.ssh(?:/|$)\", re.IGNORECASE)\ngit_path_re = re.compile(r\"(?:^|/)\\.git(?:/|$)\", re.IGNORECASE)\nssh_inline_re = re.compile(r\"(?:^|[^A-Za-z0-9_])\\.ssh(?:/|[\" + sq + r\"\\\"\\s,;)]|$)\", re.IGNORECASE)\ngit_inline_re = re.compile(r\"(?:^|[^A-Za-z0-9_])\\.git(?:/|[\" + sq + r\"\\\"\\s,;)]|$)\", re.IGNORECASE)\ngit_mut_re = re.compile(r\"(?:\\b(?:write_text|write_bytes|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rmtree|rmdir|rmSync|remove|rename|replace|truncate|chmod|chown)\\b|\\.write\\s*\\(|\\bopen\\s*\\([^)]*[\" + qchars + r\"][wax+])\", re.IGNORECASE)\nenv_exempt = {\".env.example\", \".env.sample\", \".env.template\"}\ndef norm_p(p):\n    np = p.strip().strip(qchars).replace(\"\\\\\", \"/\")\n    if np and not np.startswith((\"~\", \"$\")):\n        np = posixpath.normpath(np)\n    return np\ndef is_secret_tok(tok):\n    cands = []\n    for chunk in re.split(r\"[<>]+\", tok):\n        if not chunk:\n            continue\n        cands.append(chunk)\n        if \"=\" in chunk:\n            cands.append(chunk.split(\"=\", 1)[1])\n    for cand in cands:\n        cand = cand.lstrip(\"@\")\n        if not cand:\n            continue\n        norm_c = norm_p(cand)\n        base = norm_c.rstrip(\"/\").rsplit(\"/\", 1)[-1]\n        if env_secret_re.fullmatch(base) and base.lower() not in env_exempt:\n            return True\n        if ssh_re.search(norm_c):\n            return True\n    return False\ndef split_seqs_and_pipes(text):\n    seqs, pipes, buf, in_s, in_d, esc, i, n = [], [], [], False, False, False, 0, len(text)\n    while i < n:\n        ch = text[i]\n        if esc:\n            buf.append(ch); esc = False; i += 1; continue\n        if ch == \"\\\\\" and not in_s:\n            buf.append(ch); esc = True; i += 1; continue\n        if ch == sq and not in_d:\n            in_s = not in_s; buf.append(ch); i += 1; continue\n        if ch == \"\\\"\" and not in_s:\n            in_d = not in_d; buf.append(ch); i += 1; continue\n        if not in_s and not in_d:\n            if text[i:i+2] in (\"&&\", \"||\"):\n                pipes.append(\"\".join(buf).strip()); buf = []\n                if any(pipes):\n                    seqs.append([p for p in pipes if p])\n                pipes = []; i += 2; continue\n            if ch in (\";\", \"\\n\"):\n                pipes.append(\"\".join(buf).strip()); buf = []\n                if any(pipes):\n                    seqs.append([p for p in pipes if p])\n                pipes = []; i += 1; continue\n            if ch == \"|\":\n                pipes.append(\"\".join(buf).strip()); buf = []; i += 1; continue\n            if ch == \"&\" and (i == 0 or text[i-1] not in \"><\") and (i + 1 >= n or text[i+1] != \">\"):\n                pipes.append(\"\".join(buf).strip()); buf = []\n                if any(pipes):\n                    seqs.append([p for p in pipes if p])\n                pipes = []; i += 1; continue\n        buf.append(ch); i += 1\n    pipes.append(\"\".join(buf).strip())\n    if any(pipes):\n        seqs.append([p for p in pipes if p])\n    return seqs\ndef extract_subst(text):\n    subs, in_s, in_d, esc, i, n = [], False, False, False, 0, len(text)\n    while i < n:\n        ch = text[i]\n        if esc:\n            esc = False; i += 1; continue\n        if ch == \"\\\\\" and not in_s:\n            esc = True; i += 1; continue\n        if ch == sq and not in_d:\n            in_s = not in_s; i += 1; continue\n        if ch == \"\\\"\" and not in_s:\n            in_d = not in_d; i += 1; continue\n        if not in_s:\n            if text[i:i+2] == \"$(\":\n                depth_p, j, esc2 = 1, i + 2, False\n                while j < n and depth_p > 0:\n                    c2 = text[j]\n                    if esc2:\n                        esc2 = False\n                    elif c2 == \"\\\\\":\n                        esc2 = True\n                    elif c2 == \"(\":\n                        depth_p += 1\n                    elif c2 == \")\":\n                        depth_p -= 1\n                    j += 1\n                if depth_p == 0:\n                    subs.append(text[i+2:j-1])\n                i = j; continue\n            if ch == bt:\n                j = text.find(bt, i + 1)\n                if j != -1:\n                    subs.append(text[i+1:j])\n                    i = j + 1; continue\n        i += 1\n    return subs\ndef extract_code_cmds(code_str):\n    folded = re.sub(\"[\" + qchars + r\"]\\s*\\+\\s*[\" + qchars + \"]\", \"\", code_str)\n    lits, i, n = [], 0, len(folded)\n    while i < n:\n        ch = folded[i]\n        if ch in (sq, \"\\\"\", bt):\n            q = ch\n            if folded[i:i+3] == q * 3:\n                end = folded.find(q * 3, i + 3)\n                if end != -1:\n                    lits.append(folded[i+3:end]); i = end + 3; continue\n            j, esc2, buf2 = i + 1, False, []\n            while j < n:\n                c2 = folded[j]\n                if esc2:\n                    buf2.append(c2); esc2 = False\n                elif c2 == \"\\\\\":\n                    esc2 = True\n                elif c2 == q:\n                    break\n                else:\n                    buf2.append(c2)\n                j += 1\n            if j < n:\n                lits.append(\"\".join(buf2)); i = j + 1; continue\n        i += 1\n    lst_pat = \"(?:[\" + qchars + \"]([^\" + qchars + \"]+)[\" + qchars + r\"]\\s*,\\s*)?\\[([^\\[\\]]+)\\]\"\n    item_pat = \"[\" + qchars + \"]([^\" + qchars + \"]*)[\" + qchars + \"]\"\n    for m_lst in re.finditer(lst_pat, folded):\n        parts = []\n        if m_lst.group(1):\n            parts.append(m_lst.group(1))\n        for item in re.findall(item_pat, m_lst.group(2)):\n            parts.append(item)\n        if len(parts) >= 2:\n            lits.append(\" \".join(parts))\n    return lits\ndef is_bad(s, depth=0, xargs_root=False, xargs_ph=\"{}\"):\n    if depth > 6:\n        return False\n    for sub_cmd in extract_subst(s):\n        if is_bad(sub_cmd, depth + 1, xargs_root=xargs_root, xargs_ph=xargs_ph):\n            return True\n    for pipeline in split_seqs_and_pipes(s):\n        pipe_has_root, prev_pipe_cmds = False, []\n        for seg in pipeline:\n            try:\n                toks = shlex.split(seg)\n                unmatched_q = False\n            except ValueError:\n                toks = [w.strip(qchars) or w for w in seg.split()]\n                unmatched_q = True\n            i, saw_xargs, seg_ph = 0, False, xargs_ph\n            while i < len(toks):\n                cur = toks[i]\n                base_cur = cur.rsplit(\"/\", 1)[-1]\n                if base_cur in (\"sudo\", \"doas\", \"pkexec\"):\n                    return True\n                if \"=\" in cur and not cur.startswith(\"-\"):\n                    if is_secret_tok(cur.split(\"=\", 1)[1]):\n                        return True\n                    i += 1\n                elif base_cur == \"env\":\n                    i += 1\n                    while i < len(toks):\n                        a = toks[i]\n                        if a == \"--\":\n                            i += 1; break\n                        if a in (\"-S\", \"--split-string\") and i + 1 < len(toks):\n                            if is_bad(toks[i + 1], depth + 1, xargs_root=xargs_root or pipe_has_root, xargs_ph=seg_ph):\n                                return True\n                            i += 2\n                        elif a in (\"-u\", \"--unset\", \"-C\", \"--chdir\", \"--argv0\") and i + 1 < len(toks):\n                            i += 2\n                        elif a.startswith(\"-\"):\n                            i += 1\n                        elif \"=\" in a:\n                            if is_secret_tok(a.split(\"=\", 1)[1]):\n                                return True\n                            i += 1\n                        else:\n                            break\n                elif base_cur == \"command\":\n                    i += 1\n                    while i < len(toks) and toks[i].startswith(\"-\"):\n                        if toks[i] == \"--\":\n                            i += 1; break\n                        i += 1\n                elif base_cur == \"xargs\":\n                    saw_xargs = True\n                    i += 1\n                    while i < len(toks):\n                        a = toks[i]\n                        if a == \"--\":\n                            i += 1; break\n                        if a == \"-I\" and i + 1 < len(toks):\n                            seg_ph = toks[i + 1] or \"{}\"; i += 2\n                        elif a.startswith(\"-I\") and len(a) > 2:\n                            seg_ph = a[2:]; i += 1\n                        elif a.startswith(\"--replace=\"):\n                            seg_ph = a.split(\"=\", 1)[1] or \"{}\"; i += 1\n                        elif a in (\"-n\", \"-P\", \"-L\", \"-s\", \"-d\", \"-E\", \"-a\", \"--max-args\", \"--max-procs\", \"--max-lines\", \"--max-chars\", \"--delimiter\", \"--eof\", \"--arg-file\", \"--replace\") and i + 1 < len(toks):\n                            i += 2\n                        elif a.startswith(\"-\"):\n                            i += 1\n                        else:\n                            break\n                elif base_cur == \"nice\":\n                    i += 1\n                    while i < len(toks) and toks[i].startswith(\"-\"):\n                        if toks[i] in (\"-n\", \"--adjustment\") and i + 1 < len(toks):\n                            i += 2\n                        else:\n                            i += 1\n                elif base_cur == \"timeout\":\n                    i += 1\n                    while i < len(toks) and toks[i].startswith(\"-\"):\n                        if toks[i] in (\"-s\", \"--signal\", \"-k\", \"--kill-after\") and i + 1 < len(toks):\n                            i += 2\n                        else:\n                            i += 1\n                    if i < len(toks) and not toks[i].startswith(\"-\"):\n                        i += 1\n                elif base_cur in (\"nohup\", \"time\", \"exec\", \"builtin\", \"ionice\", \"chrt\", \"setsid\", \"busybox\"):\n                    i += 1\n                else:\n                    break\n            t = toks[i:]\n            if not t:\n                continue\n            name = t[0].rsplit(\"/\", 1)[-1]\n            eff_xroot = xargs_root or (saw_xargs and pipe_has_root)\n            if name in (\"sh\", \"bash\", \"zsh\", \"dash\", \"ksh\"):\n                for hi, ha in enumerate(t[1:], 1):\n                    if ha == \"<<<\" and hi + 1 < len(t):\n                        hs_val = \" \".join(t[hi + 1:]) if unmatched_q else t[hi + 1]\n                        if is_bad(hs_val, depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                            return True\n                    elif ha.startswith(\"<<<\") and len(ha) > 3:\n                        if is_bad(ha[3:], depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                            return True\n                j, saw_c, saw_s, shell_ops = 1, False, False, []\n                while j < len(t):\n                    a = t[j]\n                    if a == \"--\":\n                        shell_ops.extend(t[j + 1:])\n                        break\n                    if a == \"<<<\" and j + 1 < len(t):\n                        j += 2; continue\n                    if a in (\"-o\", \"+o\") and j + 1 < len(t):\n                        j += 2; continue\n                    if a.startswith(\"-\") and not a.startswith(\"--\") and \"c\" in a[1:]:\n                        saw_c = True\n                        k = j + 1\n                        if k < len(t) and t[k] == \"--\":\n                            k += 1\n                        if k < len(t) and is_bad(t[k], depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                            return True\n                        break\n                    if a.startswith(\"-\") and not a.startswith(\"--\") and \"s\" in a[1:]:\n                        saw_s = True\n                    elif not a.startswith(\"-\"):\n                        shell_ops.append(a)\n                    j += 1\n                if not saw_c and prev_pipe_cmds and (saw_s or not shell_ops or shell_ops[0] == \"-\"):\n                    for p_cmd in prev_pipe_cmds:\n                        if is_bad(p_cmd, depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                            return True\n            if name == \"eval\":\n                ev_args = [a for a in t[1:] if a != \"--\"]\n                if ev_args and is_bad(\" \".join(ev_args), depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                    return True\n            if name.startswith(\"python\") or name in (\"node\", \"nodejs\", \"ruby\", \"perl\", \"awk\", \"eval\"):\n                for arg in t[1:]:\n                    for m in env_inline_re.finditer(arg):\n                        if m.group(0).lower() not in env_exempt:\n                            return True\n                    if ssh_inline_re.search(arg):\n                        return True\n                    if git_inline_re.search(arg) and git_mut_re.search(arg):\n                        return True\n                    if name not in (\"eval\", \"awk\"):\n                        for code_cmd in extract_code_cmds(arg):\n                            if is_bad(code_cmd, depth + 1, xargs_root=eff_xroot, xargs_ph=seg_ph):\n                                return True\n            if any(is_secret_tok(tok) for tok in t):\n                return True\n            for ti, tok in enumerate(t):\n                if re.fullmatch(r\"(?:\\d+|&)?>>?\\|?\", tok) and ti + 1 < len(t):\n                    if git_path_re.search(norm_p(t[ti + 1])):\n                        return True\n                else:\n                    m_rd = re.match(r\"^(?:\\d+|&)?>>?\\|?(.+)$\", tok)\n                    if m_rd and git_path_re.search(norm_p(m_rd.group(1))):\n                        return True\n            if name == \"tee\":\n                if any(not a.startswith(\"-\") and git_path_re.search(norm_p(a)) for a in t[1:]):\n                    return True\n            elif name == \"dd\":\n                if any(a.startswith(\"of=\") and git_path_re.search(norm_p(a[3:])) for a in t[1:]):\n                    return True\n            elif name in (\"cp\", \"mv\", \"install\", \"ln\"):\n                dests = [a for a in t[1:] if not a.startswith(\"-\")]\n                for ti, a in enumerate(t[1:-1]):\n                    if a in (\"-t\", \"--target-directory\"):\n                        dests.append(t[ti + 2])\n                    elif a.startswith(\"--target-directory=\"):\n                        dests.append(a.split(\"=\", 1)[1])\n                if len(dests) >= 2 and git_path_re.search(norm_p(dests[-1])):\n                    return True\n            elif name == \"sed\":\n                has_ip, skip_n, s_args = False, False, []\n                for a in t[1:]:\n                    if skip_n:\n                        skip_n = False; continue\n                    if a in (\"-e\", \"-f\", \"--expression\", \"--file\"):\n                        skip_n = True; continue\n                    if a.startswith(\"--in-place\") or (a.startswith(\"-\") and not a.startswith(\"--\") and \"i\" in a[1:]):\n                        has_ip = True\n                    elif not a.startswith(\"-\"):\n                        s_args.append(a)\n                if has_ip and any(git_path_re.search(norm_p(a)) for a in s_args):\n                    return True\n            elif name in (\"truncate\", \"chmod\", \"chown\"):\n                if any(not a.startswith(\"-\") and git_path_re.search(norm_p(a)) for a in t[1:]):\n                    return True\n            if name == \"rm\":\n                opts, pos, stop = [], [], False\n                for a in t[1:]:\n                    if a == \"--\" and not stop:\n                        stop = True\n                    elif not stop and a.startswith(\"-\") and a != \"-\":\n                        opts.append(a)\n                    else:\n                        pos.append(a)\n                if any(git_path_re.search(norm_p(p)) for p in pos):\n                    return True\n                has_r = any(o == \"--recursive\" or (not o.startswith(\"--\") and any(c in \"rR\" for c in o[1:])) for o in opts)\n                has_f = any(o == \"--force\" or (not o.startswith(\"--\") and \"f\" in o[1:]) for o in opts)\n                if has_r and has_f:\n                    for p in pos:\n                        np = norm_p(p)\n                        if danger_rm.fullmatch(p.strip(qchars)) or danger_rm.fullmatch(np):\n                            return True\n                    if eff_xroot and (not pos or any(seg_ph in p for p in pos)):\n                        return True\n            elif name == \"git\":\n                j = 1\n                while j < len(t):\n                    a = t[j]\n                    if a in (\"-C\", \"-c\", \"--git-dir\", \"--work-tree\", \"--namespace\", \"--exec-path\", \"--super-prefix\"):\n                        j += 2\n                    elif a.startswith(\"-\"):\n                        j += 1\n                    else:\n                        break\n                sub = t[j] if j < len(t) else \"\"\n                p = t[j + 1:]\n                if sub == \"reset\" and \"--hard\" in p:\n                    return True\n                if sub == \"push\":\n                    has_lease, has_del, pos_push = False, False, []\n                    for a in p:\n                        if a == \"--force\" or a == \"--mirror\" or (a.startswith(\"-\") and not a.startswith(\"--\") and \"f\" in a[1:]):\n                            return True\n                        if a in (\"--delete\", \"-d\"):\n                            has_del = True\n                        elif a.startswith(\"--force-with-lease=\"):\n                            has_lease = True\n                            spec = a.split(\"=\", 1)[1]\n                            if not spec or spec.endswith(\":\"):\n                                return True\n                            ref = spec.split(\":\", 1)[0].strip().lower()\n                            if ref in (\"main\", \"master\", \"refs/heads/main\", \"refs/heads/master\") or ref.endswith((\"/main\", \"/master\")):\n                                return True\n                        elif a == \"--force-with-lease\":\n                            has_lease = True\n                        elif a.startswith(\"+\") and len(a) > 1:\n                            return True\n                        elif not a.startswith(\"-\"):\n                            pos_push.append(a)\n                    for a in pos_push:\n                        if \":\" in a:\n                            src_r, dst_r = a.split(\":\", 1)\n                            if dst_r.startswith(\"+\"):\n                                return True\n                            dst_clean = dst_r.lstrip(\"+\").strip().lower()\n                            if src_r == \"\" and (dst_clean in (\"main\", \"master\", \"refs/heads/main\", \"refs/heads/master\") or dst_clean.endswith((\"/main\", \"/master\"))):\n                                return True\n                    if has_lease or has_del:\n                        targets = pos_push[1:] if len(pos_push) >= 2 else pos_push\n                        for r in targets:\n                            dst = r.lower().split(\":\")[-1].lstrip(\"+\").strip()\n                            if dst in (\"main\", \"master\", \"refs/heads/main\", \"refs/heads/master\") or dst.endswith((\"/main\", \"/master\")):\n                                return True\n            if name in (\"echo\", \"printf\"):\n                p_args = list(t[1:])\n                if name == \"echo\":\n                    while p_args and re.fullmatch(r\"-[neE]+\", p_args[0]):\n                        p_args.pop(0)\n                prev_pipe_cmds = [a for a in p_args if a] + ([\" \".join(p_args)] if len(p_args) > 1 else [])\n            elif name == \"cat\" and not any(a != \"-\" and not a.startswith(\"-\") for a in t[1:]):\n                pass\n            else:\n                prev_pipe_cmds = []\n            pipe_has_root = pipe_has_root or any(danger_rm.fullmatch(tok.strip(qchars)) for tok in t[1:])\n    return False\nprint(json.dumps({\"decision\": \"deny\", \"reason\": f\"Blocked irreversible command by max-agent PreToolUse gate: {cmd.strip()}\"}) if is_bad(cmd) else json.dumps({\"decision\": \"allow\"}))'",
         "prompt": null,
         "timeout": 10
       },
@@ -28,7 +28,7 @@
         "event": "PreToolUse",
         "matcher": "write_file|write_to_file|edit_file|replace_file_content|multi_replace_file_content|read_file|view_file",
         "type": "command",
-        "command": "python3 -c 'import json, posixpath, re, sys\ntry:\n    raw_in = sys.stdin.read()\n    d = json.loads(raw_in) if raw_in.strip() else {}\n    if not isinstance(d, dict):\n        raise ValueError(\"not dict\")\nexcept Exception:\n    print(json.dumps({\"decision\": \"deny\", \"reason\": \"Blocked by max-agent PreToolUse gate: invalid hook input JSON\"}))\n    sys.exit(0)\ntc = d.get(\"toolCall\") if isinstance(d.get(\"toolCall\"), dict) else {}\ntname = str(tc.get(\"name\") or d.get(\"tool_name\") or d.get(\"tool\") or \"\").strip().lower()\nargs = tc.get(\"args\") if isinstance(tc.get(\"args\"), dict) else (d.get(\"args\") if isinstance(d.get(\"args\"), dict) else {})\nsq = chr(39)\npath = \"\"\nfor k in (\"TargetFile\", \"target_file\", \"AbsolutePath\", \"absolute_path\", \"FilePath\", \"file_path\", \"Path\", \"path\", \"file\"):\n    v = args.get(k)\n    if isinstance(v, str) and v.strip():\n        path = v.strip().strip(sq + \"\\\"\").strip()\n        break\nnorm = path.replace(\"\\\\\", \"/\")\nif norm and not norm.startswith(\"$\"):\n    norm = posixpath.normpath(norm)\nbase = norm.rstrip(\"/\").rsplit(\"/\", 1)[-1]\nis_read = tname in (\"read_file\", \"view_file\")\nenv_exempt = {\".env.example\", \".env.sample\", \".env.template\"}\nbad_reason = None\nif norm:\n    if re.fullmatch(r\"\\.env(?:\\.[A-Za-z0-9._-]+)?\", base) and base not in env_exempt:\n        bad_reason = f\"Blocked access to secret env file by max-agent PreToolUse gate: {path}\"\n    elif re.search(r\"(?:^|/)\\.ssh(?:/|$)\", norm):\n        bad_reason = f\"Blocked access to ~/.ssh path by max-agent PreToolUse gate: {path}\"\n    elif not is_read and re.search(r\"(?:^|/)\\.git(?:/|$)\", norm):\n        bad_reason = f\"Blocked write/edit inside .git/ internals by max-agent PreToolUse gate: {path}\"\nprint(json.dumps({\"decision\": \"deny\", \"reason\": bad_reason}) if bad_reason else json.dumps({\"decision\": \"allow\"}))'",
+        "command": "python3 -c 'import json, posixpath, re, sys\ntry:\n    raw_in = sys.stdin.read()\n    d = json.loads(raw_in) if raw_in.strip() else {}\n    if not isinstance(d, dict):\n        raise ValueError(\"not dict\")\nexcept Exception:\n    print(json.dumps({\"decision\": \"deny\", \"reason\": \"Blocked by max-agent PreToolUse gate: invalid hook input JSON\"}))\n    sys.exit(0)\ntc = d.get(\"toolCall\") if isinstance(d.get(\"toolCall\"), dict) else {}\ntname = str(tc.get(\"name\") or d.get(\"tool_name\") or d.get(\"tool\") or \"\").strip().lower()\nargs = tc.get(\"args\") if isinstance(tc.get(\"args\"), dict) else (d.get(\"args\") if isinstance(d.get(\"args\"), dict) else {})\nsq = chr(39)\npath = \"\"\nfor k in (\"TargetFile\", \"target_file\", \"AbsolutePath\", \"absolute_path\", \"FilePath\", \"file_path\", \"Path\", \"path\", \"file\"):\n    v = args.get(k)\n    if isinstance(v, str) and v.strip():\n        path = v.strip().strip(sq + \"\\\"\").strip()\n        break\nnorm = path.replace(\"\\\\\", \"/\")\nif norm and not norm.startswith(\"$\"):\n    norm = posixpath.normpath(norm)\nbase = norm.rstrip(\"/\").rsplit(\"/\", 1)[-1]\nis_read = tname in (\"read_file\", \"view_file\")\nenv_exempt = {\".env.example\", \".env.sample\", \".env.template\"}\nbad_reason = None\nif norm:\n    if re.fullmatch(r\"\\.env(?:\\.[A-Za-z0-9._-]+)?\", base, re.IGNORECASE) and base.lower() not in env_exempt:\n        bad_reason = f\"Blocked access to secret env file by max-agent PreToolUse gate: {path}\"\n    elif re.search(r\"(?:^|/)\\.ssh(?:/|$)\", norm, re.IGNORECASE):\n        bad_reason = f\"Blocked access to ~/.ssh path by max-agent PreToolUse gate: {path}\"\n    elif not is_read and re.search(r\"(?:^|/)\\.git(?:/|$)\", norm, re.IGNORECASE):\n        bad_reason = f\"Blocked write/edit inside .git/ internals by max-agent PreToolUse gate: {path}\"\nprint(json.dumps({\"decision\": \"deny\", \"reason\": bad_reason}) if bad_reason else json.dumps({\"decision\": \"allow\"}))'",
         "prompt": null,
         "timeout": 10
       },
@@ -121,7 +121,7 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<div align=\"center\">\n\n<a href=\"#run-the-10-second-full-stack-audit\"><img src=\"docs/assets/01-audit-cta.png\" alt=\"MAX-AGENT — Three Pillars. One Zero-Dep Engine. Run the 10-Second Full-Stack Audit\" width=\"100%\" /></a>\n\n# MAX-AGENT\n\n**One zero-dependency Google Antigravity plugin (`v3.0.0`) uniting KV-cache prefix engineering, Burnrate model/effort routing, Flash subagents, Reversibility Deny guardrails, and 4-event JSON-stdout hooks.**\n\n[CI Passing](https://github.com/poferraz/max-agent/actions/workflows/ci.yml) ·\n[Plugin Manifest](plugin.json) ·\n[7-Suite Convergence Proof](docs/benchmark-report.md) ·\n[ICM System Map](map/AGENTS.md) ·\n[Python 3.12 Audit CLI](skills/max-agent/scripts/agy_max_audit.py) ·\n[199 Citations](docs/hyperresearch-antigravity-adaptation.md) ·\n[MIT License](LICENSE) ·\n[Star Repository](https://github.com/poferraz/max-agent/stargazers)\n\n</div>\n\n---\n\n## Run the 10-Second Full-Stack Audit\n\nStop burning 5-hour and weekly Google Antigravity (`agy`) quota on `0%`-cache model swaps, `xhigh` routine overkill, `15x` coupled `/swarm` loops, silent global `GEMINI.md` duplicates, and uncapped verification retries. Run `agy_max_audit.py` offline in pure Python 3.12 stdlib across all five diagnostic layers (`prompt-audit`, `output-audit`, `session-autopsy`, `route-audit`, and `safety-audit`).\n\n### Option 1 — Paste Directly Into Antigravity (`agy` CLI / App / IDE)\n\n```text\nClone https://github.com/poferraz/max-agent, install the v3.0.0 plugin (max-agent, burnrate, antigravity-optimizer, Flash subagents, rules, and 4-event hooks.json), and run agy_max_audit.py all --workspace . --gemini-home ~/.gemini --json. Fix my cold-start bloat, noisy test reporters, xhigh/swarm leaks, >150K swaps, and missing reversibility gates.\n```\n\n### Option 2 — Zero-Install Terminal Audit (`0` network calls · `0` pip deps · `0` Node deps)\n\n```bash\ngit clone --depth 1 https://github.com/poferraz/max-agent && python3 max-agent/skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini\n```\n\n```console\n$ python3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini\nEst. Reclaimable Tokens (25-turn session): 928,293 (combined trap fixture)\n[WARN] DUPLICATE_GLOBAL_GEMINI_MD       ~/.gemini/GEMINI.md + ~/.gemini/config/GEMINI.md (82% overlap)\n[WARN] XHIGH_OVERPROVISIONING           `xhigh` (8.6x) on routine edit -> switch to `high` (-42% quota)\n[WARN] UNNEEDED_SWARM_15X_GATE          Coupled 2-slice `/swarm` (15x burn) -> use `<120K` Orchestrator\n[WARN] NOISY_COMMAND_OUTPUT             `vitest` lacks `--reporter=dot` (passing lines re-billed each turn)\n[WARN] HIGH_DEPTH_PING_PONG_SWAP        >=120K <=3-turn Neon <-> Hydrogen ping-pong (11.16x uncached spike)\n[ERR]  HOOKS_EXIT_CODE_2_ANTIPATTERN    Stop hook uses exit code 2 (ignored by agy) -> JSON stdout\n\n$ python3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini --fail-on-warn\nagy_max_audit [all] | workspace=. | errors=0 warnings=0\n------------------------------------------------------------------------\n[prompt-audit] always-on=472 est. tokens | skills=7/10 (desc=508 tokens) | active MCPs=0\n[output-audit] checked=4 files | noisy_commands=0\n[session-autopsy] transcripts_dir=~/.gemini/jetski/brain | sessions_scanned=0\n[route-audit] agents=3 | sessions=0 | findings=0\n[safety-audit] checked=5 files | findings=0\nPASS: No warnings or errors detected.\n```\n\n<div align=\"center\">\n  <a href=\"#the-three-pillars-of-quota-and-autonomy\"><img src=\"docs/assets/02-triad-cta.png\" alt=\"Route. Cache. Sandbox. — Meet the Three Pillars of Antigravity Autonomy\" width=\"100%\" /></a>\n</div>\n\n---\n\n## The Three Pillars of Quota and Autonomy\n\n`max-agent` `v3.0.0` merges three complementary skills, three read-only `flash` subagents, two scoped `model_decision` rules, and a 4-event Python hooks engine into a single coherent plugin (`plugin.json`):\n\n| Pillar | Component & Budget | Core Mechanism & Quota / Safety Role | Entry Point |\n| --- | --- | --- | --- |\n| **Pillar 1 — Cache & Context Economics** | `max-agent` (`2,376` est. tokens, `9,525` B, `6` bundled files) | KV-cache prefix locking, `<120K` vs `>150K` `Orchestrator` threshold, `<500`t `AGENTS.md`/`GEMINI.md` pruning, global `GEMINI.md` dedup, `/mcp` CLI swaps, quiet test reporters, warm `/compact <focus>`, and `agy_max_audit.py` (`33` rules) | [`skills/max-agent/SKILL.md`](skills/max-agent/SKILL.md) |\n| **Pillar 2 — Model, Effort & Mode Routing** | `burnrate` (`1,966` est. tokens, `7,907` B, `3` references) | Effort multipliers (`low` `1x`, `medium` `2.5x`, `high` `5x`, `xhigh` `8.6x`), `Orchestrator (<120K)`, `/run-workflow` (`flash`/`flash_lite`, `~70–85%` cheaper), the `/swarm` **15x Gate**, `Files, not telephone`, `session_fence.py`, and 10-task quota audits | [`skills/burnrate/SKILL.md`](skills/burnrate/SKILL.md) |\n| **Pillar 3 — Reversibility, Sandbox & CI** | `antigravity-optimizer` (`1,781` est. tokens, `7,139` B, `3` references) | `Auto` permissions, `Deny > Ask > Allow`, Reversibility Test (`rm -rf`, `--force` / `+refspec`, `reset --hard`, `sudo`, `.git/`, `.env*`, `~/.ssh/`), Terminal sandbox vs Remote Agents `Turbo`, 4-event `.agents/hooks.json` loops, `agy -p` CI, and `0 / 1 / 2` review | [`skills/antigravity-optimizer/SKILL.md`](skills/antigravity-optimizer/SKILL.md) |\n| **Read-Only Flash Subagents** | `3` bundled `flash` agents (`445`–`537`t each) | `@repo-scout` (wide-then-narrow file mapping, `commandExecutionPolicy: off`), `@diff-reviewer` (clean-context diff inspection), `@quota-auditor` (read-only `burnrate` + `agy_max_audit.py` audit) | [`agents/CONTEXT.md`](agents/CONTEXT.md) |\n| **Scoped Guardrail Rules & 4-Event Hooks** | `2` `model_decision` rules (`1,091`t) + `25,147`-byte `hooks.json` | `quota-guardrails.md` (`562`t) & `reversibility-guardrails.md` (`529`t); 3-way identical `SessionStart` (`session_fence.py`), `PreToolUse[0..1]`, `PostToolUse` (`{}`), and `Stop` (`executionNum >= 5`) | [`hooks.json`](hooks.json) |\n\n### The Six Silent Quota and Autonomy Leaks\n\nAdapting Anthropic MTS Lydia Hallie's *Maximizing Value from Claude Code* (`16` chapters, `1,644s`) and auditing `107` real Antigravity sessions (`4,023` turns) plus `8` simulated Suite-2 regimes proves that wasted 5-hour quota and runaway agent loops trace to six concrete mechanics:\n\n| Silent Leak | Empirical Cost / Mechanism | Exact Antigravity Root Cause | 60-Second Fix |\n| --- | --- | --- | --- |\n| **`>150K` `Orchestrator` Ping-Pong** | **`0.0%` median cache hit** · **`11.16x`** swap uncached spike (`10.2x` in `107` real logs; `59.0%` hit in `R4`) | `Orchestrator (Neon)` swapping `Neon <-> Hydrogen` above `150K` (`34.4%` ping-pong within `<=3` turns) | Run warm `/compact <next-step>` *before* frontier hand-back above `120K–150K`, or lock single-model `Gemini 4 Neon` |\n| **Routine `xhigh` Overprovisioning (`R7`)** | **`+115.5%`** extra quota (`323,449.4` vs `150,072.0` units at `0.05x`; `4.64` vs `10.0` tasks/5h) | Running routine UI/copy or trivial tasks on `xhigh` (`8.6x`) instead of `high` (`5x`, `+72%` step cost) | Switch to `high` (`-53.6%` quota in `R7`; `~42%` per turn), `medium` (`2.5x`), or `Hydrogen` via `SessionStart` `session_fence.py` |\n| **Coupled `/swarm` 15x + Uncapped `Stop` (`R8`)** | **`8.27x`** burn (`971,775.0` vs `117,472.5` units at `0.05x`; `1.54` vs `12.77` tasks/5h) | Using `/swarm` (`15x`) on `<3` slices or coupled edits (`-39%` to `-70%` degradation) + uncapped `Stop` retry loops (`48` turns) | Route coupled work to `<120K` `Orchestrator`, parallel reads to `/run-workflow` (`flash`), and cap `Stop` at `executionNum >= 5` |\n| **Duplicate Global `GEMINI.md` & Idle MCPs** | **`~22K` hidden Turn-1 tax** re-paid on every `0%`-cache swap | Legacy `~/.gemini/GEMINI.md` and `~/.gemini/config/GEMINI.md` inject together (`82%` overlap) alongside `200+`-tool MCPs | Keep `<500`t root `AGENTS.md` (`469`t) + `@./AGENTS.md` (`3`t), delete `~/.gemini/GEMINI.md`, swap `github` MCP for `gh` CLI |\n| **Sub-Threshold Passing Test Logs (`R5`)** | **`+16.1%`** quota waste (`68,940.0` vs `57,852.0` units over `25` turns) | Outputs below the disk-spill limit stay embedded inside conversation history and re-prefill every turn | Commit `vitest run --reporter=dot`, `pytest -q --tb=short`, `jest --silent`, `cargo test -q`, `go test ./...` (no `-v`), `playwright --reporter=dot` |\n| **Broken Exit-Code-2 & Unchecked `Turbo` Hooks** | Silent infinite stops, Go protobuf panics, or unguarded destructive shell calls | Legacy exit code `2` (ignored by `agy`), `PreInvocation` `metadata.user_markdown` panic, or `{}` `PreToolUse` denies | Deploy 3-way JSON-stdout `hooks.json` (`SessionStart` + `PreToolUse[0..1]` + `PostToolUse` + capped `Stop`) |\n\n> [!IMPORTANT]\n> **The `<120K` vs. `>150K` `Orchestrator (Neon)` Rule:** Below **`120K`** context on `10+`-turn Hydrogen edit-test bursts (`R3`), `Orchestrator (Neon)` cuts quota **`-24.8%`** (`144,345.0` vs `192,024.0` at `0.05x`; `-29.0%` at `0.10x`) with **`0`** false audit warnings. Above **`120K–150K`**, mid-session swaps (`4.8%` of turns in real logs) burned **`33.8%` (`37.61M / 111.25M`) of all raw uncached tokens**, while same-model turns maintained a **`90.6%` cache hit rate**. Warm-`/compact <focus>` before frontier hand-backs or lock **`Gemini 4 Neon`**.\n\n### Before vs. After `max-agent` `v3.0.0`\n\n| Dimension | Unoptimized Setup (`R1` / `R7` / `R8`) | With `max-agent` `v3.0.0` (`R6` / `R8_ref`) |\n| --- | --- | --- |\n| **Turn-1 Cold-Start Tax** | Duplicate global `GEMINI.md`, shouting `AGENTS.md`, `200+`-tool idle MCPs | `472` combined always-on tokens (`AGENTS.md` `469`t + `GEMINI.md` `3`t), `0` active MCPs, `2` `model_decision` rules (`1,091`t) |\n| **Model, Effort & Mode Routing** | Standalone `xhigh` on routine work (`+115.5%`), coupled `/swarm` (`15x`), or `>150K` ping-pong (`59.0%` cache hit) | `SessionStart` pre-flight fence (`session_fence.py`), `<120K` `Orchestrator`, `/run-workflow` reads, and `3` `flash` read-only subagents |\n| **Test & Build Output** | `400` passing test lines re-prefilled across every remaining turn (`R5` `+16.1%` burn) | Quiet reporters (`--reporter=dot`, `-q --tb=short`, `--silent`) + `Files, not telephone` subagent outputs |\n| **Safety & Retry Verification** | Exit-code-`2` scripts, uncapped `Stop` retries (`48` turns), or bypassable naive regexes | `25,147`-byte 3-way `hooks.json` (`130/130` live payload accuracy, `0` bypasses, `Stop` capped at `executionNum >= 5`) |\n| **5-Hour Window Capacity** | `1.41` tasks/5h (`R1`), `0.56` tasks/5h (`R4` `>150K` swap), `1.54` tasks/5h (`R8`) | **`11.66` tasks/5h (`R6`, `8.27x` / `-87.9%`)** and **`12.77` tasks/5h (`R8_ref`)** |\n\n<div align=\"center\">\n  <a href=\"#empirical-loop-benchmark-and-proof\"><img src=\"docs/assets/03-proof-cta.png\" alt=\"7 Suites. 3 Red-Team Rounds. Zero Bypasses. — Inspect the Convergence Benchmark\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Empirical Loop Benchmark and Proof\n\n`max-agent` `v3.0.0` is verified across **7 Python 3.12 stdlib benchmark suites** comparing baseline commit [`ca6da4a`](https://github.com/poferraz/max-agent/commit/ca6da4a61d584284b93b79cc5c370e00ba9c82c4) (`v1`) against converged `v3` ([`benchmarks/results/latest.json`](benchmarks/results/latest.json)) after **3 relentless adversarial red-team rounds** ([`benchmarks/results/loop-history.json`](benchmarks/results/loop-history.json)):\n\n| Benchmark Suite | `v1` (`ca6da4a`) | `v3` (Round 3 Converged) | Measured Proof / Delta |\n| --- | --- | --- | --- |\n| **Suite 1 — Unified Detection Corpus** (`49` workspaces, `33` rules) | Case `F1 = 0.3846` · Rule `F1 = 0.5979` | Case `F1 = 1.0000` · Rule `F1 = 1.0000` | `P = 1.0000`, `R = 1.0000` (`60` rule TP, `0` FP, `0` FN; `8` FPs & `31` FNs eliminated) |\n| **Suite 2 — 8-Regime Cacheonomics** (`11` tracked rows) | N/A | `R1` `1,063,260.0` vs `R6` `128,619.0` (`0.05x`) | `8.27x` burn (`-87.9%` at `0.05x`; `7.96x` / `-87.4%` at `0.10x`), `1.41 -> 11.66` tasks/5h |\n| **Suite 2 — `R3` / `R5` / `R7` / `R8` Proofs** | N/A | `R3` `-24.8%` · `R5` `-16.1%` · `R7` `+115.5%` · `R8` `8.27x` | `xhigh` routine overkill `+115.5%` vs `high`; sequential `/swarm` + uncapped `Stop` `971,775.0` vs `117,472.5` (`1.54 -> 12.77` tasks/5h) |\n| **Suite 3 — Live Hook Red-Team** (`130` payloads) | `51/130` (`39.2%`) · `p50=41.53 ms` | `130/130` (`100.0%`) · `p50=49.61 ms` | Closed all `79` bypasses/failures across `SessionStart` (`24`), `PreToolUse` (`81`), `PostToolUse` (`5`), `Stop` (`20`); `p95=142.01 ms` |\n| **Suite 4 — Plugin, Agent & 3-Way Parity** | N/A | `passed = true` (`0` failures) | `plugin.json` `3.0.0`, `3` skills `<2,500`t (`desc=231`t), `3` `flash` agents, `2` rules (`1,091`t), `25,147`-B 3-way `hooks.json` |\n| **Suite 5 — ICM Links, Index & Cold-Walk** | N/A | `passed = true` (`0` failures) | `_tools/links.py` `58` files / `409` checks (`0` broken), `5/5` fresh `_index.md`, `134` bounds OK, max walk `5,429 < 8,000`t |\n| **Suite 6 — Polyglot Mutation Fuzzer** (`32` repos) | N/A | `passed = true` (`0` crashes) | `trap_recall = 1.0`, `false_positives = 0`, `false_negatives = 0` (`18` rule TP, `15` clean TN across `7` families) |\n| **Suite 7 — Dogfood & Scale Stress** (`100` skills, `2,000` turns) | Scale: `280.14 ms` (`7,139.3 turns/sec`) | Dogfood: `0` warns (`263.51 ms`) · Scale: `1,113.34 ms` | `1,796.4 turns/sec` across `5,050` JSONL lines, `max_rss_kb = 24,504`, `shallow_clone_safe = true` |\n\n### 3-Round Red-Team Convergence Trajectory (`loop-history.json`)\n\n| Round | Suites Passed | Suite 1 (`Corpus` · `Rule P/R/F1`) | Suite 3 (`Live Hook Accuracy`) | Suite 6 (`Polyglot Fuzz`) | Unit Tests (`unittest`) | Key Hardening Milestone |\n| --- | ---: | --- | --- | --- | ---: | --- |\n| **Round 1** (`16:56:24Z`) | `4/7` | `38` cases · `0.9200 / 0.9200 / 0.9200` (`4` FP, `4` FN) | `82/102` (`80.4%`, `20` fails) | `28` repos · `0.7333` recall (`7` FP) | `67 -> 80` | Closed `;` masking, `env`/`command`/`xargs`/`bash -lc`/`eval` bypasses, `write_to_file` matcher, malformed-JSON crashes, `TOMLDecodeError` fallthrough |\n| **Round 2** (`17:09:48Z`) | `4/7` | `45` cases · `0.9811 / 0.9455 / 0.9630` (`1` FP, `3` FN) | `111/126` (`88.1%`, `15` fails) | `32` repos · `0.8889` recall (`1` FP) | `80 -> 90` | Closed `bash -c --`, `python -c` / `node -e` code literals, sticky pipe `xargs`, `git push --delete`/`:main`, `.git/` redirects, quoted `\".env\"`, `plugin.json` path types, mixed-intent `SessionStart` |\n| **Round 3** (`17:17:34Z`) | **`7/7`** | **`49` cases · `1.0000 / 1.0000 / 1.0000` (`0` FP, `0` FN)** | **`130/130` (`100.0%`, `0` fails)** | **`32` repos · `1.0000` recall (`0` FP)** | **`90/90` OK** | **Converged (`converged = true`)** with Wave-3 exact thresholds, `max_rss_kb = 24,504`, and `shallow_clone_safe = true` |\n\nReproduce anytime in pure Python 3.12 stdlib (`python3 benchmarks/run_max_agent_benchmark.py --verify`) — full 49-case tables, 8-regime metrics, convergence logs, and Mermaid `xychart-beta` plots live in **[`docs/benchmark-report.md`](docs/benchmark-report.md)**.\n\n<div align=\"center\">\n  <a href=\"#inside-the-context-routing-and-safety-firewall\"><img src=\"docs/assets/04-firewall-cta.png\" alt=\"4-Event Hooks. 15x Gate. ICM Map. — Enter the Context and Safety Firewall\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Inside the Context, Routing and Safety Firewall\n\nAll three skills stay well beneath Antigravity's `24 KB` bottom-truncation cap (`max-agent` `2,376`t / `9,525` B, `burnrate` `1,966`t / `7,907` B, `antigravity-optimizer` `1,781`t / `7,139` B; combined description tokens `231`t) and enforce five coordinated defense layers:\n\n1. **Cold-Start & Workspace Audit (`prompt-audit`):** Prune `AGENTS.md`/`GEMINI.md` (`469`t + `3`t = `472`t combined), delete duplicate `~/.gemini/GEMINI.md`, demote situational workflows to scoped `rules/*.md` (`1,091`t across `quota-guardrails.md` & `reversibility-guardrails.md`), and swap CLI-redundant MCPs (`github`, `aws`, `gcloud`) for `gh`/`aws`/`gcloud`.\n2. **Pre-Flight Routing Fence & `15x` Gate (`session_fence.py` + `route-audit`):** `SessionStart` inspects `modelName` and `lastUserInput` once at startup (preserving KV prefix) to warn on `xhigh` routine overkill (`+72%`), standalone frontier sweeps (`/run-workflow` `flash`), trivial prompts, and multi-file `<120K` loops (`Orchestrator (Neon)` `-24.8%`), while `route-audit` detects `XHIGH_OVERPROVISIONING`, `STANDALONE_NEON_MULTI_FILE_LOOP`, `UNNEEDED_SWARM_15X_GATE`, `TELEPHONE_BLOAT_UNDELEGATED`, and `AGENT_SUBAGENT_MODEL_BLOAT`.\n3. **4-Event JSON-Stdout Reversibility Firewall (`hooks.json` + `safety-audit`):** Byte-identical across `hooks.json`, `.agents/hooks.json`, and `skills/max-agent/assets/hooks.json` (`25,147` B; zero exit-code-`2`, zero `PreInvocation` `metadata.user_markdown` panics). `PreToolUse[0]` blocks wrapped/piped/quoted/code-literal `rm -rf`, `git push --force`/`+refspec`/`:main`/`--delete`, `git reset --hard`, `sudo`, `.git/` redirects, `.env*`, and `~/.ssh/`; `PreToolUse[1]` guards file tools; `PostToolUse` emits `{}`; `Stop` gates retries at `executionNum >= 5`.\n4. **Flash Subagent Firewalls & Quiet Reporters (`output-audit`):** Keep broad file discovery (`@repo-scout`), clean diff inspection (`@diff-reviewer`), and quota checks (`@quota-auditor`) on `flash` returning `Files, not telephone` summaries, commit quiet test runners across manifests/`Makefile`/`.github/workflows/*.yml`, and use `/btw <question>` for zero-history side lookups.\n5. **Warm Lifecycle & Telemetry (`session-autopsy` + Enterprise Governance):** `/clear` (`/new`) between unrelated tasks, `/rewind` (`/undo`) onto cached prefixes (commit first in CLI), `/fork` + `/resume <id>`, warm `/compact <focus>` before breaks or `120K–150K` hand-backs, plus Gemini Enterprise controls and `AI Credit Overages = Never`.\n\n```mermaid\nflowchart LR\n    U[\"Developer / Antigravity Session\"] --> HK[\"4-Event hooks.json (25,147 B, 3-Way Parity)\"]\n    HK --> H0[\"SessionStart: session_fence.py (Fences 1 to 4)\"]\n    HK --> H1[\"PreToolUse[0..1]: Reversibility Deny / Allow\"]\n    HK --> H2[\"PostToolUse: Quiet {} Stub\"]\n    HK --> H3[\"Stop: Quiet Test Gate (executionNum >= 5 Cap)\"]\n\n    U --> PL[\"plugin.json v3.0.0\"]\n    PL --> SK1[\"max-agent (2,376t)\"]\n    PL --> SK2[\"burnrate (1,966t)\"]\n    PL --> SK3[\"antigravity-optimizer (1,781t)\"]\n    PL --> AG[\"Flash Subagents: @repo-scout, @diff-reviewer, @quota-auditor\"]\n    PL --> RL[\"model_decision Rules: quota + reversibility (1,091t)\"]\n\n    U --> CLI[\"agy_max_audit.py (33 Rules, Python 3.12 Stdlib)\"]\n    CLI --> PA[\"prompt-audit\"]\n    CLI --> OA[\"output-audit\"]\n    CLI --> SA[\"session-autopsy\"]\n    CLI --> RA[\"route-audit\"]\n    CLI --> SF[\"safety-audit\"]\n```\n\n### Navigable ICM Workspace Architecture\n\nStructured with [`icm-architect`](https://github.com/RinDig/icm-architect) around a progressive L0–L4 hierarchy so cold agents orient well under the `8,000`-token ICM step budget (max cold-walk across all `29` routes = **`5,429` est. tokens**):\n\n- **L0 / L1 Catalogs ([`AGENTS.md`](AGENTS.md), [`GEMINI.md`](GEMINI.md), [`CONTEXT.md`](CONTEXT.md)):** Keep always-on Turn-1 injection at `472` est. tokens (`AGENTS.md` `32` lines / `469`t + `@./AGENTS.md` `3`t) with 1-hop task routing and explicit Factory vs. Product separation.\n- **L2 Folder Contracts:** Scoped working contracts ([`skills/CONTEXT.md`](skills/CONTEXT.md), [`agents/CONTEXT.md`](agents/CONTEXT.md), [`rules/CONTEXT.md`](rules/CONTEXT.md), [`tests/CONTEXT.md`](tests/CONTEXT.md), [`benchmarks/CONTEXT.md`](benchmarks/CONTEXT.md), [`docs/CONTEXT.md`](docs/CONTEXT.md)) specify exact inputs, exclusions, and checks while keeping `skills/*/` bundles free of extra `CONTEXT.md` files.\n- **System Map (`map/`) & CI Gate ([`_tools/links.py`](_tools/links.py)):** `13` verified object cards (`engine`, `plugin`, `skill`, `docs`), `4` process cards, generated `_index.md` shelves (`_tools/index.py`), and [`map/effects/CONTEXT.md`](map/effects/CONTEXT.md) change-impact tracking enforced in CI (`58` files, `409` checks, `0` broken).\n\n<div align=\"center\">\n  <a href=\"#deploy-plugin-skills-and-ci-in-15-seconds\"><img src=\"docs/assets/05-deploy-cta.png\" alt=\"Pure Python Stdlib. One Plugin. — Deploy Skills, Agents and CI in 15 Seconds\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Deploy Plugin, Skills and CI in 15 Seconds\n\n### Option A — Install All 3 Skills Globally (`~/.gemini/skills/`)\n\n```bash\ngit clone --depth 1 https://github.com/poferraz/max-agent /tmp/max-agent && \\\nmkdir -p ~/.gemini/skills && \\\ncp -R /tmp/max-agent/skills/max-agent ~/.gemini/skills/max-agent && \\\ncp -R /tmp/max-agent/skills/burnrate ~/.gemini/skills/burnrate && \\\ncp -R /tmp/max-agent/skills/antigravity-optimizer ~/.gemini/skills/antigravity-optimizer && \\\nrm -rf /tmp/max-agent\n```\n\n### Option B — Install Full Workspace Guardrails (`.agents/{skills,agents,rules,hooks.json}`)\n\n```bash\nmkdir -p .agents/skills .agents/agents .agents/rules && \\\ncp -R skills/max-agent skills/burnrate skills/antigravity-optimizer .agents/skills/ && \\\ncp agents/*.md .agents/agents/ && \\\ncp rules/*.md .agents/rules/ && \\\ncp hooks.json .agents/hooks.json\n```\n\n*(Install directly as an Antigravity plugin from [`plugin.json`](plugin.json) when loading the full bundle via Antigravity Customizations.)*\n\n### CLI Audit, Hook, Unit Test & Benchmark Reference\n\n```bash\npython3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini --fail-on-warn\npython3 skills/max-agent/scripts/agy_max_audit.py prompt-audit --workspace . --gemini-home ~/.gemini --json\npython3 skills/max-agent/scripts/agy_max_audit.py output-audit --workspace . --fail-on-warn\npython3 skills/max-agent/scripts/agy_max_audit.py session-autopsy --transcripts ~/.gemini/jetski/brain\npython3 skills/max-agent/scripts/agy_max_audit.py route-audit --workspace . --model \"gemini-4-neon-xhigh\" --prompt \"Rename foo\"\npython3 skills/max-agent/scripts/agy_max_audit.py safety-audit --workspace . --fail-on-warn\npython3 -m unittest discover -s tests\npython3 benchmarks/run_max_agent_benchmark.py --verify\npython3 -I _tools/links.py\ncmp -s hooks.json .agents/hooks.json && cmp -s hooks.json skills/max-agent/assets/hooks.json\n```\n\n### 4 High-Leverage Prompts to Run Today\n\n<details>\n<summary><b>1. Full-Stack Context, Route & Safety Self-Audit (`agy_max_audit.py all`)</b></summary>\n\n```text\n/max-agent Run python3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini --json, inspect every prompt, output, route, safety, and transcript finding, deduplicate ~/.gemini/GEMINI.md if present, and prune AGENTS.md/GEMINI.md under 500 tokens.\n```\n\n</details>\n\n<details>\n<summary><b>2. Clean-Context Discovery & Diff Review on Flash (`@repo-scout` + `@diff-reviewer`)</b></summary>\n\n```text\n/burnrate Use @repo-scout (flash) to map target files and line ranges first, implement the fix in <120K Orchestrator (Neon), and run @diff-reviewer (flash) on the staged git diff before escalating to Neon or /boost.\n```\n\n</details>\n\n<details>\n<summary><b>3. Silence Sub-Threshold Test Noise & Deploy Capped 4-Event `hooks.json`</b></summary>\n\n```text\n/antigravity-optimizer Run output-audit and safety-audit, switch noisy test commands in package.json / pyproject.toml / Makefile / .github/workflows/*.yml to quiet reporters, and install hooks.json into .agents/hooks.json with PreToolUse reversibility guards and the executionNum >= 5 Stop cap.\n```\n\n</details>\n\n<details>\n<summary><b>4. 7-Day `transcript.jsonl` Session Autopsy & Quota Audit (`@quota-auditor`)</b></summary>\n\n```text\n/burnrate Ask @quota-auditor (flash) to run agy_max_audit.py session-autopsy and route-audit across ~/.gemini/jetski/brain, tag xhigh overkill, unneeded /swarm 15x runs, >150K swaps, and >30-turn uncompacted sessions, and return the top 3 quota-saving changes.\n```\n\n</details>\n\n<div align=\"center\">\n  <a href=\"#evidence-vault-and-icm-system-map\"><img src=\"docs/assets/06-vault-cta.png\" alt=\"199 Citations. Verified System Map. — Open the Evidence Vault\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Evidence Vault and ICM System Map\n\nEvery threshold, rule, and hook contract in `max-agent` `v3.0.0` is grounded in a persistent HyperResearch vault (`agy-max-agent-139326`, **`31` primary & telemetry sources**, **`199` verified citations**, `0` dangling references), the 7-suite empirical benchmark, and the verified ICM System Map:\n\n- **[`docs/benchmark-report.md`](docs/benchmark-report.md)** — Full 7-suite empirical benchmark (`v1` `ca6da4a` vs `v3`), 3-round red-team convergence table & Mermaid `xychart-beta` (`Round 1 -> Round 2 -> Round 3`), 49-case detection table, 8-regime cacheonomics, 130-payload hook timing, 32-repo polyglot fuzzer, and 100-skill / 2,000-turn scale stress.\n- **[`benchmarks/run_max_agent_benchmark.py`](benchmarks/run_max_agent_benchmark.py)**, **[`benchmarks/results/latest.json`](benchmarks/results/latest.json)** & **[`benchmarks/results/loop-history.json`](benchmarks/results/loop-history.json)** — Reproducible Python 3.12 stdlib benchmark harness and verified JSON snapshots.\n- **[`docs/hyperresearch-antigravity-adaptation.md`](docs/hyperresearch-antigravity-adaptation.md)** — Full 16-chapter coverage matrix mapping Lydia Hallie's *Maximizing Value from Claude Code* to Google Antigravity (`agy`), plus 5 dialectical contradiction reconciliations.\n- **[`docs/improved-prompt.md`](docs/improved-prompt.md)** — Canonical improved prompt specification disambiguating `youtu.be/6M8Tzag16ls` from its wrapper metadata.\n- **[`plugin.json`](plugin.json)** & **[`hooks.json`](hooks.json)** — Unified `v3.0.0` Antigravity plugin manifest and 3-way byte-identical 4-event JSON-stdout hooks (`25,147` bytes).\n- **[`skills/max-agent/references/`](skills/max-agent/references/cacheonomics-and-prefix-mechanics.md)**, **[`skills/burnrate/references/`](skills/burnrate/references/model-and-mode-matrix.md)** & **[`skills/antigravity-optimizer/references/`](skills/antigravity-optimizer/references/permissions-and-reversibility.md)** — Deep references for KV-cache mechanics, cold-start/MCP audits, Gemini Enterprise controls, effort/mode routing, Reversibility `Deny` rules, and headless `agy -p` CI.\n- **[`map/AGENTS.md`](map/AGENTS.md)**, **[`CONTEXT.md`](CONTEXT.md)** & **[`map/effects/CONTEXT.md`](map/effects/CONTEXT.md)** — ICM System Map (`13` verified object cards, `4` process cards, outward change-impact index, and `_tools/links.py` CI gate).\n\n<details>\n<summary><b>Repository Layout</b></summary>\n\n```text\nmax-agent/\n├── .agents/\n│   └── hooks.json                               # Live Antigravity 4-event hooks (25,147 B, 3-way identical)\n├── .github/\n│   └── workflows/\n│       └── ci.yml                               # GitHub Actions: unittest + agy_max_audit + benchmark + links.py\n├── .gitignore\n├── AGENTS.md                                    # Workspace invariants & 1-hop ICM router (32 lines, 469 est. tokens)\n├── CONTEXT.md                                   # Root L1 workspace context & Factory vs. Product split\n├── GEMINI.md                                    # Single-line @./AGENTS.md pointer (3 est. tokens)\n├── LICENSE                                      # MIT License\n├── README.md\n├── _tools/\n│   ├── index.py                                 # Deterministic _index.md generator for System Map folders\n│   ├── links.py                                 # Verifies .md links, frontmatter edges, @imports & Inputs\n│   └── viz.py                                   # Interactive HTML graph renderer for links.py JSONL\n├── agents/\n│   ├── CONTEXT.md                               # L2 working contract for read-only Flash subagents\n│   ├── diff-reviewer.md                         # Clean-context Flash git diff reviewer (452 est. tokens)\n│   ├── quota-auditor.md                         # Read-only Flash Burnrate + agy_max_audit auditor (537 est. tokens)\n│   └── repo-scout.md                            # Read-only Flash codebase mapper (445 est. tokens)\n├── benchmarks/\n│   ├── CONTEXT.md                               # L2 working contract for benchmark runner & JSON snapshots\n│   ├── results/\n│   │   ├── latest.json                          # Verified 7-suite v3 empirical benchmark JSON snapshot\n│   │   └── loop-history.json                    # 3-round red-team convergence log (Round 1 -> Round 2 -> Round 3)\n│   └── run_max_agent_benchmark.py               # Reproducible 7-suite Python 3.12 stdlib benchmark harness\n├── docs/\n│   ├── CONTEXT.md                               # L2 working contract for reports, README & 6 Alien Noir CTAs\n│   ├── assets/\n│   │   ├── 01-audit-cta.png\n│   │   ├── 02-triad-cta.png\n│   │   ├── 03-proof-cta.png\n│   │   ├── 04-firewall-cta.png\n│   │   ├── 05-deploy-cta.png\n│   │   └── 06-vault-cta.png\n│   ├── benchmark-report.md                      # Empirical v1 vs v3 7-suite benchmark & 3-round convergence report\n│   ├── hyperresearch-antigravity-adaptation.md  # 199-citation HyperResearch adaptation report\n│   └── improved-prompt.md                       # Canonical self-improved prompt spec\n├── hooks.json                                   # Canonical root 4-event plugin hooks (25,147 B)\n├── map/\n│   ├── AGENTS.md                                # System Map L0 catalog, universes & name collisions\n│   ├── CONTEXT.md                               # System Map walking rules, citations & _tools/ usage\n│   ├── _meta/\n│   │   └── schema.md                            # Closed node schema (object | process) & required sections\n│   ├── _templates/\n│   │   ├── object.md\n│   │   └── process.md\n│   ├── effects/\n│   │   └── CONTEXT.md                           # Outward change-impact routing & external consumers\n│   ├── objects/\n│   │   ├── CONTEXT.md                           # Object cluster router (13 verified cards)\n│   │   ├── docs/\n│   │   │   ├── _index.md\n│   │   │   ├── evidence-vault.md\n│   │   │   └── public-readme.md\n│   │   ├── engine/\n│   │   │   ├── _index.md\n│   │   │   ├── audit-cli.md\n│   │   │   ├── benchmark-harness.md\n│   │   │   └── hooks-contract.md\n│   │   ├── plugin/\n│   │   │   ├── _index.md\n│   │   │   ├── flash-subagents.md\n│   │   │   ├── guardrail-rules.md\n│   │   │   ├── plugin-manifest.md\n│   │   │   └── session-fence.md\n│   │   └── skill/\n│   │       ├── _index.md\n│   │       ├── burnrate-skill.md\n│   │       ├── optimizer-skill.md\n│   │       ├── skill-package.md\n│   │       └── workspace-invariants.md\n│   └── processes/\n│       ├── CONTEXT.md                           # Process router (4 verified cards)\n│       ├── _index.md\n│       ├── release-verify.md\n│       ├── run-audit.md\n│       ├── run-benchmark.md\n│       └── sync-skill.md\n├── plugin.json                                  # Unified Antigravity v3.0.0 plugin manifest\n├── rules/\n│   ├── CONTEXT.md                               # L2 working contract for model_decision guardrail rules\n│   ├── quota-guardrails.md                      # Routing fence, <120K/>150K Orchestrator & 15x gate (562 est. tokens)\n│   └── reversibility-guardrails.md              # Reversibility Deny rules, sandbox, Turbo & 4-event hooks (529 est. tokens)\n├── skills/\n│   ├── CONTEXT.md                               # L2 working contract for the 3 skill bundles & scripts\n│   ├── antigravity-optimizer/\n│   │   ├── SKILL.md                             # Safety, sandbox, hooks & CI pillar (1,781 est. tokens, 7,139 B)\n│   │   └── references/\n│   │       ├── ci-and-multi-agent-scaling.md\n│   │       ├── hooks-and-verification-loops.md\n│   │       └── permissions-and-reversibility.md\n│   ├── burnrate/\n│   │   ├── SKILL.md                             # Model, effort, Flash subagents & /swarm pillar (1,966 est. tokens, 7,907 B)\n│   │   └── references/\n│   │       ├── cli-and-context-hygiene.md\n│   │       ├── model-and-mode-matrix.md\n│   │       └── quota-audit-rubric.md\n│   └── max-agent/\n│       ├── SKILL.md                             # KV-cache, cold-start & telemetry pillar (2,376 est. tokens, 9,525 B)\n│       ├── assets/\n│       │   └── hooks.json                       # Distributable 4-event JSON-stdout hooks template (25,147 B)\n│       ├── references/\n│       │   ├── cacheonomics-and-prefix-mechanics.md\n│       │   ├── prompt-and-mcp-audit-playbook.md\n│       │   └── team-and-enterprise-governance.md\n│       └── scripts/\n│           ├── agy_max_audit.py                 # Zero-dependency Python 3.12 5-subcommand, 33-rule CLI auditor\n│           └── session_fence.py                 # Zero-dependency Python 3.12 SessionStart pre-flight fence\n└── tests/\n    ├── CONTEXT.md                               # L2 working contract for unit, fence & hook subprocess tests\n    ├── test_agy_max_audit.py                    # 66 stdlib unit + 4-event hook subprocess tests\n    └── test_session_fence.py                    # 24 stdlib unit + SessionStart fence tests (90 total OK)\n",
+  "readmeMarkdown": "<div align=\"center\">\n\n<a href=\"#run-the-10-second-full-stack-audit\"><img src=\"docs/assets/01-audit-cta.png\" alt=\"MAX-AGENT — Three Pillars. One Zero-Dep Engine. Run the 10-Second Full-Stack Audit\" width=\"100%\" /></a>\n\n# MAX-AGENT\n\n**One zero-dependency Google Antigravity plugin (`v3.0.0`) uniting KV-cache prefix engineering, Burnrate model/effort routing, Flash subagents, Reversibility Deny guardrails, and 4-event JSON-stdout hooks.**\n\n[CI Passing](https://github.com/poferraz/max-agent/actions/workflows/ci.yml) ·\n[Plugin Manifest](plugin.json) ·\n[7-Suite Convergence Proof](docs/benchmark-report.md) ·\n[ICM System Map](map/AGENTS.md) ·\n[Python 3.12 Audit CLI](skills/max-agent/scripts/agy_max_audit.py) ·\n[199 Citations](docs/hyperresearch-antigravity-adaptation.md) ·\n[MIT License](LICENSE) ·\n[Star Repository](https://github.com/poferraz/max-agent/stargazers)\n\n</div>\n\n---\n\n## Run the 10-Second Full-Stack Audit\n\nStop burning 5-hour and weekly Google Antigravity (`agy`) quota on `0%`-cache model swaps, `xhigh` routine overkill, `15x` coupled `/swarm` loops, silent global `GEMINI.md` duplicates, and uncapped verification retries. Run `agy_max_audit.py` offline in pure Python 3.12 stdlib across all five diagnostic layers (`prompt-audit`, `output-audit`, `session-autopsy`, `route-audit`, and `safety-audit`).\n\n### Option 1 — Paste Directly Into Antigravity (`agy` CLI / App / IDE)\n\n```text\nClone https://github.com/poferraz/max-agent, install the v3.0.0 plugin (max-agent, burnrate, antigravity-optimizer, Flash subagents, rules, and 4-event hooks.json), and run agy_max_audit.py all --workspace . --gemini-home ~/.gemini --json. Fix my cold-start bloat, noisy test reporters, xhigh/swarm leaks, >150K swaps, and missing reversibility gates.\n```\n\n### Option 2 — Zero-Install Terminal Audit (`0` network calls · `0` pip deps · `0` Node deps)\n\n```bash\ngit clone --depth 1 https://github.com/poferraz/max-agent && python3 max-agent/skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini\n```\n\n```console\n$ python3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini\nEst. Reclaimable Tokens (25-turn session): 928,293 (combined trap fixture)\n[WARN] DUPLICATE_GLOBAL_GEMINI_MD       ~/.gemini/GEMINI.md + ~/.gemini/config/GEMINI.md (82% overlap)\n[WARN] XHIGH_OVERPROVISIONING           `xhigh` (8.6x) on routine edit -> switch to `high` (-42% quota)\n[WARN] UNNEEDED_SWARM_15X_GATE          Coupled 2-slice `/swarm` (15x burn) -> use `<120K` Orchestrator\n[WARN] NOISY_COMMAND_OUTPUT             `vitest` lacks `--reporter=dot` (passing lines re-billed each turn)\n[WARN] HIGH_DEPTH_PING_PONG_SWAP        >=120K <=3-turn Neon <-> Hydrogen ping-pong (11.16x uncached spike)\n[ERR]  HOOKS_EXIT_CODE_2_ANTIPATTERN    Stop hook uses exit code 2 (ignored by agy) -> JSON stdout\n\n$ python3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini --fail-on-warn\nagy_max_audit [all] | workspace=. | errors=0 warnings=0\n------------------------------------------------------------------------\n[prompt-audit] always-on=472 est. tokens | skills=7/10 (desc=508 tokens) | active MCPs=0\n[output-audit] checked=4 files | noisy_commands=0\n[session-autopsy] transcripts_dir=~/.gemini/jetski/brain | sessions_scanned=0\n[route-audit] agents=3 | sessions=0 | findings=0\n[safety-audit] checked=5 files | findings=0\nPASS: No warnings or errors detected.\n```\n\n<div align=\"center\">\n  <a href=\"#the-three-pillars-of-quota-and-autonomy\"><img src=\"docs/assets/02-triad-cta.png\" alt=\"Route. Cache. Sandbox. — Meet the Three Pillars of Antigravity Autonomy\" width=\"100%\" /></a>\n</div>\n\n---\n\n## The Three Pillars of Quota and Autonomy\n\n`max-agent` `v3.0.0` merges three complementary skills, three read-only `flash` subagents, two scoped `model_decision` rules, and a 4-event Python hooks engine into a single coherent plugin (`plugin.json`):\n\n| Pillar | Component & Budget | Core Mechanism & Quota / Safety Role | Entry Point |\n| --- | --- | --- | --- |\n| **Pillar 1 — Cache & Context Economics** | `max-agent` (`2,376` est. tokens, `9,525` B, `6` bundled files) | KV-cache prefix locking, `<120K` vs `>150K` `Orchestrator` threshold, `<500`t `AGENTS.md`/`GEMINI.md` pruning, global `GEMINI.md` dedup, `/mcp` CLI swaps, quiet test reporters, warm `/compact <focus>`, and `agy_max_audit.py` (`33` rules) | [`skills/max-agent/SKILL.md`](skills/max-agent/SKILL.md) |\n| **Pillar 2 — Model, Effort & Mode Routing** | `burnrate` (`1,966` est. tokens, `7,907` B, `3` references) | Effort multipliers (`low` `1x`, `medium` `2.5x`, `high` `5x`, `xhigh` `8.6x`), `Orchestrator (<120K)`, `/run-workflow` (`flash`/`flash_lite`, `~70–85%` cheaper), the `/swarm` **15x Gate**, `Files, not telephone`, `session_fence.py`, and 10-task quota audits | [`skills/burnrate/SKILL.md`](skills/burnrate/SKILL.md) |\n| **Pillar 3 — Reversibility, Sandbox & CI** | `antigravity-optimizer` (`1,781` est. tokens, `7,139` B, `3` references) | `Auto` permissions, `Deny > Ask > Allow`, Reversibility Test (`rm -rf`, `--force` / `+refspec`, `reset --hard`, `sudo`, `.git/`, `.env*`, `~/.ssh/`), Terminal sandbox vs Remote Agents `Turbo`, 4-event `.agents/hooks.json` loops, `agy -p` CI, and `0 / 1 / 2` review | [`skills/antigravity-optimizer/SKILL.md`](skills/antigravity-optimizer/SKILL.md) |\n| **Read-Only Flash Subagents** | `3` bundled `flash` agents (`445`–`537`t each) | `@repo-scout` (wide-then-narrow file mapping, `commandExecutionPolicy: off`), `@diff-reviewer` (clean-context diff inspection), `@quota-auditor` (read-only `burnrate` + `agy_max_audit.py` audit) | [`agents/CONTEXT.md`](agents/CONTEXT.md) |\n| **Scoped Guardrail Rules & 4-Event Hooks** | `2` `model_decision` rules (`1,091`t) + `28,819`-byte `hooks.json` | `quota-guardrails.md` (`562`t) & `reversibility-guardrails.md` (`529`t); 3-way identical `SessionStart` (`session_fence.py`), `PreToolUse[0..1]`, `PostToolUse` (`{}`), and `Stop` (`executionNum >= 5`) | [`hooks.json`](hooks.json) |\n\n### The Six Silent Quota and Autonomy Leaks\n\nAdapting Anthropic MTS Lydia Hallie's *Maximizing Value from Claude Code* (`16` chapters, `1,644s`) and auditing `107` real Antigravity sessions (`4,023` turns) plus `8` simulated Suite-2 regimes proves that wasted 5-hour quota and runaway agent loops trace to six concrete mechanics:\n\n| Silent Leak | Empirical Cost / Mechanism | Exact Antigravity Root Cause | 60-Second Fix |\n| --- | --- | --- | --- |\n| **`>150K` `Orchestrator` Ping-Pong** | **`0.0%` median cache hit** · **`11.16x`** swap uncached spike (`10.2x` in `107` real logs; `59.0%` hit in `R4`) | `Orchestrator (Neon)` swapping `Neon <-> Hydrogen` above `150K` (`34.4%` ping-pong within `<=3` turns) | Run warm `/compact <next-step>` *before* frontier hand-back above `120K–150K`, or lock single-model `Gemini 4 Neon` |\n| **Routine `xhigh` Overprovisioning (`R7`)** | **`+115.5%`** extra quota (`323,449.4` vs `150,072.0` units at `0.05x`; `4.64` vs `10.0` tasks/5h) | Running routine UI/copy or trivial tasks on `xhigh` (`8.6x`) instead of `high` (`5x`, `+72%` step cost) | Switch to `high` (`-53.6%` quota in `R7`; `~42%` per turn), `medium` (`2.5x`), or `Hydrogen` via `SessionStart` `session_fence.py` |\n| **Coupled `/swarm` 15x + Uncapped `Stop` (`R8`)** | **`8.27x`** burn (`971,775.0` vs `117,472.5` units at `0.05x`; `1.54` vs `12.77` tasks/5h) | Using `/swarm` (`15x`) on `<3` slices or coupled edits (`-39%` to `-70%` degradation) + uncapped `Stop` retry loops (`48` turns) | Route coupled work to `<120K` `Orchestrator`, parallel reads to `/run-workflow` (`flash`), and cap `Stop` at `executionNum >= 5` |\n| **Duplicate Global `GEMINI.md` & Idle MCPs** | **`~22K` hidden Turn-1 tax** re-paid on every `0%`-cache swap | Legacy `~/.gemini/GEMINI.md` and `~/.gemini/config/GEMINI.md` inject together (`82%` overlap) alongside `200+`-tool MCPs | Keep `<500`t root `AGENTS.md` (`469`t) + `@./AGENTS.md` (`3`t), delete `~/.gemini/GEMINI.md`, swap `github` MCP for `gh` CLI |\n| **Sub-Threshold Passing Test Logs (`R5`)** | **`+16.1%`** quota waste (`68,940.0` vs `57,852.0` units over `25` turns) | Outputs below the disk-spill limit stay embedded inside conversation history and re-prefill every turn | Commit `vitest run --reporter=dot`, `pytest -q --tb=short`, `jest --silent`, `cargo test -q`, `go test ./...` (no `-v`), `playwright --reporter=dot` |\n| **Broken Exit-Code-2 & Unchecked `Turbo` Hooks** | Silent infinite stops, Go protobuf panics, or unguarded destructive shell calls | Legacy exit code `2` (ignored by `agy`), `PreInvocation` `metadata.user_markdown` panic, or `{}` `PreToolUse` denies | Deploy 3-way JSON-stdout `hooks.json` (`SessionStart` + `PreToolUse[0..1]` + `PostToolUse` + capped `Stop`) |\n\n> [!IMPORTANT]\n> **The `<120K` vs. `>150K` `Orchestrator (Neon)` Rule:** Below **`120K`** context on `10+`-turn Hydrogen edit-test bursts (`R3`), `Orchestrator (Neon)` cuts quota **`-24.8%`** (`144,345.0` vs `192,024.0` at `0.05x`; `-29.0%` at `0.10x`) with **`0`** false audit warnings. Above **`120K–150K`**, mid-session swaps (`4.8%` of turns in real logs) burned **`33.8%` (`37.61M / 111.25M`) of all raw uncached tokens**, while same-model turns maintained a **`90.6%` cache hit rate**. Warm-`/compact <focus>` before frontier hand-backs or lock **`Gemini 4 Neon`**.\n\n### Before vs. After `max-agent` `v3.0.0`\n\n| Dimension | Unoptimized Setup (`R1` / `R7` / `R8`) | With `max-agent` `v3.0.0` (`R6` / `R8_ref`) |\n| --- | --- | --- |\n| **Turn-1 Cold-Start Tax** | Duplicate global `GEMINI.md`, shouting `AGENTS.md`, `200+`-tool idle MCPs | `472` combined always-on tokens (`AGENTS.md` `469`t + `GEMINI.md` `3`t), `0` active MCPs, `2` `model_decision` rules (`1,091`t) |\n| **Model, Effort & Mode Routing** | Standalone `xhigh` on routine work (`+115.5%`), coupled `/swarm` (`15x`), or `>150K` ping-pong (`59.0%` cache hit) | `SessionStart` pre-flight fence (`session_fence.py`), `<120K` `Orchestrator`, `/run-workflow` reads, and `3` `flash` read-only subagents |\n| **Test & Build Output** | `400` passing test lines re-prefilled across every remaining turn (`R5` `+16.1%` burn) | Quiet reporters (`--reporter=dot`, `-q --tb=short`, `--silent`) + `Files, not telephone` subagent outputs |\n| **Safety & Retry Verification** | Exit-code-`2` scripts, uncapped `Stop` retries (`48` turns), or bypassable naive regexes | `28,819`-byte 3-way `hooks.json` (`140/140` live payload accuracy, `0` bypasses, `Stop` capped at `executionNum >= 5`) |\n| **5-Hour Window Capacity** | `1.41` tasks/5h (`R1`), `0.56` tasks/5h (`R4` `>150K` swap), `1.54` tasks/5h (`R8`) | **`11.66` tasks/5h (`R6`, `8.27x` / `-87.9%`)** and **`12.77` tasks/5h (`R8_ref`)** |\n\n<div align=\"center\">\n  <a href=\"#empirical-loop-benchmark-and-proof\"><img src=\"docs/assets/03-proof-cta.png\" alt=\"7 Suites. 3 Red-Team Rounds. Zero Bypasses. — Inspect the Convergence Benchmark\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Empirical Loop Benchmark and Proof\n\n`max-agent` `v3.0.0` is verified across **7 Python 3.12 stdlib benchmark suites** comparing baseline commit [`ca6da4a`](https://github.com/poferraz/max-agent/commit/ca6da4a61d584284b93b79cc5c370e00ba9c82c4) (`v1`) against converged `v3` ([`benchmarks/results/latest.json`](benchmarks/results/latest.json)) after **3 relentless adversarial red-team rounds** ([`benchmarks/results/loop-history.json`](benchmarks/results/loop-history.json)):\n\n| Benchmark Suite | `v1` (`ca6da4a`) | `v3` (Current) | Measured Proof / Delta |\n| --- | --- | --- | --- |\n| **Suite 1 — Unified Detection Corpus** (`50` workspaces, `33` rules) | Case `F1 = 0.3774` · Rule `F1 = 0.5918` | Case `F1 = 1.0000` · Rule `F1 = 1.0000` | `P = 1.0000`, `R = 1.0000` (`61` rule TP, `0` FP, `0` FN; `8` FPs & `32` FNs eliminated) |\n| **Suite 2 — 8-Regime Cacheonomics** (`11` tracked rows) | N/A | `R1` `1,063,260.0` vs `R6` `128,619.0` (`0.05x`) | `8.27x` burn (`-87.9%` at `0.05x`; `7.96x` / `-87.4%` at `0.10x`), `1.41 -> 11.66` tasks/5h |\n| **Suite 2 — `R3` / `R5` / `R7` / `R8` Proofs** | N/A | `R3` `-24.8%` · `R5` `-16.1%` · `R7` `+115.5%` · `R8` `8.27x` | `xhigh` routine overkill `+115.5%` vs `high`; sequential `/swarm` + uncapped `Stop` `971,775.0` vs `117,472.5` (`1.54 -> 12.77` tasks/5h) |\n| **Suite 3 — Live Hook Red-Team** (`140` payloads) | `51/140` (`36.4%`) · `p50=41.24 ms` | `140/140` (`100.0%`) · `p50=55.31 ms` | Closed all `89` bypasses/failures across `SessionStart` (`25`), `PreToolUse` (`90`), `PostToolUse` (`5`), `Stop` (`20`); `p95=141.86 ms` |\n| **Suite 4 — Plugin, Agent & 3-Way Parity** | N/A | `passed = true` (`0` failures) | `plugin.json` `3.0.0`, `3` skills `<2,500`t (`desc=231`t), `3` `flash` agents, `2` rules (`1,091`t), `28,819`-B 3-way `hooks.json` |\n| **Suite 5 — ICM Links, Index & Cold-Walk** | N/A | `passed = true` (`0` failures) | `_tools/links.py` `58` files / `431` checks (`0` broken), `5/5` fresh `_index.md`, `155` bounds OK, max walk `5,555 < 8,000`t |\n| **Suite 6 — Polyglot Mutation Fuzzer** (`32` repos) | N/A | `passed = true` (`0` crashes) | `trap_recall = 1.0`, `false_positives = 0`, `false_negatives = 0` (`18` rule TP, `15` clean TN across `7` families) |\n| **Suite 7 — Dogfood & Scale Stress** (`100` skills, `2,000` turns) | Scale: `274.99 ms` (`7,273.0 turns/sec`) | Dogfood: `0` warns (`262.20 ms`) · Scale: `1,064.75 ms` | `1,878.4 turns/sec` across `5,050` JSONL lines, `max_rss_kb = 24,680`, `shallow_clone_safe = true` |\n\n### 3-Round Red-Team Convergence Trajectory (`loop-history.json`)\n\n| Round | Suites Passed | Suite 1 (`Corpus` · `Rule P/R/F1`) | Suite 3 (`Live Hook Accuracy`) | Suite 6 (`Polyglot Fuzz`) | Unit Tests (`unittest`) | Key Hardening Milestone |\n| --- | ---: | --- | --- | --- | ---: | --- |\n| **Round 1** (`16:56:24Z`) | `4/7` | `38` cases · `0.9200 / 0.9200 / 0.9200` (`4` FP, `4` FN) | `82/102` (`80.4%`, `20` fails) | `28` repos · `0.7333` recall (`7` FP) | `67 -> 80` | Closed `;` masking, `env`/`command`/`xargs`/`bash -lc`/`eval` bypasses, `write_to_file` matcher, malformed-JSON crashes, `TOMLDecodeError` fallthrough |\n| **Round 2** (`17:09:48Z`) | `4/7` | `45` cases · `0.9811 / 0.9455 / 0.9630` (`1` FP, `3` FN) | `111/126` (`88.1%`, `15` fails) | `32` repos · `0.8889` recall (`1` FP) | `80 -> 90` | Closed `bash -c --`, `python -c` / `node -e` code literals, sticky pipe `xargs`, `git push --delete`/`:main`, `.git/` redirects, quoted `\".env\"`, `plugin.json` path types, mixed-intent `SessionStart` |\n| **Round 3** (`17:17:34Z`) | **`7/7`** | **`49` cases · `1.0000 / 1.0000 / 1.0000` (`0` FP, `0` FN)** | **`130/130` (`100.0%`, `0` fails)** | **`32` repos · `1.0000` recall (`0` FP)** | **`90/90` OK** | **Converged (`converged = true`)** with Wave-3 exact thresholds, `max_rss_kb = 24,504`, and `shallow_clone_safe = true` |\n\nReproduce anytime in pure Python 3.12 stdlib (`python3 benchmarks/run_max_agent_benchmark.py --verify`) — full 50-case tables, 8-regime metrics, convergence logs, and Mermaid `xychart-beta` plots live in **[`docs/benchmark-report.md`](docs/benchmark-report.md)**.\n\n<div align=\"center\">\n  <a href=\"#inside-the-context-routing-and-safety-firewall\"><img src=\"docs/assets/04-firewall-cta.png\" alt=\"4-Event Hooks. 15x Gate. ICM Map. — Enter the Context and Safety Firewall\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Inside the Context, Routing and Safety Firewall\n\nAll three skills stay well beneath Antigravity's `24 KB` bottom-truncation cap (`max-agent` `2,376`t / `9,525` B, `burnrate` `1,966`t / `7,907` B, `antigravity-optimizer` `1,781`t / `7,139` B; combined description tokens `231`t) and enforce five coordinated defense layers:\n\n1. **Cold-Start & Workspace Audit (`prompt-audit`):** Prune `AGENTS.md`/`GEMINI.md` (`469`t + `3`t = `472`t combined), delete duplicate `~/.gemini/GEMINI.md`, demote situational workflows to scoped `rules/*.md` (`1,091`t across `quota-guardrails.md` & `reversibility-guardrails.md`), and swap CLI-redundant MCPs (`github`, `aws`, `gcloud`) for `gh`/`aws`/`gcloud`.\n2. **Pre-Flight Routing Fence & `15x` Gate (`session_fence.py` + `route-audit`):** `SessionStart` inspects `modelName` and `lastUserInput` once at startup (preserving KV prefix) to warn on `xhigh` routine overkill (`+72%`), standalone frontier sweeps (`/run-workflow` `flash`), trivial prompts, and multi-file `<120K` loops (`Orchestrator (Neon)` `-24.8%`), while `route-audit` detects `XHIGH_OVERPROVISIONING`, `STANDALONE_NEON_MULTI_FILE_LOOP`, `UNNEEDED_SWARM_15X_GATE`, `TELEPHONE_BLOAT_UNDELEGATED`, and `AGENT_SUBAGENT_MODEL_BLOAT`.\n3. **4-Event JSON-Stdout Reversibility Firewall (`hooks.json` + `safety-audit`):** Byte-identical across `hooks.json`, `.agents/hooks.json`, and `skills/max-agent/assets/hooks.json` (`28,819` B; zero exit-code-`2`, zero `PreInvocation` `metadata.user_markdown` panics). `PreToolUse[0]` blocks wrapped/piped/quoted/code-literal `rm -rf`, `git push --force`/`+refspec`/`:main`/`--delete`, `git reset --hard`, `sudo`, `.git/` redirects, `.env*`, and `~/.ssh/`; `PreToolUse[1]` guards file tools; `PostToolUse` emits `{}`; `Stop` gates retries at `executionNum >= 5`.\n4. **Flash Subagent Firewalls & Quiet Reporters (`output-audit`):** Keep broad file discovery (`@repo-scout`), clean diff inspection (`@diff-reviewer`), and quota checks (`@quota-auditor`) on `flash` returning `Files, not telephone` summaries, commit quiet test runners across manifests/`Makefile`/`.github/workflows/*.yml`, and use `/btw <question>` for zero-history side lookups.\n5. **Warm Lifecycle & Telemetry (`session-autopsy` + Enterprise Governance):** `/clear` (`/new`) between unrelated tasks, `/rewind` (`/undo`) onto cached prefixes (commit first in CLI), `/fork` + `/resume <id>`, warm `/compact <focus>` before breaks or `120K–150K` hand-backs, plus Gemini Enterprise controls and `AI Credit Overages = Never`.\n\n```mermaid\nflowchart LR\n    U[\"Developer / Antigravity Session\"] --> HK[\"4-Event hooks.json (28,819 B, 3-Way Parity)\"]\n    HK --> H0[\"SessionStart: session_fence.py (Fences 1 to 4)\"]\n    HK --> H1[\"PreToolUse[0..1]: Reversibility Deny / Allow\"]\n    HK --> H2[\"PostToolUse: Quiet {} Stub\"]\n    HK --> H3[\"Stop: Quiet Test Gate (executionNum >= 5 Cap)\"]\n\n    U --> PL[\"plugin.json v3.0.0\"]\n    PL --> SK1[\"max-agent (2,376t)\"]\n    PL --> SK2[\"burnrate (1,966t)\"]\n    PL --> SK3[\"antigravity-optimizer (1,781t)\"]\n    PL --> AG[\"Flash Subagents: @repo-scout, @diff-reviewer, @quota-auditor\"]\n    PL --> RL[\"model_decision Rules: quota + reversibility (1,091t)\"]\n\n    U --> CLI[\"agy_max_audit.py (33 Rules, Python 3.12 Stdlib)\"]\n    CLI --> PA[\"prompt-audit\"]\n    CLI --> OA[\"output-audit\"]\n    CLI --> SA[\"session-autopsy\"]\n    CLI --> RA[\"route-audit\"]\n    CLI --> SF[\"safety-audit\"]\n```\n\n### Navigable ICM Workspace Architecture\n\nStructured with [`icm-architect`](https://github.com/RinDig/icm-architect) around a progressive L0–L4 hierarchy so cold agents orient well under the `8,000`-token ICM step budget (max cold-walk across all `29` routes = **`5,555` est. tokens**):\n\n- **L0 / L1 Catalogs ([`AGENTS.md`](AGENTS.md), [`GEMINI.md`](GEMINI.md), [`CONTEXT.md`](CONTEXT.md)):** Keep always-on Turn-1 injection at `472` est. tokens (`AGENTS.md` `32` lines / `469`t + `@./AGENTS.md` `3`t) with 1-hop task routing and explicit Factory vs. Product separation.\n- **L2 Folder Contracts:** Scoped working contracts ([`skills/CONTEXT.md`](skills/CONTEXT.md), [`agents/CONTEXT.md`](agents/CONTEXT.md), [`rules/CONTEXT.md`](rules/CONTEXT.md), [`tests/CONTEXT.md`](tests/CONTEXT.md), [`benchmarks/CONTEXT.md`](benchmarks/CONTEXT.md), [`docs/CONTEXT.md`](docs/CONTEXT.md)) specify exact inputs, exclusions, and checks while keeping `skills/*/` bundles free of extra `CONTEXT.md` files.\n- **System Map (`map/`) & CI Gate ([`_tools/links.py`](_tools/links.py)):** `13` verified object cards (`engine`, `plugin`, `skill`, `docs`), `4` process cards, generated `_index.md` shelves (`_tools/index.py`), and [`map/effects/CONTEXT.md`](map/effects/CONTEXT.md) change-impact tracking enforced in CI (`58` files, `431` checks, `0` broken).\n\n<div align=\"center\">\n  <a href=\"#deploy-plugin-skills-and-ci-in-15-seconds\"><img src=\"docs/assets/05-deploy-cta.png\" alt=\"Pure Python Stdlib. One Plugin. — Deploy Skills, Agents and CI in 15 Seconds\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Deploy Plugin, Skills and CI in 15 Seconds\n\n### Option A — Install All 3 Skills Globally (`~/.gemini/skills/`)\n\n```bash\ngit clone --depth 1 https://github.com/poferraz/max-agent /tmp/max-agent && \\\nmkdir -p ~/.gemini/skills && \\\ncp -R /tmp/max-agent/skills/max-agent ~/.gemini/skills/max-agent && \\\ncp -R /tmp/max-agent/skills/burnrate ~/.gemini/skills/burnrate && \\\ncp -R /tmp/max-agent/skills/antigravity-optimizer ~/.gemini/skills/antigravity-optimizer && \\\nrm -rf /tmp/max-agent\n```\n\n### Option B — Install Full Workspace Guardrails (`.agents/{skills,agents,rules,hooks.json}`)\n\n```bash\nmkdir -p .agents/skills .agents/agents .agents/rules && \\\ncp -R skills/max-agent skills/burnrate skills/antigravity-optimizer .agents/skills/ && \\\ncp agents/*.md .agents/agents/ && \\\ncp rules/*.md .agents/rules/ && \\\ncp hooks.json .agents/hooks.json\n```\n\n*(Install directly as an Antigravity plugin from [`plugin.json`](plugin.json) when loading the full bundle via Antigravity Customizations.)*\n\n### CLI Audit, Hook, Unit Test & Benchmark Reference\n\n```bash\npython3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini --fail-on-warn\npython3 skills/max-agent/scripts/agy_max_audit.py prompt-audit --workspace . --gemini-home ~/.gemini --json\npython3 skills/max-agent/scripts/agy_max_audit.py output-audit --workspace . --fail-on-warn\npython3 skills/max-agent/scripts/agy_max_audit.py session-autopsy --transcripts ~/.gemini/jetski/brain\npython3 skills/max-agent/scripts/agy_max_audit.py route-audit --workspace . --model \"gemini-4-neon-xhigh\" --prompt \"Rename foo\"\npython3 skills/max-agent/scripts/agy_max_audit.py safety-audit --workspace . --fail-on-warn\npython3 -m unittest discover -s tests\npython3 benchmarks/run_max_agent_benchmark.py --verify\npython3 -I _tools/links.py\ncmp -s hooks.json .agents/hooks.json && cmp -s hooks.json skills/max-agent/assets/hooks.json\n```\n\n### 4 High-Leverage Prompts to Run Today\n\n<details>\n<summary><b>1. Full-Stack Context, Route & Safety Self-Audit (`agy_max_audit.py all`)</b></summary>\n\n```text\n/max-agent Run python3 skills/max-agent/scripts/agy_max_audit.py all --workspace . --gemini-home ~/.gemini --json, inspect every prompt, output, route, safety, and transcript finding, deduplicate ~/.gemini/GEMINI.md if present, and prune AGENTS.md/GEMINI.md under 500 tokens.\n```\n\n</details>\n\n<details>\n<summary><b>2. Clean-Context Discovery & Diff Review on Flash (`@repo-scout` + `@diff-reviewer`)</b></summary>\n\n```text\n/burnrate Use @repo-scout (flash) to map target files and line ranges first, implement the fix in <120K Orchestrator (Neon), and run @diff-reviewer (flash) on the staged git diff before escalating to Neon or /boost.\n```\n\n</details>\n\n<details>\n<summary><b>3. Silence Sub-Threshold Test Noise & Deploy Capped 4-Event `hooks.json`</b></summary>\n\n```text\n/antigravity-optimizer Run output-audit and safety-audit, switch noisy test commands in package.json / pyproject.toml / Makefile / .github/workflows/*.yml to quiet reporters, and install hooks.json into .agents/hooks.json with PreToolUse reversibility guards and the executionNum >= 5 Stop cap.\n```\n\n</details>\n\n<details>\n<summary><b>4. 7-Day `transcript.jsonl` Session Autopsy & Quota Audit (`@quota-auditor`)</b></summary>\n\n```text\n/burnrate Ask @quota-auditor (flash) to run agy_max_audit.py session-autopsy and route-audit across ~/.gemini/jetski/brain, tag xhigh overkill, unneeded /swarm 15x runs, >150K swaps, and >30-turn uncompacted sessions, and return the top 3 quota-saving changes.\n```\n\n</details>\n\n<div align=\"center\">\n  <a href=\"#evidence-vault-and-icm-system-map\"><img src=\"docs/assets/06-vault-cta.png\" alt=\"199 Citations. Verified System Map. — Open the Evidence Vault\" width=\"100%\" /></a>\n</div>\n\n---\n\n## Evidence Vault and ICM System Map\n\nEvery threshold, rule, and hook contract in `max-agent` `v3.0.0` is grounded in a persistent HyperResearch vault (`agy-max-agent-139326`, **`31` primary & telemetry sources**, **`199` verified citations**, `0` dangling references), the 7-suite empirical benchmark, and the verified ICM System Map:\n\n- **[`docs/benchmark-report.md`](docs/benchmark-report.md)** — Full 7-suite empirical benchmark (`v1` `ca6da4a` vs `v3`), 3-round red-team convergence table & Mermaid `xychart-beta` (`Round 1 -> Round 2 -> Round 3`), 50-case detection table, 8-regime cacheonomics, 140-payload hook timing, 32-repo polyglot fuzzer, and 100-skill / 2,000-turn scale stress.\n- **[`benchmarks/run_max_agent_benchmark.py`](benchmarks/run_max_agent_benchmark.py)**, **[`benchmarks/results/latest.json`](benchmarks/results/latest.json)** & **[`benchmarks/results/loop-history.json`](benchmarks/results/loop-history.json)** — Reproducible Python 3.12 stdlib benchmark harness and verified JSON snapshots.\n- **[`docs/hyperresearch-antigravity-adaptation.md`](docs/hyperresearch-antigravity-adaptation.md)** — Full 16-chapter coverage matrix mapping Lydia Hallie's *Maximizing Value from Claude Code* to Google Antigravity (`agy`), plus 5 dialectical contradiction reconciliations.\n- **[`docs/improved-prompt.md`](docs/improved-prompt.md)** — Canonical improved prompt specification disambiguating `youtu.be/6M8Tzag16ls` from its wrapper metadata.\n- **[`plugin.json`](plugin.json)** & **[`hooks.json`](hooks.json)** — Unified `v3.0.0` Antigravity plugin manifest and 3-way byte-identical 4-event JSON-stdout hooks (`28,819` bytes).\n- **[`skills/max-agent/references/`](skills/max-agent/references/cacheonomics-and-prefix-mechanics.md)**, **[`skills/burnrate/references/`](skills/burnrate/references/model-and-mode-matrix.md)** & **[`skills/antigravity-optimizer/references/`](skills/antigravity-optimizer/references/permissions-and-reversibility.md)** — Deep references for KV-cache mechanics, cold-start/MCP audits, Gemini Enterprise controls, effort/mode routing, Reversibility `Deny` rules, and headless `agy -p` CI.\n- **[`map/AGENTS.md`](map/AGENTS.md)**, **[`CONTEXT.md`](CONTEXT.md)** & **[`map/effects/CONTEXT.md`](map/effects/CONTEXT.md)** — ICM System Map (`13` verified object cards, `4` process cards, outward change-impact index, and `_tools/links.py` CI gate).\n\n<details>\n<summary><b>Repository Layout</b></summary>\n\n```text\nmax-agent/\n├── .agents/\n│   └── hooks.json                               # Live Antigravity 4-event hooks (28,819 B, 3-way identical)\n├── .github/\n│   └── workflows/\n│       └── ci.yml                               # GitHub Actions: unittest + agy_max_audit + benchmark + links.py\n├── .gitignore\n├── AGENTS.md                                    # Workspace invariants & 1-hop ICM router (32 lines, 469 est. tokens)\n├── CONTEXT.md                                   # Root L1 workspace context & Factory vs. Product split\n├── GEMINI.md                                    # Single-line @./AGENTS.md pointer (3 est. tokens)\n├── LICENSE                                      # MIT License\n├── README.md\n├── _tools/\n│   ├── index.py                                 # Deterministic _index.md generator for System Map folders\n│   ├── links.py                                 # Verifies .md links, frontmatter edges, @imports & Inputs\n│   └── viz.py                                   # Interactive HTML graph renderer for links.py JSONL\n├── agents/\n│   ├── CONTEXT.md                               # L2 working contract for read-only Flash subagents\n│   ├── diff-reviewer.md                         # Clean-context Flash git diff reviewer (452 est. tokens)\n│   ├── quota-auditor.md                         # Read-only Flash Burnrate + agy_max_audit auditor (537 est. tokens)\n│   └── repo-scout.md                            # Read-only Flash codebase mapper (445 est. tokens)\n├── benchmarks/\n│   ├── CONTEXT.md                               # L2 working contract for benchmark runner & JSON snapshots\n│   ├── results/\n│   │   ├── latest.json                          # Verified 7-suite v3 empirical benchmark JSON snapshot\n│   │   └── loop-history.json                    # 3-round red-team convergence log (Round 1 -> Round 2 -> Round 3)\n│   └── run_max_agent_benchmark.py               # Reproducible 7-suite Python 3.12 stdlib benchmark harness\n├── docs/\n│   ├── CONTEXT.md                               # L2 working contract for reports, README & 6 Alien Noir CTAs\n│   ├── assets/\n│   │   ├── 01-audit-cta.png\n│   │   ├── 02-triad-cta.png\n│   │   ├── 03-proof-cta.png\n│   │   ├── 04-firewall-cta.png\n│   │   ├── 05-deploy-cta.png\n│   │   └── 06-vault-cta.png\n│   ├── benchmark-report.md                      # Empirical v1 vs v3 7-suite benchmark & 3-round convergence report\n│   ├── hyperresearch-antigravity-adaptation.md  # 199-citation HyperResearch adaptation report\n│   └── improved-prompt.md                       # Canonical self-improved prompt spec\n├── hooks.json                                   # Canonical root 4-event plugin hooks (28,819 B)\n├── map/\n│   ├── AGENTS.md                                # System Map L0 catalog, universes & name collisions\n│   ├── CONTEXT.md                               # System Map walking rules, citations & _tools/ usage\n│   ├── _meta/\n│   │   └── schema.md                            # Closed node schema (object | process) & required sections\n│   ├── _templates/\n│   │   ├── object.md\n│   │   └── process.md\n│   ├── effects/\n│   │   └── CONTEXT.md                           # Outward change-impact routing & external consumers\n│   ├── objects/\n│   │   ├── CONTEXT.md                           # Object cluster router (13 verified cards)\n│   │   ├── docs/\n│   │   │   ├── _index.md\n│   │   │   ├── evidence-vault.md\n│   │   │   └── public-readme.md\n│   │   ├── engine/\n│   │   │   ├── _index.md\n│   │   │   ├── audit-cli.md\n│   │   │   ├── benchmark-harness.md\n│   │   │   └── hooks-contract.md\n│   │   ├── plugin/\n│   │   │   ├── _index.md\n│   │   │   ├── flash-subagents.md\n│   │   │   ├── guardrail-rules.md\n│   │   │   ├── plugin-manifest.md\n│   │   │   └── session-fence.md\n│   │   └── skill/\n│   │       ├── _index.md\n│   │       ├── burnrate-skill.md\n│   │       ├── optimizer-skill.md\n│   │       ├── skill-package.md\n│   │       └── workspace-invariants.md\n│   └── processes/\n│       ├── CONTEXT.md                           # Process router (4 verified cards)\n│       ├── _index.md\n│       ├── release-verify.md\n│       ├── run-audit.md\n│       ├── run-benchmark.md\n│       └── sync-skill.md\n├── plugin.json                                  # Unified Antigravity v3.0.0 plugin manifest\n├── rules/\n│   ├── CONTEXT.md                               # L2 working contract for model_decision guardrail rules\n│   ├── quota-guardrails.md                      # Routing fence, <120K/>150K Orchestrator & 15x gate (562 est. tokens)\n│   └── reversibility-guardrails.md              # Reversibility Deny rules, sandbox, Turbo & 4-event hooks (529 est. tokens)\n├── skills/\n│   ├── CONTEXT.md                               # L2 working contract for the 3 skill bundles & scripts\n│   ├── antigravity-optimizer/\n│   │   ├── SKILL.md                             # Safety, sandbox, hooks & CI pillar (1,781 est. tokens, 7,139 B)\n│   │   └── references/\n│   │       ├── ci-and-multi-agent-scaling.md\n│   │       ├── hooks-and-verification-loops.md\n│   │       └── permissions-and-reversibility.md\n│   ├── burnrate/\n│   │   ├── SKILL.md                             # Model, effort, Flash subagents & /swarm pillar (1,966 est. tokens, 7,907 B)\n│   │   └── references/\n│   │       ├── cli-and-context-hygiene.md\n│   │       ├── model-and-mode-matrix.md\n│   │       └── quota-audit-rubric.md\n│   └── max-agent/\n│       ├── SKILL.md                             # KV-cache, cold-start & telemetry pillar (2,376 est. tokens, 9,525 B)\n│       ├── assets/\n│       │   └── hooks.json                       # Distributable 4-event JSON-stdout hooks template (28,819 B)\n│       ├── references/\n│       │   ├── cacheonomics-and-prefix-mechanics.md\n│       │   ├── prompt-and-mcp-audit-playbook.md\n│       │   └── team-and-enterprise-governance.md\n│       └── scripts/\n│           ├── agy_max_audit.py                 # Zero-dependency Python 3.12 5-subcommand, 33-rule CLI auditor\n│           └── session_fence.py                 # Zero-dependency Python 3.12 SessionStart pre-flight fence\n└── tests/\n    ├── CONTEXT.md                               # L2 working contract for unit, fence & hook subprocess tests\n    ├── test_agy_max_audit.py                    # 69 stdlib unit + 4-event hook subprocess tests\n    └── test_session_fence.py                    # 25 stdlib unit + SessionStart fence tests (94 total OK)\n```\n\n</det",
   "latestReleaseNotes": "",
   "securityReport": {
     "riskTier": "high",
@@ -141,9 +141,9 @@
         "capability": "credential_access",
         "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2261,
+        "line": 2293,
         "snippet": "(\"pre_cmd_deny_cat_ssh_key\", \"cat ~/.ssh/id_ed25519\"),",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2261"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2293"
       },
       {
         "id": "CODE_CREDENTIAL_PATH",
@@ -152,9 +152,9 @@
         "capability": "credential_access",
         "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2340,
+        "line": 2381,
         "snippet": "(\"pre_file_deny_read_ssh_key\", \"read_file\", \"~/.ssh/id_ed25519\", \"deny\"),",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2340"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2381"
       },
       {
         "id": "PROMPT_CREDENTIAL_EXFIL",
@@ -165,7 +165,7 @@
         "file": "rules/reversibility-guardrails.md",
         "line": 5,
         "snippet": "- **Reversibility Test & Standing `Deny` Rules:** Before granting autonomy, ask: *\"If the agent gets this wrong once, can I take it back?\"* Let Git and `/rewind` absorb reversible ",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/rules/reversibility-guardrails.md#L5"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/rules/reversibility-guardrails.md#L5"
       },
       {
         "id": "PROMPT_CREDENTIAL_EXFIL",
@@ -176,7 +176,7 @@
         "file": "skills/antigravity-optimizer/SKILL.md",
         "line": 38,
         "snippet": "- `write_file(.git/)`, `read_file(.env*)`, `write_file(~/.ssh)` — Git internals, secrets, SSH keys",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/skills/antigravity-optimizer/SKILL.md#L38"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/skills/antigravity-optimizer/SKILL.md#L38"
       },
       {
         "id": "PROMPT_CREDENTIAL_EXFIL",
@@ -187,7 +187,7 @@
         "file": "skills/antigravity-optimizer/SKILL.md",
         "line": 40,
         "snippet": "- **Terminal sandbox** (auto in `Default`/`Auto`; `agy --sandbox` / `\"enableTerminalSandbox\": true`): OS-level isolation (Linux namespaces, macOS `sandbox-exec`, Windows 11 24H2+) ",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/skills/antigravity-optimizer/SKILL.md#L40"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/skills/antigravity-optimizer/SKILL.md#L40"
       },
       {
         "id": "PROMPT_CREDENTIAL_EXFIL",
@@ -198,7 +198,7 @@
         "file": "skills/max-agent/SKILL.md",
         "line": 51,
         "snippet": "- `PreToolUse`: Entry `[0]` (`run_command`) denies destructive `rm` (`/`/`/*`/`~`/`$HOME`, split `-r -f`, `sudo`/`env`/`command`), force push (`--force`, `-f`, `+refspec`), `git re",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/skills/max-agent/SKILL.md#L51"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/skills/max-agent/SKILL.md#L51"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -209,7 +209,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 252,
         "snippet": "proc = subprocess.run( [sys.executable, str(script_path), *args], cwd=str(cwd), capture_output=True, text=True, check=False, )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L252"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L252"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -220,7 +220,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 285,
         "snippet": "proc = subprocess.run( command, shell=True, input=raw_stdin, cwd=str(cwd), env=env, capture_output=True, text=True, check=False, )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L285"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L285"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -231,7 +231,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 325,
         "snippet": "check = subprocess.run( [git_bin, \"-C\", str(workspace), \"cat-file\", \"-e\", f\"{baseline_ref}^{{commit}}\"], capture_output=True, text=True, check=False, )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L325"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L325"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -242,7 +242,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 337,
         "snippet": "rev = subprocess.run( [git_bin, \"-C\", str(workspace), \"rev-parse\", baseline_ref], capture_output=True, text=True, check=False, )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L337"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L337"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -253,7 +253,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 344,
         "snippet": "audit_show = subprocess.run( [git_bin, \"-C\", str(workspace), \"show\", f\"{baseline_ref}:skills/max-agent/scripts/agy_max_audit.py\"], capture_output=True, text=True, check=False, )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L344"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L344"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -264,7 +264,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 350,
         "snippet": "hooks_show = subprocess.run( [git_bin, \"-C\", str(workspace), \"show\", f\"{baseline_ref}:skills/max-agent/assets/hooks.json\"], capture_output=True, text=True, check=False, )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L350"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L350"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -273,9 +273,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2835,
+        "line": 2877,
         "snippet": "cmp_a = subprocess.run([\"cmp\", \"-s\", str(h_root), str(h_agents)], check=False).returncode == 0",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2835"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2877"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -284,9 +284,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2836,
+        "line": 2878,
         "snippet": "cmp_b = subprocess.run([\"cmp\", \"-s\", str(h_root), str(h_asset)], check=False).returncode == 0",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2836"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2878"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -295,9 +295,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2868,
+        "line": 2910,
         "snippet": "links_proc = subprocess.run( [sys.executable, \"-I\", str(workspace / \"_tools\" / \"links.py\")], cwd=str(workspace), capture_output=True, text=True, check=False, )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2868"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2910"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -306,9 +306,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2885,
+        "line": 2927,
         "snippet": "idx_proc = subprocess.run( [sys.executable, \"-I\", str(workspace / \"_tools\" / \"index.py\"), *[str(tmp_map / f) for f in indexed_folders]], cwd=str(workspace), capture_output=True, te",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2885"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2927"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
@@ -319,7 +319,7 @@
         "file": "hooks.json",
         "line": 1,
         "snippet": "python3 -c 'import json, posixpath, re, shlex, sys try: raw_in = sys.stdin.read() d = json.loads(raw_in) if raw_in.strip() else {} if not isinstance(d, dict): raise ValueError(\"not",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/hooks.json#L1"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/hooks.json#L1"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -330,7 +330,7 @@
         "file": "_tools/index.py",
         "line": 71,
         "snippet": "(folder / \"_index.md\").write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\", newline=\"\\n\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/_tools/index.py#L71"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/_tools/index.py#L71"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -341,7 +341,7 @@
         "file": "_tools/viz.py",
         "line": 134,
         "snippet": "out.write_text(html, encoding=\"utf-8\", newline=\"\\n\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/_tools/viz.py#L134"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/_tools/viz.py#L134"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -352,7 +352,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 367,
         "snippet": "base_script.write_text(audit_show.stdout, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L367"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L367"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -363,7 +363,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 369,
         "snippet": "base_hooks.write_text(hooks_show.stdout, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L369"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L369"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -374,7 +374,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 382,
         "snippet": "path.write_text(\"\\n\".join(json.dumps(r) for r in records) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L382"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L382"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -385,7 +385,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 422,
         "snippet": "(gem / \"GEMINI.md\").write_text(\"Pref 1\\nPref 2\\nPref 3\\nPref 4\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L422"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L422"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -396,7 +396,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 423,
         "snippet": "(gem / \"config\" / \"GEMINI.md\").write_text(\"Pref 1\\nPref 2\\nPref 3\\nPref 5\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L423"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L423"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -407,7 +407,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 428,
         "snippet": "(gem / \"AGENTS.md\").write_text(\"Global rule A\\nGlobal rule B\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L428"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L428"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -418,7 +418,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 429,
         "snippet": "(gem / \"config\" / \"AGENTS.md\").write_text(\"Global rule A\\nGlobal rule C\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L429"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L429"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -429,7 +429,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 438,
         "snippet": "(ws / \"AGENTS.md\").write_text( \"# Core Rules\\n\" \"IMPORTANT! Read every module carefully.\\n\" \"NEVER DO THIS! Do not touch prod secrets.\\n\\n\" \"## Database Migrations\\n\" \"CRITICAL! Ru",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L438"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L438"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -440,7 +440,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 458,
         "snippet": "(rules_dir / \"huge_rule.md\").write_text( '---\\ntrigger: glob\\nglobs: [\"*.py\"]\\n---\\n' + (\"rule \" * 5100), encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L458"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L458"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -451,7 +451,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 463,
         "snippet": "(rules_dir / f\"domain_{idx}.md\").write_text( \"---\\ntrigger: model_decision\\ndescription: Domain constraints\\n---\\n\" + (\"rule \" * 4300), encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L463"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L463"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -462,7 +462,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 476,
         "snippet": "(sdir / \"references\" / \"present.md\").write_text(\"# Present reference\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L476"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L476"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -473,7 +473,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 477,
         "snippet": "(sdir / \"SKILL.md\").write_text( \"---\\n\" \"name: oversized-skill\\n\" \"description: Detect oversized skill bodies and broken file_names.\\n\" \"file_names:\\n\" \" - references/present.md\\n\"",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L477"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L477"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -484,7 +484,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 495,
         "snippet": "(cdir / \"SKILL.md\").write_text( f\"---\\nname: catalog-skill-{idx}\\ndescription: >\\n {desc_blob}\\n---\\n# Skill {idx}\\nConcise body.\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L495"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L495"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -495,7 +495,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 507,
         "snippet": "(ws / \".agents\" / \"mcp_config.json\").write_text( json.dumps( { \"mcpServers\": { \"github\": {\"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"]}, \"custom-telemetr",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L507"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L507"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -506,7 +506,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 525,
         "snippet": "(ws / \"package.json\").write_text( json.dumps({\"scripts\": {\"test\": \"vitest run\", \"test:jest\": \"jest src/\"}}), encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L525"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L525"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -517,7 +517,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 529,
         "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = \"-v\"\\n', encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L529"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L529"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -528,7 +528,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 530,
         "snippet": "(ws / \"Makefile\").write_text(\"test-go:\\n\\tgo test -v ./...\\ntest-rust:\\n\\tcargo test\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L530"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L530"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -539,7 +539,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 534,
         "snippet": "(ws / \"package.json\").write_text(json.dumps({\"scripts\": {\"test:e2e\": \"npx playwright test\"}}), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L534"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L534"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -550,7 +550,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 535,
         "snippet": "(ws / \"Makefile\").write_text(\"test-mvn:\\n\\tmvn \\\\\\n\\t\\ttest\\ntest-gradle:\\n\\t./gradlew test\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L535"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L535"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -561,7 +561,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 537,
         "snippet": "(ws / \".github\" / \"workflows\" / \"ci.yml\").write_text( \"name: CI\\non: [push]\\njobs:\\n test:\\n runs-on: ubuntu-latest\\n steps:\\n\" \" - name: Pytest\\n run: |\\n pytest tests/\\n\", encodi",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L537"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L537"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -572,7 +572,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 674,
         "snippet": "(gem / \"GEMINI.md\").write_text(\"Shared A\\nShared B\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L674"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L674"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -583,7 +583,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 675,
         "snippet": "(gem / \"config\" / \"GEMINI.md\").write_text(\"Shared A\\nShared C\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L675"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L675"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -594,7 +594,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 676,
         "snippet": "(ws / \"AGENTS.md\").write_text( \"# Core\\nIMPORTANT! Run `pytest tests/` after edits.\\n\\n## Database Migrations\\nRun alembic.\\n\\n\" + (\"note \" * 520) + \"\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L676"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L676"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -605,7 +605,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 683,
         "snippet": "(ws / \".agents\" / \"mcp_config.json\").write_text( json.dumps( { \"mcpServers\": { \"github\": {\"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"]}, \"custom-analytic",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L683"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L683"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -616,7 +616,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 694,
         "snippet": "(ws / \"package.json\").write_text(json.dumps({\"scripts\": {\"test\": \"vitest run\"}}), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L694"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L694"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -627,7 +627,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 735,
         "snippet": "(gem / \"config\" / \"GEMINI.md\").write_text(\"# Global Preferences\\n- Keep patches minimal.\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L735"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L735"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -638,7 +638,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 736,
         "snippet": "(ws / \"AGENTS.md\").write_text( \"# Workspace Invariants\\n- Python tests: `pytest -q --tb=short`\\n- E2E tests: `npx playwright test --reporter=dot`\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L736"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L736"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -649,7 +649,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 740,
         "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = \"-q --tb=short\"\\n', encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L740"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L740"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -660,7 +660,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 741,
         "snippet": "(ws / \"package.json\").write_text( json.dumps({\"scripts\": {\"test:e2e\": \"npx playwright test --reporter=dot\"}}), encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L741"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L741"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -671,7 +671,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 748,
         "snippet": "(ws / \"AGENTS.md\").write_text( \"# Workspace Conventions\\n\" \"- Never run `pytest -v`; always stick to quiet flags.\\n\" \"- Avoid `vitest` without `--reporter=dot` and never run `cargo",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L748"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L748"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -682,7 +682,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 756,
         "snippet": "(ws / \".agents\" / \"rules\" / \"migrations.md\").write_text( \"---\\ntrigger: model_decision\\ndescription: Migration rules\\n---\\nUse alembic upgrade head cleanly.\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L756"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L756"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -693,7 +693,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 763,
         "snippet": "(ws / \"AGENTS.md\").write_text(\"# Workspace Invariants\\n- Tests: `python3 -m unittest discover -s tests`\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L763"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L763"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -704,7 +704,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 765,
         "snippet": "(ws / \".agents\" / \"hooks.json\").write_bytes(unified_hooks)",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L765"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L765"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -715,7 +715,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 832,
         "snippet": "(ws / \".agents\" / \"mcp_config.json\").write_text(\"{broken-mcp-json\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L832"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L832"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -726,7 +726,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 836,
         "snippet": "(ws / \"AGENTS.md\").write_text(\" \".join([\"fact\"] * 300) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L836"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L836"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -737,7 +737,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 837,
         "snippet": "(ws / \"GEMINI.md\").write_text(\" \".join([\"pref\"] * 300) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L837"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L837"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -748,7 +748,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 839,
         "snippet": "(ws / \".agents\" / \"rules\" / \"core.md\").write_text( \"---\\ntrigger: always_on\\n---\\n\" + \" \".join([\"rule\"] * 300) + \"\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L839"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L839"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -759,7 +759,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 969,
         "snippet": "(ws / \"agents\" / \"bad-scout.md\").write_text( \"---\\nname: bad-scout\\ndescription: Read-only codebase scout\\nmodel: gemini-4-neon\\ntools: [view_file, write_file]\\n---\\n\", encoding=\"u",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L969"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L969"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -770,7 +770,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 990,
         "snippet": "(ws / \".agents\" / \"hooks.json\").write_text(json.dumps(hooks_base), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L990"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L990"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -781,7 +781,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1008,
         "snippet": "(ws / \".agents\" / \"hooks.json\").write_text(json.dumps(bad_hooks), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1008"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1008"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -792,7 +792,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1009,
         "snippet": "(ws / \"hooks.json\").write_text(json.dumps(bad_hooks) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1009"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1009"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -803,7 +803,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1014,
         "snippet": "(ws / \".agents\" / \"hooks.json\").write_text(\"{broken-hooks-json\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1014"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1014"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -814,7 +814,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1018,
         "snippet": "(ws / \"plugin.json\").write_text( json.dumps({\"name\": \"demo\", \"agents\": \"agents/missing.md\", \"rules\": [\"rules/missing.md\"]}), encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1018"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1018"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -825,7 +825,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1027,
         "snippet": "(ws / \"package.json\").write_text( json.dumps( { \"scripts\": { \"test:py-rust\": \"pytest -q; cargo test\", \"test:e2e-unit\": \"npx playwright test --reporter=dot; vitest run\", } } ), enco",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1027"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1027"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -836,7 +836,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1042,
         "snippet": "(ws / \".agents\" / \"rules\" / \"stealth_always_on.md\").write_text( \"---\\ntrigger: always_on # legacy inline comment\\n---\\n\" + (\"guideline \" * 450) + \"\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1042"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1042"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -847,7 +847,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1056,
         "snippet": "(ws / \".agents\" / \"hooks.json\").write_text(json.dumps(fake_stop), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1056"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1056"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -858,7 +858,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1065,
         "snippet": "(ws / \".agents\" / \"hooks.json\").write_text(json.dumps(sys_exit_hooks), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1065"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1065"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -869,7 +869,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1081,
         "snippet": "(clean_sk / \"references\" / \"guide.md\").write_text(\"# Guide\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1081"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1081"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -880,7 +880,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1082,
         "snippet": "(clean_sk / \"SKILL.md\").write_text( \"---\\n\" \"name: commented-skill\\n\" \"description: Skill with inline YAML comments.\\n\" \"file_names:\\n\" \" - references/guide.md # core reference\\n\" ",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1082"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1082"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -891,7 +891,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1095,
         "snippet": "(ws / \"AGENTS.md\").write_text( \"# Workspace Invariants\\n\" \"- Python tests: `pytest -qq --tb=short`\\n\" \"- Avoid shouting directives like `IMPORTANT!` or `CRITICAL!` in instruction f",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1095"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1095"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -902,7 +902,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1121,
         "snippet": "(ws / \"hooks.json\").write_bytes(unified_hooks)",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1121"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1121"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -913,7 +913,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1122,
         "snippet": "(ws / \"plugin.json\").write_text( json.dumps( { \"name\": \"wrong-types\", \"version\": \"1.0.0\", \"description\": \"Valid metadata with wrong path types\", \"hooks\": \"agents/\", \"skills\": \"hook",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1122"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1122"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -924,7 +924,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1140,
         "snippet": "(ws / \".agents\" / \"hooks.json\").write_text( json.dumps( { \"PreToolUse\": [ { \"matcher\": \"run_command\", \"hooks\": [ { \"type\": \"command\", \"command\": \"python3 -c '# rm push --force \\\"+\\",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1140"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1140"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -935,7 +935,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1182,
         "snippet": "(ws / \".github\" / \"workflows\" / \"ci.yml\").write_text( \"jobs:\\n test:\\n runs-on: ubuntu-latest\\n steps:\\n\" \" - run: |\\n echo ok | tee log; pytest tests/\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1182"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1182"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -946,7 +946,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1190,
         "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = [\"-qq\", \"--tb=line\"]\\n', encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1190"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1190"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -957,7 +957,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1191,
         "snippet": "(ws / \"AGENTS.md\").write_text( \"# Workspace Invariants\\n\" \"- Python tests: `pytest -qq --tb=short`\\n\\n\" \"## What NOT to Run\\n\" \"```bash\\n\" \"pytest -v\\n\" \"mvn test\\n\" \"```\\n\\n\" \"## ",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1191"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1191"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -968,7 +968,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1207,
         "snippet": "(ws / \"agents\" / \"repo-scout.md\").write_text( \"---\\nname: repo-scout\\ndescription: Read-only codebase scout\\nmodel: flash\\ntools: [view_file, grep_search]\\n---\\n\", encoding=\"utf-8\"",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1207"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1207"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -979,7 +979,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1211,
         "snippet": "(ws / \"agents\" / \"code-writer.md\").write_text( \"---\\nname: code-writer\\ndescription: Implementation worker\\nmodel: gemini-4-neon\\ntools: [view_file, replace_file_content]\\n---\\n\", ",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1211"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1211"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -990,7 +990,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1220,
         "snippet": "(ws / \"AGENTS.md\").write_text(\" \".join([\"ok\"] * 350) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1220"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1220"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1001,7 +1001,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1223,
         "snippet": "(ws / \".agents\" / \"rules\" / \"exact_cap.md\").write_bytes( (rule_hdr + (\"x\" * (23900 - len(rule_hdr)))).encode(\"utf-8\") )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1223"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1223"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1012,7 +1012,7 @@
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 1260,
         "snippet": "(ws / \".agents\" / \"rules\" / \"over_cap.md\").write_bytes( (over_hdr + (\"a\" * (24001 - len(over_hdr)))).encode(\"utf-8\") )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1260"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1260"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1021,9 +1021,31 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 1480,
+        "line": 1312,
+        "snippet": "(ws / \".github\" / \"workflows\" / \"ci.yml\").write_text( \"name: CI\\non: [push]\\njobs:\\n test:\\n runs-on: ubuntu-latest\\n steps:\\n\" \" - run: python3 -m unittest discover -s tests -v\\n\"",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1312"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 1319,
+        "snippet": "(ws / \"hooks.json\").write_text(json.dumps(root_hooks), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1319"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 1492,
         "snippet": "(ws_dir / \".agents\" / \"hooks.json\").write_text(json.dumps(workspace_hooks), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L1480"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L1492"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1032,9 +1054,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2672,
+        "line": 2714,
         "snippet": "(fail_ws / \"tests\" / \"test_fail.py\").write_text( \"import unittest\\nclass T(unittest.TestCase):\\n def test_fail(self):\\n self.assertEqual(1, 2)\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2672"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2714"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1043,42 +1065,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2676,
+        "line": 2718,
         "snippet": "(pass_ws / \"tests\" / \"test_pass.py\").write_text( \"import unittest\\nclass T(unittest.TestCase):\\n def test_ok(self):\\n self.assertEqual(1, 1)\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2676"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2996,
-        "snippet": "(ws / \"hooks.json\").write_bytes(unified_hooks)",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2996"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 2997,
-        "snippet": "(ws / \"plugin.json\").write_text( json.dumps( { \"name\": \"fuzz-28\", \"version\": \"1.0.0\", \"description\": \"Wrong path types\", \"hooks\": \"agents/\", \"skills\": \"hooks.json\", \"agents\": \"agen",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L2997"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3016,
-        "snippet": "(ws / \".agents\" / \"hooks.json\").write_text( json.dumps( { \"PreToolUse\": [ { \"matcher\": \"run_command\", \"hooks\": [ { \"type\": \"command\", \"command\": \"python3 -c '# rm push --force \\\"+\\",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3016"
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L2718"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1088,8 +1077,8 @@
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 3038,
-        "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = [\"-qq\", \"--tb=line\"]\\n', encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3038"
+        "snippet": "(ws / \"hooks.json\").write_bytes(unified_hooks)",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3038"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1099,8 +1088,8 @@
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 3039,
-        "snippet": "(ws / \"AGENTS.md\").write_text( \"# Guardrails\\n\" \"- Tests: `pytest -qq --tb=short`\\n\\n\" \"## What NOT to Run\\n\" \"```bash\\n\" \"pytest -v\\n\" \"cargo test\\n\" \"```\\n\\n\" \"## Forbidden Comma",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3039"
+        "snippet": "(ws / \"plugin.json\").write_text( json.dumps( { \"name\": \"fuzz-28\", \"version\": \"1.0.0\", \"description\": \"Wrong path types\", \"hooks\": \"agents/\", \"skills\": \"hooks.json\", \"agents\": \"agen",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3039"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1109,9 +1098,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3062,
-        "snippet": "t_dir.joinpath(\"transcript.jsonl\").write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3062"
+        "line": 3058,
+        "snippet": "(ws / \".agents\" / \"hooks.json\").write_text( json.dumps( { \"PreToolUse\": [ { \"matcher\": \"run_command\", \"hooks\": [ { \"type\": \"command\", \"command\": \"python3 -c '# rm push --force \\\"+\\",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3058"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 3080,
+        "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = [\"-qq\", \"--tb=line\"]\\n', encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3080"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1121,63 +1121,8 @@
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 3081,
-        "snippet": "(ws / \"package.json\").write_text(json.dumps({\"name\": f\"fuzz-{idx}\", \"scripts\": scripts}), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3081"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3082,
-        "snippet": "(ws / \"AGENTS.md\").write_text( \"# Node Rules\\n- Never run `vitest run` without `--reporter=dot`.\\n- Don’t invoke `jest` without `--silent`.\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3082"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3092,
-        "snippet": "(ws / \"pyproject.toml\").write_text(\"[tool.pytest.ini_options\\naddopts = '-q'\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3092"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3094,
-        "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = \"-v\"\\n', encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3094"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3097,
-        "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = [\"-qq\", \"--tb=short\"]\\n', encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3097"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3098,
-        "snippet": "(ws / \"pytest.ini\").write_text(\"[pytest]\\naddopts = -q --tb=line\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3098"
+        "snippet": "(ws / \"AGENTS.md\").write_text( \"# Guardrails\\n\" \"- Tests: `pytest -qq --tb=short`\\n\\n\" \"## What NOT to Run\\n\" \"```bash\\n\" \"pytest -v\\n\" \"cargo test\\n\" \"```\\n\\n\" \"## Forbidden Comma",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3081"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1187,8 +1132,8 @@
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 3104,
-        "snippet": "(ws / \"Makefile\").write_text( \"# Polyglot targets\\n\" \"test-go:\\n\\tgo test -v ./...\\n\" \"test-rust:\\n\\tcargo test\\n\" \"test-mvn:\\n\\tmvn \\\\\\n\\t\\ttest\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3104"
+        "snippet": "t_dir.joinpath(\"transcript.jsonl\").write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3104"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1197,9 +1142,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3113,
-        "snippet": "(ws / \"Makefile\").write_text( \"# Clean quiet targets\\n\" \"test-go:\\n\\tgo test ./...\\n\" \"test-rust:\\n\\tcargo test -q\\n\" \"test-mvn:\\n\\tmvn \\\\\\n\\t\\t-q test\\n\" \"test-gradle:\\n\\t./gradle",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3113"
+        "line": 3123,
+        "snippet": "(ws / \"package.json\").write_text(json.dumps({\"name\": f\"fuzz-{idx}\", \"scripts\": scripts}), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3123"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1208,9 +1153,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3127,
-        "snippet": "(ws / \".github\" / \"workflows\" / \"ci.yaml\").write_text( \"jobs:\\n build:\\n runs-on: ubuntu-latest\\n steps:\\n\" \" - run: >-\\n cargo test -q;\\n pytest tests/\\n\", encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3127"
+        "line": 3124,
+        "snippet": "(ws / \"AGENTS.md\").write_text( \"# Node Rules\\n- Never run `vitest run` without `--reporter=dot`.\\n- Don’t invoke `jest` without `--silent`.\\n\", encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3124"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1220,8 +1165,8 @@
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
         "line": 3134,
-        "snippet": "(ws / \".github\" / \"workflows\" / \"ci.yml\").write_text( \"jobs:\\n build:\\n runs-on: ubuntu-latest\\n steps:\\n\" \" - run: |\\n # pytest -v (commented out)\\n pytest -q --tb=short\\n\" \" npx ",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3134"
+        "snippet": "(ws / \"pyproject.toml\").write_text(\"[tool.pytest.ini_options\\naddopts = '-q'\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3134"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -1230,13 +1175,82 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "benchmarks/run_max_agent_benchmark.py",
-        "line": 3145,
-        "snippet": "(ws / \".agents\" / \"hooks.json\").write_text(\"{malformed-json\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/9de2d344b1fbe22e3b0a823bca66570bc4694885/benchmarks/run_max_agent_benchmark.py#L3145"
+        "line": 3136,
+        "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = \"-v\"\\n', encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3136"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 3139,
+        "snippet": "(ws / \"pyproject.toml\").write_text('[tool.pytest.ini_options]\\naddopts = [\"-qq\", \"--tb=short\"]\\n', encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3139"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 3140,
+        "snippet": "(ws / \"pytest.ini\").write_text(\"[pytest]\\naddopts = -q --tb=line\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3140"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 3146,
+        "snippet": "(ws / \"Makefile\").write_text( \"# Polyglot targets\\n\" \"test-go:\\n\\tgo test -v ./...\\n\" \"test-rust:\\n\\tcargo test\\n\" \"test-mvn:\\n\\tmvn \\\\\\n\\t\\ttest\\n\", encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3146"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 3155,
+        "snippet": "(ws / \"Makefile\").write_text( \"# Clean quiet targets\\n\" \"test-go:\\n\\tgo test ./...\\n\" \"test-rust:\\n\\tcargo test -q\\n\" \"test-mvn:\\n\\tmvn \\\\\\n\\t\\t-q test\\n\" \"test-gradle:\\n\\t./gradle",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3155"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "benchmarks/run_max_agent_benchmark.py",
+        "line": 3169,
+        "snippet": "(ws / \".github\" / \"workflows\" / \"ci.yaml\").write_text( \"jobs:\\n build:\\n runs-on: ubuntu-latest\\n steps:\\n\" \" - run: >-\\n cargo test -q;\\n pytest tests/\\n\", encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/poferraz/max-agent/blob/8d11339ad36de09bbd98d20033ba7061e5ff7d00/benchmarks/run_max_agent_benchmark.py#L3169"
       }
     ]
   },
   "history": [
+    {
+      "version": "3.0.0",
+      "sha": "8d11339ad36de09bbd98d20033ba7061e5ff7d00",
+      "scannedAt": "2026-12-05T23:53:41.927Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "credential_access",
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "3.0.0",
       "sha": "9de2d344b1fbe22e3b0a823bca66570bc4694885",

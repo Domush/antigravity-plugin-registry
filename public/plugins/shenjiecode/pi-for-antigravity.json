@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "shenjiecode/pi-for-antigravity",
-  "sha": "d346339c07299d0175f788887318d63cf32c0340",
+  "sha": "6d2c131f4c11e7712b82c91ffbfcc30c09e3b156",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-05T18:12:31.700Z",
+  "scannedAt": "2026-12-05T23:54:20.313Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "pi-for-antigravity",
     "displayName": "Pi for Antigravity",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "minAppVersion": null,
     "mcpServers": [
       {
@@ -18,7 +18,7 @@
         "command": "npx",
         "args": [
           "-y",
-          "pi-for-antigravity@1.0.0"
+          "pi-for-antigravity@1.0.1"
         ],
         "url": null
       }
@@ -50,7 +50,7 @@
     "oauthProviders": []
   },
   "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.png\" alt=\"Pi for Antigravity logo\" width=\"112\" height=\"112\">\n  <h1>Pi for Antigravity (<code>pfa</code>)</h1>\n  <p>Antigravity plugin, stdio MCP, and CLI with an embedded, self-managed Pi SDK—no external <code>pi</code> CLI setup required.</p>\n  <p>\n    <a href=\"https://www.npmjs.com/package/pi-for-antigravity\"><img src=\"https://img.shields.io/npm/v/pi-for-antigravity\" alt=\"npm version\"></a>\n    <a href=\"https://github.com/shenjiecode/pi-for-antigravity/actions/workflows/test.yml\"><img src=\"https://github.com/shenjiecode/pi-for-antigravity/actions/workflows/test.yml/badge.svg\" alt=\"Tests\"></a>\n    <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/License-MIT-blue.svg\" alt=\"License: MIT\"></a>\n  </p>\n  <p><a href=\"README.md\">English</a> · <a href=\"zh.md\">简体中文</a></p>\n</div>\n\nOffload multi-turn repo scans, multi-file edits, and test loops to faster or cheaper Pi-supported models—trading a little latency to keep your main Antigravity model's context clean and save quota.\n\n- **`execute` (`pfa exec`)** — delegate broad codebase search, multi-file edits/refactors, tests, and log analysis to the embedded Pi SDK.\n- **`review` (`pfa review`)** — optional, fresh, read-only code review of working-tree changes against a Git baseline (default `HEAD`) plus untracked files.\n\nThe main agent keeps planning, coordination, native tools/Browser, and final judgment.\n\n```text\nLocal Antigravity App/CLI  → Plugin (stdio MCP) ─┐\n                                                 ├─▶ Managed Pi SDK (pfa) → Your API Key Provider\nAntigravity Web / Remote   → Skill + Rules + CLI ┘\n```\n\n## Real-world example\n\nNumbers from a single 46-file, 3,500+ line full-stack refactor (not a standardized benchmark; latency, cache hit rate, and cost depend on your repo and models):\n\n| Metric | Main agent | `pi` MCP (5 `execute` + 1 `review`) | Offloaded to `pi` |\n| --- | ---: | ---: | ---: |\n| Inference turns | 25 | 150 | **85.7%** |\n| Tool calls | 85 | 271 | **76.1%** |\n| Total tokens (incl. cache read) | 2.72M | 7.53M | **73.5%** |\n| Non-cached tokens (input + output) | 348K | 487K | **58.3%** |\n| Output tokens (incl. thinking) | 36K | 104K | **74.4%** |\n\n- **Cost & latency trade-off**: the 5 `execute` runs (`glm-5.3-flash`, ~95% cache hit) cost roughly **$0.25** total; individual calls took ~1.5–4 min (non-overlapping modules ran in parallel), and the full-repo `review` took ~4 min.\n- **Independent review catch**: with 44/44 tests already green, the fresh read-only `review` (`glm-5.4`) still surfaced 1 real data-loss blocker plus multiple concurrency and state-consistency bugs.\n\n## Requirements\n\n- **Node.js >= 22.19**\n- **Git** for Git-based reviews\n- An **API key** for any Pi-supported provider (40+ built-in providers such as Z.AI, OpenRouter, OpenAI, Anthropic, Google Gemini, DeepSeek, Kimi, MiniMax, Qwen, or any custom OpenAI-compatible endpoint). **No separate `pi` CLI install is needed.**\n\n## Quick Start (Local Antigravity App / CLI)\n\n### 1. Install `pfa` and the Antigravity plugin\n\n```bash\nnpm i -g pi-for-antigravity\npfa install\npfa setup\n```\n\n- `pfa install` installs a self-contained plugin bundle (`server.mjs`) pinned to your local Node executable into `~/.gemini/config/plugins/pi-for-antigravity/` (Windows: `%USERPROFILE%\\.gemini\\config\\plugins\\pi-for-antigravity\\`).\n- `pfa setup` runs a one-time interactive wizard to save your API key and choose default `executor` / `reviewer` models. Credentials live in `pfa`'s own isolated store (`~/.config/pi-for-antigravity/pi/auth.json`; Windows: `%APPDATA%\\pi-for-antigravity\\pi\\auth.json`), completely independent of any external `~/.pi/agent` directory.\n- **Shared once locally**: both the Antigravity MCP plugin and the terminal `pfa` CLI share the same managed store, surviving plugin updates and restarts. If your shell already exports a provider API key env var (for example `ZAI_CODING_CN_API_KEY` or `OPENAI_API_KEY`), `pfa` picks it up automatically without needing `pfa setup`.\n\nOther local install options:\n- **Zero global install**: `npx -y pi-for-antigravity install`\n- **Official Antigravity CLI (`agy`)**: `agy plugin install https://github.com/shenjiecode/pi-for-antigravity`\n- **Offline Release ZIP**: download `pi-for-antigravity-<version>.zip` from [Releases](https://github.com/shenjiecode/pi-for-antigravity/releases), extract, and run `node ./install.cjs`\n\nRestart Antigravity App and check **Customizations → Installed**.\n\n## Antigravity Web / Remote Agents\n\nRemote Agents run in fresh cloud Linux VMs (Node.js 22 preinstalled) where local stdio MCP plugins are not carried over. Because `pfa` embeds the Pi SDK and supports pure environment-variable auth, you can configure it once globally for all remote projects:\n\n1. **Global Environment Variables (one-time)**: locally run `pfa env` and paste the `.env` output into Antigravity Web **Settings → Environment → Environment variables**:\n   ```env\n   ZAI_CODING_CN_API_KEY=your-api-key\n   PFA_EXECUTOR_MODEL=zai-coding-cn/glm-5.3-flash\n   PFA_EXECUTOR_THINKING=high\n   PFA_REVIEWER_MODEL=zai-coding-cn/glm-5.4\n   PFA_REVIEWER_THINKING=high\n   ```\n   *(For custom OpenAI-compatible relays, set `PFA_BASE_URL`, `PFA_API_KEY`, and `PFA_EXECUTOR_MODEL=custom/<model-id>`.)*\n2. **Global Skill & Rule (one-time)**:\n   - Upload `skills/pi-delegation/` under **Customizations → Skills → + Add Skill** (fallback CLI runbook).\n   - Optionally add [rules/pi-delegation.md](rules/pi-delegation.md) under **Customizations → Rules** so the main agent proactively delegates bulk repo work in every remote project.\n3. **Optional per-project fast startup**: in **Project Settings → Environment → Setup script** (or `.agents/environment.json`), add:\n   ```bash\n   npm i -g pi-for-antigravity\n   ```\n   If omitted, the skill automatically falls back to `npx -y -p pi-for-antigravity pfa`.\n\n## CLI Commands (`pfa`)\n\n| Command | Purpose |\n| --- | --- |\n| `pfa setup` | One-time interactive (or flag-driven) API key + role model setup |\n| `pfa auth set\\|list\\|remove` | Manage API keys in `pfa`'s isolated store (supports `--key-stdin`, `--base-url`) |\n| `pfa config show\\|set` | Inspect or update `executor` / `reviewer` model, thinking level, and enabled state |\n| `pfa models [provider] [--all]` | List authenticated models (or all built-in models with `--all`) |\n| `pfa status [--json]` | Verify active config path, masked credentials, and resolved models |\n| `pfa env` | Print pasteable `.env` lines for Antigravity Web **Settings → Environment** |\n| `pfa install` | Install/update the bundled Antigravity plugin |\n| `pfa exec` (alias `execute`) | Run delegated execution from CLI (JSON `stdout`, live `[pfa]` progress on `stderr`) |\n| `pfa review` | Run independent read-only Git review from CLI |\n| `pfa` | Start stdio MCP server (exposes only `execute` and optional `review`) |\n\n## Configuration & Environment Overrides\n\nConfiguration is stored in `~/.config/pi-for-antigravity/config.json` (Windows: `%APPDATA%\\pi-for-antigravity\\config.json`), overridable via `--config`, `PFA_CONFIG`, or `PFA_HOME`.\n\n```json\n{\n  \"roles\": {\n    \"executor\": {\n      \"provider\": \"zai-coding-cn\",\n      \"model\": \"glm-5.3-flash\",\n      \"thinking\": \"high\"\n    },\n    \"reviewer\": {\n      \"enabled\": true,\n      \"provider\": \"zai-coding-cn\",\n      \"model\": \"glm-5.4\",\n      \"thinking\": \"high\"\n    }\n  }\n}\n```\n\n- **Environment variables always override file config** (ideal for remote VMs and CI):\n  - API keys: any built-in Pi provider variable (`ZAI_CODING_CN_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, etc.) or `PFA_BASE_URL` + `PFA_API_KEY` (+ optional `PFA_PROVIDER`, `PFA_API`).\n  - Role overrides: `PFA_EXECUTOR_MODEL` (`provider/model`), `PFA_EXECUTOR_THINKING`, `PFA_REVIEWER_MODEL`, `PFA_REVIEWER_THINKING`, `PFA_REVIEWER_ENABLED` (`true`/`false`).\n- **Storage layout**:\n  - Credentials & custom endpoints: `<configDir>/pi/auth.json` and `<configDir>/pi/models.json` (`0600`), completely isolated from external `~/.pi/agent`.\n  - Runtime state (`sessions/` and `runs/`): `${PLUGIN_DATA}/state` in plugin mode, or platform state dir standalone (old runs >7d/50 and inactive sessions >30d/100 are pruned automatically).\n- New calls reload config and credentials; resumed executor sessions keep their saved model settings.\n\n## Tools & Scope\n\n| MCP Tool | Args | Behavior |\n| --- | --- | --- |\n| `execute` | `prompt`, absolute `cwd`, optional `session_id`, optional `read_only` | Full builtin tools (`read,bash,edit,write,grep,find,ls`) by default; `read_only: true` restricts a call to `read,grep,find,ls` (no edits/shell). Concurrent sessions share `cwd` (same session rejects overlap). |\n| `review` | `prompt`, absolute `cwd`, optional `base_ref` | Fresh context; read-only tools (`read,grep,find,ls`); includes diff summary (lockfile churn omitted from the main diff file) and untracked files. |\n\n- MCP keeps a minimal tool surface (`execute` + optional `review` only; configuration stays out of MCP).\n- Sessions run completely isolated inside the embedded Pi SDK (`noExtensions`, `noSkills`, `noPromptTemplates`, `noThemes`) with direct real-time `notifications/progress` streaming and `stats` (`elapsed_ms`, `turns`, `tool_calls`, `usage`, `context_tokens`, `session_turns`). Long output truncates at 24,000 chars inline with full text saved at `output_path`.\n\n## Development\n\n```bash\nnpm ci\nnpm run check          # version sync, typecheck, architecture, docs, build, bundle, npm pack manifest\nnpm test               # offline test suite (real embedded Pi SDK + E2E scenarios against local mock SSE server)\nnpm run audit:production # fail on high/critical runtime dependency advisories\nnpm run validate:agy   # validate repo root and bundled plugin via agy CLI\nnpm run package:plugin # build portable ZIP + SHA-256\nnpm run test:live -- --config /abs/path/config.json  # calls real models\n```\n\nSee [design](docs/design.md), [verification](docs/verification.md), [releasing](docs/releasing.md), and [contributing](CONTRIBUTING.md). Licensed under [MIT](LICENSE).\n",
-  "latestReleaseNotes": "**Full Changelog**: https://github.com/shenjiecode/pi-for-antigravity/compare/v0.3.1...v1.0.0",
+  "latestReleaseNotes": "**Full Changelog**: https://github.com/shenjiecode/pi-for-antigravity/compare/v1.0.0...v1.0.1",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -69,7 +69,7 @@
         "file": "skills/pi-delegation/SKILL.md",
         "line": 43,
         "snippet": "- **Antigravity Web / Remote Agents**: reads API keys and model overrides directly from environment variables configured once in **Settings → Environment** (for example `ZAI_CODING",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/skills/pi-delegation/SKILL.md#L43"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/skills/pi-delegation/SKILL.md#L43"
       },
       {
         "id": "PROMPT_CREDENTIAL_EXFIL",
@@ -80,7 +80,7 @@
         "file": "skills/pi-delegation/SKILL.md",
         "line": 44,
         "snippet": "- **Local machine**: reads API keys from `pfa`'s managed store (`pfa setup`) or environment variables.",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/skills/pi-delegation/SKILL.md#L44"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/skills/pi-delegation/SKILL.md#L44"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -91,7 +91,7 @@
         "file": "scripts/check-package.mjs",
         "line": 14,
         "snippet": "const result = spawnSync(cmd, args, { cwd: root, encoding: \"utf8\", windowsHide: true });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/check-package.mjs#L14"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/check-package.mjs#L14"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -102,7 +102,7 @@
         "file": "scripts/install-agy.mjs",
         "line": 10,
         "snippet": "const result = spawnSync(command, args, { stdio: \"inherit\", windowsHide: true });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/install-agy.mjs#L10"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/install-agy.mjs#L10"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -113,7 +113,7 @@
         "file": "scripts/smoke.mjs",
         "line": 15,
         "snippet": "function git(...args) { const r = spawnSync(\"git\", args, { cwd, encoding: \"utf8\" }); assert.equal(r.status, 0, r.stderr); }",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/smoke.mjs#L15"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/smoke.mjs#L15"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -124,7 +124,7 @@
         "file": "scripts/smoke.mjs",
         "line": 36,
         "snippet": "assert.equal(spawnSync(process.execPath, [\"check.mjs\"], { cwd, encoding: \"utf8\" }).status, 0);",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/smoke.mjs#L36"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/smoke.mjs#L36"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -135,7 +135,7 @@
         "file": "src/process.ts",
         "line": 26,
         "snippet": "const child = spawn(join(process.env.SystemRoot || \"C:\\\\Windows\", \"System32\", \"taskkill.exe\"), [\"/F\", \"/T\", \"/PID\", String(pid)], { stdio: \"ignore\" });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/process.ts#L26"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/process.ts#L26"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -146,7 +146,7 @@
         "file": "src/process.ts",
         "line": 31,
         "snippet": "const ps = spawnSync(\"ps\", [\"-eo\", \"pid=,ppid=\"], { encoding: \"utf8\", timeout: 2000, maxBuffer: 8 * 1024 * 1024 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/process.ts#L31"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/process.ts#L31"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -157,7 +157,7 @@
         "file": "src/process.ts",
         "line": 81,
         "snippet": "const child = spawn(command, args, { cwd: options.cwd, env: options.env || process.env, shell: false, detached: process.platform !== \"win32\", stdio: [\"pipe\", stdout.fd, stderr.fd],",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/process.ts#L81"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/process.ts#L81"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -168,7 +168,7 @@
         "file": "scripts/build-plugin.mjs",
         "line": 20,
         "snippet": "await rm(output, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/build-plugin.mjs#L20"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/build-plugin.mjs#L20"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -179,7 +179,7 @@
         "file": "scripts/build-plugin.mjs",
         "line": 29,
         "snippet": "await writeFile(join(output, \"mcp_config.json\"), JSON.stringify(mcp, null, 2) + \"\\n\");",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/build-plugin.mjs#L29"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/build-plugin.mjs#L29"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -190,7 +190,7 @@
         "file": "scripts/build-plugin.mjs",
         "line": 71,
         "snippet": "await writeFile(join(output, \"THIRD_PARTY_NOTICES.txt\"), notices.join(\"\\n\\n\"));",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/build-plugin.mjs#L71"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/build-plugin.mjs#L71"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -201,7 +201,7 @@
         "file": "scripts/install-agy.mjs",
         "line": 26,
         "snippet": "} finally { await rm(temporary, { recursive: true, force: true }); }",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/install-agy.mjs#L26"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/install-agy.mjs#L26"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -212,7 +212,7 @@
         "file": "scripts/package-plugin.mjs",
         "line": 21,
         "snippet": "await writeFile(output, bytes);",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/package-plugin.mjs#L21"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/package-plugin.mjs#L21"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -223,7 +223,7 @@
         "file": "scripts/package-plugin.mjs",
         "line": 23,
         "snippet": "await writeFile(output + \".sha256\", checksum + \" \" + output.split(/[\\\\/]/).at(-1) + \"\\n\");",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/package-plugin.mjs#L23"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/package-plugin.mjs#L23"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -234,7 +234,7 @@
         "file": "scripts/smoke.mjs",
         "line": 17,
         "snippet": "await writeFile(join(cwd, \"README.md\"), \"# Temporary MCP smoke-test fixture\\n\");",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/smoke.mjs#L17"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/smoke.mjs#L17"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -245,7 +245,7 @@
         "file": "scripts/smoke.mjs",
         "line": 41,
         "snippet": "await writeFile(join(cwd, \"sum.mjs\"), \"export function add(a, b) { return a - b; }\\n\");",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/smoke.mjs#L41"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/smoke.mjs#L41"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -256,7 +256,7 @@
         "file": "scripts/sync-version.mjs",
         "line": 12,
         "snippet": "await writeFile(pluginPath, JSON.stringify(plugin, null, 2) + \"\\n\");",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/sync-version.mjs#L12"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/sync-version.mjs#L12"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -267,7 +267,7 @@
         "file": "scripts/sync-version.mjs",
         "line": 19,
         "snippet": "await writeFile(mcpPath, JSON.stringify(mcp, null, 2) + \"\\n\");",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/sync-version.mjs#L19"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/sync-version.mjs#L19"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -278,7 +278,7 @@
         "file": "scripts/sync-version.mjs",
         "line": 21,
         "snippet": "await writeFile(join(root, \"src/version.ts\"), `export const VERSION = \"${version}\";\\n`);",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/scripts/sync-version.mjs#L21"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/scripts/sync-version.mjs#L21"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -289,7 +289,7 @@
         "file": "src/auth.ts",
         "line": 133,
         "snippet": "await writeFile(temp, JSON.stringify(data, null, 2) + \"\\n\", { flag: \"wx\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/auth.ts#L133"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/auth.ts#L133"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -300,7 +300,7 @@
         "file": "src/auth.ts",
         "line": 136,
         "snippet": "await rm(temp, { force: true });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/auth.ts#L136"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/auth.ts#L136"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -311,7 +311,7 @@
         "file": "src/config.ts",
         "line": 246,
         "snippet": "await writeFile(temporary, JSON.stringify(clean, null, 2) + \"\\n\", { flag: \"wx\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/config.ts#L246"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/config.ts#L246"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -322,7 +322,7 @@
         "file": "src/config.ts",
         "line": 249,
         "snippet": "await rm(temporary, { force: true });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/config.ts#L249"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/config.ts#L249"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -333,7 +333,7 @@
         "file": "src/config.ts",
         "line": 286,
         "snippet": "await writeFile(temporary, JSON.stringify(value, null, 2) + \"\\n\", { flag: \"wx\", mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/config.ts#L286"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/config.ts#L286"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -344,7 +344,7 @@
         "file": "src/config.ts",
         "line": 289,
         "snippet": "} finally { await rm(temporary, { force: true }); }",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/config.ts#L289"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/config.ts#L289"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -353,31 +353,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/install.ts",
-        "line": 44,
+        "line": 100,
         "snippet": "await writeFile(mcpPath, JSON.stringify(mcp, null, 2) + \"\\n\");",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/install.ts#L44"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/install.ts",
-        "line": 50,
-        "snippet": "await rm(backup, { recursive: true, force: true }).catch(error =>",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/install.ts#L50"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/install.ts",
-        "line": 53,
-        "snippet": "} finally { await rm(stage, { recursive: true, force: true }); }",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/install.ts#L53"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/install.ts#L100"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -388,7 +366,7 @@
         "file": "src/review.ts",
         "line": 49,
         "snippet": "await writeFile(material, \"# Review context\\nNo Git diff is available. Review the files requested in the task.\\n\" + (probe.error || probe.stderr), { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/review.ts#L49"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/review.ts#L49"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -399,7 +377,7 @@
         "file": "src/review.ts",
         "line": 88,
         "snippet": "await writeFile(material, text, { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/review.ts#L88"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/review.ts#L88"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -410,7 +388,7 @@
         "file": "src/runner.ts",
         "line": 122,
         "snippet": "await writeFile(stderr, diagnostics ? diagnostics + \"\\n\" : \"\", { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/runner.ts#L122"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/runner.ts#L122"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -421,7 +399,7 @@
         "file": "src/runner.ts",
         "line": 128,
         "snippet": "await writeFile(outputPath, text, { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/runner.ts#L128"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/runner.ts#L128"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -432,7 +410,7 @@
         "file": "src/sessions.ts",
         "line": 18,
         "snippet": "await writeFile(join(root, session.id, \"session.json\"), JSON.stringify(session, null, 2) + \"\\n\", { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/sessions.ts#L18"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/sessions.ts#L18"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -443,11 +421,23 @@
         "file": "src/sessions.ts",
         "line": 143,
         "snippet": "await rm(join(root, item.name), { recursive: true, force: true }).catch(() => {});",
-        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/d346339c07299d0175f788887318d63cf32c0340/src/sessions.ts#L143"
+        "githubBlobUrl": "https://github.com/shenjiecode/pi-for-antigravity/blob/6d2c131f4c11e7712b82c91ffbfcc30c09e3b156/src/sessions.ts#L143"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.0.1",
+      "sha": "6d2c131f4c11e7712b82c91ffbfcc30c09e3b156",
+      "scannedAt": "2026-12-05T23:54:20.313Z",
+      "riskTier": "high",
+      "capabilities": [
+        "credential_access",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    },
     {
       "version": "1.0.0",
       "sha": "d346339c07299d0175f788887318d63cf32c0340",
