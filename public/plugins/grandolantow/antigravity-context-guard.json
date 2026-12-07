@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "id": "grandolantow/antigravity-context-guard",
+  "sha": "6e07459c4ca92d6fa659e2826d63d9dab086c7f8",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-07T18:16:09.597Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "antigravity-context-guard",
+    "displayName": "Context Guard (Anti-403)",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "file-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "read_file|view_file",
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/file_guard.ps1",
+        "prompt": null,
+        "timeout": 10
+      }
+    ],
+    "skills": [
+      {
+        "name": "context-guard",
+        "slashCommand": "/context-guard",
+        "description": "Inspect current conversation payload headroom against corporate proxy HTTP 403 upload limits, customize Context Guard thresholds or toast notifications, and run hook self-tests.",
+        "disableModelInvocation": false,
+        "file": "skills/context-guard/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/context-guard"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PostInvocation",
+      "PreInvocation",
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Antigravity Context Guard (Anti-403)\n\n[English](README.md) | [简体中文](README.zh-CN.md)\n\nAn [Antigravity](https://antigravity.google) plugin (Lifecycle Hooks + Companion Skill) that protects long agent conversations from corporate HTTP proxy upload limits (such as a **1 MB HTTP POST cap returning `403 Forbidden`**).\n\nWhen a conversation approaches the proxy cap, even `/compact` itself can fail with `403` if the payload is already too large. **Context Guard** estimates your real outbound request payload on every turn, warns you progressively, fires native Windows Toast notifications, and automatically brakes at **780 KB**—leaving enough headroom so `/compact` always succeeds cleanly.\n\n---\n\n## Key Features\n\n- **Real-time Payload Estimation (`guard_common.ps1`)**\n  - Parses only the active post-compact epoch in `transcript_full.jsonl` (auto-resets on every `CHECKPOINT` / `/compact`).\n  - Accounts for system/tool-schema base overhead, JSON escaping, per-step framing, hidden reasoning tokens, and media attachments.\n  - Fast even across many `/compact` rounds (~0.3–0.5s).\n- **Tiered Visual Alerts (`context_lock.ps1`)**\n  - **250 KB (`🔵`)**: Lightweight progress bar notice (0 extra tokens).\n  - **500 KB (`🟡`)**: Halfway progress bar notice (0 extra tokens).\n  - **680 KB (`🟠`)**: High-visibility warning banner + one-time yellow `> [!WARNING]` callout card + **Windows Toast notification**.\n  - **780 KB (`🔴`)**: Automatic **hard brake** (`terminationBehavior: \"terminate\"`) + persistent Windows Toast (20s cooldown). Always allows `/compact` through.\n- **Large Media & Redline File Guard (`file_guard.ps1`)**\n  - Blocks `read_file` / `view_file` on binary media files (`pdf`, `png`, `jpg`, `mp4`, etc.) over **250 KB** so a single attachment cannot blow the 1 MB budget.\n  - Locks further file reads once context reaches the **780 KB** redline.\n- **Zero Dependencies (Windows Native)**\n  - Pure Windows PowerShell 5.1 + built-in WinRT `ToastNotificationManager`. No Python, Node.js, or external packages required.\n- **Companion Skill (`skills/context-guard/SKILL.md`)**\n  - Ask Antigravity directly in chat to inspect your current payload headroom, tune thresholds, or run hook self-tests.\n\n---\n\n## Requirements\n\n- **OS**: Windows 10 / Windows 11 (Windows PowerShell 5.1+)\n- **Client**: Google Antigravity (Desktop App, IDE, or CLI supporting `plugins/` and `hooks.json`)\n\n---\n\n## Installation\n\n### Option 1: Git Clone Directly into Antigravity Plugins (Recommended)\n\n```powershell\ngit clone https://github.com/grandolantow/antigravity-context-guard.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\antigravity-context-guard\"\n```\n\n### Option 2: Run the Installer Script\n\n```powershell\ngit clone https://github.com/grandolantow/antigravity-context-guard.git\ncd antigravity-context-guard\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\install.ps1\n```\n\nAntigravity discovers plugins under `~/.gemini/config/plugins/` automatically (no restart required). You can toggle it on/off anytime from **Customizations → Plugins**.\n\n---\n\n## Configuration\n\nAll thresholds and behaviors work out of the box for a **1 MB (1024 KB)** corporate proxy limit.\n\nTo customize, copy `config.example.json` to `config.json` inside the installed plugin folder (or inside `$env:PLUGIN_DATA\\config.json`):\n\n```json\n{\n  \"proxyLimitKB\": 1024,\n  \"redlineKB\": 780,\n  \"warnKB\": 680,\n  \"milestonesKB\": [250, 500, 680],\n  \"mediaLimitKB\": 250,\n  \"enableToast\": true,\n  \"enableModelWarningCard\": true,\n  \"toastCooldownSeconds\": 20,\n  \"language\": \"en\"\n}\n```\n\n| Field | Default | Description |\n| :--- | :--- | :--- |\n| `proxyLimitKB` | `1024` | Your proxy's HTTP POST upload cap in KB. |\n| `redlineKB` | `780` | Hard-brake threshold in KB (leaves margin for `/compact`). |\n| `warnKB` | `680` | Warning banner + Toast + model `> [!WARNING]` threshold in KB. |\n| `milestonesKB` | `[250, 500, 680]` | Progressive milestone thresholds shown once per `/compact` epoch. |\n| `mediaLimitKB` | `250` | Max binary/media file size allowed for direct `read_file` / `view_file`. |\n| `enableToast` | `true` | Enable native Windows Toast desktop notifications at `warnKB` / `redlineKB`. |\n| `enableModelWarningCard` | `true` | Ask the model to render a yellow `> [!WARNING]` card once at `warnKB`. Set `false` for strictly 0-token alerts. |\n| `toastCooldownSeconds` | `20` | Minimum seconds between repeated hard-brake Toast notifications. |\n| `language` | `\"zh\"` | Alert message language: `\"zh\"` (Chinese) or `\"en\"` (English). |\n\n---\n\n## Verification & Self-Test\n\nRun the built-in test suite to verify UTF-8 BOM integrity, all milestone tiers, hard braking, `/compact` passthrough, media blocking, and `config.json` overrides:\n\n```powershell\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\test_hooks.ps1\n```\n\n---\n\n## Repository Structure\n\n```text\nantigravity-context-guard/\n├── plugin.json                  # Antigravity plugin manifest\n├── hooks.json                   # Lifecycle hook registrations (file-guard + context-lock)\n├── config.example.json          # Optional user configuration template\n├── assets/\n│   └── logo.svg                 # Plugin icon\n├── hooks/\n│   ├── guard_common.ps1         # Transcript parser, payload estimator & config loader\n│   ├── file_guard.ps1           # PreToolUse media size cap & redline lock\n│   ├── context_lock.ps1         # PreInvocation/PostInvocation alerts & hard brake\n│   └── notify_toast.ps1         # Native Windows WinRT Toast notifier\n├── skills/\n│   └── context-guard/\n│       └── SKILL.md             # Companion skill for chat inspection & tuning\n└── scripts/\n    ├── install.ps1              # One-command Windows installer\n    └── test_hooks.ps1           # Automated hook test suite\n```\n\n> **Windows PowerShell 5.1 Note:** All `.ps1` files in `hooks/` are saved with **UTF-8 BOM** (`EF BB BF`) so PowerShell 5.1 renders Chinese characters and emojis properly. If you edit them, keep UTF-8 with BOM enabled.\n\n---\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "prompt_mentions_shell",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"file-guard\" executes a shell command on PreToolUse (matcher: read_file|view_file).",
+        "file": "hooks.json",
+        "line": 10,
+        "snippet": "powershell -NoProfile -ExecutionPolicy Bypass -File ./hooks/file_guard.ps1",
+        "githubBlobUrl": "https://github.com/grandolantow/antigravity-context-guard/blob/6e07459c4ca92d6fa659e2826d63d9dab086c7f8/hooks.json#L10"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/context-guard/SKILL.md",
+        "line": 27,
+        "snippet": "Run PowerShell to inspect the current conversation's `transcript_full.jsonl` using `guard_common.ps1`:",
+        "githubBlobUrl": "https://github.com/grandolantow/antigravity-context-guard/blob/6e07459c4ca92d6fa659e2826d63d9dab086c7f8/skills/context-guard/SKILL.md#L27"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "6e07459c4ca92d6fa659e2826d63d9dab086c7f8",
+      "scannedAt": "2026-12-07T18:16:09.597Z",
+      "riskTier": "high",
+      "capabilities": [
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

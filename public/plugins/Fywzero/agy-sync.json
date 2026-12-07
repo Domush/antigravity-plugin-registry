@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "Fywzero/agy-sync",
-  "sha": "29741ec4d339bf5584782b19b66fb993d727b7c0",
+  "sha": "bad57f89a8528f46fe156ea2704bd50f5da95e63",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-06T18:13:18.486Z",
+  "scannedAt": "2026-12-07T18:15:01.548Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-sync",
     "displayName": "AGY Sync",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [],
@@ -19,24 +19,42 @@
         "description": "Manage and troubleshoot agy-sync — event-driven, SQLite-WAL-safe, zero-staging multi-device sync and 3-2-1 cold backup for Google Antigravity conversations over SSH/Tailscale.",
         "disableModelInvocation": false,
         "file": "skills/agy-sync/SKILL.md"
+      },
+      {
+        "name": "sync-apply",
+        "slashCommand": "/sync-apply",
+        "description": "One-click graceful Antigravity reload to flush staged pending/ conversation updates into active memory via agy-sync --apply-pending.",
+        "disableModelInvocation": false,
+        "file": "skills/sync-apply/SKILL.md"
+      },
+      {
+        "name": "sync",
+        "slashCommand": "/sync",
+        "description": "Instant one-click multi-device sync for Google Antigravity via agy-sync (runs bidirectional delta sync and checks live convergence & pending queue).",
+        "disableModelInvocation": false,
+        "file": "skills/sync/SKILL.md"
       }
     ],
     "agents": []
   },
   "collisions": {
     "slashCommands": [
-      "/agy-sync"
+      "/agy-sync",
+      "/sync",
+      "/sync-apply"
     ],
     "mcpServerNames": [],
     "agentNames": [],
-    "hookEvents": []
+    "hookEvents": [
+      "PreInvocation"
+    ]
   },
   "credentials": {
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# agy-sync\n\n**English** | [简体中文](README.zh-CN.md)\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-green.svg)](https://www.python.org/)\n[![Platform: macOS & Linux](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()\n[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Stdlib%20Only-brightgreen.svg)]()\n\n**Event-driven, SQLite-WAL-safe, zero-staging multi-device sync & 3-2-1 backup for [Google Antigravity](https://antigravity.google/) (AGY).**\n\nSynchronize Google Antigravity conversations, chat history, titles, brain artifacts, and global `GEMINI.md` rules across multiple machines (macOS & Linux — e.g., MacBook, Mac Studio, Linux workstation) in sub-second latency over your own SSH / Tailscale network — without cloud vendor lock-in, duplicate disk mirrors, SQLite WAL corruption, or unread notification popups. Ships as both a standalone daemon and an official-format Antigravity Plugin.\n\n---\n\n## Why `agy-sync`?\n\nGoogle Antigravity stores conversation state locally under `~/.gemini/antigravity/` (`conversation_summaries.db`, per-conversation SQLite WAL databases `conversations/*.db`, prototext annotations `annotations/*.pbtxt`, and `brain/` artifacts) without built-in cloud conversation sync.\n\nNaive file-sync tools (iCloud Drive, Dropbox, Syncthing, or plain `rsync` over live `~/.gemini/antigravity/`) break Antigravity in four ways:\n1. **SQLite WAL corruption**: Syncing raw `.db` files without `-wal`/`-shm` consistency produces malformed databases.\n2. **Unread popup spam**: Updating `.db` mtimes without advancing `last_user_view_time` in `annotations/*.pbtxt` triggers false unread badges/popups.\n3. **In-RAM clobbering**: Overwriting an actively open conversation while `language_server` holds it open in RAM/FDs causes lost turns.\n4. **Sidebar timestamp scrambling**: Clobbering file `mtime` with `time.time()` reshuffles conversation history order.\n\n`agy-sync` solves all four using native SQLite Online Backup snapshots, `kqueue` event triggers, SSH `ControlMaster` multiplexing, and `language_server`-aware deferral.\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n    subgraph A[\"Device A (e.g. Workstation)\"]\n        LS_A[\"Antigravity language_server\"]\n        D_A[\"agy-sync Daemon (kqueue / poll)\"]\n        LS_A -->|\"WAL / FS event\"| D_A\n    end\n\n    subgraph H[\"Optional 24x7 Relay Hub (Always-On Linux / NAS)\"]\n        HUB[\"~/.gemini/agy-hub\\n(manifest + delta store)\"]\n    end\n\n    subgraph B[\"Device B (e.g. Laptop)\"]\n        D_B[\"agy-sync Daemon\"]\n        LS_B[\"Antigravity language_server\"]\n        D_B -->|\"pending/ if open\\nelse pbtxt -> atomic .db\"| LS_B\n    end\n\n    subgraph C[\"Cold Backup Targets (Optional 3-2-1)\"]\n        EXT[\"Local External Drive / Home NAS\"]\n    end\n\n    D_A <-->|\"Direct SSH Delta Push + poke\\n(<1s via ControlMaster)\"| D_B\n    D_A <-->|\"Offline catch-up pull/push\"| HUB\n    HUB <-->|\"Wake-from-sleep / 45s poll\"| D_B\n    D_A -->|\"24h snapshot\"| EXT\n    D_B -->|\"24h snapshot when mounted\"| EXT\n```\n\n### Key Engineering Highlights\n\n- **Zero 2× Disk Overhead**: No persistent `stage/` or `peer_stage/` mirror folders. Changed conversations are snapshotted via `sqlite3.Connection.backup()` (`PRAGMA journal_mode=DELETE`) inside transient `/tmp` directories and cleaned up immediately.\n- **Sub-Second Live Push**: Uses macOS `select.kqueue()` (with `2s` debounce and `12s` ceiling) plus SSH `ControlMaster` connection reuse (`ControlPersist=600`) to push only changed conversations directly to reachable peers' `inbox/` and wake them via `poke.trigger`.\n- **Optional 24×7 Relay Hub**: Supports an always-on Linux/SSH node (with LAN-first / Tailscale fallback targets) so you can shut down or close the lid on one machine and still catch up automatically on the other (`hub: null` disables Hub for pure P2P).\n- **Popup-Free Live Sidebar Refresh**: Always updates `annotations/<cid>.pbtxt` (`last_user_view_time >= last_modified_time`) *before* atomically replacing `conversations/<cid>.db` and notifies the running `ConversationService/UpdateConversation` endpoint when live.\n- **Active-Conversation Protection (`pending/`)**: Inspects `lsof` / `/proc/<pid>/fd` and the official `product.v1.ConversationService/ListConversations` endpoint so active or open conversations are safely staged in `~/.gemini/agy-sync/pending/` until idle or Antigravity closes.\n- **Safety & Anti-ReDoS Guards**:\n  - Linear $O(N)$ `extract_pbtxt_title_span()` parser prevents backslash/quote doubling and catastrophic regex backtracking.\n  - `safe_read_small_text()` caps metadata reads at `256 KB`.\n  - Self-RSS memory guard recycles the daemon cleanly if memory ever exceeds `max_self_rss_mb` (default `200 MB`; idle RSS is typically `~25 MB`).\n  - **Loop Guard circuit breaker**: If an identical `(cid, steps, mtime)` is ever re-imported ≥ 3 times within 10 minutes, automatically cools down that exact version for 1 hour to prevent runaway bandwidth/disk loops.\n  - Zero external Python dependencies (pure Python 3.9+ standard library).\n\n---\n\n## Quick Start\n\n### Prerequisites\n\n- **Python 3.9+** (works out of the box with macOS `/usr/bin/python3`)\n- **`rsync` & OpenSSH** with passwordless key-based SSH between your machines (e.g., over Tailscale or LAN)\n- Optional: An always-on Linux SSH host for offline relay\n\n### 1. Clone & Install\n\n```bash\ngit clone https://github.com/Fywzero/agy-sync.git\ncd agy-sync\n\n# Install daemon + optional Antigravity Plugin (~/.gemini/config/plugins/agy-sync)\n./install.sh --with-plugin\n```\n\n`install.sh` automatically:\n- Copies `agy_sync.py` to `~/.gemini/agy-sync/agy_sync.py`\n- Creates a starter `~/.gemini/agy-sync/config.json` (if one doesn't exist yet)\n- Installs and starts a macOS `LaunchAgent` (`~/Library/LaunchAgents/com.agy-sync.daemon.plist`) or Linux `systemd --user` unit (`agy-sync.service`)\n\n### 2. Configure Each Machine\n\nRun the interactive wizard or pass flags directly:\n\n```bash\npython3 ~/.gemini/agy-sync/agy_sync.py --init\n```\n\nOr non-interactively:\n\n```bash\npython3 ~/.gemini/agy-sync/agy_sync.py --init \\\n  --machine Workstation \\\n  --peer-name Laptop \\\n  --peer-ssh alice@100.64.0.2 \\\n  --hub-ssh hubuser@192.168.1.50 \\\n  --hub-ssh hubuser@100.64.0.10 \\\n  --yes\n```\n\nThen restart the service and verify:\n\n```bash\n# macOS\nlaunchctl kickstart -k \"gui/$(id -u)/com.agy-sync.daemon\"\npython3 ~/.gemini/agy-sync/agy_sync.py --status\n\n# Linux\nsystemctl --user restart agy-sync.service\npython3 ~/.gemini/agy-sync/agy_sync.py --status\n```\n\n---\n\n## Configuration Reference (`~/.gemini/agy-sync/config.json`)\n\nSee [`config.example.json`](config.example.json) for a full commented template.\n\n| Key | Type | Description |\n| --- | --- | --- |\n| `machine_name` | `string` | Short identifier for this host (e.g. `\"Workstation\"`, `\"Laptop\"`). |\n| `known_machines` | `string[]` | Machine tags recognized when normalizing `[Origin]` title prefixes. |\n| `title_prefix_enabled` | `bool` | Prefix conversations originating on *other* machines with `[Origin] `. Default `true`. |\n| `peers` | `object[]` | List of `{\"name\": \"...\", \"ssh_targets\": [\"user@lan\", \"user@tailscale\"]}`. Supports 0, 1, or N peers. |\n| `hub` | `object \\| null` | Optional `{\"ssh_targets\": [...], \"remote_dir\": \"~/.gemini/agy-hub\"}`. Set `null` for pure P2P. |\n| `sync` | `object` | Timing & behavior knobs (`debounce_sec`, `hub_poll_interval_sec`, `max_self_rss_mb`, `sync_gemini_md`, `sync_config_projects`, `remote_python`, `use_local_rpc`). |\n| `cold_backup` | `object` | Daily snapshot configuration: `enabled`, `interval_sec`, static `target_dir`, `local_mount_rules`, and `network_mount_rules`. |\n| `seed_origins` | `object` | Optional map of `conversation_id -> machine_name` overrides. |\n\n---\n\n## CLI Reference\n\n```text\npython3 ~/.gemini/agy-sync/agy_sync.py [OPTIONS]\n\n  --config PATH       Path to custom config.json (default: ~/.gemini/agy-sync/config.json)\n  --init              Run setup wizard (supports --yes, --machine, --peer-name, --peer-ssh, --hub-ssh, --backup-dir)\n  --daemon            Run continuous kqueue (macOS) / polling (Linux) background daemon\n  --once              Run a single bidirectional sync cycle immediately\n  --import-inbox      Drain only local inbox/ and pending/ queues\n  --force             Force re-push all local conversations to Hub & reachable peers\n  --include-running   Include conversations currently in CASCADE_RUN_STATUS_RUNNING\n  --backup-now        Trigger an immediate cold backup if a target volume/share is mounted\n  --status            Print live topology, Language Server status, peer reachability, and queues\n  --doctor            Run automated health, Hub convergence, Loop Guard, and 10m log anomaly audit\n  --verbose           Print detailed operational logs\n  --version           Show version and exit\n```\n\n### Uninstall Daemon\n\n```bash\n./install.sh --uninstall\n```\n\n*(Preserves `~/.gemini/antigravity/` and your `config.json`.)*\n\n---\n\n## Antigravity Plugin Integration\n\nIf installed with `--with-plugin` (or copied into `~/.gemini/config/plugins/agy-sync/`), Antigravity discovers the `AGY Sync` plugin (`plugin.json` + `skills/agy-sync/SKILL.md`), allowing your agent to inspect `--status`, flush `pending/`, or trigger `--once` / `--backup-now` directly from chat.\n\n---\n\n## Security & Antigravity ToS Compliance\n\n`agy-sync` is designed strictly as a personal local-workspace synchronization & backup utility:\n\n1. **No credential or auth syncing**: Strictly ignores `~/.gemini/oauth_creds.json`, Google cookies, tokens, `installation_id`, and API keys. Sign in independently on each device through Antigravity's official Google OAuth flow.\n2. **Official local APIs only (with pure-filesystem mode)**: Only calls documented local `product.v1.ConversationService` endpoints (`ListConversations`, `UpdateConversation`), and can be switched to 100% filesystem-only mode by setting `\"use_local_rpc\": false` in `config.json`.\n3. **No cloud, quota, or binary tampering**: Zero interaction with Google cloud endpoints, rate limits, quotas, or Antigravity application binaries.\n4. **Single-user backup & sync only**: Built solely for syncing a single user's own local conversation history across their own private machines over SSH/Tailscale — never for account sharing or credential pooling.\n5. **Clean git & zero telemetry**: Python standard library only, zero third-party telemetry, and `.gitignore` excludes `config.json`, `local_state.json`, `origins.json`, logs, and queues.\n\n---\n\n## Known Engineering Boundaries\n\n1. Conversations actively open in the receiving machine's `language_server` are intentionally deferred to `pending/` and applied automatically once the tab/session goes idle or Antigravity restarts.\n2. Conversation deletion (`rm`) is **not** propagated automatically — deletions are never mirrored destructively across machines.\n3. Ephemeral scratch/subagent chunk files (`scratch/`, `transcript_full.jsonl`, `.system_generated/steps/`) are excluded via `BRAIN_EXCLUDES` to keep delta transfers fast and compact.\n\n---\n\n## License\n\n[MIT License](LICENSE)\n",
-  "latestReleaseNotes": "",
+  "readmeMarkdown": "# agy-sync\n\n**English** | [简体中文](README.zh-CN.md)\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-green.svg)](https://www.python.org/)\n[![Platform: macOS & Linux](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()\n[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Stdlib%20Only-brightgreen.svg)]()\n\n**Event-driven, SQLite-WAL-safe, zero-staging multi-device sync & 3-2-1 backup for [Google Antigravity](https://antigravity.google/) (AGY).**\n\nSynchronize Google Antigravity conversations, chat history, titles, brain artifacts, and global `GEMINI.md` rules across multiple machines (macOS & Linux — e.g., MacBook, Mac Studio, Linux workstation) in sub-second latency over your own SSH / Tailscale network — without cloud vendor lock-in, duplicate disk mirrors, SQLite WAL corruption, or unread notification popups. Ships as both a standalone daemon and an official-format Antigravity Plugin.\n\n---\n\n## Why `agy-sync`?\n\nGoogle Antigravity stores conversation state locally under `~/.gemini/antigravity/` (`conversation_summaries.db`, per-conversation SQLite WAL databases `conversations/*.db`, prototext annotations `annotations/*.pbtxt`, and `brain/` artifacts) without built-in cloud conversation sync.\n\nNaive file-sync tools (iCloud Drive, Dropbox, Syncthing, or plain `rsync` over live `~/.gemini/antigravity/`) break Antigravity in four ways:\n1. **SQLite WAL corruption**: Syncing raw `.db` files without `-wal`/`-shm` consistency produces malformed databases.\n2. **Unread popup spam**: Updating `.db` mtimes without advancing `last_user_view_time` in `annotations/*.pbtxt` triggers false unread badges/popups.\n3. **In-RAM clobbering**: Overwriting an actively open conversation while `language_server` holds it open in RAM/FDs causes lost turns.\n4. **Sidebar timestamp scrambling**: Clobbering file `mtime` with `time.time()` reshuffles conversation history order.\n\n`agy-sync` solves all four using native SQLite Online Backup snapshots, `kqueue` event triggers, SSH `ControlMaster` multiplexing, and `language_server`-aware deferral.\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n    subgraph A[\"Device A (e.g. Workstation)\"]\n        LS_A[\"Antigravity language_server\"]\n        D_A[\"agy-sync Daemon (kqueue / poll)\"]\n        LS_A -->|\"WAL / FS event\"| D_A\n    end\n\n    subgraph H[\"Optional 24x7 Relay Hub (Always-On Linux / NAS)\"]\n        HUB[\"~/.gemini/agy-hub\\n(manifest + delta store)\"]\n    end\n\n    subgraph B[\"Device B (e.g. Laptop)\"]\n        D_B[\"agy-sync Daemon\"]\n        LS_B[\"Antigravity language_server\"]\n        D_B -->|\"pending/ if open\\nelse pbtxt -> atomic .db\"| LS_B\n    end\n\n    subgraph C[\"Cold Backup Targets (Optional 3-2-1)\"]\n        EXT[\"Local External Drive / Home NAS\"]\n    end\n\n    D_A <-->|\"Direct SSH Delta Push + poke\\n(<1s via ControlMaster)\"| D_B\n    D_A <-->|\"Offline catch-up pull/push\"| HUB\n    HUB <-->|\"Wake-from-sleep / 45s poll\"| D_B\n    D_A -->|\"24h snapshot\"| EXT\n    D_B -->|\"24h snapshot when mounted\"| EXT\n```\n\n### Key Engineering Highlights\n\n- **Zero 2× Disk Overhead**: No persistent `stage/` or `peer_stage/` mirror folders. Changed conversations are snapshotted via `sqlite3.Connection.backup()` (`PRAGMA journal_mode=DELETE`) inside transient `/tmp` directories and cleaned up immediately.\n- **Sub-Second Live Push**: Uses macOS `select.kqueue()` (with `2s` debounce and `12s` ceiling) plus SSH `ControlMaster` connection reuse (`ControlPersist=600`) to push only changed conversations directly to reachable peers' `inbox/` and wake them via `poke.trigger`.\n- **Optional 24×7 Relay Hub**: Supports an always-on Linux/SSH node (with LAN-first / Tailscale fallback targets) so you can shut down or close the lid on one machine and still catch up automatically on the other (`hub: null` disables Hub for pure P2P).\n- **Popup-Free Live Sidebar Refresh**: Always updates `annotations/<cid>.pbtxt` (`last_user_view_time >= last_modified_time`) *before* atomically replacing `conversations/<cid>.db` and notifies the running `ConversationService/UpdateConversation` endpoint when live.\n- **Active-Conversation & Cached-FD Protection (`pending/`)**: Protects both actively running turns (`ConversationService/ListConversations`) and open SQLite file descriptors (`lsof` / `/proc/<pid>/fd`) held in `language_server` RAM so unlinked-inode write hazards never occur. New/uncached conversations appear live in 1–2 seconds without restart; cached old tabs stage safely in `pending/` and support three strategies (`pending_strategy`):\n  - `\"notify\"` *(default — ideal for side-by-side desks)*: sends a lightweight OS notification; run `/sync-apply` in Antigravity or `--apply-pending` to reload cleanly with one click.\n  - `\"idle_auto_refresh\"` *(ideal for Home + Office 24×7 setups)*: when hardware keyboard/mouse idle time exceeds `idle_refresh_sec` (default `300s`) and zero tasks are running, silently reloads Antigravity in the background so your machine is 100% up-to-date before you sit down.\n  - `\"manual\"`: stages silently until you restart Antigravity or run `/sync-apply`.\n- **Automatic Conflict Backups**: Before replacing any existing local `.db` whose size differs, automatically archives the displaced copy into `~/.gemini/agy-sync/conflict-backups/` (7-day retention) so divergent edits are never silently lost.\n- **Safety & Anti-ReDoS Guards**:\n  - Linear $O(N)$ `extract_pbtxt_title_span()` parser prevents backslash/quote doubling and catastrophic regex backtracking.\n  - `safe_read_small_text()` caps metadata reads at `256 KB`.\n  - Self-RSS memory guard recycles the daemon cleanly if memory ever exceeds `max_self_rss_mb` (default `200 MB`; idle RSS is typically `~25 MB`).\n  - **Loop Guard circuit breaker**: If an identical `(cid, steps, mtime)` is ever re-imported ≥ 3 times within 10 minutes, automatically cools down that exact version for 1 hour to prevent runaway bandwidth/disk loops.\n  - Zero external Python dependencies (pure Python 3.9+ standard library).\n\n---\n\n## Quick Start\n\n### Prerequisites\n\n- **Python 3.9+** (works out of the box with macOS `/usr/bin/python3`)\n- **`rsync` & OpenSSH** with passwordless key-based SSH between your machines (e.g., over Tailscale or LAN)\n- Optional: An always-on Linux SSH host for offline relay\n\n### 1. Clone & Install\n\n```bash\ngit clone https://github.com/Fywzero/agy-sync.git\ncd agy-sync\n\n# Install daemon + optional Antigravity Plugin (~/.gemini/config/plugins/agy-sync)\n./install.sh --with-plugin\n```\n\n`install.sh` automatically:\n- Copies `agy_sync.py` to `~/.gemini/agy-sync/agy_sync.py`\n- Creates a starter `~/.gemini/agy-sync/config.json` (if one doesn't exist yet)\n- Installs and starts a macOS `LaunchAgent` (`~/Library/LaunchAgents/com.agy-sync.daemon.plist`) or Linux `systemd --user` unit (`agy-sync.service`)\n\n### 2. Configure Each Machine\n\nRun the interactive wizard or pass flags directly:\n\n```bash\npython3 ~/.gemini/agy-sync/agy_sync.py --init\n```\n\nOr non-interactively:\n\n```bash\npython3 ~/.gemini/agy-sync/agy_sync.py --init \\\n  --machine Workstation \\\n  --peer-name Laptop \\\n  --peer-ssh alice@100.64.0.2 \\\n  --hub-ssh hubuser@192.168.1.50 \\\n  --hub-ssh hubuser@100.64.0.10 \\\n  --yes\n```\n\nThen restart the service and verify:\n\n```bash\n# macOS\nlaunchctl kickstart -k \"gui/$(id -u)/com.agy-sync.daemon\"\npython3 ~/.gemini/agy-sync/agy_sync.py --status\n\n# Linux\nsystemctl --user restart agy-sync.service\npython3 ~/.gemini/agy-sync/agy_sync.py --status\n```\n\n---\n\n## Configuration Reference (`~/.gemini/agy-sync/config.json`)\n\nSee [`config.example.json`](config.example.json) for a full commented template.\n\n| Key | Type | Description |\n| --- | --- | --- |\n| `machine_name` | `string` | Short identifier for this host (e.g. `\"Workstation\"`, `\"Laptop\"`). |\n| `known_machines` | `string[]` | Machine tags recognized when normalizing `[Origin]` title prefixes. |\n| `title_prefix_enabled` | `bool` | Prefix conversations originating on *other* machines with `[Origin] `. Default `true`. |\n| `peers` | `object[]` | List of `{\"name\": \"...\", \"ssh_targets\": [\"user@lan\", \"user@tailscale\"]}`. Supports 0, 1, or N peers. |\n| `hub` | `object \\| null` | Optional `{\"ssh_targets\": [...], \"remote_dir\": \"~/.gemini/agy-hub\"}`. Set `null` for pure P2P. |\n| `sync` | `object` | Timing & behavior knobs (`debounce_sec`, `hub_poll_interval_sec`, `max_self_rss_mb`, `sync_gemini_md`, `sync_config_projects`, `remote_python`, `use_local_rpc`). |\n| `cold_backup` | `object` | Daily snapshot configuration: `enabled`, `interval_sec`, static `target_dir`, `local_mount_rules`, and `network_mount_rules`. |\n| `seed_origins` | `object` | Optional map of `conversation_id -> machine_name` overrides. |\n\n---\n\n## CLI Reference\n\n```text\npython3 ~/.gemini/agy-sync/agy_sync.py [OPTIONS]\n\n  --config PATH       Path to custom config.json (default: ~/.gemini/agy-sync/config.json)\n  --init              Run setup wizard (supports --yes, --machine, --peer-name, --peer-ssh, --hub-ssh, --backup-dir)\n  --daemon            Run continuous kqueue (macOS) / polling (Linux) background daemon\n  --once              Run a single bidirectional sync cycle immediately\n  --import-inbox      Drain only local inbox/ and pending/ queues\n  --force             Force re-push all local conversations to Hub & reachable peers\n  --include-running   Include conversations currently in CASCADE_RUN_STATUS_RUNNING\n  --backup-now        Trigger an immediate cold backup if a target volume/share is mounted\n  --status            Print live topology, Language Server status, peer reachability, and queues\n  --doctor            Run automated health, Hub convergence, Loop Guard, and 10m log anomaly audit\n  --apply-pending     Gracefully reload Antigravity to flush staged pending/ cached-tab updates\n  --verbose           Print detailed operational logs\n  --version           Show version and exit\n```\n\n### Uninstall Daemon\n\n```bash\n./install.sh --uninstall\n```\n\n*(Preserves `~/.gemini/antigravity/` and your `config.json`.)*\n\n---\n\n## Antigravity Plugin, Slash Commands & Pre-Send Guard Hook\n\nIf installed with `--with-plugin` (or copied into `~/.gemini/config/plugins/agy-sync/`), Antigravity loads the `AGY Sync` plugin (`plugin.json`, `hooks.json`, and 3 skills):\n\n- **`/sync`** — Click once to trigger an immediate bidirectional delta sync and display live `--doctor` convergence status.\n- **`/sync-apply`** — Click once to smoothly reload Antigravity and flush any `pending/` cached-tab updates without touching the terminal.\n- **`/agy-sync`** — Full management skill (setup, `--status`, `--backup-now`, troubleshooting).\n- **`PreInvocation` Fork-Guard Hook (`hooks.json`)**: Automatically checks `pending/` right before a message runs (zero tokens):\n  - If **another** conversation is waiting in `pending/`, shows a non-blocking inline Markdown banner in the chat UI.\n  - If the **current** conversation itself has newer updates in `pending/`, pauses before model execution to prevent a fork and honors `sync.on_pending_send` (`\"ask\"` first-time choice, `\"auto\"` auto-refresh, or `\"manual\"` confirm every time).\n\n---\n\n## Security & Antigravity ToS Compliance\n\n`agy-sync` is designed strictly as a personal local-workspace synchronization & backup utility:\n\n1. **No credential or auth syncing**: Strictly ignores `~/.gemini/oauth_creds.json`, Google cookies, tokens, `installation_id`, and API keys. Sign in independently on each device through Antigravity's official Google OAuth flow.\n2. **Official local APIs only (with pure-filesystem mode)**: Only calls documented local `product.v1.ConversationService` endpoints (`ListConversations`, `UpdateConversation`), and can be switched to 100% filesystem-only mode by setting `\"use_local_rpc\": false` in `config.json`.\n3. **No cloud, quota, or binary tampering**: Zero interaction with Google cloud endpoints, rate limits, quotas, or Antigravity application binaries.\n4. **Single-user backup & sync only**: Built solely for syncing a single user's own local conversation history across their own private machines over SSH/Tailscale — never for account sharing or credential pooling.\n5. **Clean git & zero telemetry**: Python standard library only, zero third-party telemetry, and `.gitignore` excludes `config.json`, `local_state.json`, `origins.json`, logs, and queues.\n\n---\n\n## Known Engineering Boundaries\n\n1. Conversations actively open in the receiving machine's `language_server` are intentionally deferred to `pending/` and applied automatically once the tab/session goes idle or Antigravity restarts.\n2. Conversation deletion (`rm`) is **not** propagated automatically — deletions are never mirrored destructively across machines.\n3. Ephemeral scratch/subagent chunk files (`scratch/`, `transcript_full.jsonl`, `.system_generated/steps/`) are excluded via `BRAIN_EXCLUDES` to keep delta transfers fast and compact.\n\n---\n\n## License\n\n[MIT License](LICENSE)\n",
+  "latestReleaseNotes": "## What's Included\n\n- **Sub-second multi-device sync** (macOS `kqueue` / Linux polling + SSH `ControlMaster` + optional 24x7 Hub) with zero 2x disk staging.\n- **Antigravity Plugin & Slash Commands** (`./install.sh --with-plugin`): `/sync`, `/sync-apply`, `/agy-sync`.\n- **PreInvocation Fork-Guard Hook** (`hooks.json`): inline pending banner + pre-send fork guard with remembered preference (`ask` / `auto` / `manual`).\n- **3-mode `pending_strategy`**: `notify` (default), `idle_auto_refresh`, `manual`.\n- **Safety & Compliance**: open-FD protection, 7-day `conflict-backups/`, Loop Guard, `--doctor`, macOS `openrsync` runtime-queue exclusion, official `ConversationService` local APIs only, never syncs OAuth credentials.",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -56,7 +74,7 @@
         "file": "skills/agy-sync/SKILL.md",
         "line": 12,
         "snippet": "- **NEVER sync authentication credentials**: Never copy, sync, or upload `~/.gemini/oauth_creds.json`, Google login tokens, browser cookies, or API keys across devices. Each Antigr",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/skills/agy-sync/SKILL.md#L12"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/skills/agy-sync/SKILL.md#L12"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -65,9 +83,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 644,
+        "line": 666,
         "snippet": "res = subprocess.run( cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout + 4 )",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L644"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L666"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -76,9 +94,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 679,
+        "line": 701,
         "snippet": "res = subprocess.run( cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=timeout, )",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L679"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L701"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -87,9 +105,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 822,
+        "line": 858,
         "snippet": "out = subprocess.check_output( [lsof_bin, \"-Fn\", \"-p\", pid_str], text=True, stderr=subprocess.DEVNULL, )",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L822"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L858"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -98,9 +116,53 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 1335,
+        "line": 920,
+        "snippet": "out = subprocess.check_output( [\"/usr/sbin/ioreg\", \"-c\", \"IOHIDSystem\"], text=True, stderr=subprocess.DEVNULL, timeout=3, )",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L920"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 935,
+        "snippet": "out = subprocess.check_output([xidle], text=True, stderr=subprocess.DEVNULL, timeout=3).strip()",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L935"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 949,
+        "snippet": "subprocess.run( [\"/usr/bin/osascript\", \"-e\", 'display notification \"%s\" with title \"%s\"' % (safe_msg, safe_title)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L949"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 961,
+        "snippet": "subprocess.run([ns, title, message], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L961"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 1483,
         "snippet": "res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=8)",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1335"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1483"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -109,9 +171,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 1495,
+        "line": 1653,
         "snippet": "subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1495"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1653"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -120,9 +182,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 1774,
+        "line": 1932,
         "snippet": "subprocess.run(poke_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=6)",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1774"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1932"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -131,9 +193,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 1856,
+        "line": 2014,
         "snippet": "mounts = subprocess.check_output([mount_bin], text=True, stderr=subprocess.DEVNULL)",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1856"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2014"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -142,9 +204,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 2451,
+        "line": 2651,
         "snippet": "out = subprocess.check_output([\"pgrep\", \"-f\", \"agy_sync.py --daemon\"], text=True, stderr=subprocess.DEVNULL)",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L2451"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2651"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -153,9 +215,75 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "agy_sync.py",
-        "line": 2455,
+        "line": 2655,
         "snippet": "ps_out = subprocess.check_output( [\"ps\", \"-o\", \"rss=\", \"-p\", str(daemon_pid)], text=True, stderr=subprocess.DEVNULL ).strip()",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L2455"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2655"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 2795,
+        "snippet": "subprocess.run( [\"/usr/bin/osascript\", \"-e\", 'tell application \"Antigravity\" to quit'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8, )",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2795"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 2807,
+        "snippet": "subprocess.run( [\"/usr/bin/pgrep\", \"-x\", \"Antigravity\"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, ).returncode",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2807"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 2827,
+        "snippet": "subprocess.run( [\"/usr/bin/open\", \"-g\", \"-a\", \"Antigravity\"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8, )",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2827"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 2838,
+        "snippet": "subprocess.run( [\"/usr/bin/pgrep\", \"-x\", \"Antigravity\"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, ).returncode",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2838"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "agy_sync.py",
+        "line": 2878,
+        "snippet": "subprocess.Popen( cmd, stdin=subprocess.DEVNULL, stdout=lf, stderr=lf, start_new_session=True, )",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2878"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/pre_invocation_hook.py",
+        "line": 66,
+        "snippet": "subprocess.run( [sys.executable, str(AGY_SYNC_SCRIPT), \"--apply-pending\"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3, )",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/scripts/pre_invocation_hook.py#L66"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -164,9 +292,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "agy_sync.py",
-        "line": 141,
+        "line": 155,
         "snippet": "with open(str(path), \"rb\") as f:",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L141"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L155"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -175,9 +303,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "agy_sync.py",
-        "line": 151,
+        "line": 165,
         "snippet": "tmp.write_text(text, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L151"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L165"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -186,9 +314,9 @@
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
         "file": "agy_sync.py",
-        "line": 769,
+        "line": 791,
         "snippet": "with urllib.request.urlopen(req, timeout=timeout) as resp:",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L769"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L791"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -197,9 +325,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "agy_sync.py",
-        "line": 1243,
+        "line": 1380,
         "snippet": "shutil.rmtree(str(bdir), ignore_errors=True)",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1243"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1380"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -208,9 +336,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "agy_sync.py",
-        "line": 2179,
+        "line": 2337,
         "snippet": "POKE_FILE.write_text(\"0\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L2179"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2337"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -219,9 +347,31 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "agy_sync.py",
-        "line": 2276,
+        "line": 2436,
         "snippet": "POKE_FILE.write_text(\"0\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L2276"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2436"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "agy_sync.py",
+        "line": 2877,
+        "snippet": "with open(str(log_path), \"a\", encoding=\"utf-8\") as lf:",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2877"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/pre_invocation_hook.py",
+        "line": 44,
+        "snippet": "tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/scripts/pre_invocation_hook.py#L44"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -230,9 +380,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 389,
+        "line": 403,
         "snippet": "\"remote_dir\": str(raw_hub.get(\"remote_dir\") or \"~/.gemini/agy-hub\").strip(),",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L389"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L403"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -241,9 +391,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 452,
+        "line": 470,
         "snippet": "\"\"\"Create ~/.gemini/agy-sync/config.json interactively or via CLI flags.\"\"\"",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L452"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L470"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -252,9 +402,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 459,
+        "line": 477,
         "snippet": "hub_dir = (args.hub_dir or \"~/.gemini/agy-hub\").strip()",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L459"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L477"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -263,9 +413,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 476,
+        "line": 494,
         "snippet": "hub_dir = \"~/.gemini/agy-hub\"",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L476"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L494"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -274,9 +424,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1591,
+        "line": 1749,
         "snippet": "\"%s:~/.gemini/GEMINI.md\" % peer_host,",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1591"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1749"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -285,9 +435,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1599,
+        "line": 1757,
         "snippet": "\"%s:~/.gemini/config/projects/\" % peer_host,",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1599"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1757"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -296,9 +446,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1748,
+        "line": 1906,
         "snippet": "\"%s:~/.gemini/antigravity/brain/%s/\" % (peer_host, cid),",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1748"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1906"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -307,9 +457,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1759,
+        "line": 1917,
         "snippet": "\"%s:~/.gemini/agy-sync/inbox/\" % peer_host,",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1759"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1917"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -318,9 +468,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1768,
+        "line": 1926,
         "snippet": "\"mkdir -p ~/.gemini/agy-sync && date +%%s > ~/.gemini/agy-sync/poke.trigger \"",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1768"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1926"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -329,9 +479,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1769,
+        "line": 1927,
         "snippet": "\"&& nohup %s ~/.gemini/agy-sync/agy_sync.py --import-inbox \"",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1769"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1927"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -340,9 +490,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1770,
+        "line": 1928,
         "snippet": "\">> ~/.gemini/agy-sync/sync.log 2>&1 </dev/null &\"",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1770"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L1928"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -351,13 +501,37 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "agy_sync.py",
-        "line": 1963,
+        "line": 2121,
         "snippet": "remote_dir = str(hub_cfg.get(\"remote_dir\") or \"~/.gemini/agy-hub\")",
-        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/29741ec4d339bf5584782b19b66fb993d727b7c0/agy_sync.py#L1963"
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/agy_sync.py#L2121"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/pre_invocation_hook.py",
+        "line": 5,
+        "snippet": "1. If the CURRENT conversation has staged updates in ~/.gemini/agy-sync/pending/:",
+        "githubBlobUrl": "https://github.com/Fywzero/agy-sync/blob/bad57f89a8528f46fe156ea2704bd50f5da95e63/scripts/pre_invocation_hook.py#L5"
       }
     ]
   },
   "history": [
+    {
+      "version": "2.1.0",
+      "sha": "bad57f89a8528f46fe156ea2704bd50f5da95e63",
+      "scannedAt": "2026-12-07T18:15:01.548Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "credential_access",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    },
     {
       "version": "2.0.0",
       "sha": "29741ec4d339bf5584782b19b66fb993d727b7c0",

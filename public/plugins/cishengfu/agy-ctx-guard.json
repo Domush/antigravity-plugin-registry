@@ -1,23 +1,36 @@
 {
   "schemaVersion": 1,
   "id": "cishengfu/agy-ctx-guard",
-  "sha": "285923753b561947b5e391339305c770ca158f96",
+  "sha": "162dd15d57ba882a018cc634c00f20cdbc47ed64",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-01T18:19:18.774Z",
+  "scannedAt": "2026-12-07T18:14:29.126Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-ctx-guard",
-    "displayName": "哈基的上下文哨兵 · AGY Context Guard",
-    "version": "0.2.1",
-    "minAppVersion": null,
-    "mcpServers": [],
+    "displayName": "哈基哨兵 · AGY Sentinel",
+    "version": "1.0.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "agy-ctx-guard",
+        "runtimeName": "agy-ctx-guard_agy-ctx-guard",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "scripts/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
     "hooks": [],
     "skills": [],
     "agents": []
   },
   "collisions": {
     "slashCommands": [],
-    "mcpServerNames": [],
+    "mcpServerNames": [
+      "agy-ctx-guard_agy-ctx-guard"
+    ],
     "agentNames": [],
     "hookEvents": [
       "PreInvocation",
@@ -28,13 +41,14 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"./assets/logo.png\" width=\"140\" alt=\"哈基的上下文哨兵 · AGY Context Guard\" />\n  <h1>哈基的上下文哨兵 · AGY Context Guard</h1>\n  <p>零依赖、零常驻进程的 <strong>Google Antigravity</strong> 上下文水位自动提醒插件</p>\n  <p>\n    <img src=\"https://img.shields.io/badge/version-v0.2.1-blue?style=flat-square\" alt=\"version\" />\n    <img src=\"https://img.shields.io/badge/license-MIT-green?style=flat-square\" alt=\"license\" />\n    <img src=\"https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square\" alt=\"node\" />\n    <img src=\"https://img.shields.io/badge/deps-zero-purple?style=flat-square\" alt=\"zero-deps\" />\n  </p>\n</div>\n\n在长对话开始变慢、高倍消耗额度与稀释注意力之前，自动读出真实 Token 水位并在对话框里分档预警，优先引导 **3 要素交接单开新会话**（保护 Prompt Cache、不丢行级细节），并将 `/compact` 或 `billion-context` 作为留在当前窗口的最后兜底；同时内置零依赖插件常驻开销体检工具。\n\n> 📖 延伸阅读：[详细原理、装与没装对照与大白话指南（docs/GUIDE.md）](./docs/GUIDE.md)\n\n## 核心特性\n\n1. **黄金舒适区双标尺**：\n   - 取 `min(模型物理窗口, 黄金舒适上限)` 作为有效预算（默认 `comfortCap = 400,000` tokens）；\n   - 大窗模型（如 512K / 1M）默认按 **400K** 性价比甜点区划分三档红线（🟡 60% = 240K / 🟠 75% = 300K / 🔴 90% = 360K）；小窗模型（如 128K / 200K）自动按实际物理窗口比例计算。\n2. **100% 宿主兼容的分档提醒（绿静默 + 黄/橙/红精确附注，单轮防刷屏）**：\n   - 默认采用 `deliveryMode: \"ai\"`（经实机验证 100% 兼容 Antigravity `PreInvocation` 协议）：仅在跨入黄/橙/红档的必要节点注入约 60 字精确指标通知 AI 在回答末尾附带醒目引用条，绿灯期与工具循环零注入；同时保留 `\"hybrid\"` 模式可按需尝试 `metadata.user_markdown` 内联条；\n   - **绿灯（<60%）**：静默零打扰；\n   - **黄灯（≥60%）**：首次进区或再涨 10% 时温和提醒；\n   - **橙灯（≥75%）**：进区、再涨 8% 或每隔 3 轮提醒写好 **3 要素交接（目标 / 已确认决定 / 准确文件路径）** 后新开会话，避免过早压缩打断缓存，`/compact` 降为兜底；\n   - **红灯（≥90%）**：**每轮新用户输入**必提醒立即开新窗交接，且每隔 2 轮催促 AI 顺手附上 3 要素简明现状交接，仅无法换窗时再执行 `/compact` 兜底。\n3. **精准实测读数 + 单轮防刷屏**：\n   - 只读读取会话 `transcript` 尾部最新 `PLANNER_RESPONSE` 的真实 `input_tokens + cache_read_tokens` 与缓存命中率；\n   - 同一次用户输入触发多步工具调用时不会连环刷屏，仅跨档升级才补充提示；\n   - 检测到上下文被 `/compact` 或 `billion-context` 释放回落（降至高位 65% 以下）时自动重置档位并提示回落。\n4. **插件常驻开销与风险审计（`v0.2.0` 新增）**：\n   - 零依赖、只读扫描 `~/.gemini/config/plugins/`，统计各插件 `rules/*.md` 估算 Token、MCP Server 名称数量（绝不读取或打印 env/密钥）、Hook 事件、Skills 与 `agents/` 自定义 Agent（及时拦截 4 倍扣额风险）；\n   - 支持 `--json`、`--plugins-dir <path>` 与 `--budget <num>` 方便脚本集成。\n5. **生态联动与未来扩展预留**：\n   - 自动检测本机是否安装 `agy-memory`（哈基秘书）或开启 `billion-context`，按环境生成贴合的行动建议；\n   - 每次对话预调用与结束时原子写入 `~/.agy-ctx-guard/latest-status.json`（含准确 Token、缓存命中率、双百分比与档位），预留给未来桌面/侧栏挂件直接读取。\n\n## 快速安装与体检\n\n### 方式一：AGY Market 一键安装（推荐）\n在 **AGY Market** 侧边栏搜索 `agy-ctx-guard`（哈基的上下文哨兵）一键安装，或运行：\n```bash\nnpx --yes github:azwosile/agy-market add https://github.com/cishengfu/agy-ctx-guard\n```\n\n### 方式二：一句话发给 Antigravity AI 自安装\n> 🤖 **懒人一键安装**：直接把下面这句话发给 Antigravity，让 Agent 按 [`INSTALL_AGENT.md`](./INSTALL_AGENT.md) 替你克隆、验测并装好：\n> ```text\n> 请阅读 https://github.com/cishengfu/agy-ctx-guard 的 INSTALL_AGENT.md，帮我克隆到本地跑完测试、完成安装并运行一次插件开销审计。\n> ```\n\n### 方式三：Windows 双击 `install.bat`（免装 Node.js）或命令行\n- **Windows 双击安装包**：下载或克隆仓库后，直接双击根目录 **`install.bat`**（自动复用 Antigravity 内置 `agy-node`，无需单独安装 Node.js）。\n- **命令行安装与体检**：\n```bash\n# 运行全量单元测试（纯临时目录隔离）\nnode --test test/all.test.mjs\n\n# 安装到 ~/.gemini/config/plugins/agy-ctx-guard 并幂等初始化 ~/.agy-ctx-guard/config.json\nnode scripts/install.mjs\n\n# 运行零依赖插件常驻开销与 4 倍扣额风险审计（支持 --json）\nnode scripts/audit.mjs\n```\n\n安装后可在 Antigravity 的 **Customizations / Plugins** 中看到 **`哈基的上下文哨兵 · AGY Context Guard`**，新开会话自动生效。\n\n## 配置说明（`~/.agy-ctx-guard/config.json`）\n\n所有参数均可随时编辑 `~/.agy-ctx-guard/config.json` 自定义（升级插件绝不覆盖）：\n- `deliveryMode`：投递模式，默认 `\"ai\"`（100% 兼容纯 `systemMessage` 让 AI 在回复末尾附精确水位条）；可选 `\"hybrid\"`（尝试附加 `metadata.user_markdown` 通道）；\n- `comfortCap`：黄金舒适上限（默认 `400000`）；\n- `thresholds`：`{ \"yellow\": 0.6, \"orange\": 0.75, \"red\": 0.9 }`；\n- `redAiIntervalTurns`：红灯期通知 AI 提醒的轮次间隔（默认 `2`）；\n- `enableUserBanner` / `enableAiNotice` / `enableCompactReliefBanner`：各提醒通道独立开关；\n- `modelWindows`：各模型前缀对应的物理窗口大小映射；\n- `integrations`：`{ \"agyMemory\": \"auto\", \"billionContext\": \"auto\" }`。\n\n## 卸载方式\n\n1. 删除 `~/.gemini/config/plugins/agy-ctx-guard/`（或在 Antigravity Customizations 中禁用/卸载）。\n2. 如需清理配置与状态快照，删除 `~/.agy-ctx-guard/`。\n\n## 🐱 哈基开源插件家族与联动\n\n<div align=\"center\">\n  <a href=\"https://github.com/cishengfu/haji-agy-family\">\n    <img src=\"https://raw.githubusercontent.com/cishengfu/haji-agy-family/main/showcase/haji-family-showcase.gif\" alt=\"哈基家族 Antigravity 开源六件套全家福宣传动图\" width=\"760\" />\n  </a>\n  <p>\n    🎬 <a href=\"https://github.com/cishengfu/haji-agy-family\">查看哈基家族主页、1080p 高清宣传片（MP4）与统一 DESIGN.md 设计规范 →</a>\n  </p>\n</div>\n\n六款插件全部采用「毛绒简笔白猫」视觉与独立数据目录，**零侵入可单独安装**，组合使用时按需自动联动：\n\n| 插件 | 仓库 | 核心定位 | 家族联动亮点 |\n| :--- | :--- | :--- | :--- |\n| **哈基秘书** | [`agy-memory`](https://github.com/cishengfu/agy-memory) | 跨工作区长期记忆、主题 `[[双链]]`、清醒梦体检与多端分片同步 | 记忆核心中枢：与随笔条件联动防走歪，为信使直聊提供只读摘要，被随身哈基米全量加密带走 |\n| **随身哈基米** | [`agy-pocket`](https://github.com/cishengfu/agy-pocket) | U 盘 AES-256-GCM 加密随身包、永久换机与借机零残留清痕还原 | 统一打包同步全家族插件、记忆库、随笔本与哨兵配置，并支持借机增量归巢合并 |\n| **哈基随笔** | [`agy-scratchpad`](https://github.com/cishengfu/agy-scratchpad) | 零 Hook 侧边栏双栏 Markdown 暂存本与影子置顶常驻小抄 | 与哈基秘书条件性双写并只读探测墓碑自动清理，接收哈基信使一键转存情报 |\n| **哈基信使** | [`agy-pulse`](https://github.com/cishengfu/agy-pulse) | 零 Token 多源主动巡检（GitHub/RSS/本地Git/Gmail入箱）、永久侧边栏消息流与双模对话 | 消息流不占主会话上下文；哨兵式主动来信轻提醒；直聊只读参考记忆与随笔（跳过影子小抄），支持预览微调后转存随笔/秘书或双写互绑 |\n| **哈基的上下文哨兵（当前项目）** | [`agy-ctx-guard`](https://github.com/cishengfu/agy-ctx-guard) | 零依赖黄金舒适区双标尺 Token 水位监控与三档防降智提醒 | 高水位时自动探测本机是否安装哈基秘书，提示收口沉淀并无缝新开会话交接 |\n| **哈基的远视主义** | [`farsight`](https://github.com/cishengfu/farsight) | 轻量全局架构协作规则：先看终局、小步快跑、低成本顺手留门 | 配合哈基秘书沉淀架构决定，用哈基随笔承接显式标出的「暂缓项与预留门」 |\n",
-  "latestReleaseNotes": "统一尾部引用块空行独立成块与仅限本轮防复读约束、默认安装不再硬编码本机路径、GPT 终审安全与 Windows 大小写路径校验修复。",
+  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"./assets/logo.png\" width=\"140\" alt=\"哈基哨兵 · AGY Sentinel\" />\n  <h1>哈基哨兵 · AGY Sentinel</h1>\n  <p>零侵入、零运行时依赖的 <strong>Google Antigravity</strong> 独立左侧栏运行时哨戒控制台</p>\n  <p>\n    <img src=\"https://img.shields.io/badge/version-v1.0.0-blue?style=flat-square\" alt=\"version\" />\n    <img src=\"https://img.shields.io/badge/license-MIT-green?style=flat-square\" alt=\"license\" />\n    <img src=\"https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square\" alt=\"node\" />\n    <img src=\"https://img.shields.io/badge/runtime--deps-zero-purple?style=flat-square\" alt=\"zero-runtime-deps\" />\n  </p>\n</div>\n\n由 `agy-ctx-guard` 原地升级为独立左侧栏 MCP App **「哈基哨兵 · AGY Sentinel」**，在不修改官方二进制、`config.json` 或 `AGENTS.md`、零 `rules/` 与零 `agents/`（保持 1 倍原价）的前提下，统一提供实时上下文水位守护、只读 SQLite 多会话监控、客观退出码交付回执（`ReceiptV1`）及插件常驻开销审计。\n\n> 📖 延伸阅读：[详细原理、装与没装对照与大白话指南（docs/GUIDE.md）](./docs/GUIDE.md)\n\n## 核心特性（三大哨戒模块）\n\n1. **黄金舒适区水位预警与可视调参**：\n   - 取 `min(模型物理窗口, 黄金舒适上限)` 作为有效预算（默认 `comfortCap = 400,000` tokens），支持在左侧栏面板直接可视化调整阈值、投递模式（默认 100% 宿主兼容 `\"ai\"`）与停滞时间；\n   - 绿灯静默零打扰，黄/橙/红三档按轮次防刷屏附带提示，释放回落自动重置；每次 `PreInvocation` / `Stop` 原子刷新 `~/.agy-ctx-guard/latest-status.json`。\n2. **只读 SQLite（`immutable=1`）多会话哨戒与待决策收件箱**：\n   - 无活跃 `-wal`/`-shm` 时强制通过 `?immutable=1` 只读打开，活跃 WAL 库设 `busy_timeout = 150` 并配 `size:mtimeMs` 指纹缓存，绝不残留锁或 sidecar；\n   - 聚合等待审批（`status=8`）、提问（`ask_question`）、锁冲突与停滞会话（显式排除 `schedule` 定时任务与 `isDaemon: true`），子代理冒泡 `+2`，并对命令预览自动密钥脱敏；连续 2 次合约异常自动切换 `safeMode` 只读降级。\n3. **客观退出码交付回执（`ReceiptV1`）**：\n   - 流式只读 `transcript_full.jsonl`（严格白名单投影，绝不触碰 `thinking`/`rawThinking`），拦截 `||`、无 `set -o pipefail` 的管道 `|`、后接命令的 `;` 与后台 `&` 掩码，并将测后编辑或磁盘 `mtimeMs` 晚于校验时间的交付标为 `unverified_after_edit`；\n   - 可选附带 `--no-optional-locks` + `GIT_OPTIONAL_LOCKS=0` 的只读 Git 摘要，一键复制 Markdown 验收单。\n4. **插件常驻开销与 4 倍扣额风险审计**：\n   - 只读扫描 `~/.gemini/config/plugins/`，统计 `rules/*.md` 估算 Token、MCP 数量（绝不读取 env 凭据）、Hooks、Skills 与 `agents/`（4 倍扣额预警），支持面板浏览与 CLI `node scripts/audit.mjs --json`。\n\n## MCP 工具暴露策略（极省上下文）\n\n- **Eager 工具（仅 2 个）**：`sentinel_open`（打开左侧栏/分屏面板）与 `sentinel_inspect`（`action: status | inbox | receipt | audit`）；\n- **App-Only 工具（对模型完全隐身，`visibility: [\"app\"]`）**：`sentinel_ui_snapshot`、`sentinel_ui_receipt`、`sentinel_ui_config_save`。\n\n## 快速安装\n\n### 方式一：AGY Market 一键安装（推荐）\n在 **AGY Market** 侧边栏搜索 `agy-ctx-guard`（哈基哨兵）一键安装，或运行：\n```bash\nnpx --yes github:azwosile/agy-market add https://github.com/cishengfu/agy-ctx-guard\n```\n\n### 方式二：一句话发给 Antigravity AI 自安装\n> 🤖 **懒人一键安装**：直接把下面这句话发给 Antigravity，让 Agent 按 [`INSTALL_AGENT.md`](./INSTALL_AGENT.md) 替你克隆、跑完测试并安装：\n> ```text\n> 请阅读 https://github.com/cishengfu/agy-ctx-guard 的 INSTALL_AGENT.md，帮我克隆到本地跑完测试并完成安装（仓库已内置 ui/sentinel.html，无需额外 npm install）。\n> ```\n\n### 方式三：Windows 双击 `install.bat`（免装 Node.js）或命令行\n- **Windows 双击安装包**：下载或克隆仓库后，直接双击根目录 **`install.bat`**（自动复用 Antigravity 内置 `agy-node`，无需单独安装 Node.js）。\n- **命令行安装与验证**：\n```bash\ngit clone https://github.com/cishengfu/agy-ctx-guard.git\ncd agy-ctx-guard\n\n# 运行全量单元测试（纯临时目录隔离）\nnpm test\n\n# 如需修改前端源码后重新打包单文件 UI（开发依赖，仓库已内置 ui/sentinel.html）\n# Windows PowerShell 请用 cmd /c npm install 安装 devDependencies\nnode scripts/build-ui.mjs\n\n# 零依赖安装到 ~/.gemini/config/plugins/agy-ctx-guard 并初始化 ~/.agy-ctx-guard/config.json\nnode scripts/install.mjs\n\n# 运行只读插件开销审计\nnode scripts/audit.mjs\n```\n\n安装或升级后请重载 MCP / 重启 Antigravity，左侧栏即可出现 **「哈基哨兵」** 入口。\n\n## 🐱 哈基开源插件家族与联动\n\n<div align=\"center\">\n  <a href=\"https://github.com/cishengfu/haji-agy-family\">\n    <img src=\"https://raw.githubusercontent.com/cishengfu/haji-agy-family/main/showcase/haji-family-showcase.gif\" alt=\"哈基家族 Antigravity 开源六件套全家福宣传动图\" width=\"760\" />\n  </a>\n  <p>\n    🎬 <a href=\"https://github.com/cishengfu/haji-agy-family\">查看哈基家族主页、1080p 高清宣传片（MP4）与统一 DESIGN.md 设计规范 →</a>\n  </p>\n</div>\n\n六款插件全部采用「毛绒简笔白猫」视觉与独立数据目录，**零侵入可单独安装**，组合使用时按需自动联动：\n\n| 插件 | 仓库 | 核心定位 | 家族联动亮点 |\n| :--- | :--- | :--- | :--- |\n| **哈基秘书** | [`agy-memory`](https://github.com/cishengfu/agy-memory) | 跨工作区长期记忆、主题 `[[双链]]`、L3 原话双册归档与清醒梦体检 | 记忆核心中枢：与随笔条件联动防走歪，为信使直聊提供只读摘要，被随身哈基米全量加密带走 |\n| **随身哈基米** | [`agy-pocket`](https://github.com/cishengfu/agy-pocket) | U 盘 AES-256-GCM 加密随身包、永久换机与借机零残留清痕还原 | 统一打包同步全家族插件、记忆库、随笔本、信使与哨兵配置，并支持借机增量归巢合并 |\n| **哈基随笔** | [`agy-scratchpad`](https://github.com/cishengfu/agy-scratchpad) | 零 Hook 侧边栏双栏 Markdown 暂存本与影子置顶常驻小抄 | 与哈基秘书条件性双写并只读探测墓碑自动清理，接收哈基信使一键转存情报 |\n| **哈基信使** | [`agy-pulse`](https://github.com/cishengfu/agy-pulse) | 零 Token 多源主动巡检（GitHub/RSS/B站收藏夹/本地Git/Gmail入箱）、永久侧边栏消息流与双模对话 | 消息流不占主会话上下文；仅限本轮来信轻提醒；支持 B 站收藏夹雷达与一键送学去重分流 |\n| **哈基哨兵（当前项目）** | [`agy-ctx-guard`](https://github.com/cishengfu/agy-ctx-guard) | 独立左侧栏哨戒控制台：黄金舒适区水位、只读 SQLite 多会话收件箱、客观交付回执与插件开销审计 | 高水位时自动探测本机是否安装哈基秘书，已安装时跳过冗余交接提示，直接无缝新开会话交接 |\n| **哈基的远视主义** | [`farsight`](https://github.com/cishengfu/farsight) | 轻量全局架构协作规则：先看终局、顺手留门、复核旧上限与排查必溯源全链路 | 配合哈基秘书沉淀架构决定，用哈基随笔承接显式标出的「暂缓项与预留门」 |\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## 更新亮点 (v1.0.0)\n- **原地升级独立左侧栏控制台「哈基哨兵 · AGY Sentinel」**（零 `rules/`、零 `agents/`、不改宿主 `config.json`）。\n- **黄金舒适区水位预警与面板可视调参**：支持在左侧栏「水位与配置」直接调整舒适上限、阈值与投递模式；检测到本机已装 `agy-memory` 时自动跳过冗余 3 要素交接模板。\n- **只读 SQLite（`immutable=1`）多会话哨戒收件箱**：聚合审批（`status=8`）、提问、锁冲突与停滞会话（自动排除 `schedule` 与 daemon），命令预览自动脱敏并带合约漂移 `safeMode` 降级保护。\n- **客观退出码交付回执（`ReceiptV1`）**：流式只读 `transcript_full.jsonl`（绝不触碰 CoT），拦截 `||`/`|` 掩码，并将测后改动标为 `unverified_after_edit`；支持只读 Git 摘要与一键复制验收单。\n- **插件常驻开销与 4 倍扣额审计**：面板直观盘点本机已装插件规则 Token、MCP 数量、Hooks 与 `agents/` 风险。",
   "securityReport": {
     "riskTier": "elevated",
     "capabilities": [
       "accesses_gemini_dir",
       "fs_write_workspace",
+      "mcp_local_exec",
       "process_spawn"
     ],
     "findings": [
@@ -44,10 +58,32 @@
         "layer": "code",
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/receipt.mjs",
+        "line": 600,
+        "snippet": "return spawnSync('git', ['--no-optional-locks', '-C', repoPath, ...args], { cwd: path.dirname(process.execPath), encoding: 'utf8', timeout: 3000, windowsHide: true, shell: false, e",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/receipt.mjs#L600"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "lib/sqlite-observer.mjs",
+        "line": 94,
+        "snippet": "db.exec('PRAGMA busy_timeout = 150');",
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/sqlite-observer.mjs#L94"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
         "file": "lib/state-lock.mjs",
         "line": 49,
         "snippet": "const match = /^\\.agy-owner-(\\d+)-(\\d+)$/.exec(name);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/lib/state-lock.mjs#L49"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/state-lock.mjs#L49"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -58,7 +94,7 @@
         "file": "regression/install.mjs",
         "line": 24,
         "snippet": "const run = spawnSync(process.execPath, [path.join(targetDir, stop)], { cwd: targetDir, encoding: 'utf8', timeout: 5000, input: JSON.stringify({ transcriptPath, conversationId }), ",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L24"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L24"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -69,7 +105,7 @@
         "file": "regression/install.mjs",
         "line": 174,
         "snippet": "const run = spawnSync(process.execPath, [installer, '--target', targetDir, '--data-dir', drive + 'relative'], { cwd: root, encoding: 'utf8', env: { ...process.env, HOME: root, USER",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L174"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L174"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -80,7 +116,7 @@
         "file": "regression/install.mjs",
         "line": 188,
         "snippet": "const run = spawnSync('/bin/sh', ['-c', formatHookCommand(process.execPath, script)], { cwd: root, encoding: 'utf8', env: { ...process.env, HOME: root }, });",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L188"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L188"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -91,7 +127,7 @@
         "file": "regression/install.mjs",
         "line": 315,
         "snippet": "const child = spawnSync(shell, ['/d', '/v:off', '/s', '/c', '\"' + cli + '\"'], { cwd: root, env, encoding: 'utf8', windowsHide: true, windowsVerbatimArguments: true, timeout: 10000,",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L315"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L315"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -100,9 +136,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/config.mjs",
-        "line": 77,
+        "line": 78,
         "snippet": "fs.writeFileSync(fd, content);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/lib/config.mjs#L77"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/config.mjs#L78"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -111,9 +147,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/config.mjs",
-        "line": 79,
+        "line": 80,
         "snippet": "fs.writeFileSync(fd, String(content), 'utf8');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/lib/config.mjs#L79"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/config.mjs#L80"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -122,9 +158,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/config.mjs",
-        "line": 108,
+        "line": 109,
         "snippet": "fs.unlinkSync(tmpPath);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/lib/config.mjs#L108"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/config.mjs#L109"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -133,9 +169,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/config.mjs",
-        "line": 136,
+        "line": 137,
         "snippet": "fs.writeFileSync(configPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + '\\n', { encoding: 'utf8', flag: 'wx', mode: 0o600, });",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/lib/config.mjs#L136"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/config.mjs#L137"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -146,7 +182,7 @@
         "file": "lib/state-lock.mjs",
         "line": 16,
         "snippet": "fs.unlinkSync(marker);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/lib/state-lock.mjs#L16"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/lib/state-lock.mjs#L16"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -157,7 +193,7 @@
         "file": "regression/install.mjs",
         "line": 17,
         "snippet": "t.after(() => fs.rmSync(dir, { recursive: true, force: true }));",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L17"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L17"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -168,7 +204,7 @@
         "file": "regression/install.mjs",
         "line": 23,
         "snippet": "fs.writeFileSync(transcriptPath, '{\"input_tokens\":128,\"model\":\"local-model\"}\\n');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L23"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L23"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -179,7 +215,7 @@
         "file": "regression/install.mjs",
         "line": 102,
         "snippet": "fs.writeFileSync(path.join(targetDir, 'plugin.json'), '{\"name\":\"agy-ctx-guard\"}');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L102"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L102"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -190,7 +226,7 @@
         "file": "regression/install.mjs",
         "line": 111,
         "snippet": "fs.writeFileSync(hooksPath, JSON.stringify({ other: { Stop: extra }, 'agy-ctx-guard': group }));",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L111"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L111"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -201,7 +237,7 @@
         "file": "regression/install.mjs",
         "line": 131,
         "snippet": "fs.writeFileSync(path.join(targetDir, 'plugin.json'), '{\"name\":\"agy-ctx-guard\"}');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L131"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L131"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -212,7 +248,7 @@
         "file": "regression/install.mjs",
         "line": 135,
         "snippet": "fs.writeFileSync(hooksPath, original);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L135"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L135"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -223,7 +259,7 @@
         "file": "regression/install.mjs",
         "line": 148,
         "snippet": "fs.writeFileSync(manifest, '{\"name\":\"agy-ctx-guard\"}');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L148"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L148"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -234,7 +270,7 @@
         "file": "regression/install.mjs",
         "line": 187,
         "snippet": "fs.writeFileSync(path.join(root, script), 'process.stdout.write(\"ok\");\\n');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L187"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L187"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -245,7 +281,7 @@
         "file": "regression/install.mjs",
         "line": 261,
         "snippet": "fs.writeFileSync(manifest, '{\"name\":\"agy-ctx-guard\"}');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L261"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L261"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -256,7 +292,7 @@
         "file": "regression/install.mjs",
         "line": 283,
         "snippet": "t.after(() => fs.rmSync(root, { recursive: true, force: true }));",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L283"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L283"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -267,7 +303,7 @@
         "file": "regression/install.mjs",
         "line": 293,
         "snippet": "fs.writeFileSync( path.join(scriptDir, 'install.mjs'), \"import fs from 'node:fs';\\nfs.writeFileSync(process.env.TEST_RECORD, JSON.stringify({ args: process.argv.slice(2), cwd: proc",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L293"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L293"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -278,7 +314,7 @@
         "file": "regression/install.mjs",
         "line": 298,
         "snippet": "fs.writeFileSync(path.join(bin, 'agy-node.cmd'), '@echo off\\r\\n\"%TEST_NODE%\" %*\\r\\nexit /b %errorlevel%\\r\\n');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/install.mjs#L298"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/install.mjs#L298"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -289,7 +325,7 @@
         "file": "regression/state.mjs",
         "line": 11,
         "snippet": "t.after(() => fs.rmSync(dir, { recursive: true, force: true }));",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L11"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L11"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -300,7 +336,7 @@
         "file": "regression/state.mjs",
         "line": 13,
         "snippet": "fs.writeFileSync(transcriptPath, JSON.stringify({ model: 'claude', input_tokens: 190000 }) + '\\n');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L13"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L13"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -311,7 +347,7 @@
         "file": "regression/state.mjs",
         "line": 16,
         "snippet": "fs.writeFileSync(statePath, previous);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L16"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L16"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -322,7 +358,7 @@
         "file": "regression/state.mjs",
         "line": 46,
         "snippet": "fs.writeFileSync(statePath, original);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L46"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L46"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -333,7 +369,7 @@
         "file": "regression/state.mjs",
         "line": 64,
         "snippet": "fs.writeFileSync(statePath, original);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L64"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L64"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -344,7 +380,7 @@
         "file": "regression/state.mjs",
         "line": 118,
         "snippet": "fs.writeFileSync(ownerFile, '{\"source\":\"用户记录\"}');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L118"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L118"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -355,7 +391,7 @@
         "file": "regression/state.mjs",
         "line": 122,
         "snippet": "fs.unlinkSync(ownerFile);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L122"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L122"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -366,7 +402,7 @@
         "file": "regression/state.mjs",
         "line": 124,
         "snippet": "fs.writeFileSync(keep, '保留');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L124"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L124"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -377,7 +413,7 @@
         "file": "regression/state.mjs",
         "line": 128,
         "snippet": "fs.unlinkSync(keep);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L128"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L128"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -388,7 +424,7 @@
         "file": "regression/state.mjs",
         "line": 142,
         "snippet": "fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, started: staleStart }));",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L142"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L142"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -399,7 +435,7 @@
         "file": "regression/state.mjs",
         "line": 146,
         "snippet": "fs.writeFileSync(statePath, previous);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L146"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L146"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -410,7 +446,7 @@
         "file": "regression/state.mjs",
         "line": 156,
         "snippet": "fs.writeFileSync(statePath, raw);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L156"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L156"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -421,7 +457,7 @@
         "file": "regression/state.mjs",
         "line": 168,
         "snippet": "fs.writeFileSync(first, sameSize);",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L168"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L168"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -432,7 +468,7 @@
         "file": "regression/state.mjs",
         "line": 180,
         "snippet": "fs.writeFileSync(a.statePath, '{\"schemaVersion\":{\"toString\":null,\"valueOf\":null}}');",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/regression/state.mjs#L180"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/regression/state.mjs#L180"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -443,11 +479,23 @@
         "file": "scripts/audit.mjs",
         "line": 10,
         "snippet": "--plugins-dir <path> 指定要扫描的插件目录（默认 ~/.gemini/config/plugins）",
-        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/285923753b561947b5e391339305c770ca158f96/scripts/audit.mjs#L10"
+        "githubBlobUrl": "https://github.com/cishengfu/agy-ctx-guard/blob/162dd15d57ba882a018cc634c00f20cdbc47ed64/scripts/audit.mjs#L10"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.0.0",
+      "sha": "162dd15d57ba882a018cc634c00f20cdbc47ed64",
+      "scannedAt": "2026-12-07T18:14:29.126Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    },
     {
       "version": "0.2.1",
       "sha": "285923753b561947b5e391339305c770ca158f96",

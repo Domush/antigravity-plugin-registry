@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "id": "hokanosekai/cc-socks-mcp",
+  "sha": "ddc6b5134744fd1b2c3a0a83dd1b2fa08658c3f6",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-07T18:14:15.484Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "cc-socks",
+    "displayName": "Claude Code Sessions (cc-socks)",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "cc-socks",
+        "runtimeName": "cc-socks_cc-socks",
+        "transport": "stdio",
+        "command": "uvx",
+        "args": [
+          "--from",
+          "git+https://github.com/hokanosekai/cc-socks-mcp",
+          "cc-socks-mcp"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "claude-sessions",
+        "slashCommand": "/claude-sessions",
+        "description": "Use when the user wants to inspect running or saved Claude Code sessions, read Claude Code transcripts, message a live Claude Code terminal over cc-socks, or spawn, resume, or fork headless Claude Code subagents in parallel.",
+        "disableModelInvocation": false,
+        "file": "skills/claude-sessions/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/claude-sessions"
+    ],
+    "mcpServerNames": [
+      "cc-socks_cc-socks"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# cc-socks-mcp\n\nZero-dependency Python 3.11+ stdio MCP server bridging **live interactive Claude Code terminals** (`cc-socks`, `peerProtocol: 1` Unix domain sockets) and **headless `claude -p` subagents**.\n\n## Features\n\n- **Discover live & saved sessions:** Inspect currently running interactive Claude Code sessions registered under `<claude_dir>/sessions/` and search historical `.jsonl` sessions under `<claude_dir>/projects/`.\n- **Read session transcripts:** Stream normalized conversation turns (`user` / `assistant`) and summarized tool usage from any live or saved session without loading multi-MB `.jsonl` files into memory.\n- **Chat directly with live terminals (`cc-socks`):** Inject verbatim messages into running interactive Claude Code sessions over `peerProtocol: 1` Unix domain sockets, with dual-source `wait_for_reply` (direct peer socket inbox **or** `.jsonl` transcript fallback).\n- **Bidirectional peer participation:** Registers the MCP server as a peer in `<claude_dir>/sessions/` with its own `0600` Unix socket and `.key` file so live Claude Code sessions can see it and reply back via `read_inbox`.\n- **Headless `claude -p` subagents:** Run synchronous or tracked background `claude -p` tasks (`start_session`, `list_jobs`, `get_job`, `cancel_job`) with profile support, automatic live-session fork protection, and clean process-group teardown on exit.\n- **Zero mandatory runtime dependencies:** Implemented purely with the Python 3.11+ standard library for instant startup and clean stdio JSON-RPC framing.\n\n## Protocol & Platform Caveat (`peerProtocol: 1`)\n\n- Live terminal messaging uses Claude Code's internal local peer socket mechanism (`cc-socks`, `peerProtocol: 1`, NDJSON over `AF_UNIX` Unix domain sockets with companion `.key` authentication), observed in Claude Code v2.1.224+ / v2.1.331.\n- All wire-format details are isolated in `src/cc_socks_mcp/transport/cc_socks.py`. If a future Claude Code release changes `peerProtocol` beyond `1`, `cc-socks-mcp` fails loudly with `UnsupportedProtocolError` rather than silently mis-framing messages.\n- **Platform support (v1):** Linux and macOS (`AF_UNIX` Unix domain sockets). Windows named pipes are not supported in v1.\n\n## MCP Tools\n\n| Tool | Purpose | Key Arguments |\n|---|---|---|\n| `list_live_sessions` | List running interactive Claude Code terminals | `cwd_filter?`, `include_stale?=false` |\n| `list_saved_sessions` | Search historical `.jsonl` sessions sorted by mtime | `cwd_filter?`, `query?`, `limit?=20` |\n| `read_session_transcript` | Read recent or initial turns from a live or saved session | `target`, `limit?=25`, `include_tools?=false`, `tail?=true`, `max_chars_per_turn?=2000` |\n| `send_to_live_session` | Send a verbatim message to a live terminal over `cc-socks` | `target`, `message`, `priority?=\"next\"`, `wait_for_reply?=false`, `timeout_seconds?=60` |\n| `read_inbox` | Read incoming peer messages on the local socket listener | `from_target?`, `since_seq?=0`, `clear?=false` |\n| `start_session` | Run or resume/fork a headless `claude -p` session (sync or background) | `prompt`, `cwd`, `profile?`, `model?`, `permission_mode?`, `allowed_tools?`, `max_turns?`, `append_system_prompt?`, `resume_session_id?`, `fork_session?`, `background?=false`, `timeout_seconds?=300` |\n| `list_jobs` | List tracked background `start_session` jobs | `status_filter?` |\n| `get_job` | Fetch status and output of a background job | `job_id`, `wait_seconds?=0` |\n| `cancel_job` | Cancel a running background job (terminates its process group) | `job_id` |\n\n## Installation\n\n### Run directly with `uvx`\n\n```bash\nuvx --from git+https://github.com/hokanosekai/cc-socks-mcp cc-socks-mcp\n```\n\n### Install globally with `uv tool install`\n\n```bash\nuv tool install git+https://github.com/hokanosekai/cc-socks-mcp\n```\n\n### Editable local install (for development)\n\n```bash\ngit clone https://github.com/hokanosekai/cc-socks-mcp.git\ncd cc-socks-mcp\nuv tool install --editable .\n```\n\n## Generic MCP Client Configuration\n\nAdd `cc-socks-mcp` to any stdio MCP client configuration (`mcp_config.json`, Claude Desktop, etc.). Pointing `command` at an installed `cc-socks-mcp` binary avoids package-manager output ever touching stdout:\n\n```json\n{\n  \"mcpServers\": {\n    \"cc-socks\": {\n      \"command\": \"cc-socks-mcp\",\n      \"env\": {\n        \"CC_SOCKS_CLAUDE_BIN\": \"claude\",\n        \"CC_SOCKS_PEER_NAME\": \"my-orchestrator\",\n        \"CC_SOCKS_DEFAULT_PERMISSION_MODE\": \"acceptEdits\"\n      }\n    }\n  }\n}\n```\n\n## Antigravity Plugin Installation\n\nThis repository is itself a ready-to-install Antigravity plugin (`plugin.json`, `mcp_config.json`, `skills/`, `rules/`, and `assets/` live at the repository root).\n\n### Direct install from GitHub (recommended)\n\nInstall directly with the Antigravity CLI:\n\n```bash\nagy plugin install https://github.com/hokanosekai/cc-socks-mcp\n```\n\nOr clone directly into your global Antigravity plugins directory:\n\n```bash\ngit clone https://github.com/hokanosekai/cc-socks-mcp.git ~/.gemini/config/plugins/cc-socks\n```\n\nThe default root [`mcp_config.json`](mcp_config.json) runs `cc-socks-mcp` via `uvx --from git+https://github.com/hokanosekai/cc-socks-mcp cc-socks-mcp` with zero separate Python installation.\n\n### Local development / custom launcher install\n\nIf you want faster startup (via an installed binary) or machine-local `CC_SOCKS_CLAUDE_BIN` / `CC_SOCKS_PROFILES` overrides without dirtying the git checkout:\n\n```bash\nuv tool install --editable .\nmake install-antigravity-plugin\n```\n\nThen edit `~/.gemini/config/plugins/cc-socks/mcp_config.json` (subsequent `make install-antigravity-plugin` runs preserve an existing `mcp_config.json`).\n\n## Environment Variables\n\n| Variable | Default | Description |\n|---|---|---|\n| `CC_SOCKS_CLAUDE_DIR` | `$CLAUDE_CONFIG_DIR` or `~/.claude` | Root Claude Code data directory containing `sessions/`, `projects/`, and `history.jsonl`. |\n| `CC_SOCKS_CLAUDE_BIN` | `claude` | Path or command name of the Claude Code CLI binary. |\n| `CC_SOCKS_PROFILES` | `{}` | Optional JSON object mapping profile names to CLI flag arrays prepended to `claude` invocations (e.g. `{\"work\":[\"--settings\",\"...\"]}`). |\n| `CC_SOCKS_DEFAULT_PROFILE` | *(unset)* | Optional default profile name (must exist in `CC_SOCKS_PROFILES`). |\n| `CC_SOCKS_PEER_NAME` | `cc-socks-mcp` | Peer name advertised in `<claude_dir>/sessions/<pid>.json`. |\n| `CC_SOCKS_SOCKET_DIR` | auto-detected | Socket directory; auto-detects from `$XDG_RUNTIME_DIR/cc-socks`, existing live session socket parent directory, or `/tmp/cc-socks-<uid>`. |\n| `CC_SOCKS_REGISTER_PEER` | `true` | Register a local peer socket on startup (`true`/`false`) so live sessions can reply back directly. |\n| `CC_SOCKS_DEFAULT_PERMISSION_MODE` | `acceptEdits` | Default `--permission-mode` for `start_session` (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`). |\n\n## Security & Safety Notes\n\n- **Strict file permissions:** Peer Unix domain sockets, `.key` files, and peer session registry `.json` files are created with `0600` permissions (and `0700` socket directories when created by the server).\n- **Secret isolation:** Companion `.key` `peerToken` values are held strictly in memory for socket authentication and are never logged, printed, or returned in tool payloads or error messages.\n- **Verbatim live injection:** `send_to_live_session` forwards your message verbatim and never bypasses interactive terminal approval prompts (`target_status: \"waiting\"` is surfaced on timeout).\n- **Live-session fork guard:** Calling `start_session` with `resume_session_id` pointing to a currently live terminal automatically sets `fork_session=True` (`auto_forked: true`), and explicitly passing `fork_session=False` is rejected to prevent clobbering the active terminal.\n- **Clean shutdown:** On EOF, `atexit`, `SIGTERM`, or `SIGINT`, the server terminates all running background `claude -p` process groups (`SIGTERM` followed by `SIGKILL` after a grace period) and removes its own `.sock`, `.json`, and `.key` files.\n\n## Development\n\n```bash\nmake test    # pytest -v\nmake lint    # ruff check src tests\nmake format  # ruff format src tests\n```\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "Initial public release of **cc-socks-mcp** — a zero-runtime-dependency Python 3.11+ MCP server and ready-to-install Antigravity plugin bridging live Claude Code terminal sessions (`cc-socks`, `peerProtocol: 1`) and headless `claude -p` subagents.\n\n### Highlights\n- **Live session discovery & bidirectional peer messaging** over native `cc-socks` Unix domain sockets (`list_live_sessions`, `send_to_live_session`, `read_inbox`) with `<cross-session-message>` envelopes and dual-source `wait_for_reply` (peer socket + `.jsonl` transcript fallback).\n- **Saved session search & streaming transcript reader** (`list_saved_sessions`, `read_session_transcript`) with bounded memory and content-block summarization.\n- **Headless `claude -p` subagent runner** (`start_session`, `list_jobs`, `get_job`, `cancel_job`) with named profiles, automatic live-session fork guard, and clean process-group shutdown.\n- **Ready-to-install Antigravity plugin** at repository root (`plugin.json`, `mcp_config.json`, `skills/`, `rules/`, `assets/`).",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "mcp_local_exec",
+      "process_spawn",
+      "unpinned_remote_runtime"
+    ],
+    "findings": [
+      {
+        "id": "MANIFEST_UNPINNED_RUNTIME",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "unpinned_remote_runtime",
+        "message": "MCP server \"cc-socks\" executes unpinned remote package \"git+https://github.com/hokanosekai/cc-socks-mcp\" via uvx (bypasses commit SHA pinning).",
+        "file": "mcp_config.json",
+        "line": 7,
+        "snippet": "uvx --from git+https://github.com/hokanosekai/cc-socks-mcp cc-socks-mcp",
+        "githubBlobUrl": "https://github.com/hokanosekai/cc-socks-mcp/blob/ddc6b5134744fd1b2c3a0a83dd1b2fa08658c3f6/mcp_config.json#L7"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/cc_socks_mcp/runner.py",
+        "line": 281,
+        "snippet": "return subprocess.Popen( argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, )",
+        "githubBlobUrl": "https://github.com/hokanosekai/cc-socks-mcp/blob/ddc6b5134744fd1b2c3a0a83dd1b2fa08658c3f6/src/cc_socks_mcp/runner.py#L281"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "ddc6b5134744fd1b2c3a0a83dd1b2fa08658c3f6",
+      "scannedAt": "2026-12-07T18:14:15.484Z",
+      "riskTier": "high",
+      "capabilities": [
+        "mcp_local_exec",
+        "process_spawn",
+        "unpinned_remote_runtime"
+      ]
+    }
+  ]
+}
