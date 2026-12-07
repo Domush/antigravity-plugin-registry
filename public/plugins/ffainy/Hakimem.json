@@ -1,0 +1,354 @@
+{
+  "schemaVersion": 1,
+  "id": "ffainy/Hakimem",
+  "sha": "8ceb872cf7dc8ff04d49aa961cad31f5cd46c543",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-07T06:26:09.793Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "hakimem",
+    "displayName": "Hakimem",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "memory",
+        "runtimeName": "hakimem_memory",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "hakimem-lifecycle",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "call_mcp_tool|mcp_.*",
+        "type": "command",
+        "command": "node ./scripts/hook.mjs PreToolUse",
+        "prompt": null,
+        "timeout": 5
+      },
+      {
+        "group": "hakimem-lifecycle",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "*",
+        "type": "command",
+        "command": "node ./scripts/hook.mjs PostToolUse",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "dream",
+        "slashCommand": "/dream",
+        "description": "Run a three-round memory consolidation (/dream) for the current session across global and workspace Hakimem databases. Use when the user runs /dream or asks to consolidate, review, clean up, or archive session memories.",
+        "disableModelInvocation": false,
+        "file": "skills/dream/SKILL.md"
+      },
+      {
+        "name": "hakimem-migrate",
+        "slashCommand": "/hakimem-migrate",
+        "description": "Read-only import memories from a legacy DSH .dsh-meow/memory.db into Hakimem dual-layer databases. Use only when explicitly invoked via /hakimem-migrate.",
+        "disableModelInvocation": true,
+        "file": "skills/hakimem-migrate/SKILL.md"
+      },
+      {
+        "name": "hakimem-trust",
+        "slashCommand": "/hakimem-trust",
+        "description": "Inspect or grant trust for a workspace's pre-existing .hakimem memory database on this machine. Use only when explicitly invoked via /hakimem-trust.",
+        "disableModelInvocation": true,
+        "file": "skills/hakimem-trust/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/dream",
+      "/hakimem-migrate",
+      "/hakimem-trust"
+    ],
+    "mcpServerNames": [
+      "hakimem_memory"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PostToolUse",
+      "PreInvocation",
+      "PreToolUse",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Hakimem 🐱🧠\n\n**简体中文** · [English](./README.en.md)\n\nAntigravity（App / CLI / IDE）原生全局跨工作区记忆插件。基于 **Node.js ≥ 25 内置 `node:sqlite`** 实现，零外部依赖、零原生模块编译，通过双层 SQLite 隔离为不同工作区与跨会话对话提供长期记忆能力。\n\n## 核心特性\n\n- **双层 SQLite 隔离**：\n  - **跨工作区全局库**（`~/.gemini/config/hakimem/global.db`）：存放 `soul`、`user` 及全局 `rules` / `fact` / `lesson` / `topic`。\n  - **工作区独立库**（`<gitRoot>/.hakimem/memory.db`）：按 Git 仓库根目录隔离项目专属记忆，首次写入时懒创建。\n- **七层记忆模型**：`soul` / `user` / `project`（含 `overview`、`structure`、`decisions`、`quotes`、`ops`、`todo` 6 个子类）/ `rules` / `fact` / `lesson` / `topic`。\n- **自动记忆流（Lifecycle Hooks）**：\n  - `SessionStart`：会话首轮自动注入长期记忆快照与项目导引（含上次在本工作区或跨会话的互动时间），不改写用户首条输入。\n  - `PreInvocation`：次轮起根据用户消息按关键词召回 Top-2 相关记忆，按会话去重；仅当同会话静默超过阈值（默认 `120` 分钟）时才附带单行 `【时间感知】` 回归提示，平时连续对话零刷屏。\n  - `PreToolUse` / `PostToolUse` / `Stop`：自动透传工作区上下文；过滤 UI/流程元工具后跨轮累计实质步数与无记忆轮次，达阈值后默认在 `Stop` 静默打标并于下一轮 `PreInvocation` 旁白提醒反思（不折叠正文、不污染回复）。\n- **零依赖即装即用**：纯 Node.js ESM + 内置 `node:sqlite`，无需 `npm install` 或原生编译。\n\n## 环境要求与安装\n\n- **环境要求**：Node.js `>= 25.0.0`\n\n```bash\n# 校验插件清单与全部组件\nagy plugin validate --strict .\n\n# 安装到本地 Antigravity 全局插件目录\nagy plugin install .\n\n# 运行单元测试与集成测试\nnpm test\n```\n\n> **本地开发挂载方式**：推荐直接在 `~/.gemini/config/plugins.json` 中通过 `entries` + `include_only` 指向本仓库所在的父目录（例如 `G:/_dev` + `[\"Hakimem\"]`）直挂源码，无需复制文件；Windows 下 Antigravity Language Server 会跳过 NTFS Junction，请勿使用 `mklink /J`。\n\n## 使用方式\n\n### 1. 日常对话（自动生效）\n\n插件启用后无需额外手动开关：\n- 新会话首轮会自动加载个人长期记忆与当前工作区导引；\n- 后续轮次会自动按关键词召回相关历史记忆；\n- Agent 可按需调用内置 MCP 工具完成读写与检索：\n  - **高频直调工具**：`memory_remember`（写入）、`memory_search`（检索）、`memory_project`（读取项目全景）、`memory_read`（按 ID 精读）、`memory_update`（更新/归档）；\n  - **按需加载工具**：`memory_find_similar`（查重）、`memory_dream`（整理辅助）、`memory_status`（双库状态与备份）。\n\n### 2. 内置命令（Skills）\n\n- `/dream`：执行三轮记忆整理（原子记忆 / topic / 项目总结），并通过 `VACUUM INTO` 生成原子增量备份。\n- `/hakimem-trust`：管理外部仓库自带 `.hakimem/` 目录的安全信任门（禁止模型自动调用，需手动触发）。\n- `/hakimem-migrate`：以只读方式导入已有 `.dsh-meow/memory.db` 中的历史记忆，并自动分流至全局库与工作区库。\n\n### 3. 反思配置与环境变量\n\n可通过 `~/.gemini/config/hakimem/config.json` 或环境变量调整自动反思行为：\n\n- `reflectMode`（默认 `\"preinvocation\"`）：\n  - `\"preinvocation\"`：达阈值后在 `Stop` 静默打标，下一轮用户消息 `PreInvocation` 旁白附带反思提醒（推荐，不吞正文）。\n  - `\"stop\"`：显式启用 `Stop` Hook 拦截续轮。\n  - `\"off\"`：关闭自动反思提醒。\n- `reflectTurns`（默认 `7`）：连续未调用记忆工具的用户轮次阈值。\n- `reflectSteps`（默认 `15`）：跨轮累计的实质非记忆工具步数阈值（自动过滤 `update_focus` / `update_steps` / `enter_plan_mode` / `exit_plan_mode` / `ask_question` 等 UI/流程元工具）。\n- `idleGapMinutes`（默认 `120`）：同会话内触发 `【时间感知】` 长静默回归提示的分钟阈值，设为 `0` 可关闭。\n- `sessionGapNotice`（默认 `true`）：是否在 `SessionStart` 记忆导引中附带上次在本工作区/跨会话互动时间。\n- **环境变量覆盖**：`HAKIMEM_DISABLE_REFLECT=1`（强制关闭反思）、`HAKIMEM_REFLECT_MODE=preinvocation|stop|off`（优先级高于 `config.json`，适合 `agy acp` / CI 通道隔离）、`HAKIMEM_DISABLE_TIME_SENSE=1`（强制关闭时间感知提示）。\n\n## Credits\n\n- 感谢 `meow-memory` 在记忆分层模型与自动化记忆流方面提供的早期设计灵感。Hakimem 在此基础上独立演进与持续维护。\n",
+  "latestReleaseNotes": "## Hakimem v0.1.0\n\nAntigravity 原生全局跨工作区记忆插件首个正式版本，基于 Node.js 25 内置 `node:sqlite` 零外部依赖实现。\n\n- **双层 SQLite 隔离**：跨工作区全局库（`~/.gemini/config/hakimem/global.db`）+ 按 Git 仓库根目录懒创建的工作区独立库（`<gitRoot>/.hakimem/memory.db`）\n- **七层记忆模型**：`soul` / `user` / `project`（6 子类） / `rules` / `fact` / `lesson` / `topic`\n- **Lifecycle Hooks**：`SessionStart` 首轮快照、`PreInvocation` 关键词召回（Top-2）与长静默时间感知、跨轮非阻塞反思提醒\n- **内置 MCP 与 Skills**：8 个记忆工具（5 eager + 3 lazy）及 `/dream`、`/hakimem-trust`、`/hakimem-migrate`\n\n---\n\nInitial release of Hakimem, a zero-dependency native global cross-workspace memory plugin for Antigravity powered by Node.js 25 built-in `node:sqlite`: dual-layer SQLite isolation, 7-layer memory model, lifecycle hooks with idle time sense & deferred reflection, 8 MCP tools, and `/dream` consolidation.",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn",
+      "prompt_mentions_shell",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"hakimem-lifecycle\" executes a shell command on PreToolUse (matcher: call_mcp_tool|mcp_.*).",
+        "file": "hooks.json",
+        "line": 24,
+        "snippet": "node ./scripts/hook.mjs PreToolUse",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/hooks.json#L24"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"hakimem-lifecycle\" executes a shell command on PostToolUse (matcher: *).",
+        "file": "hooks.json",
+        "line": 36,
+        "snippet": "node ./scripts/hook.mjs PostToolUse",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/hooks.json#L36"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 131,
+        "snippet": "conn.exec('PRAGMA journal_mode = WAL')",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L131"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 132,
+        "snippet": "conn.exec('PRAGMA busy_timeout = 5000')",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L132"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 163,
+        "snippet": "for (const level of LEVELS) this.db.exec(SCHEMAS[level])",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L163"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 164,
+        "snippet": "this.db.exec(`CREATE TABLE IF NOT EXISTS dream_log ( id INTEGER PRIMARY KEY AUTOINCREMENT, run_at INTEGER NOT NULL, summary TEXT, changes TEXT, note TEXT )`)",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L164"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 171,
+        "snippet": "this.db.exec(`CREATE TABLE IF NOT EXISTS windows ( session_id TEXT PRIMARY KEY, workspace TEXT, last_event_time INTEGER, last_dream_time INTEGER, dream_owner TEXT, dream_started_at",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L171"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 182,
+        "snippet": "this.db.exec(`CREATE TABLE IF NOT EXISTS dream_meta ( key TEXT PRIMARY KEY, value INTEGER )`)",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L182"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 186,
+        "snippet": "this.db.exec(`CREATE TABLE IF NOT EXISTS dream_skip ( session_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, skip_dream INTEGER NOT NULL DEFAULT 1, skip_inject INTEGER NOT NULL ",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L186"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 199,
+        "snippet": "this.db.exec(`UPDATE ${level} SET updated_at = MAX(COALESCE(updated_at, 0), COALESCE(dream_at, 0)) WHERE dream_at IS NOT NULL`)",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L199"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 200,
+        "snippet": "this.db.exec(`ALTER TABLE ${level} DROP COLUMN dream_at`)",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L200"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 203,
+        "snippet": "this.db.exec('ALTER TABLE project ADD COLUMN subcategory TEXT')",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L203"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 206,
+        "snippet": "this.db.exec('ALTER TABLE topic ADD COLUMN project TEXT')",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L206"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 209,
+        "snippet": "this.db.exec(`ALTER TABLE ${level} ADD COLUMN editHistory_infoFrom TEXT`)",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L209"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/db.mjs",
+        "line": 215,
+        "snippet": "this.db.exec(`VACUUM INTO '${String(target).replace(/'/g, \"''\")}'`)",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/db.mjs#L215"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/hook.mjs",
+        "line": 43,
+        "snippet": "appendFileSync(join(dir, 'hook-errors.log'), `[${new Date().toISOString()}] [${eventName}] ${msg}\\n`, 'utf8')",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/scripts/hook.mjs#L43"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/migrate-cli.mjs",
+        "line": 50,
+        "snippet": "rmSync(tmpDir, { recursive: true, force: true })",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/scripts/migrate-cli.mjs#L50"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/paths.mjs",
+        "line": 123,
+        "snippet": "writeFileSync(tmp, content, 'utf8')",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/paths.mjs#L123"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/trust.mjs",
+        "line": 100,
+        "snippet": "if (existsSync(file)) rmSync(file, { force: true })",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/src/trust.mjs#L100"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/hakimem-migrate/SKILL.md",
+        "line": 13,
+        "snippet": "执行脚本时，请先根据当前 `SKILL.md` 所在路径定位 `<pluginRoot>`（向上两级目录，全局安装默认路径为 `~/.gemini/config/plugins/hakimem`），并显式传入 `<workspacePath>`，不要在项目目录中直接用相对路径 `../../scripts/...`：",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/skills/hakimem-migrate/SKILL.md#L13"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/hakimem-trust/SKILL.md",
+        "line": 13,
+        "snippet": "执行脚本时，请先根据当前 `SKILL.md` 所在路径定位 `<pluginRoot>`（向上两级目录，全局安装默认路径为 `~/.gemini/config/plugins/hakimem`），并显式传入 `<workspacePath>`，不要在项目目录中直接用相对路径 `../../scripts/...`：",
+        "githubBlobUrl": "https://github.com/ffainy/Hakimem/blob/8ceb872cf7dc8ff04d49aa961cad31f5cd46c543/skills/hakimem-trust/SKILL.md#L13"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "8ceb872cf7dc8ff04d49aa961cad31f5cd46c543",
+      "scannedAt": "2026-12-07T06:26:09.793Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

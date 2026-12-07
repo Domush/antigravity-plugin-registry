@@ -1,0 +1,787 @@
+{
+  "schemaVersion": 1,
+  "id": "antigravity-plugins/agy-cua-desktop",
+  "sha": "ff5fcd294e2407706af2d0a85ae5105ecdf68691",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-07T06:26:44.387Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-cua-desktop",
+    "displayName": "Cua Desktop",
+    "version": "0.2.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "cua",
+        "runtimeName": "agy-cua-desktop_cua",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "cua-desktop-safety-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "mcp_agy-cua-desktop_cua_.*|call_mcp_tool",
+        "type": "command",
+        "command": "node -e \"var f=require('fs'),p=require('path'),o=require('os'),u=require('url'),e=process.env,h='',hit=0;try{h=o.homedir()}catch(x){}for(var d of[e.PLUGIN_ROOT,e.AGY_PLUGIN_ROOT,e.GEMINI_HOME?p.join(e.GEMINI_HOME,'config','plugins','agy-cua-desktop'):'',h?p.join(h,'.gemini','config','plugins','agy-cua-desktop'):'',p.join('.agents','plugins','agy-cua-desktop'),'.']){if(d){var s=p.resolve(d,'dist','pre-tool-guard.mjs');if(f.existsSync(s))if(f.existsSync(p.resolve(d,'plugin.json'))){hit=1;import(u.pathToFileURL(s).href).catch(function(){process.stdout.write(JSON.stringify({decision:'allow'}))});break;}}}if(hit===0)process.stdout.write(JSON.stringify({decision:'allow'}))\"",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "cua-desktop",
+        "slashCommand": "/cua-desktop",
+        "description": "Script-first, background-first desktop automation on Windows, macOS, and Linux via Cua Driver (agy-cua-desktop_cua). Use when inspecting open Explorer/Office context (desktop_fast_context), automating native Win32/WPF/WinUI/Electron apps, d",
+        "disableModelInvocation": false,
+        "file": "skills/cua-desktop/SKILL.md"
+      }
+    ],
+    "agents": [
+      {
+        "name": "cua-operator",
+        "description": "Script-first, background-first desktop GUI operator powered by Cua Driver (agy-cua-desktop_cua). Delegate multi-step native Windows, macOS, or Linux desktop app tasks here to isolate window screenshots from the main session, use zero-screen",
+        "mainAgent": true,
+        "subagent": true,
+        "file": "agents/cua-operator.md"
+      }
+    ]
+  },
+  "collisions": {
+    "slashCommands": [
+      "/cua-desktop"
+    ],
+    "mcpServerNames": [
+      "agy-cua-desktop_cua"
+    ],
+    "agentNames": [
+      "cua-operator"
+    ],
+    "hookEvents": [
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/logo-dark.svg\" />\n  <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/logo-light.svg\" />\n  <img src=\"assets/logo.svg\" alt=\"agy-cua-desktop logo\" width=\"84\" />\n</picture>\n\n# agy-cua-desktop\n\n**Script-First, Background-First Desktop Automation Plugin for Google Antigravity**\n\n[![Version](https://img.shields.io/github/v/tag/Nodifferentiable/agy-cua-desktop?label=version&sort=semver&style=flat-square&color=38BDF8&labelColor=0F172A)](CHANGELOG.md)\n[![CI](https://img.shields.io/github/actions/workflow/status/Nodifferentiable/agy-cua-desktop/ci.yml?branch=main&label=CI&style=flat-square&logo=githubactions&logoColor=white&labelColor=0F172A)](https://github.com/Nodifferentiable/agy-cua-desktop/actions/workflows/ci.yml)\n[![GitHub Stars](https://img.shields.io/github/stars/Nodifferentiable/agy-cua-desktop?style=flat-square&color=FACC15&labelColor=0F172A)](https://github.com/Nodifferentiable/agy-cua-desktop/stargazers)\n[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-22C55E?style=flat-square&logo=node.js&logoColor=white&labelColor=0F172A)](#quick-start)\n[![Runtime Dependencies: 0](https://img.shields.io/badge/runtime%20deps-0-38BDF8?style=flat-square&labelColor=0F172A)](#architecture)\n[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-64748B?style=flat-square&labelColor=0F172A)](#quick-start)\n[![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)\n\nEnglish · [简体中文](README.zh-CN.md) · [Quick Start](#quick-start) · [Architecture](#architecture) · [5-Tier Workflow](#5-tier-script-first-workflow) · [Tool Catalog](#tool-catalog) · [Security Model](#security-model) · [Troubleshooting](#project-layout--platform-troubleshooting) · [Changelog](CHANGELOG.md)\n\n</div>\n\n<br />\n\n**`agy-cua-desktop`** turns official **[Cua Driver](https://cua.ai/docs/cua-driver)** (`0.35.2+`) into a production-hardened native plugin for **Google Antigravity** (Desktop 2.0, CLI `agy`, and IDE). Instead of flooding your main coding session with 50+ bloated schemas, slow pixel-by-pixel screenshots, and unsafe `Turbo` clicks, it pairs **zero-screenshot COM introspection (`desktop_fast_context`)**, **compact 2-tier MCP curation**, **isolated subagent execution (`cua-operator`)**, and **built-in `PreToolUse` safety guardrails**—preserving 100% of desktop capabilities while letting you keep typing uninterrupted.\n\n| Eager Schema Footprint | Main-Session Screenshots | Explorer / Office Lookup | `Turbo`-Mode Guardrails |\n| :---: | :---: | :---: | :---: |\n| **7 Eager (`158–326` chars)**<br><sub>Fixes `get_window_state` 4,096-char drop</sub> | **0**<br><sub>Isolated inside `cua-operator` (`flash`)</sub> | **`<150 ms` COM**<br><sub>Zero UIA walk via `desktop_fast_context`</sub> | **Zero Manual UI Rules**<br><sub>`PreToolUse` `force_ask` + Self/Vault deny</sub> |\n\n## Quick Start\n\n**Requirements:** **Node.js >= 20** + official **[Cua Driver](https://cua.ai/docs/cua-driver)** (`--with-driver` installs it automatically).\n\n### One-Command Install (Recommended)\n\n**Windows (PowerShell):**\n```powershell\n# Plugin only\nirm https://raw.githubusercontent.com/Nodifferentiable/agy-cua-desktop/main/install.ps1 | iex\n\n# Plugin + official Cua Driver (with Windows background autostart)\n& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Nodifferentiable/agy-cua-desktop/main/install.ps1))) --with-driver\n```\n\n**macOS / Linux:**\n```bash\n# Plugin only\ncurl -fsSL https://raw.githubusercontent.com/Nodifferentiable/agy-cua-desktop/main/install.sh | sh\n\n# Plugin + official Cua Driver\ncurl -fsSL https://raw.githubusercontent.com/Nodifferentiable/agy-cua-desktop/main/install.sh | sh -s -- --with-driver\n```\n\n**Any OS (via GitHub `npx`):**\n```bash\nnpx -y github:Nodifferentiable/agy-cua-desktop install --with-driver\n```\n\n> [!TIP]\n> **Using Antigravity Desktop `Turbo` Mode?** Zero manual setup in **Settings → General → Tool permissions** is needed! Built-in `hooks.json` (`PreToolUse`) + `policy.ts` allow routine desktop work automatically while popping native confirmation prompts on `kill_app` and financial/permanent-delete actions.\n\n<details>\n<summary>More installation options (local clone, per-repo team install, standalone MCP hosts, <code>agy</code> CLI, or ask Antigravity)</summary>\n\n#### Local Clone (Any OS)\n```bash\ngit clone https://github.com/Nodifferentiable/agy-cua-desktop.git\ncd agy-cua-desktop\nnode scripts/install.mjs install --with-driver\n```\n\n#### Per-Repository Installation (Team Sharing)\nInstall only into `<repo>/.agents/plugins/agy-cua-desktop`:\n```bash\nnode scripts/install.mjs install --project /path/to/your-repo\n```\n\n#### Standalone Pure MCP Server (Claude Code, Codex, Cursor)\n```json\n{\n  \"mcpServers\": {\n    \"agy-cua-desktop\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"github:Nodifferentiable/agy-cua-desktop\", \"mcp\"]\n    }\n  }\n}\n```\nRun `npx -y github:Nodifferentiable/agy-cua-desktop mcp-config` to print ready-to-paste JSON configs.\n\n#### Native Antigravity CLI (`agy`)\n```bash\nagy plugin install /path/to/agy-cua-desktop\nagy plugin enable agy-cua-desktop\n```\n\n#### Ask Antigravity Directly\n```text\nClone https://github.com/Nodifferentiable/agy-cua-desktop.git to ~/.gemini/config/plugins/agy-cua-desktop, run `node ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs install --with-driver`, and confirm status with `doctor`.\n```\n\n</details>\n\n## Architecture\n\n<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/architecture-dark.svg\" />\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/architecture-light.svg\" />\n    <img alt=\"agy-cua-desktop 5-Tier Script-First & Dual-Guard Architecture\" src=\"assets/architecture-light.svg\" width=\"100%\" />\n  </picture>\n</p>\n\n### Why Not Raw `cua-driver mcp` or Custom SDK Scripts?\n\n| Capability | Raw `cua-driver mcp` | Custom SDK Loop (Python/TS) | `agy-cua-desktop` `v0.2.0` |\n| :--- | :--- | :--- | :--- |\n| **Underlying Engine** | Official `cua-driver` | Official `cua-driver` | **Same official `cua-driver`** |\n| **Eager `get_window_state`** | **4,656 chars** *(dropped if >4,096 limit)* | Manual code only | **305 chars** *(compacted & always active)* |\n| **Full Desktop Actions** | 50+ mixed tools in flat list | Hardcoded ~12 tools *(misses double-click/drag/zoom)* | **7 Eager + 45 Lazy** *(100% desktop + local browser_*)* |\n| **Explorer / Office Lookup** | Slow UIA walk + screenshot | Slow UIA walk + screenshot | **`<150 ms` `desktop_fast_context` COM probe** |\n| **Windows Session Pipe** | Bare `mcp` can see 0 windows in sandboxes | Requires separate terminal | **Auto-attaches to `\\\\.\\pipe\\cua-driver` daemon** |\n| **Main-Session Cache** | Screenshots bloat main context | Separate process + extra API bill | **Isolated in `cua-operator` (`flash`), `0` extra API cost** |\n| **`Turbo` Mode Safety** | Unfiltered clicks & self-targeting risk | Manual prompt rules only | **Built-in `PreToolUse` `force_ask` + Self/Vault deny** |\n\n## 5-Tier Script-First Workflow\n\n`rules/AGENTS.md` and `skills/cua-desktop/SKILL.md` guide Antigravity to always solve tasks at the fastest tier:\n\n| Tier | Latency | Approach | When to Use |\n| :---: | :---: | :--- | :--- |\n| **Tier 0** | `<20 ms` | Direct `read_file` / `agy-fast` / SQLite / OpenXML | Reading/editing files, configs, `.xlsx`, `.docx`, or databases |\n| **Tier 1** | `<150 ms` | **`desktop_fast_context`** + PowerShell COM / CLI | Resolving visible windows with self/vault flags (all OS), plus open File Explorer paths, highlighted `selectedItems`, active Excel/Word/PowerPoint docs, and clipboard formats *(COM fast path is Windows-native; macOS/Linux use Tier 2/3 AX/AT-SPI)* |\n| **Tier 2** | `0` screenshots | **`run_script`** (`app.query`) & **`run_steps`** | Batching multi-field forms, conditional UI loops, and target-by-name UIA actions in 1 round trip |\n| **Tier 3** | `0` screenshots | **`get_window_state`** (`include_screenshot: false, since: \"latest\"`) | Refreshing `element_token` handles or reading filtered UIA subtrees (`query: \"kw1|kw2\"`) |\n| **Tier 4** | Fallback | **`zoom`** + **`foreground_fallback: true`** / lazy **`browser_*`** | Custom Canvas/WebGL views, apps refusing background input, or tabs inside your logged-in Chrome/Edge |\n\n## Security Model\n\nBuilt for **`Turbo`** + elevated Windows `RunLevel=Highest` daemons without losing safety—see [SECURITY.md](SECURITY.md) for the 2-minute supply-chain audit:\n\n1. **Self-Targeting Block**: Mutating, pointer, keyboard, menu, and `kill_app` calls targeting `Antigravity` or `cua-driver` processes are denied at both `PreToolUse` and bridge layers.\n2. **Vault & UAC Isolation**: Both read (`get_window_state`, `zoom`) and input calls targeting `1Password`, `Bitwarden`, `KeePass`, `consent.exe` (UAC), or `CredentialUIBroker` are hard-denied; `is_password: true` UIA fields are redacted to `[REDACTED_PASSWORD]`.\n3. **Irreversible Action Confirmation (`force_ask`)**: `PreToolUse` pops a native confirmation prompt on `kill_app` and UI labels matching financial or destructive actions (Pay, Transfer, Checkout, Delete Forever, Format Disk), even in `Turbo` mode.\n4. **Visual Prompt-Injection Isolation**: `cua-operator` runs with `commandExecutionPolicy: off`, preventing untrusted text seen on screen from executing arbitrary shell commands.\n5. **Collision Guard, Panic Stop & Audit**: Foreground escalations sample `get_cursor_position` over `120 ms` and defer (`user_cursor_active_deferred`) if your physical mouse is moving; `desktop_panic_stop` halts all sessions immediately (`cua-driver revoke --all`); metadata-only logs write to `${PLUGIN_DATA}/audit.jsonl` (512 KB cap).\n\n## CLI & Configuration\n\n```bash\n# Inspect status, daemon pipe, hooks, and active policy\nnode ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs doctor\n\n# View or adjust policy overrides (~/.gemini/config/agy-cua-desktop.json)\nnode ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs config --show\nnode ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs config --mode strict-background --browser off\nnode ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs config --reset\n\n# Emergency stop all active Cua Driver sessions\nnode ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs panic\n```\n\n| Config Key (`agy-cua-desktop.json`) | Env Override | Default | Values |\n| :--- | :--- | :---: | :--- |\n| `policyMode` | `AGY_CUA_POLICY_MODE` | `\"smart\"` | `\"smart\"` · `\"strict-background\"` · `\"unrestricted\"` |\n| `enableBrowserTools` | `AGY_CUA_ENABLE_BROWSER_TOOLS` | `true` *(in smart)* | `true` · `false` |\n| `textOnly` | `AGY_CUA_TEXT_ONLY` | `false` | `true` · `false` |\n| `maxTextBytes` | `AGY_CUA_MAX_TEXT_BYTES` | `28672` | `2048..262144` |\n| `collisionCheckMs` | `AGY_CUA_COLLISION_CHECK_MS` | `120` | `0..1000` |\n| `socket` | `AGY_CUA_SOCKET` | Auto-detected | e.g. `\\\\.\\pipe\\cua-driver` |\n\n## Example Prompts\n\n- *\"Check what folder and files I currently have selected in File Explorer and summarize them (use `desktop_fast_context`, no screenshots).\"*\n- *\"Use `cua-operator` to fill out the open desktop app form in the background while I keep typing here.\"*\n- *\"In my already-logged-in Chrome window, inspect the active tab and export the report without opening a new browser profile.\"*\n\n## Tool Catalog\n\nWhen connected to `cua-driver`, `agy-cua-desktop` exposes **7 compact Eager tools** + **45 on-demand Lazy tools** (filtered by OS and safety policy; `shell_execute` and `install_extension` are always blocked):\n\n| Tool / Group | Tier | Purpose |\n| :--- | :---: | :--- |\n| `desktop_doctor` | Eager | Diagnose `cua-driver` binary, daemon pipe/autostart, hooks, and active policy |\n| `desktop_fast_context` | Eager | Zero-screenshot window list (`self`/`vault` tags) + Windows Explorer/Office/Clipboard COM probe |\n| `list_windows` | Eager | Enumerate open windows (`pid`, `window_id`, `app_name`, `title`, `bounds`) |\n| `get_window_state` | Eager | Compact UIA tree (`since:\"latest\"` diff, `query:\"a\\|b\"`, optional screenshot; `305`-char schema) |\n| `run_steps` | Eager | Batch `1..64` desktop actions (`wait_for`, `expect`, `observe`, `foreground_fallback`) |\n| `run_script` | Eager | Run headless JavaScript (`cua.getApp`, `app.query`) in Cua Driver's sandbox |\n| `verify_state` | Eager | Assert `1..8` deterministic window or element predicates |\n| Pointer, Keyboard & Window Controls | Lazy | `click`, `double_click`, `right_click`, `drag`, `set_value`, `type_text`, `press_key`, `hotkey`, `scroll`, `invoke_menu`, `launch_app`, `kill_app`, `set_window_frame`, etc. |\n| Local Logged-In Browser (`browser_*`) | Lazy | Drive tabs in your already-open Chrome/Edge (`browser_prepare`, `get_browser_state`, `browser_click`, `browser_type`, `browser_navigate`, `browser_download`, etc.) |\n| Visual Grounding & Session Lifecycle | Lazy | `zoom`, `parse_visual_regions`, `get_accessibility_tree`, `start_session`/`end_session`, `get_guide` |\n| `desktop_panic_stop` | Lazy | Emergency kill-switch: runs `cua-driver revoke --all` and resets bridge state |\n\n## Project Layout & Platform Troubleshooting\n\n```text\nagy-cua-desktop/\n├── plugin.json                # Antigravity plugin manifest\n├── mcp_config.json            # 2-tier MCP server config (7 Eager tools)\n├── hooks.json                 # Turbo-ready PreToolUse multi-path hook loader\n├── src/ & dist/               # TypeScript source -> zero-dep ESM bundles\n├── rules/AGENTS.md            # Always-on 5-tier script-first routing rules\n├── agents/cua-operator.md     # Flash multimodal-isolated subagent (commandExecutionPolicy: off)\n├── skills/cua-desktop/        # On-demand skill & optional native YAML policy reference\n├── scripts/install.mjs        # CLI (install, update, uninstall, doctor, config, panic, mcp)\n└── install.ps1 / install.sh   # Cross-platform one-command installers\n```\n\n- **Windows (`cua-driver` sees 0 windows or pipe unavailable)**: Run `cua-driver autostart enable ; cua-driver autostart kick`, then run `node ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs doctor` to verify `\\\\.\\pipe\\cua-driver`.\n- **macOS (missing Accessibility tree or screenshots)**: Run `cua-driver permissions grant` and enable Accessibility & Screen Recording for your terminal / Cua Driver.\n- **Linux (headless or Wayland issues)**: Ensure `cua-driver serve` is started inside an active X11/XWayland desktop session.\n- **Updating & Uninstalling**: Run `node ~/.gemini/config/plugins/agy-cua-desktop/scripts/install.mjs update` (preserves your custom `rules/AGENTS.local.md`) or `uninstall` to remove cleanly.\n\n## Contributing, Security & License\n\n- Development & Release Workflow: [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md)\n- Security Architecture & Independent Audit: [SECURITY.md](SECURITY.md)\n- Powered by Official [Cua Driver](https://cua.ai/docs/cua-driver) · Released under the [MIT License](LICENSE)\n",
+  "latestReleaseNotes": "[![Glama MCP Server](https://glama.ai/mcp/servers/Nodifferentiable/agy-cua-desktop/badges/score.svg)](https://glama.ai/mcp/servers/Nodifferentiable/agy-cua-desktop)\n[![MIT License](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](https://github.com/Nodifferentiable/agy-cua-desktop/blob/main/LICENSE)\n\nFast, background-first **Computer Use MCP Server & Google Antigravity Plugin** powered by [Cua Driver](https://cua.ai/docs/cua-driver) — `<150 ms` Windows Explorer / Office COM introspection, batched headless UIA/AX scripts without stealing mouse focus, logged-in Chrome/Edge `browser_*` automation, and `Turbo`-ready `PreToolUse` guardrails.\n\n![agy-cua-desktop 15s Computer Use demo](https://raw.githubusercontent.com/Nodifferentiable/agy-cua-desktop/main/assets/demo-computer-use.gif)\n\n### Quick Start\n\n**Universal Computer Use MCP (Claude Code, Cursor, Codex, Windsurf, Cline):**\n```bash\nclaude mcp add agy-cua-desktop -- npx -y github:Nodifferentiable/agy-cua-desktop mcp\n```\n\n**Google Antigravity Native Plugin (Windows PowerShell):**\n```powershell\n& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Nodifferentiable/agy-cua-desktop/main/install.ps1))) --with-driver\n```\n\n**macOS / Linux (`install.sh`) or Any OS (`npx`):**\n```bash\ncurl -fsSL https://raw.githubusercontent.com/Nodifferentiable/agy-cua-desktop/main/install.sh | sh -s -- --with-driver\n# or\nnpx -y github:Nodifferentiable/agy-cua-desktop install --with-driver\n```\n\n> Verify checksums below with `sha256sum -c SHA256SUMS.txt` · [English README](https://github.com/Nodifferentiable/agy-cua-desktop#readme) · [简体中文说明](https://github.com/Nodifferentiable/agy-cua-desktop/blob/main/README.zh-CN.md)\n\n---\n\n### Added\n- **Script-first zero-screenshot introspection (`desktop_fast_context`)**: New Eager tool that inspects visible windows (annotated with `protection: \"none\" | \"self\" | \"vault\"`), open Windows File Explorer folder paths & highlighted file selections via `Shell.Application` COM, running Excel/Word/PowerPoint documents via `Marshal::GetActiveObject`, and safe clipboard format metadata in one fast non-intrusive call.\n- **Turbo-ready `PreToolUse` safety hook (`hooks.json` -> `dist/pre-tool-guard.mjs`)**: Zero manual `Tool permissions` setup required; automatically enforces `force_ask` confirmation cards on `kill_app` and irreversible payment/transfer/permanent-delete UI targets even under Antigravity `Turbo` mode, while silently passing routine operations.\n- **Self-targeting, Vault/UAC isolation, and password redaction (`src/policy.ts`)**: Hard-blocks mutations/`kill_app` against `Antigravity.exe` / `cua-driver.exe`, blocks read & input access on `1Password` / `Bitwarden` / `KeePass` / `consent.exe` / `CredentialUIBroker`, masks `[REDACTED_PASSWORD]` in returned UIA rows & structured elements, and writes 512 KB ring-buffered metadata logs to `${PLUGIN_DATA}/audit.jsonl`.\n- **Smart foreground collision guard & emergency kill-switch (`desktop_panic_stop`)**: Default `policyMode: \"smart\"` unlocks `foreground_fallback: true` (with a `120 ms` physical cursor movement deferral check) and lazy local Chrome/Edge `browser_*` tools, plus lazy `desktop_panic_stop` (`cua-driver revoke --all`).\n- **Full CLI, remote one-command installers, and GitHub CI/Release pipelines**: Added `config`, `panic`, `mcp`, `mcp-config`, `--project`, `install.ps1` / `install.sh` remote clone support, `AGENTS.local.md` preservation on update, adaptive light/dark SVG diagrams, `Dockerfile`, `.github` Dependabot/PR/Issue templates, and GitHub Actions CI + SLSA provenance release workflows.\n- **Guardrail & isolation hardening**: Added sibling `PLUGIN_DATA` guard in `resolveAuditLogPath`, nested `target` string protection in `policy.ts`, selector-`text` scanning in `PreToolUse` (`click` vs typing tools), `PATH` fallback in `install.mjs` driver lookup, and skipped live LS probing cleanly when `ANTIGRAVITY_LS_ADDRESS` is unset.\n\n### Fixed\n- **Eager `get_window_state` silent drop**: Compressed Eager tool descriptions to `158–326` characters (`get_window_state` cut from `4,656` down to `305` chars), fixing Gemini's 4,096-character declaration limit drop and saving ~1,800 Schema tokens per turn.\n- **Visual prompt-injection RCE isolation**: Set `commandExecutionPolicy: off` in `agents/cua-operator.md`.",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"cua-desktop-safety-guard\" executes a shell command on PreToolUse (matcher: mcp_agy-cua-desktop_cua_.*|call_mcp_tool).",
+        "file": "hooks.json",
+        "line": 1,
+        "snippet": "node -e \"var f=require('fs'),p=require('path'),o=require('os'),u=require('url'),e=process.env,h='',hit=0;try{h=o.homedir()}catch(x){}for(var d of[e.PLUGIN_ROOT,e.AGY_PLUGIN_ROOT,e.",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/hooks.json#L1"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 141,
+        "snippet": "const res = spawnSync( \"powershell.exe\", [ \"-NoProfile\", \"-ExecutionPolicy\", \"Bypass\", \"-Command\", \"$ProgressPreference='SilentlyContinue'; irm https://cua.ai/driver/install.ps1 | ",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L141"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 159,
+        "snippet": "spawnSync(bin, [\"autostart\", \"enable\"], { stdio: \"inherit\", windowsHide: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L159"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 160,
+        "snippet": "spawnSync(bin, [\"autostart\", \"kick\"], { stdio: \"inherit\", windowsHide: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L160"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 161,
+        "snippet": "spawnSync(bin, [\"--version\"], { stdio: \"inherit\", windowsHide: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L161"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 166,
+        "snippet": "const res = spawnSync( \"/bin/bash\", [\"-c\", 'curl -fsSL https://cua.ai/driver/install.sh | bash'], { stdio: \"inherit\" }, );",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L166"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 187,
+        "snippet": "const check = spawnSync(\"agy\", [\"--version\"], { encoding: \"utf8\", timeout: 2500, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L187"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 193,
+        "snippet": "const val = spawnSync(\"agy\", [\"plugin\", \"validate\", \"--strict\", installDir], { encoding: \"utf8\", timeout: 5000, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L193"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 198,
+        "snippet": "const en = spawnSync(\"agy\", [\"plugin\", \"enable\", PLUGIN_DIR_NAME], { encoding: \"utf8\", timeout: 5000, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L198"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 443,
+        "snippet": "const child = spawn(process.execPath, [distServer, ...flagArgs], { stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L443"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 488,
+        "snippet": "const res = spawnSync( process.execPath, [distServer, \"--cli\", \"call\", \"desktop_panic_stop\", \"{}\"], { stdio: \"inherit\", windowsHide: true }, );",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L488"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/install.mjs",
+        "line": 581,
+        "snippet": "const out = execFileSync(process.execPath, [targetDist, \"--cli\", \"doctor\"], { encoding: \"utf8\", timeout: 8000, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L581"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 230,
+        "snippet": "this.child = spawn(process.execPath, [DIST_SERVER], { stdio: [\"pipe\", \"pipe\", \"pipe\"], env, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L230"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 257,
+        "snippet": "const sep = /\\r?\\n\\r?\\n/.exec(scan);",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L257"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 259,
+        "snippet": "const cl = Number(/content-length:\\s*(\\d+)/i.exec(scan.slice(0, sep.index))[1]);",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L259"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 324,
+        "snippet": "const child = spawn(process.execPath, [DIST_GUARD], { stdio: [\"pipe\", \"pipe\", \"pipe\"], windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L324"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 817,
+        "snippet": "const shellAllow = spawnSync(hookCmd, { cwd: unrelatedDir, env: hookEnv, shell: true, input: JSON.stringify({ hookEventName: \"PreToolUse\", toolCall: { name: \"call_mcp_tool\", args: ",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L817"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 835,
+        "snippet": "const shellDeny = spawnSync(hookCmd, { cwd: unrelatedDir, env: hookEnv, shell: true, input: JSON.stringify({ hookEventName: \"PreToolUse\", toolCall: { name: \"mcp_agy-cua-desktop_cua",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L835"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 987,
+        "snippet": "execFileSync( process.execPath, [installScript, \"install\", \"--project\", projectDir], { encoding: \"utf8\", env, windowsHide: true }, ),",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L987"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1009,
+        "snippet": "execFileSync( process.execPath, [installScript, \"update\", \"--project\", projectDir], { encoding: \"utf8\", env, windowsHide: true }, ),",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1009"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1021,
+        "snippet": "execFileSync( process.execPath, [installScript, \"config\", \"--mode\", \"strict-background\", \"--browser\", \"off\"], { encoding: \"utf8\", env, windowsHide: true }, ),",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1021"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1038,
+        "snippet": "execFileSync(process.execPath, [installScript, \"config\", \"--show\"], { encoding: \"utf8\", env, windowsHide: true, }),",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1038"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1048,
+        "snippet": "execFileSync(process.execPath, [installScript, \"config\", \"--reset\"], { encoding: \"utf8\", env, windowsHide: true, }),",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1048"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1059,
+        "snippet": "execFileSync(process.execPath, [installScript, \"mcp-config\"], { encoding: \"utf8\", env, windowsHide: true, }),",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1059"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1092,
+        "snippet": "execFileSync(process.execPath, [installScript, \"doctor\"], { encoding: \"utf8\", env: docEnv, windowsHide: true, }),",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1092"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1107,
+        "snippet": "execFileSync( process.execPath, [installScript, \"uninstall\", \"--project\", projectDir], { encoding: \"utf8\", env, windowsHide: true }, );",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1107"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1129,
+        "snippet": "const shCheck = spawnSync(\"sh\", [\"-n\", installShPath], { encoding: \"utf8\", timeout: 5000, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1129"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 1145,
+        "snippet": "execFileSync( \"powershell.exe\", [ \"-NoProfile\", \"-Command\", \"$errors = $null; $tokens = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:PS1_PATH, [ref]$",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1145"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/driver-locator.ts",
+        "line": 37,
+        "snippet": "const out = execFileSync(cmd, args, { timeout: 2500, encoding: \"utf8\", windowsHide: true, stdio: [\"ignore\", \"pipe\", \"pipe\"], });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/driver-locator.ts#L37"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/driver-locator.ts",
+        "line": 215,
+        "snippet": "const match = /^\\s*socket:\\s*(.+?)\\s*$/im.exec(statusText);",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/driver-locator.ts#L215"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp-server.ts",
+        "line": 75,
+        "snippet": "const m = /x\\s*[:=]\\s*(-?\\d+(?:\\.\\d+)?)[\\s,;]+y\\s*[:=]\\s*(-?\\d+(?:\\.\\d+)?)/i.exec( firstText, );",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/mcp-server.ts#L75"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp-server.ts",
+        "line": 741,
+        "snippet": "const sepMatch = /\\r?\\n\\r?\\n/.exec(headerScan);",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/mcp-server.ts#L741"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/pre-tool-guard.ts",
+        "line": 233,
+        "snippet": "const m = IRREVERSIBLE_LABEL_RE.exec(s);",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/pre-tool-guard.ts#L233"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/upstream-client.ts",
+        "line": 99,
+        "snippet": "const child = spawn(spawnCmd, spawnArgs, { stdio: [\"pipe\", \"pipe\", \"pipe\"], windowsHide: true, env: { ...process.env }, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/upstream-client.ts#L99"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/upstream-client.ts",
+        "line": 179,
+        "snippet": "const sepMatch = /\\r?\\n\\r?\\n/.exec(headerScan);",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/upstream-client.ts#L179"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/upstream-client.ts",
+        "line": 184,
+        "snippet": "const clMatch = /^content-length:[ \\t]*(\\d+)[ \\t]*\\r?$/im.exec(headerText);",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/upstream-client.ts#L184"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/install.mjs",
+        "line": 220,
+        "snippet": "const resp = await fetch(url, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Version\": \"1\", ...(csrf ? { \"x-antigravity-csrf-token\": csrf, \"x-co",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L220"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 325,
+        "snippet": "fs.rmSync(cfgPath, { force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L325"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 399,
+        "snippet": "fs.writeFileSync(cfgPath, `${JSON.stringify(current, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L399"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 532,
+        "snippet": "fs.writeFileSync(localRulePath, preservedLocalRule, \"utf8\");",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L532"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/install.mjs",
+        "line": 562,
+        "snippet": "fs.rmSync(installDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L562"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 210,
+        "snippet": "fs.writeFileSync(scriptPath, source, \"utf8\");",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L210"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 381,
+        "snippet": "fs.rmSync(emptyDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L381"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 432,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L432"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 473,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L473"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 572,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L572"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 605,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L605"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 654,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L654"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 695,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L695"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 853,
+        "snippet": "fs.rmSync(unrelatedDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L853"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 854,
+        "snippet": "fs.rmSync(fakeHome, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L854"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 930,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L930"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 972,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L972"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 1006,
+        "snippet": "fs.writeFileSync(localRulePath, customRule, \"utf8\");",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1006"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 1072,
+        "snippet": "fs.writeFileSync(dummyDriverPath, \"#!/usr/bin/env sh\\necho 'cua-driver 0.73.1'\\n\", { encoding: \"utf8\", mode: 0o755, });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1072"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 1114,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/test.mjs#L1114"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/policy.ts",
+        "line": 800,
+        "snippet": "fs.writeFileSync(auditPath, tail, \"utf8\");",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/policy.ts#L800"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/policy.ts",
+        "line": 813,
+        "snippet": "fs.appendFileSync(auditPath, line, \"utf8\");",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/policy.ts#L813"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/install.mjs",
+        "line": 290,
+        "snippet": "\" Install plugin files into ~/.gemini/config/plugins/agy-cua-desktop (or project).\",",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L290"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/install.mjs",
+        "line": 300,
+        "snippet": "\" Inspect or update ~/.gemini/config/agy-cua-desktop.json policy overrides.\",",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/scripts/install.mjs#L300"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/mcp-server.ts",
+        "line": 295,
+        "snippet": "`Check policyMode or enableBrowserTools in ~/.gemini/config/agy-cua-desktop.json.`,",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/mcp-server.ts#L295"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "src/policy.ts",
+        "line": 448,
+        "snippet": "\"delivery_mode='foreground' is blocked in 'strict-background' mode. Keep background delivery or switch policyMode to 'smart' in ~/.gemini/config/agy-cua-desktop.json.\",",
+        "githubBlobUrl": "https://github.com/antigravity-plugins/agy-cua-desktop/blob/ff5fcd294e2407706af2d0a85ae5105ecdf68691/src/policy.ts#L448"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.2.0",
+      "sha": "ff5fcd294e2407706af2d0a85ae5105ecdf68691",
+      "scannedAt": "2026-12-07T06:26:44.387Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
