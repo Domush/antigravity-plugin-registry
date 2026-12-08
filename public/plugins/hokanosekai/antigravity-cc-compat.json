@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "id": "hokanosekai/antigravity-cc-compat",
+  "sha": "4d65c04a0991a7a4372e86d902cea8c77cc3514e",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-08T12:17:19.893Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "cc-compat",
+    "displayName": "Claude Code Compatibility (cc-compat)",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "cc-compat",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "read_file|view_file|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "type": "command",
+        "command": "python3 ./scripts/claude_compat.py post-tool-use",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "cc-compat",
+        "slashCommand": "/cc-compat",
+        "description": "Inspect active, path-gated, and path-matched Claude Code instructions (CLAUDE.md and .claude/rules/**/*.md) discovered by the cc-compat plugin for a workspace or target file path. Use when debugging rule loading, checking which rules match ",
+        "disableModelInvocation": false,
+        "file": "skills/cc-compat/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/cc-compat"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PostToolUse",
+      "PreInvocation",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Claude Code Compatibility (`cc-compat`) for Antigravity\n\n`antigravity-cc-compat` is a zero-dependency Antigravity plugin that automatically bridges Claude Code project instructions (`CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, and `.claude/rules/**/*.md`) into Antigravity sessions with **lazy path-gated loading** and per-conversation deduplication.\n\n## How It Works (Hybrid Lazy Path-Gated Loading)\n\nInstead of flooding the context window at startup with every path-scoped rule in a repository, `cc-compat` uses three Antigravity lifecycle hooks:\n\n1. **`SessionStart`**\n   - Discovers unconditional instructions (`CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, and `.claude/rules/**/*.md` without `paths:` / `globs:` frontmatter) and injects them immediately.\n   - Discovers path-gated rules (`.claude/rules/**/*.md` with `paths:` / `globs:` frontmatter, plus nested subdirectory `CLAUDE.md` / `CLAUDE.local.md` files) and injects only a compact index (`Path-Gated Claude Rules (Lazy-Loaded)`) listing their paths, glob patterns, and optional descriptions—never their bodies.\n   - Returns `{}` (zero noise) in repositories with no Claude Code instructions.\n2. **`PostToolUse`** *(matched on `read_file`, `view_file`, `edit_file`, `write_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content`)*\n   - Reads the touched file path(s) from tool arguments (without re-scanning the repository), matches them against the cached gated rule index, and queues matching rule paths in locked per-conversation state.\n3. **`PreInvocation`**\n   - Also extracts path hints from `lastUserInput`, merges them with queued `PostToolUse` paths, and injects the body of any newly matched gated rule once per conversation (`## Path-Matched Claude Rules`).\n   - Already-injected rules are deduplicated and never re-emitted.\n\nA companion `rules/AGENTS.md` rule reminds the agent to honor injected instructions and to `read_file` a matching path-gated rule from the startup index before creating brand-new files in a gated path.\n\n## Installation\n\n### From GitHub with Antigravity CLI\n\n```bash\nagy plugin install https://github.com/hokanosekai/antigravity-cc-compat\n```\n\n### Manual Clone\n\n```bash\ngit clone https://github.com/hokanosekai/antigravity-cc-compat.git ~/.gemini/config/plugins/cc-compat\n```\n\n### Local Development Install\n\nFrom a local checkout:\n\n```bash\nmake install-plugin\n```\n\nThis copies `plugin.json`, `hooks.json`, `README.md`, `assets/`, `rules/`, `skills/`, `scripts/`, and `src/` into `~/.gemini/config/plugins/cc-compat` (override destination with `PLUGIN_DIR=...`).\n\n## Supported Claude Code Features\n\n| Feature | Behavior |\n| :--- | :--- |\n| `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` | Walked from the git root down to the workspace root and `cwd`; loaded unconditionally at `SessionStart`. |\n| `.claude/rules/**/*.md` (no `paths`/`globs`) | Loaded unconditionally at `SessionStart`. |\n| `.claude/rules/**/*.md` (`paths:` or `globs:` frontmatter) | Lazy-loaded on demand when a matching file path is touched or mentioned; indexed at startup with optional `description:`. |\n| Nested subdirectory `CLAUDE.md` / `CLAUDE.local.md` | Discovered up to depth 6 (skipping `.git`, `node_modules`, `.venv`, `build`, `dist`, etc.) and lazy-loaded when files under that subdirectory are touched or mentioned. |\n| `@path` recursive imports | Expands relative `@path` imports within scope root (max depth 5, cycle-safe, ignores fenced code blocks and inline backticks). `~/` imports require `CLAUDE_COMPAT_INCLUDE_GLOBAL=true`. |\n| `AGENTS.md` / `GEMINI.md` symlink deduplication | Any Claude instruction file whose resolved realpath matches an `AGENTS.md` or `GEMINI.md` in the workspace ancestor chain is skipped to avoid double-loading native Antigravity instructions. |\n| Global `~/.claude/CLAUDE.md` & `~/.claude/rules/**/*.md` | Opt-in via `CLAUDE_COMPAT_INCLUDE_GLOBAL=true`. |\n\n## Inspecting Discovered Rules\n\nUse the bundled `cc-compat` skill or run the CLI directly:\n\n```bash\npython3 ~/.gemini/config/plugins/cc-compat/scripts/claude_compat.py inspect --cwd /path/to/repo\npython3 ~/.gemini/config/plugins/cc-compat/scripts/claude_compat.py inspect --cwd /path/to/repo --path api/cmd/main.go\n```\n\n## Environment Variables\n\n| Variable | Default | Description |\n| :--- | :--- | :--- |\n| `CLAUDE_COMPAT_ENABLED` | `true` | Set to `false` (`0`, `no`, `off`) to disable all hooks and return `{}`. |\n| `CLAUDE_COMPAT_INCLUDE_GLOBAL` | `false` | Set to `true` (`1`, `yes`, `on`) to include `~/.claude/CLAUDE.md`, `~/.claude/rules/**/*.md`, and `~/` `@imports`. |\n| `CLAUDE_COMPAT_CLAUDE_DIR` | `$CLAUDE_CONFIG_DIR` or `~/.claude` | Override the global Claude configuration directory. |\n| `CLAUDE_COMPAT_EXCLUDE_RULES` | *(empty)* | Comma-separated glob patterns for rules to exclude (e.g., `drafts/**,*.local.md`). |\n| `CLAUDE_COMPAT_MAX_FILE_BYTES` | `24000` | Maximum UTF-8 bytes per injected rule section before line-safe truncation with a `read_file` hint. |\n| `CLAUDE_COMPAT_MAX_INJECT_BYTES` | `48000` | Maximum total UTF-8 bytes per hook injection; overflow rules remain queued or listed as pointers. |\n| `CLAUDE_COMPAT_STATE_DIR` | `$PLUGIN_DATA/state` or `/tmp/antigravity-cc-compat-state-<uid>` | Override the directory used for per-conversation state and lock files. |\n\n## Security & Budget Safeguards\n\n- **Fail-open hooks**: Invalid CLI arguments, malformed stdin JSON, missing `conversationId`, or unexpected errors log a warning to `stderr` and emit `{}` with exit code `0` so the agent loop is never blocked.\n- **Path & symlink containment**: `.claude/rules/` walks reject symlinks resolving outside the workspace/git root; `@imports` outside scope root are replaced with `[skipped out-of-scope import: ...]`; `~/` imports are disabled unless `CLAUDE_COMPAT_INCLUDE_GLOBAL=true` and must resolve within `CLAUDE_COMPAT_CLAUDE_DIR`.\n- **Byte budgets**: Per-file (`24 KB`) and per-event (`48 KB`) UTF-8 budgets truncate cleanly on line boundaries. Overflowing path-matched rules remain queued in `pending_rules` for subsequent `PreInvocation` turns.\n- **Locked state & GC**: Conversation state is keyed by SHA-256 of `conversationId`, updated atomically under `fcntl.flock`, and stale state files older than 7 days are cleaned up on `SessionStart`.\n\n## Development\n\nRequires Python 3.11+. Runtime has zero third-party dependencies (standard library only).\n\n```bash\nmake test            # Run pytest suite\nmake lint            # Run ruff check on src/ and tests/\nmake format          # Run ruff format on src/ and tests/\nmake install-plugin  # Install plugin files into ~/.gemini/config/plugins/cc-compat\n```\n\n## License\n\nMIT — see [LICENSE](LICENSE).\n",
+  "latestReleaseNotes": "Initial public release of **antigravity-cc-compat** (`cc-compat`) — a zero-dependency Antigravity plugin that automatically loads `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, and lazy path-gated `.claude/rules/**/*.md` via Antigravity lifecycle hooks.\n\n### Highlights\n- **Hybrid lazy loading (`SessionStart` + `PostToolUse` + `PreInvocation`):** Loads unconditional project instructions + a compact path-gated index at startup, and deterministically auto-injects path-gated rules and nested subdirectory `CLAUDE.md` files once per conversation when matching files are touched or mentioned.\n- **Full Claude Code rule fidelity:** Supports `paths:` / `globs:` YAML frontmatter (inline lists, multiline lists, comma-separated scalars, `**`, braces, `!negation`), `@path/to/file` imports (code-fence aware, cycle-safe, repo-contained), monorepo dual-root scoping, and `CLAUDE.md -> AGENTS.md` / `GEMINI.md` symlink deduplication.\n- **Directly installable from GitHub:** Zero runtime dependencies (Python 3.11+ stdlib only) with `plugin.json` and `hooks.json` at repository root.",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "prompt_mentions_shell",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"cc-compat\" executes a shell command on PostToolUse (matcher: read_file|view_file|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content).",
+        "file": "hooks.json",
+        "line": 16,
+        "snippet": "python3 ./scripts/claude_compat.py post-tool-use",
+        "githubBlobUrl": "https://github.com/hokanosekai/antigravity-cc-compat/blob/4d65c04a0991a7a4372e86d902cea8c77cc3514e/hooks.json#L16"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/claude_compat/state.py",
+        "line": 117,
+        "snippet": "os.unlink(tmp_path)",
+        "githubBlobUrl": "https://github.com/hokanosekai/antigravity-cc-compat/blob/4d65c04a0991a7a4372e86d902cea8c77cc3514e/src/claude_compat/state.py#L117"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/cc-compat/SKILL.md",
+        "line": 24,
+        "snippet": "If `$PLUGIN_ROOT` is not set in a standalone shell, run the script from the installed plugin directory (typically `~/.gemini/config/plugins/cc-compat/scripts/claude_compat.py`).",
+        "githubBlobUrl": "https://github.com/hokanosekai/antigravity-cc-compat/blob/4d65c04a0991a7a4372e86d902cea8c77cc3514e/skills/cc-compat/SKILL.md#L24"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "4d65c04a0991a7a4372e86d902cea8c77cc3514e",
+      "scannedAt": "2026-12-08T12:17:19.893Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

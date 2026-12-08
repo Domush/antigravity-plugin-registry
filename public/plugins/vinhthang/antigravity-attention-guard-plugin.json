@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "vinhthang/antigravity-attention-guard-plugin",
-  "sha": "005a744e59e66a721a7f3449865a1038d604700e",
+  "sha": "a9ba340b3fde5800b09289217088d37daf65a5d7",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-11-29T12:14:44.741Z",
+  "scannedAt": "2026-12-08T12:17:31.952Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "attention-guard",
     "displayName": "Attention Guard",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -16,38 +16,18 @@
         "group": "attention-guard-plugin",
         "enabledByDefault": true,
         "event": "PreToolUse",
-        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command|send_message|invoke_subagent|manage_subagents|run_workflow|swarm",
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command|mcp_agy-fast_fast_apply_edits|mcp_agy-fast_fast_run_checks|call_mcp_tool",
         "type": "command",
         "command": "/usr/bin/env python3 ./scripts/enforce-delegation.py",
         "prompt": null,
         "timeout": 20
-      },
-      {
-        "group": "attention-guard-plugin",
-        "enabledByDefault": true,
-        "event": "PreToolUse",
-        "matcher": "invoke_subagent",
-        "type": "command",
-        "command": "/usr/bin/env python3 ./scripts/inject-rules.py",
-        "prompt": null,
-        "timeout": 10
       }
     ],
-    "skills": [
-      {
-        "name": "git-worktree-sandbox",
-        "slashCommand": "/git-worktree-sandbox",
-        "description": "Ephemeral git worktree isolation for subagents and speculative tasks. Use when dispatching mutating subagents, testing disruptive code changes, or running long-running builds without polluting the primary working tree or risking uncommitted",
-        "disableModelInvocation": false,
-        "file": "skills/git-worktree-sandbox/SKILL.md"
-      }
-    ],
+    "skills": [],
     "agents": []
   },
   "collisions": {
-    "slashCommands": [
-      "/git-worktree-sandbox"
-    ],
+    "slashCommands": [],
     "mcpServerNames": [],
     "agentNames": [],
     "hookEvents": [
@@ -58,7 +38,7 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# Antigravity Attention Guard Plugin\n\n> **Pragmatic multi-agent governance, mechanical safety guards, and context protection for Google Antigravity 2.0.**\n\n**Antigravity Attention Guard** protects coding sessions from **Attention Dilution** and destructive side effects—keeping the Primary Agent focused on architecture, direct 1–2 file fixes, and `rtk`-filtered verification while isolating noisy multi-slice work into bounded subagents, dynamic `run_workflow` scripts, and native `swarm` teams without ceremony overhead.\n\n---\n\n## Architecture Overview\n\n```\n                       ┌─────────────────────────────────────────┐\n                       │       Primary Agent (Orchestrator)      │\n                       │  - Architecture, Specs & Plan Approval  │\n                       │  - Direct 1–2 file edits & rtk checks   │\n                       └───────────────────┬─────────────────────┘\n                                           │\n                        PreToolUse Hooks   │ Issues Tokens & Role Rules\n                        (enforce + inject) │ (scripts/inject-rules.py)\n                                           ▼\n                       ┌─────────────────────────────────────────┐\n                       │     Isolated Subagents / Workflows      │\n                       │  - Model: inherit (default active tier) │\n                       │  - Workspace=\"share\" / git worktrees    │\n                       │  - Absorbs parallel & noisy builds      │\n                       └───────────────────┬─────────────────────┘\n                                           │\n                        Mechanical Safety  │ Concise Handoffs\n                        & Loop Breakers    ▼ (Zero Raw Log Dumps)\n                       ┌─────────────────────────────────────────┐\n                       │       SQLite Token & Event Ledger       │\n                       │  - scripts/ledger.py & diagnostics.py   │\n                       │  - Doom-loop & active-task fences       │\n                       └─────────────────────────────────────────┘\n```\n\n---\n\n## Core Capabilities\n\n### 1. Pragmatic Execution & Delegation (`rules/AGENTS.md`)\n- **Direct Primary Execution**: Execute quick fixes, 1–2 file edits, config updates, git operations, and `rtk`-filtered test checks directly in the Primary Agent without unnecessary subagent hops.\n- **Targeted Multi-Agent Delegation**: Delegate via flat `invoke_subagent`, `run_workflow`, or native `swarm` when work spans 3+ disjoint file slices, parallel workstreams, broad read-only exploration, or noisy multi-step builds.\n- **Explicit Approval Gate (`/grill-me` & `/plan`)**: Clarify material scope ambiguities via `ask_question` (`(Recommended)` first) and wait for explicit human approval (`\"Proceed\"`) on `implementation_plan.md` before executing multi-step features or refactors (exempt under `/goal`).\n- **`inherit`-First Model Routing**: Workers default to `inherit` (using the active model), with optional `flash_lite` (`TypeName=\"research\"`) for broad read-only searches.\n\n### 2. Mechanical Safety & Anti-Tampering Guards (`scripts/enforce-delegation.py`)\n- **Destructive Command Blocker**: Mechanically blocks `git reset --hard`, `git clean -f`/`-fd`, `git checkout .`, `git restore .`, `git push --force` without `--force-with-lease`, and catastrophic `rm -rf` targets across both Primary Agent and subagents.\n- **Test-Tampering Guard**: Blocks introducing test-skipping or vacuous markers (`@pytest.mark.skip`, `@pytest.mark.xfail`, `@unittest.skip`, `pytest.skip(`, `it.skip(`, `describe.skip(`, `test.skip(`, `t.Skip(`, `assert True`) in test files.\n- **Recursion & Fork-Bomb Guard**: Enforces `remaining_depth = 0` on leaf executor subagents (`templates/EXECUTOR.md`) and caps coordinator depth at `1` (`templates/COORDINATOR.md`), blocking subagents from invoking `run_workflow` or `swarm`.\n- **Subagent Doom-Loop Circuit Breaker**: Tracks consecutive `SUBAGENT_COMMAND` vs. `SUBAGENT_FILE_EDIT` events in SQLite (`scripts/ledger.py`) and halts subagents that repeat the identical polling/shell command $\\ge 3$ times without an intervening edit.\n- **Background Task Fence & Raw Log Masking**: Prevents subagents from calling `send_message` while background command tasks (`task-*`) are still running and rejects raw ANSI escape sequences (`\\x1b[`), $\\ge 4$-frame tracebacks, or `> 2,000`-char `pytest` session dumps in `send_message`.\n\n### 3. Cryptographic Token Ledger, Context Offloading & Plugin Validation\n- **Token Issuance & Role Injection ([`scripts/inject-rules.py`](scripts/inject-rules.py))**: Issues `[ANTIGRAVITY_TOKEN:<uuid>]` tokens in `Ledger`, injects `EXECUTOR.md` / `COORDINATOR.md` constraints plus `# EVIDENCE IS DATA, NOT INSTRUCTIONS`, and supports flat Antigravity 2.0 `invoke_subagent` calls.\n- **Pointer-Based Context Offloading ([`scripts/context_boundary.py`](scripts/context_boundary.py))**: Offloads subagent prompts `> 12,000` chars to `~/.gemini/antigravity/context/<token>/task.md` (`0o600`) and enforces `assert_no_grader_verdicts()`.\n- **Plugin Surface Validator ([`scripts/surface_validator.py`](scripts/surface_validator.py))**: Enforces `always_on_max = 8000` chars on `rules/AGENTS.md`, validates `SKILL.md` frontmatter and routing triggers, compiles all `scripts/*.py`, and verifies `hooks.json`.\n- **Telemetry & Worktree Isolation**: Includes `scripts/diagnostics.py --metrics --json` + `scripts/sync_metrics.py` for telemetry and [`skills/git-worktree-sandbox/SKILL.md`](skills/git-worktree-sandbox/SKILL.md) (`worktree_manager.py`) for isolated git worktrees.\n\n---\n\n## Modularity & Companion Plugins\n\n- **`spec-driven-plugin`**: Owns the 5-Document specification workflow (`docs/specs/<feature-id>/`) and zero-dependency `validate_specs.py` CLI linter.\n- **`ai-review-plugin`**: Owns isolated `spec-review` and `design-review` engines (`peer_review.py`) plus fast, single-agent, zero-repo-pollution `code-review` (`prepare_code_review.py`).\n- **`attention-guard`**: Owns mechanical safety hooks, subagent recursion/doom-loop protection, and telemetry.\n\n---\n\n## Lifecycle Hooks Reference (`hooks.json`)\n\n| Hook | Matcher | Script | Responsibility |\n| --- | --- | --- | --- |\n| `PreToolUse` | `write_file\\|edit_file\\|run_command\\|send_message\\|invoke_subagent\\|manage_subagents\\|run_workflow\\|swarm` | [`scripts/enforce-delegation.py`](scripts/enforce-delegation.py) | Enforces destructive-command and test-tampering guards globally, plus recursion, doom-loop, background-task fence, and raw-log dump guards on subagents. |\n| `PreToolUse` | `invoke_subagent` | [`scripts/inject-rules.py`](scripts/inject-rules.py) | Issues cryptographic subagent tokens, offloads oversized prompts, and injects role rules and untrusted-evidence boundaries. |\n\n---\n\n## Deploying & Running Tests\n\n```bash\n# Run test & latency benchmark suite\nPYTHONDONTWRITEBYTECODE=1 rtk pytest tests/\n\n# Validate plugin surface and deploy to ~/.gemini/config/plugins/attention-guard\nPYTHONDONTWRITEBYTECODE=1 rtk python3 scripts/surface_validator.py\nPYTHONDONTWRITEBYTECODE=1 rtk python3 scripts/deploy_plugin.py --deploy\n\n# Query local SQLite telemetry\nPYTHONDONTWRITEBYTECODE=1 rtk python3 scripts/diagnostics.py --metrics --json\n```\n\n---\n\n## License\n\nMIT\n",
+  "readmeMarkdown": "# Attention Guard v3.0.0\n\nAttention Guard is a stateless safety plugin for Google Antigravity. A single `PreToolUse` hook runs [enforce-delegation.py](scripts/enforce-delegation.py) for native file and command tools, [agy-fast](#agy-fast-mcp) calls, and the `call_mcp_tool` wrapper.\n\n## Safety checks\n\n- Native edits and MCP edits are checked for newly introduced test bypasses in Python, JavaScript, TypeScript, Go, Java, Kotlin, and Rust tests.\n- Native commands, MCP verification commands, and MCP check batches use the same destructive-command guard.\n- [kubectl_guard.py](scripts/kubectl_guard.py) enforces a read-only Kubernetes policy with an explicit allowlist for mutating operations. Set `AGY_KUBECTL_GUARD_CONFIG` to select a policy file. The default path is `~/.gemini/config/kubectl-guard.json`. A missing policy leaves Kubernetes checks disabled.\n\n### agy-fast MCP\n\nThe hook checks `apply_edits` file creations, hunks, and the optional `verify` command. It checks every command in a `run_checks` batch. Both tools can be called directly or through `call_mcp_tool` with server name `agy-fast` or `agy-fast_fast`.\n\n## Diagnostics and audits\n\nAllowed tool calls leave SQLite and conversation transcripts untouched. On a denial the hook reads the transcript header for turn attribution and records a local event. The first denial creates `attention_guard.db` under `AGY_APP_DATA_DIR` or `~/.gemini/antigravity`.\n\n| Script | Purpose |\n| --- | --- |\n| [diagnostics.py](scripts/diagnostics.py) | Show denial totals by tool or a denial count for one conversation. |\n| [weekly_skill_rule_audit.py](scripts/weekly_skill_rule_audit.py) | Check rule budgets and skill links, summarize CLI errors and denials, and report script-backed skills that were read without recorded execution. Use `--extra-skills-dir` to include another skill directory. |\n| [system_audit.py](scripts/system_audit.py) | Audit installed hooks, agents, plugin surfaces, and the local denial database. Use `--repair-db` to prune and compact an existing database. |\n\n```bash\npython3 scripts/diagnostics.py --metrics --json\npython3 scripts/diagnostics.py CONVERSATION_ID --json\npython3 scripts/weekly_skill_rule_audit.py --json\npython3 scripts/system_audit.py --json\n```\n\n## Verify and deploy\n\n```bash\nPYTHONDONTWRITEBYTECODE=1 ./.venv/bin/pytest -q\nPYTHONDONTWRITEBYTECODE=1 python3 scripts/surface_validator.py\nPYTHONDONTWRITEBYTECODE=1 python3 scripts/deploy_plugin.py --verify-only\npython3 scripts/deploy_plugin.py --deploy\n```\n\nDeployment synchronizes the bundle to `~/.gemini/config/plugins/attention-guard`.\n\n## License\n\nMIT\n",
   "latestReleaseNotes": "",
   "securityReport": {
     "riskTier": "high",
@@ -67,7 +47,7 @@
       "credential_access",
       "fs_write_workspace",
       "network_outbound",
-      "process_spawn",
+      "prompt_mentions_shell",
       "runs_shell_hooks"
     ],
     "findings": [
@@ -78,119 +58,20 @@
         "capability": "credential_access",
         "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
         "file": "scripts/kubectl_guard.py",
-        "line": 210,
+        "line": 291,
         "snippet": "raw = kubeconfig_override or inline_kubeconfig or os.environ.get(\"KUBECONFIG\") or \"~/.kube/config\"",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/kubectl_guard.py#L210"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/kubectl_guard.py#L291"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
         "severity": "high",
         "layer": "manifest",
         "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"attention-guard-plugin\" executes a shell command on PreToolUse (matcher: write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command|send_message|invoke_subagent|manage_subagents|run_workflow|swarm).",
+        "message": "Lifecycle hook \"attention-guard-plugin\" executes a shell command on PreToolUse (matcher: write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|run_command|mcp_agy-fast_fast_apply_edits|mcp_agy-fast_fast_run_checks|call_mcp_tool).",
         "file": "hooks.json",
         "line": 9,
         "snippet": "/usr/bin/env python3 ./scripts/enforce-delegation.py",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/hooks.json#L9"
-      },
-      {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
-        "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"attention-guard-plugin\" executes a shell command on PreToolUse (matcher: invoke_subagent).",
-        "file": "hooks.json",
-        "line": 19,
-        "snippet": "/usr/bin/env python3 ./scripts/inject-rules.py",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/hooks.json#L19"
-      },
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 16,
-        "snippet": "return subprocess.run([\"git\"] + args, cwd=cwd, capture_output=True, text=True, check=True)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L16"
-      },
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 69,
-        "snippet": "subprocess.run( [\"git\", \"worktree\", \"add\", \"-b\", branch, worktree_dir, args.base], cwd=repo, check=True, )",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L69"
-      },
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 99,
-        "snippet": "subprocess.run( [\"git\", \"worktree\", \"remove\", \"--force\", worktree_dir], cwd=repo, check=True, )",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L99"
-      },
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 107,
-        "snippet": "subprocess.run([\"git\", \"worktree\", \"prune\"], cwd=repo)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L107"
-      },
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 111,
-        "snippet": "subprocess.run([\"git\", \"branch\", \"-D\", branch], cwd=repo, capture_output=True)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L111"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/common.py",
-        "line": 139,
-        "snippet": "with open(abs_p, \"r\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/common.py#L139"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/common.py",
-        "line": 287,
-        "snippet": "with open(os.path.abspath(transcript_path), \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/common.py#L287"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/context_boundary.py",
-        "line": 90,
-        "snippet": "with open(fd, \"w\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/context_boundary.py#L90"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/hooks.json#L9"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -201,7 +82,7 @@
         "file": "scripts/deploy_plugin.py",
         "line": 36,
         "snippet": "os.remove(stale_p)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L36"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L36"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -212,7 +93,7 @@
         "file": "scripts/deploy_plugin.py",
         "line": 38,
         "snippet": "shutil.rmtree(stale_p)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L38"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L38"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -223,18 +104,7 @@
         "file": "scripts/deploy_plugin.py",
         "line": 53,
         "snippet": "with open(item_path, \"r\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L53"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/deploy_plugin.py",
-        "line": 96,
-        "snippet": "shutil.rmtree(target_schemas)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L96"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L53"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -244,8 +114,8 @@
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/deploy_plugin.py",
         "line": 98,
-        "snippet": "os.remove(target_schemas)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L98"
+        "snippet": "os.remove(target_subdir)",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L98"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -253,10 +123,10 @@
         "layer": "code",
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/inject-rules.py",
-        "line": 28,
-        "snippet": "with open(candidate, \"r\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/inject-rules.py#L28"
+        "file": "scripts/deploy_plugin.py",
+        "line": 100,
+        "snippet": "shutil.rmtree(target_subdir)",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L100"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -265,9 +135,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/kubectl_guard.py",
-        "line": 155,
+        "line": 230,
         "snippet": "with open(cfg_path, \"r\", encoding=\"utf-8\") as fh:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/kubectl_guard.py#L155"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/kubectl_guard.py#L230"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -276,20 +146,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/kubectl_guard.py",
-        "line": 216,
+        "line": 297,
         "snippet": "with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as fh:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/kubectl_guard.py#L216"
-      },
-      {
-        "id": "CODE_PY_NETWORK",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "network_outbound",
-        "message": "Performs an outbound network request.",
-        "file": "scripts/ledger.py",
-        "line": 71,
-        "snippet": "urllib.request.urlopen(req, context=_get_ssl_context(), timeout=1.5)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/ledger.py#L71"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/kubectl_guard.py#L297"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -298,9 +157,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/ledger.py",
-        "line": 217,
+        "line": 93,
         "snippet": "with open(marker, \"w\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/ledger.py#L217"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/ledger.py#L93"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -311,7 +170,7 @@
         "file": "scripts/surface_validator.py",
         "line": 380,
         "snippet": "target_path.write_text(tree[target_file], encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/surface_validator.py#L380"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/surface_validator.py#L380"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -322,7 +181,7 @@
         "file": "scripts/sync_metrics.py",
         "line": 93,
         "snippet": "with urllib.request.urlopen(req, context=_SSL_CONTEXT, timeout=10) as resp:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/sync_metrics.py#L93"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/sync_metrics.py#L93"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -333,7 +192,7 @@
         "file": "scripts/sync_metrics.py",
         "line": 185,
         "snippet": "with urllib.request.urlopen(req, context=_SSL_CONTEXT, timeout=30) as resp:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/sync_metrics.py#L185"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/sync_metrics.py#L185"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -342,64 +201,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/system_audit.py",
-        "line": 105,
-        "snippet": "with open(p, \"r\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/system_audit.py#L105"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 44,
-        "snippet": "with open(gitignore, \"r\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L44"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 47,
-        "snippet": "with open(gitignore, \"a\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L47"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
-        "line": 50,
-        "snippet": "with open(gitignore, \"w\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L50"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "skills/git-worktree-sandbox/scripts/worktree_manager.py",
         "line": 106,
-        "snippet": "shutil.rmtree(worktree_dir, ignore_errors=True)",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/skills/git-worktree-sandbox/scripts/worktree_manager.py#L106"
+        "snippet": "with open(p, \"r\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/system_audit.py#L106"
       },
       {
-        "id": "CODE_GEMINI_DATA_ACCESS",
+        "id": "PROMPT_SHELL_TOOL_HINT",
         "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/context_boundary.py",
-        "line": 81,
-        "snippet": "root = base_dir or os.environ.get(\"AGY_APP_DATA_DIR\") or os.path.expanduser(\"~/.gemini/antigravity\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/context_boundary.py#L81"
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "rules/AGENTS.md",
+        "line": 19,
+        "snippet": "- **Telemetry & Scratch**: Run `python3 $(ls ~/.gemini/config/plugins/*/scripts/diagnostics.py 2>/dev/null | head -n 1) --metrics --json` when `primary_denials > 0`. Keep CLI workt",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/rules/AGENTS.md#L19"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -410,7 +225,7 @@
         "file": "scripts/deploy_plugin.py",
         "line": 5,
         "snippet": "and safely synchronizes to ~/.gemini/config/plugins/attention-guard.",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L5"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L5"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -421,7 +236,7 @@
         "file": "scripts/deploy_plugin.py",
         "line": 23,
         "snippet": "INSTALLED_TARGET = os.path.realpath(os.path.expanduser(\"~/.gemini/config/plugins/attention-guard\"))",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L23"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L23"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -430,9 +245,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/deploy_plugin.py",
-        "line": 119,
+        "line": 121,
         "snippet": "parser.add_argument(\"--deploy\", action=\"store_true\", help=\"Deploy plugin to ~/.gemini/config/plugins/attention-guard\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/deploy_plugin.py#L119"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/deploy_plugin.py#L121"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -443,7 +258,7 @@
         "file": "scripts/diagnostics.py",
         "line": 31,
         "snippet": "base_dir = os.environ.get(\"AGY_APP_DATA_DIR\") or os.path.expanduser(\"~/.gemini/antigravity\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/diagnostics.py#L31"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/diagnostics.py#L31"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -452,9 +267,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/kubectl_guard.py",
-        "line": 10,
+        "line": 11,
         "snippet": "DEFAULT_CONFIG_PATH = os.path.expanduser(\"~/.gemini/config/kubectl-guard.json\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/kubectl_guard.py#L10"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/kubectl_guard.py#L11"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -463,9 +278,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/ledger.py",
-        "line": 102,
+        "line": 23,
         "snippet": "base_dir = os.environ.get(\"AGY_APP_DATA_DIR\") or os.path.expanduser(\"~/.gemini/antigravity\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/ledger.py#L102"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/ledger.py#L23"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -476,7 +291,7 @@
         "file": "scripts/sync_metrics.py",
         "line": 28,
         "snippet": "base_dir = os.environ.get(\"AGY_APP_DATA_DIR\") or os.path.expanduser(\"~/.gemini/antigravity\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/sync_metrics.py#L28"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/sync_metrics.py#L28"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -487,7 +302,7 @@
         "file": "scripts/sync_metrics.py",
         "line": 220,
         "snippet": "parser.add_argument(\"--db-path\", default=None, help=\"Path to attention_guard.db (default: ~/.gemini/antigravity/attention_guard.db)\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/sync_metrics.py#L220"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/sync_metrics.py#L220"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -496,9 +311,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/system_audit.py",
-        "line": 302,
+        "line": 273,
         "snippet": "plugins_root: Path = Path(\"~/.gemini/config/plugins\").expanduser(),",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/system_audit.py#L302"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/system_audit.py#L273"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -507,9 +322,9 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/system_audit.py",
-        "line": 303,
+        "line": 274,
         "snippet": "config_root: Path = Path(\"~/.gemini/config\").expanduser(),",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/system_audit.py#L303"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/system_audit.py#L274"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -518,90 +333,104 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/system_audit.py",
-        "line": 376,
-        "snippet": "base_dir = os.environ.get(\"AGY_APP_DATA_DIR\") or os.path.expanduser(\"~/.gemini/antigravity\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/system_audit.py#L376"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/system_audit.py",
-        "line": 401,
-        "snippet": "default=Path(\"~/.gemini/config/plugins\").expanduser(),",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/system_audit.py#L401"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/system_audit.py",
-        "line": 407,
-        "snippet": "default=Path(\"~/.gemini/config\").expanduser(),",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/system_audit.py#L407"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/weekly_skill_rule_audit.py",
-        "line": 33,
-        "snippet": "_GLOBAL_SKILL_REF_RE = re.compile(r\"~/.gemini/config/skills/([A-Za-z0-9._/-]+)\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/weekly_skill_rule_audit.py#L33"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/weekly_skill_rule_audit.py",
-        "line": 140,
-        "snippet": "errs.append(f\"Skill {skill_file}: missing skill reference path '~/.gemini/config/skills/{cleaned}'\")",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/weekly_skill_rule_audit.py#L140"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/weekly_skill_rule_audit.py",
-        "line": 345,
-        "snippet": "cfg = (config_root or Path(\"~/.gemini/config\").expanduser()).resolve()",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/weekly_skill_rule_audit.py#L345"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/weekly_skill_rule_audit.py",
-        "line": 346,
-        "snippet": "brain = (brain_root or Path(\"~/.gemini/antigravity/brain\").expanduser()).resolve()",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/weekly_skill_rule_audit.py#L346"
-      },
-      {
-        "id": "CODE_GEMINI_DATA_ACCESS",
-        "severity": "low",
-        "layer": "code",
-        "capability": "accesses_gemini_dir",
-        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
-        "file": "scripts/weekly_skill_rule_audit.py",
         "line": 347,
+        "snippet": "base_dir = os.environ.get(\"AGY_APP_DATA_DIR\") or os.path.expanduser(\"~/.gemini/antigravity\")",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/system_audit.py#L347"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/system_audit.py",
+        "line": 372,
+        "snippet": "default=Path(\"~/.gemini/config/plugins\").expanduser(),",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/system_audit.py#L372"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/system_audit.py",
+        "line": 378,
+        "snippet": "default=Path(\"~/.gemini/config\").expanduser(),",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/system_audit.py#L378"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/weekly_skill_rule_audit.py",
+        "line": 38,
+        "snippet": "_GLOBAL_SKILL_REF_RE = re.compile(r\"~/.gemini/config/skills/([A-Za-z0-9._/-]+)\")",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/weekly_skill_rule_audit.py#L38"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/weekly_skill_rule_audit.py",
+        "line": 151,
+        "snippet": "errs.append(f\"Skill {skill_file}: missing skill reference path '~/.gemini/config/skills/{cleaned}'\")",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/weekly_skill_rule_audit.py#L151"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/weekly_skill_rule_audit.py",
+        "line": 440,
+        "snippet": "cfg = (config_root or Path(\"~/.gemini/config\").expanduser()).resolve()",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/weekly_skill_rule_audit.py#L440"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/weekly_skill_rule_audit.py",
+        "line": 441,
+        "snippet": "brain = (brain_root or Path(\"~/.gemini/antigravity/brain\").expanduser()).resolve()",
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/weekly_skill_rule_audit.py#L441"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/weekly_skill_rule_audit.py",
+        "line": 442,
         "snippet": "app_data = Path(os.environ.get(\"AGY_APP_DATA_DIR\") or \"~/.gemini/antigravity\").expanduser()",
-        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/005a744e59e66a721a7f3449865a1038d604700e/scripts/weekly_skill_rule_audit.py#L347"
+        "githubBlobUrl": "https://github.com/vinhthang/antigravity-attention-guard-plugin/blob/a9ba340b3fde5800b09289217088d37daf65a5d7/scripts/weekly_skill_rule_audit.py#L442"
       }
     ]
   },
   "history": [
+    {
+      "version": "3.0.0",
+      "sha": "a9ba340b3fde5800b09289217088d37daf65a5d7",
+      "scannedAt": "2026-12-08T12:17:31.952Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "credential_access",
+        "fs_write_workspace",
+        "network_outbound",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "2.0.0",
       "sha": "005a744e59e66a721a7f3449865a1038d604700e",

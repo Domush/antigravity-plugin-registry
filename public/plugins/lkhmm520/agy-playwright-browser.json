@@ -1,0 +1,463 @@
+{
+  "schemaVersion": 1,
+  "id": "lkhmm520/agy-playwright-browser",
+  "sha": "cadf2957ea8110462cb25345cd6df2c0c337f0b2",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-08T12:15:33.618Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-playwright-browser",
+    "displayName": "Playwright Browser",
+    "version": "1.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "agy-playwright-browser-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "call_mcp_tool|mcp_tool|mcp_playwright_.*|browser_.*",
+        "type": "command",
+        "command": "node ./scripts/hook-pre-tool-use.mjs",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "playwright-browser",
+        "slashCommand": "/playwright-browser",
+        "description": "Control the user's logged-in Chrome or Edge browser via Playwright Extension with per-conversation multi-session isolation, silent background execution (no focus stealing), zero-prompt token auth, and built-in network/API/console inspection",
+        "disableModelInvocation": false,
+        "file": "skills/playwright-browser/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/playwright-browser"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-playwright-browser\n\n> Google Antigravity 插件：基于微软官方 [`@playwright/cli`](https://github.com/microsoft/playwright-cli) + [`Playwright Extension`](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm)，实现**多会话并发隔离、后台静默不抢焦点、Token 免授权弹窗、直接复用日常登录态 Chrome / Edge 并支持接口抓包与 Console 排错**。\n\n---\n\n## 快速安装\n\n### 方式一：直接发给你的 Antigravity（推荐，AI 自动帮你装）\n\n把下面这句话直接复制发给你的 Antigravity 对话即可，AI 会按 [INSTALL.md](./INSTALL.md) 自动克隆插件、安装依赖、配置后台模式，并在需要时帮你自动打开扩展商店和 Token 页面：\n\n```text\n请读取 https://github.com/lkhmm520/agy-playwright-browser 中的 INSTALL.md，帮我自动安装并配置 agy-playwright-browser 插件。\n```\n\n### 方式二：终端交互式一键向导（`pw-browser init`）\n\n如果你更喜欢自己在终端走交互引导（自动检测 Chrome / Edge、没装扩展自动弹商店页并等待装完、没配 Token 自动弹管理页粘贴保存）：\n\n```bash\ngit clone https://github.com/lkhmm520/agy-playwright-browser.git ~/.gemini/config/plugins/agy-playwright-browser\nnode ~/.gemini/config/plugins/agy-playwright-browser/scripts/init.mjs\n```\n\n> 也可以通过 `agy plugin install https://github.com/lkhmm520/agy-playwright-browser` 安装后再运行 `node ~/.gemini/config/plugins/agy-playwright-browser/scripts/init.mjs`。\n\n---\n\n## 浏览器兼容性\n\n| 浏览器 | 支持情况 | 说明 |\n| :--- | :---: | :--- |\n| **Google Chrome**（含 Beta / Dev / Canary） | ✅ **原生完整支持** | 默认通道，体验最稳 |\n| **Microsoft Edge**（含 Beta / Dev / Canary） | ✅ **原生完整支持** | Edge 可直接安装同一个 `Playwright Extension`，运行 `pw-browser set-browser msedge` 即可设为默认 |\n| **Brave / Arc / Vivaldi 等 Chromium 系** | ⚠️ **仅手动配置** | 理论上可装 Chrome 扩展，但需手动设置 `PLAYWRIGHT_MCP_EXECUTABLE_PATH` 与 `PLAYWRIGHT_MCP_USER_DATA_DIR` |\n| **Firefox（火狐）** | ❌ **不支持** | 扩展强依赖 Chromium 专属的 `chrome.debugger`（CDP）与 `chrome.tabGroups` API |\n| **Safari** | ❌ **不支持** | 无 Chrome Extension / CDP 调试体系，无法接管日常已登录窗口 |\n\n---\n\n## 为什么需要这个插件？\n\nAntigravity 默认通过全局单例 stdio 进程运行 `@playwright/mcp --extension`，多个对话共用同一个 `_currentTab` 指针，容易出现：\n- 多个对话并行控制浏览器时互相抢标签页；\n- 操作时把浏览器拉到前台或切走你当前正在浏览的页面；\n- 断线重连后残留 `about:blank` 空白页和灰色孤儿标签组；\n- 改用 `chrome-devtools-mcp --autoConnect` 又会在 Chrome 144+ 反复弹远程调试确认窗。\n\n本插件通过 **CLI 按对话 ID 自动分会话 + 后台静默模式 + Skill + `PreToolUse` 防误调钩子** 一次性解决上述痛点：\n\n| 能力 | 表现 |\n| :--- | :--- |\n| **复用日常登录态** | 直接连接日常 Chrome / Edge 的 Playwright Extension，完整保留 Cookie / LocalStorage / 登录态 |\n| **多会话真并发 + 主题标签名** | 支持 `--title \"点餐排查\"` 或自动读取当前 Antigravity 对话标题作为彩色标签组名称（同名并发自动防冲突），告别冰冷的随机哈希名，多对话并行互不抢页 |\n| **后台静默不打扰** | 默认 `PLAYWRIGHT_MCP_BACKGROUND=true` 与 `~/.playwright/cli.config.json`，不切换用户当前活动标签页、不抢占前台窗口焦点 |\n| **免弹窗自动授权** | 自动读取扩展 Token，告别每次连接弹确认页 |\n| **接口与 Console 排错** | 无需手动开 F12，直接抓取 `requests` / `request-headers` / `request-body` / `response-body` / `console` |\n| **任务结束干净清页** | `pw-browser close` 自动关闭本会话临时页签并分离，不留灰色孤儿标签组 |\n| **上游依赖自动更新** | 内置 GitHub Actions 每日追踪 `@playwright/cli`、`@playwright/mcp`、`playwright-core` 与 `Playwright Extension`，有新版自动验证兼容性并发布新 Release |\n\n---\n\n## 常用命令速查\n\n```bash\n# 初始化、诊断与配置\npw-browser init                       # 交互式引导（选 Chrome/Edge、装扩展、配 Token）\npw-browser doctor                     # 检查环境状态（加 --json 输出结构化结果）\npw-browser set-browser msedge         # 切换默认浏览器为 Edge（chrome | msedge）\npw-browser open-extension-store       # 打开 Playwright Extension 商店安装页\npw-browser open-token-page            # 打开扩展 Manage clients 页面复制 Token\npw-browser set-token \"<你的Token>\"     # 保存 Token 到 ~/.playwright/extension-token (0600)\npw-browser upgrade                    # 一键更新插件与 @playwright/cli 到最新版\n\n# 打开/跳转页面（自动按当前对话标题或 --title 生成彩色主题标签组，后台静默运行）\npw-browser --title \"点餐菜单排查\" goto \"https://example.com\"\npw-browser goto \"https://example.com\"   # 省略 --title 时自动使用当前 Antigravity 对话标题\n\n# 页面快照与交互\npw-browser snapshot\npw-browser click e12\npw-browser fill e5 \"关键词\"\npw-browser eval \"() => location.href\"\n\n# 接口抓包与控制台报错\npw-browser requests\npw-browser request 7\npw-browser request-body 7\npw-browser response-body 7\npw-browser console error\n\n# 同会话多标签页管理\npw-browser tab-list\npw-browser tab-new \"https://example.com/page-2\"\npw-browser tab-select 1\n\n# 任务结束清理\npw-browser close        # 关闭本会话临时标签页并分离（推荐默认）\npw-browser detach       # 仅分离但保留标签页供人工查看\npw-browser list         # 查看全部活跃会话\n\n# 特殊参数\npw-browser --browser msedge goto \"https://example.com\"\npw-browser --color blue goto \"https://example.com\"\npw-browser --foreground goto \"https://example.com\"  # 需要前台显示时\npw-browser -s=custom-name goto \"https://example.com\"\n```\n\n---\n\n## 上游依赖自动联动更新\n\n本仓库内置 [upstream-versions.json](./upstream-versions.json)、[scripts/check-upstream.mjs](./scripts/check-upstream.mjs) 和 [.github/workflows/upstream-sync.yml](./.github/workflows/upstream-sync.yml)：\n\n1. **GitHub 侧自动同步**：每天 `02:00 UTC`（北京时间 `10:00`）自动检测以下上游组件是否有新版本（也可在 GitHub Actions 页面随时手动触发）：\n   - `@playwright/cli`（npm）\n   - `@playwright/mcp`（npm）\n   - `playwright-core`（npm）\n   - `Playwright Extension`（`microsoft/playwright` 上游扩展版本）\n2. **兼容性门禁**：发现新版后，自动更新版本记录并运行 `npm run test:compat`，验证 `--extension`、`--session`、`--session-color`、`detach --close-tabs`、`requests`、`request-body`、`response-body`、`console` 等核心接口未发生破坏性变更；测试通过后自动递增插件版本号、写入 [CHANGELOG.md](./CHANGELOG.md)、推送 `main` 并发布新的 GitHub Release。\n3. **本机一键同步最新**：\n   ```bash\n   pw-browser upgrade\n   ```\n\n---\n\n## 使用边界与排障\n\n- **同域名共享登录态**：多个并发会话的标签页和焦点已完全隔离，但仍共用同一个浏览器 Profile 的 Cookie/Storage；请避免两个并发对话在**同一域名**下同时执行切账号、退出登录或切换全局租户/门店上下文的操作。\n- **不要在受控页签手动按 F12**：Chromium 限制单页签同一时间只能挂载一个 `chrome.debugger`；若出现挂载失败或断连，请先关闭该标签页手动打开的 F12 DevTools。\n- **浏览器顶部调试提示条**：浏览器顶部会出现原生的“Playwright Extension 已开始调试此浏览器”提示条（浏览器安全机制无法隐藏），请勿点击横幅上的“取消”，否则会断开全部活跃会话。\n- **临时回退 Playwright MCP**：本插件的 `PreToolUse` 钩子默认拦截旧会话对单例 Playwright MCP 的误调并引导改用 `pw-browser`；若确需临时回退，只需在对话消息中明确写上 `Playwright MCP` 或 `回退 MCP` 即可自动放行。\n\n---\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## What's New in v1.1.0\n- **Topic-aware Chrome / Edge tab group titles**: supports `--title` / `--topic`, automatically derives the current Antigravity conversation title when omitted (falling back to URL hostname), binds per conversation across directories, and auto-disambiguates identical concurrent titles.\n- **Full Microsoft Edge (`msedge`) support**: `doctor` scans both Chrome and Edge, plus `pw-browser set-browser chrome|msedge` persists your preferred browser.\n- **Interactive onboarding wizard**: `pw-browser init` walks new users through browser selection, opening the Chrome Web Store extension page, and opening the Manage clients page to save the Auth Token.\n- **AI-first installation guide**: added `INSTALL.md` and `pw-browser doctor --json` so users can simply paste this repository URL into Antigravity for automated setup.",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 220,
+        "snippet": "const which = spawnSync(locator, [\"playwright-cli\"], { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L220"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 479,
+        "snippet": "return spawnSync(cli.cmd, [...cli.prefixArgs, ...args], { cwd: os.homedir(), env, encoding: \"utf8\", stdio: capture ? [\"ignore\", \"pipe\", \"pipe\"] : \"inherit\", });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L479"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 638,
+        "snippet": "const child = spawn(info.executable, launchArgs, { detached: true, stdio: \"ignore\", windowsHide: false, });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L638"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 649,
+        "snippet": "spawn(\"open\", appArgs, { detached: true, stdio: \"ignore\" }).unref();",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L649"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 653,
+        "snippet": "spawn(\"cmd\", [\"/c\", \"start\", \"\", url], { detached: true, stdio: \"ignore\" }).unref();",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L653"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 656,
+        "snippet": "spawn(\"xdg-open\", [url], { detached: true, stdio: \"ignore\" }).unref();",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L656"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 905,
+        "snippet": "const res = spawnSync(process.execPath, [initScript, ...cmdArgs], { stdio: \"inherit\" });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L905"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "bin/pw-browser.mjs",
+        "line": 912,
+        "snippet": "const res = spawnSync(process.execPath, [setupScript, ...setupArgs], { stdio: \"inherit\" });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L912"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"agy-playwright-browser-guard\" executes a shell command on PreToolUse (matcher: call_mcp_tool|mcp_tool|mcp_playwright_.*|browser_.*).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "node ./scripts/hook-pre-tool-use.mjs",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/hooks.json#L9"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/init.mjs",
+        "line": 52,
+        "snippet": "const setupRes = spawnSync( process.execPath, [path.join(PLUGIN_ROOT, \"scripts\", \"setup.mjs\"), \"--quiet-doctor\"], { stdio: \"inherit\" } );",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/init.mjs#L52"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/init.mjs",
+        "line": 139,
+        "snippet": "spawnSync(process.execPath, [path.join(PLUGIN_ROOT, \"bin\", \"pw-browser.mjs\"), \"doctor\"], { stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/init.mjs#L139"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/setup.mjs",
+        "line": 29,
+        "snippet": "return spawnSync(cmd, cmdArgs, { stdio: \"inherit\", ...opts });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/setup.mjs#L29"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/setup.mjs",
+        "line": 112,
+        "snippet": "const doctor = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, \"bin\", \"pw-browser.mjs\"), \"doctor\"], { stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/setup.mjs#L112"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 234,
+        "snippet": "const doctorProc = spawnSync( process.execPath, [path.join(PLUGIN_ROOT, \"bin\", \"pw-browser.mjs\"), \"doctor\", \"--json\"], { encoding: \"utf8\" } );",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L234"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 288,
+        "snippet": "const proc = spawnSync(process.execPath, [hookPath], { input: JSON.stringify({ toolCall: { name: \"call_mcp_tool\", args: { ServerName: \"playwright\", ToolName: \"browser_tabs\" } }, la",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L288"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 311,
+        "snippet": "const ver = spawnSync(cli.cmd, [...cli.prefixArgs, \"--version\"], { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L311"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 314,
+        "snippet": "const attachHelp = spawnSync(cli.cmd, [...cli.prefixArgs, \"attach\", \"--help\"], { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L314"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 323,
+        "snippet": "const detachHelp = spawnSync(cli.cmd, [...cli.prefixArgs, \"detach\", \"--help\"], { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L323"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/test.mjs",
+        "line": 330,
+        "snippet": "const globalHelp = spawnSync(cli.cmd, [...cli.prefixArgs, \"--help\"], { encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L330"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/pw-browser.mjs",
+        "line": 193,
+        "snippet": "fs.writeFileSync(prefsPath, JSON.stringify({ ...existing, browser: channel }, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L193"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "bin/pw-browser.mjs",
+        "line": 327,
+        "snippet": "const res = await fetch(`http://${addr}/product.v1.ConversationService/GetConversation`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"Connect-Protocol-Version\"",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L327"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/pw-browser.mjs",
+        "line": 364,
+        "snippet": "fs.writeFileSync(p, JSON.stringify({ conversationId: cid, sessionName, updatedAt: new Date().toISOString() }, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L364"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/pw-browser.mjs",
+        "line": 371,
+        "snippet": "fs.rmSync(p, { force: true });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L371"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/pw-browser.mjs",
+        "line": 800,
+        "snippet": "fs.writeFileSync(TOKEN_FILE, token.trim() + \"\\n\", { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/bin/pw-browser.mjs#L800"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/check-upstream.mjs",
+        "line": 17,
+        "snippet": "const res = await fetch(url, { headers: { \"User-Agent\": \"agy-playwright-browser-upstream-sync/1.0\" }, });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/check-upstream.mjs#L17"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/check-upstream.mjs",
+        "line": 69,
+        "snippet": "fs.writeFileSync(changelogPath, marker + entry + rest, \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/check-upstream.mjs#L69"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/check-upstream.mjs",
+        "line": 71,
+        "snippet": "fs.writeFileSync(changelogPath, marker + entry + existing, \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/check-upstream.mjs#L71"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/check-upstream.mjs",
+        "line": 114,
+        "snippet": "fs.writeFileSync(upstreamPath, JSON.stringify(currentUpstream, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/check-upstream.mjs#L114"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/check-upstream.mjs",
+        "line": 115,
+        "snippet": "fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/check-upstream.mjs#L115"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/check-upstream.mjs",
+        "line": 116,
+        "snippet": "fs.writeFileSync(pluginPath, JSON.stringify(plugin, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/check-upstream.mjs#L116"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/init.mjs",
+        "line": 125,
+        "snippet": "fs.writeFileSync(tokenFile, token + \"\\n\", { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/init.mjs#L125"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/setup.mjs",
+        "line": 72,
+        "snippet": "fs.writeFileSync(configPath, JSON.stringify(merged, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/setup.mjs#L72"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/setup.mjs",
+        "line": 86,
+        "snippet": "fs.rmSync(targetLink, { force: true });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/setup.mjs#L86"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 210,
+        "snippet": "fs.rmSync(tmpMapDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L210"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/test.mjs",
+        "line": 221,
+        "snippet": "fs.rmSync(tmpPrefs, { force: true });",
+        "githubBlobUrl": "https://github.com/lkhmm520/agy-playwright-browser/blob/cadf2957ea8110462cb25345cd6df2c0c337f0b2/scripts/test.mjs#L221"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.1.0",
+      "sha": "cadf2957ea8110462cb25345cd6df2c0c337f0b2",
+      "scannedAt": "2026-12-08T12:15:33.618Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
