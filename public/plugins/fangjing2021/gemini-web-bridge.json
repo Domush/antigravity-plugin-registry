@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "id": "fangjing2021/gemini-web-bridge",
+  "sha": "20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-08T18:16:13.941Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "chrome-gemini",
+    "displayName": "Chrome Bridge for Gemini Web",
+    "version": "1.0.8",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "hub",
+        "runtimeName": "chrome-gemini_hub",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/plugin-mcp.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "chrome-gemini_hub"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# gemini-web-bridge\n\n**English** | [简体中文](./README.zh-CN.md)\n\n**Universal bidirectional MCP bridge between AI coding agents (Antigravity, Claude Desktop, Cursor) and Gemini Web in Chrome (Node.js Hub + MCP Stdio + Chrome MV3 Extension)**\n\nLet any AI coding agent in any workspace exchange multi-turn messages directly with your logged-in [Gemini Web](https://gemini.google.com) session in Google Chrome: **zero API keys, zero AI Studio billing, completely project-agnostic**, with per-project Chrome tab isolation, line-sliced source sharing with SHA-256 deduplication, native file attachments, lossless DOM-to-Markdown extraction, and local Markdown audit transcripts.\n\n---\n\n## Table of Contents\n\n- [Key Features](#key-features)\n- [System Architecture](#system-architecture)\n- [Installation Guide](#installation-guide)\n  - [Option 1: Quick Install as an Antigravity Plugin](#option-1-quick-install-as-an-antigravity-plugin)\n  - [Option 2: Standard Manual Setup (All MCP Clients)](#option-2-standard-manual-setup-all-mcp-clients)\n- [First-Time Verification](#first-time-verification)\n- [Usage Guide & Common Scenarios](#usage-guide--common-scenarios)\n- [MCP Tools Reference](#mcp-tools-reference)\n- [Environment Variables & Model Adaptation](#environment-variables--model-adaptation)\n- [Troubleshooting FAQ](#troubleshooting-faq)\n- [Directory Structure](#directory-structure)\n- [License & Disclaimer](#license--disclaimer)\n\n---\n\n## Key Features\n\n- **Two-Tier Local Architecture (Concurrent Multi-Window Safe)**:\n  - `src/mcp-server.mjs` runs as a lightweight MCP stdio entrypoint per IDE window and automatically launches or reuses a single shared background daemon `src/hub.mjs` (`127.0.0.1:18765`), preventing port conflicts across multiple windows while keeping Chrome WebSocket connections alive across IDE restarts.\n- **Antigravity Plugin Ready (`agy plugin install`)**:\n  - Ships with `plugin.json`, `mcp_config.json`, `rules/gemini-web-bridge.md`, `assets/logo.svg`, and `scripts/plugin-mcp.mjs`, which automatically bootstraps runtime dependencies into writable `${PLUGIN_DATA}/runtime` and stores logs/transcripts safely outside the read-only `${PLUGIN_ROOT}` plugin folder.\n- **Cold-Start Recovery & Sleeping Tab Handling**:\n  - Automatically launches Chrome on macOS (`open -g -a \"Google Chrome\"`) or opens a target Gemini Web tab when closed, and waits until the composer is ready.\n  - Detects Chrome Memory Saver discarded tabs (`tab.discarded`) and performs up to one safe pre-send reload before falling back.\n- **Mode, Model & Thinking Level Verification**:\n  - Supports global defaults and per-call overrides for **chat mode (`task` / `chat` / `keep`)**, **model (`neon` / `hydrogen` / `carbon` / `auto` / `keep`)**, and **thinking level (`high` / `medium` / `low` / `keep`)**, with graceful handling for existing conversations where mode switching is locked.\n- **Token-Efficient Code Slices & File Attachments**:\n  - `inline_files`: Accepts `/abs/path/file` or `/abs/path/file:start-end` line slices (including streaming line slicing for files `>2 MB`), with per-tab SHA-256 deduplication committed only after successful delivery (unchanged slices become `[FILE UNCHANGED]`).\n  - `attach_files`: Uploads logs, screenshots, PDFs, or source files natively via browser `DataTransfer` (up to `15 MB` per file).\n- **Clipboard-Free Markdown Capture & Audit Trail**:\n  - Converts the latest Gemini Web reply DOM (excluding collapsed thinking blocks) cleanly into Markdown while preserving code fence languages, tables, and lists.\n  - Appends every round trip to local `transcripts/<session>.md` audit files.\n- **Local Security Boundaries**:\n  - Binds strictly to `127.0.0.1`, enforces a `Host` allowlist, rejects browser `Origin` headers on HTTP IPC (anti-CSRF / DNS rebinding), and authenticates via a `0600`-permissioned `logs/hub.token` (`x-hub-token`).\n  - Validates `chrome-extension://` Origin on `/ws` (with optional single-extension pinning via `GEMINI_ALLOWED_EXTENSION_ID`).\n  - Resolves symlinks with `fs.realpath` before blocking sensitive files (`.env`, `*.pem`, `*.key`, `*.p12`/`*.pfx`, `id_rsa*`, `.ssh/`, `.aws/`, `.kube/`, `.gnupg/`, `.npmrc`, `.netrc`).\n\n---\n\n## System Architecture\n\n```mermaid\nflowchart LR\n    subgraph IDE[\"Antigravity / MCP Clients (Multi-Window)\"]\n        A1[\"Workspace A\"] <-->|\"MCP stdio\"| M1[\"mcp-server.mjs\"]\n        A2[\"Workspace B\"] <-->|\"MCP stdio\"| M2[\"mcp-server.mjs\"]\n    end\n\n    subgraph Hub[\"Shared Local Hub (127.0.0.1:18765)\"]\n        H[\"hub.mjs<br/>• Host / Origin / Token Auth<br/>• Per-tabId Serial Queue<br/>• File Slicing & SHA-256 Cache<br/>• Markdown Audit Transcripts\"]\n    end\n\n    subgraph Chrome[\"Google Chrome (Reuses Logged-In Session)\"]\n        BG[\"Chrome MV3 Extension<br/>background.js<br/>• Persistent WS + Alarm Keepalive<br/>• Auto Tab Open / Discard Recovery\"] <-->|\"Chrome Messaging\"| CS[\"content.js + markdown.js<br/>• Mode / Model / Thinking Check<br/>• 3-Stage Input & DataTransfer<br/>• Scoped Busy & DOM -> Markdown\"]\n        CS <--> W[\"Gemini Web<br/>(Isolated Tab per Project)\"]\n    end\n\n    M1 <-->|\"HTTP JSON\"| H\n    M2 <-->|\"HTTP JSON\"| H\n    H <-->|\"ws://127.0.0.1:18765/ws<br/>Origin Check\"| BG\n```\n\n---\n\n## Installation Guide\n\n### Prerequisites\n\n- **Node.js `>= 20.0.0`** (`node -v` to check)\n- **Google Chrome** signed in to [https://gemini.google.com](https://gemini.google.com)\n\n> Desktop IDEs often do **not** inherit `nvm` or Homebrew shell `PATH` variables. Record your full `node` path via `which node` (macOS/Linux) or `where.exe node` (Windows) for manual configurations.\n\n---\n\n### Option 1: Quick Install as an Antigravity Plugin\n\nIf you use **Antigravity (`agy` CLI)**, you can install the MCP server and bundled guidance rule directly from GitHub:\n\n1. **Install the plugin**:\n\n   ```bash\n   agy plugin install https://github.com/fangjing2021/gemini-web-bridge\n   ```\n\n   On first MCP startup, `scripts/plugin-mcp.mjs` automatically copies runtime files into Antigravity's writable `${PLUGIN_DATA}/runtime` folder and installs production dependencies (`npm ci --omit=dev`). Logs and transcripts persist in `${PLUGIN_DATA}`.\n\n2. **Load the Chrome extension manually** *(required — Antigravity plugins cannot auto-install Chrome extensions)*:\n   - Open `chrome://extensions/` in Chrome.\n   - Enable **Developer mode** (top-right toggle).\n   - Click **Load unpacked** (top-left) and select the installed plugin's `extension/` directory:\n     - **macOS / Linux**: `~/.gemini/config/plugins/chrome-gemini/extension/` *(press `Cmd+Shift+.` in macOS Finder dialog to reveal `.gemini`)*\n     - **Windows**: `%USERPROFILE%\\.gemini\\config\\plugins\\chrome-gemini\\extension\\`\n   - Pin **Gemini Web Bridge** to the Chrome toolbar so you can check the connection indicator anytime.\n\n   > **Important notes for Plugin users**:\n   > - Whenever you run `agy plugin update chrome-gemini`, open `chrome://extensions/` and click **Reload (`↻`)** on **Gemini Web Bridge**.\n   > - Do **not** enable both the Antigravity plugin (`chrome-gemini`) and a separate manual standalone entry in `mcp_config.json` on the same port (`18765`) simultaneously, because they use different `DATA_DIR` tokens. If `mcp-server.mjs` reports a `dataDir` conflict on port `18765`, disable one of them or change `GEMINI_BRIDGE_PORT`.\n   > - Ensure `node` and `npm` are reachable from Antigravity's environment (the plugin bootstrapper automatically resolves `npm` next to the `node` binary).\n\nProceed to [First-Time Verification](#first-time-verification).\n\n---\n\n### Option 2: Standard Manual Setup (All MCP Clients)\n\nRecommended for **Claude Desktop**, **Cursor**, standalone **Antigravity** (`mcp_config.json`), or local development.\n\n#### Step 1: Clone & Install Dependencies\n\n```bash\nmkdir -p ~/tools\ncd ~/tools\ngit clone https://github.com/fangjing2021/gemini-web-bridge.git\ncd gemini-web-bridge\nnpm install\n```\n\nVerify syntax checks and unit tests:\n\n```bash\nnpm run check && npm test\n```\n\n> Expected output includes `CHECK_OK` and `ALL_UNIT_TESTS_PASSED`.\n\n#### Step 2: Install the Chrome Extension (Manifest V3)\n\n1. Open `chrome://extensions/` in Google Chrome.\n2. Enable **Developer mode** in the top-right corner.\n3. Click **Load unpacked** and select `~/tools/gemini-web-bridge/extension/` (your cloned repository's `extension/` directory).\n4. Pin **Gemini Web Bridge** to the Chrome toolbar for quick status checks.\n5. *(Optional security hardening)* Copy the Extension ID from `chrome://extensions/` and pass it as `GEMINI_ALLOWED_EXTENSION_ID` in your MCP `env` so only your own extension can connect to `/ws`.\n\n#### Step 3: Configure Your MCP Client\n\nMerge `\"gemini-web\"` into your client's `mcpServers` config (see [mcp_config.example.json](./mcp_config.example.json)). Always use the **absolute paths** to your `node` executable and `src/mcp-server.mjs`:\n\n- **Antigravity** (`~/.gemini/config/mcp_config.json`):\n\n```json\n{\n  \"mcpServers\": {\n    \"gemini-web\": {\n      \"command\": \"/ABSOLUTE/PATH/TO/node\",\n      \"args\": [\n        \"/ABSOLUTE/PATH/TO/gemini-web-bridge/src/mcp-server.mjs\"\n      ],\n      \"env\": {\n        \"GEMINI_BRIDGE_PORT\": \"18765\",\n        \"GEMINI_DEFAULT_CHAT_MODE\": \"keep\",\n        \"GEMINI_DEFAULT_MODEL\": \"keep\",\n        \"GEMINI_DEFAULT_THINKING_LEVEL\": \"keep\"\n      },\n      \"timeoutSeconds\": 450\n    }\n  }\n}\n```\n\n> **Quick-add via `agy` CLI** (once `node` is in your shell `PATH`):\n> ```bash\n> agy mcp add gemini-web -e GEMINI_DEFAULT_CHAT_MODE=keep -e GEMINI_DEFAULT_MODEL=keep -e GEMINI_DEFAULT_THINKING_LEVEL=keep -- /ABSOLUTE/PATH/TO/node /ABSOLUTE/PATH/TO/gemini-web-bridge/src/mcp-server.mjs\n> ```\n> Setting mode/model/thinking to `\"keep\"` uses whichever selection you currently have active in Chrome and works out of the box across all Google account regions. To enforce specific modes/models (`task` / `neon` / `high`), see [Environment Variables & Model Adaptation](#environment-variables--model-adaptation).\n\n- **Claude Desktop / Cursor / Other Clients**: Add the same `command`, `args`, and `env` block under `mcpServers` (omit `timeoutSeconds` if your client does not recognize that field).\n\nReload/Refresh MCP servers in your IDE (`mcp-server.mjs` will automatically spawn `hub.mjs` in the background).\n\n---\n\n## First-Time Verification\n\n1. Open [https://gemini.google.com/app](https://gemini.google.com/app) in Google Chrome.\n2. Click the **Gemini Web Bridge** extension icon in Chrome's toolbar:\n   - Confirm the status shows **Connected to Hub** (green indicator; if disconnected, verify your MCP client loaded the server or click **Reconnect**).\n   - Confirm your Gemini tab appears in the tab list; you can click **Test Read Active Tab** to verify DOM access.\n3. Ask your AI agent in Antigravity / Cursor / Claude Desktop:\n   > \"Call `gemini_web_status` to check connectivity, then call `gemini_web_send` to say hello to Gemini Web.\"\n4. Once you receive a reply from Gemini Web and see a generated Markdown log under `transcripts/` (or `${PLUGIN_DATA}/transcripts/`), setup is complete.\n\n---\n\n## Usage Guide & Common Scenarios\n\n### Scenario 1: Sending Code Slices or Large Logs\n\nInstruct your AI agent to call `gemini_web_send` with files attached appropriately:\n\n- **Source snippets & line slices (`inline_files`)**: Pass paths like `[\"/abs/path/src/hub.mjs:100-180\"]`. Re-sending an unchanged slice to the same tab automatically shrinks to `[FILE UNCHANGED]`, saving prompt tokens.\n- **Full logs, crash dumps, screenshots, or PDFs (`attach_files`)**: Pass paths like `[\"/abs/path/crash.ips\"]`. The extension uploads each file natively via Chrome `DataTransfer` (up to `15 MB` per file).\n\n### Scenario 2: Multi-Project Tab Isolation (`.gemini-web-tab`)\n\nKeep separate workspaces in separate Gemini Web threads:\n\n1. Open a dedicated Gemini conversation (or Gem) for Project A in Chrome and copy its URL from the address bar (e.g., `https://gemini.google.com/app/abc123def456`).\n2. Create `.gemini-web-tab` in Project A's root directory containing that single URL:\n   ```text\n   https://gemini.google.com/app/abc123def456\n   ```\n   *(Tip: add `.gemini-web-tab` to `.git/info/exclude` so it remains local to your machine.)*\n3. Whenever `gemini_web_send` or `gemini_web_read_last` is called with `project_dir` (or explicit `tab_url`), the bridge routes to that dedicated conversation—and automatically reopens the URL in a new tab if you closed it earlier.\n\n### Scenario 3: Strict Dual-AI Review Workflow (\"Local Execute + Gemini Web Architect\")\n\nThis repository ships an opt-in rule template at [`templates/web_architect_workflow.md`](./templates/web_architect_workflow.md):\n\n- Copy it to your target workspace's `.agents/rules/web_architect_workflow.md` (and exclude via `.git/info/exclude`).\n- Behavior when enabled:\n  1. Before architectural changes or complex fixes, the local agent must perform read-only analysis, draft a plan, and obtain `[APPROVED]` from Gemini Web before editing code.\n  2. Before committing or after a failed local fix attempt, error logs and relevant line slices are sent to Gemini Web for root-cause analysis.\n  3. Automated round trips cap at 3 iterations before escalating unresolved disagreements to you.\n\n### Scenario 4: Importing Conclusions from an Existing Web Chat\n\nAfter discussing a plan directly with Gemini in Chrome, tell your local agent:\n\n> \"Call `gemini_web_read_last` to read the latest response from the active Gemini Web tab and implement that plan.\"\n\n---\n\n## MCP Tools Reference\n\n| Tool | Key Parameters | Description |\n| --- | --- | --- |\n| `gemini_web_status` | *(none)* | Checks local Hub and Chrome extension connectivity, current UI defaults, and open Gemini tabs. |\n| `gemini_web_list_tabs` | *(none)* | Lists all open `https://gemini.google.com/*` Chrome tabs (`tabId`, `title`, `url`, `active`, `windowId`). |\n| `gemini_web_send` | `message` *(required)*, `inline_files`, `attach_files`, `tab_id`, `tab_url`, `project_dir`, `new_chat`, `chat_mode`, `model`, `thinking_level`, `strict_config`, `auto_open`, `session_name`, `timeout_sec` | Sends prompts and files to the target Gemini Web tab, manages cold-start/wake-up/UI verification, waits for generation, returns Markdown, and appends an audit transcript. |\n| `gemini_web_read_last` | `tab_id`, `tab_url`, `project_dir`, `auto_open` | Reads the latest completed Markdown response from the target Gemini tab without sending a new prompt. |\n\n---\n\n## Environment Variables & Model Adaptation\n\n| Variable | Default | Description |\n| --- | --- | --- |\n| `GEMINI_BRIDGE_PORT` | `18765` | Local Hub HTTP & WebSocket port (`127.0.0.1` only) |\n| `GEMINI_BRIDGE_DATA_DIR` | `PLUGIN_DATA` or repo root | Writable directory for `logs/` and `transcripts/` (plus `runtime/` in plugin mode) |\n| `GEMINI_ALLOWED_EXTENSION_ID` | `\"\"` | Optional: pin `/ws` to a single Chrome Extension ID |\n| `GEMINI_AUTO_LAUNCH_CHROME` | `\"1\"` | Auto-launch Chrome on macOS (`open -a`) if disconnected |\n| `GEMINI_CHROME_APP` | `\"Google Chrome\"` | macOS browser app name passed to `open -a` |\n| `GEMINI_CHROME_LAUNCH_BG` | `\"1\"` | `\"1\"` launches Chrome in background (`open -g -a`) |\n| `GEMINI_CHROME_CONNECT_WAIT_MS` | `\"20000\"` | Wait timeout (ms) for extension WebSocket after launching Chrome |\n| `GEMINI_AUTO_OPEN_TAB` | `\"1\"` | Automatically open a Gemini Web tab when none is open |\n| `GEMINI_DEFAULT_TAB_URL` | `\"https://gemini.google.com/app\"` | Default URL when opening a new Gemini tab without `tab_url` |\n| `GEMINI_TAB_READY_TIMEOUT_MS` | `\"25000\"` | Wait timeout (ms) for composer input readiness on new/reloaded tabs |\n| `GEMINI_DEFAULT_CHAT_MODE` | `\"task\"` | Default chat mode: `task` \\| `chat` \\| `keep` |\n| `GEMINI_DEFAULT_MODEL` | `\"neon\"` | Default model: `neon` \\| `hydrogen` \\| `carbon` \\| `auto` \\| `keep` |\n| `GEMINI_DEFAULT_THINKING_LEVEL` | `\"high\"` | Default thinking level: `high` \\| `medium` \\| `low` \\| `keep` |\n| `GEMINI_STRICT_UI_CONFIG` | `\"1\"` | `\"1\"` aborts send if mode/model verification fails |\n| `GEMINI_DEFAULT_TIMEOUT_MS` | `\"360000\"` | Default generation wait timeout (ms) |\n\n> **Regional Model Labels & Cross-Platform Notes**:\n> - Model names vary by account/region in Gemini Web (for example `2.5 Pro` / `2.5 Flash` vs `4 Neon`). Customize `modelKeywords` inside [`extension/selectors.json`](./extension/selectors.json), or set `GEMINI_DEFAULT_MODEL`, `GEMINI_DEFAULT_CHAT_MODE`, and `GEMINI_DEFAULT_THINKING_LEVEL` to `\"keep\"`.\n> - **Windows / Linux**: Automatic Chrome process launch (`GEMINI_AUTO_LAUNCH_CHROME`) currently targets macOS `open -a`. Keep Chrome open manually (recommended: `GEMINI_AUTO_LAUNCH_CHROME=\"0\"`); tab creation, sleeping-tab reload recovery, and bidirectional messaging work cross-platform.\n\n---\n\n## Troubleshooting FAQ\n\n1. **`Chrome extension is not connected to Hub`**\n   - Confirm Chrome is running and **Gemini Web Bridge** is enabled in `chrome://extensions/`.\n   - Click the toolbar icon and press **Reconnect**.\n   - If you pulled/updated `extension/` files or ran `agy plugin update`, click **Reload (`↻`)** in `chrome://extensions/`.\n2. **`Port 18765 is already in use by another gemini-web-bridge Hub (... dataDir=...)`**\n   - Two installations with separate data directories (for example, both the Antigravity plugin and a manual `mcp_config.json` entry) are pointing at port `18765`. Disable one configuration or assign a distinct `GEMINI_BRIDGE_PORT`.\n3. **`Strict UI config failed` (target model or mode button not found)**\n   - Set `GEMINI_DEFAULT_MODEL`, `GEMINI_DEFAULT_CHAT_MODE`, and `GEMINI_DEFAULT_THINKING_LEVEL` to `\"keep\"`, or update `modelKeywords` in [`extension/selectors.json`](./extension/selectors.json) to match the labels shown in your Chrome UI.\n   - Note: Gemini Web typically hides the `chat` / `task` mode selector inside existing multi-turn conversations (visible only on fresh `/app` chats). The bridge detects locked chats automatically, or pass `new_chat: true` to start fresh.\n4. **`Google login required in Chrome for Gemini Web`**\n   - Your Google session expired in Chrome. Open `https://gemini.google.com`, sign in again, and retry.\n5. **Where are runtime logs and conversation transcripts stored?**\n   - Standalone clone: `logs/hub.log`, `logs/mcp.log`, and `transcripts/<session>.md` under your repo directory.\n   - Antigravity Plugin: inside Antigravity's `${PLUGIN_DATA}` directory (`logs/` and `transcripts/`), or your custom `GEMINI_BRIDGE_DATA_DIR`.\n6. **How do updates take effect?**\n   - Standalone: `git pull && npm install && npm run check && npm test`, click **Reload (`↻`)** in Chrome if `extension/` changed, and click **Refresh** in your MCP client (`mcp-server.mjs` automatically upgrades an older running `hub.mjs`).\n   - Plugin: `agy plugin update chrome-gemini`, click **Reload (`↻`)** in Chrome `chrome://extensions/`, and refresh MCP if needed (`scripts/plugin-mcp.mjs` re-syncs `${PLUGIN_DATA}/runtime/` cleanly on version change).\n\n---\n\n## Directory Structure\n\n```text\ngemini-web-bridge/\n├── .github/workflows/ci.yml           # GitHub Actions CI\n├── assets/\n│   └── logo.svg                       # 128x128 plugin icon\n├── extension/                         # Chrome Manifest V3 extension\n│   ├── manifest.json\n│   ├── selectors.json                 # DOM selectors & UI keyword mappings\n│   ├── background.js                  # Service Worker keepalive, tab routing & reload recovery\n│   ├── content.js                     # Mode/model switcher, 3-stage input, completion detector\n│   ├── markdown.js                    # DOM -> Markdown converter\n│   └── popup.html / popup.js          # Extension status popup\n├── rules/\n│   └── gemini-web-bridge.md           # Model-decision Antigravity plugin rule\n├── scripts/\n│   └── plugin-mcp.mjs                 # Zero-dep plugin dependency & DATA_DIR bootstrapper\n├── src/\n│   ├── config.mjs                     # Env vars, DATA_DIR resolution & constants\n│   ├── files.mjs                      # Line slicing, SHA-256 cache, sensitive-file blocklist\n│   ├── transcript.mjs                 # Local Markdown audit logger\n│   ├── hub.mjs                        # Shared local HTTP + WebSocket Hub daemon\n│   └── mcp-server.mjs                 # MCP stdio entrypoint\n├── templates/\n│   └── web_architect_workflow.md      # Optional strict Dual-AI review rule template\n├── test/\n│   └── run-tests.mjs                  # Unit tests\n├── mcp_config.json                    # Antigravity plugin MCP server definition\n├── mcp_config.example.json            # Manual standalone MCP config example\n├── plugin.json                        # Antigravity plugin manifest\n├── README.md                          # English documentation\n├── README.zh-CN.md                    # Simplified Chinese documentation\n├── CHANGELOG.md                       # Release notes\n├── LICENSE                            # MIT License\n└── package.json\n```\n\n---\n\n## License & Disclaimer\n\n- License: [MIT](./LICENSE)\n- Disclaimer: This project is an independent open-source local automation bridge and is not an official Google product or affiliated with Google. If Gemini Web updates its frontend DOM structure, selectors can be adjusted in [`extension/selectors.json`](./extension/selectors.json).\n",
+  "latestReleaseNotes": "- Restructured README.md (English) paired with README.zh-CN.md (Simplified Chinese) and language switchers\n- Added Antigravity Plugin packaging (plugin.json, mcp_config.json, assets/logo.svg, rules/gemini-web-bridge.md) supporting direct installation via `agy plugin install https://github.com/fangjing2021/gemini-web-bridge`\n- Added writable DATA_DIR fallback (GEMINI_BRIDGE_DATA_DIR / PLUGIN_DATA) in src/config.mjs and zero-dep scripts/plugin-mcp.mjs dependency bootstrapper\n- Added Hub /health dataDir conflict detection in src/hub.mjs and src/mcp-server.mjs\n- Expanded check script and unit test coverage",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "credential_access",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findings": [
+      {
+        "id": "PROMPT_CREDENTIAL_EXFIL",
+        "severity": "critical",
+        "layer": "prompt",
+        "capability": "credential_access",
+        "message": "Prompt combines sensitive credential paths/secrets with exfiltration or outbound transfer directives.",
+        "file": "rules/gemini-web-bridge.md",
+        "line": 17,
+        "snippet": "- Never force-read or bypass `.env`, SSH keys, or other blocked credential files.",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/rules/gemini-web-bridge.md#L17"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/plugin-mcp.mjs",
+        "line": 48,
+        "snippet": "const child = spawn(command, args, { cwd: runtimeDir, shell, env: buildEnvWithNodeDir(process.execPath, process.env), // Never inherit stdout: npm output must stay off the MCP JSON",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/scripts/plugin-mcp.mjs#L48"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp-server.mjs",
+        "line": 79,
+        "snippet": "const child = spawn(process.execPath, [HUB_PATH], { detached: true, stdio: \"ignore\", });",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/mcp-server.mjs#L79"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "extension/background.js",
+        "line": 77,
+        "snippet": "socket = new WebSocket(wsUrl);",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/extension/background.js#L77"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "extension/content.js",
+        "line": 10,
+        "snippet": "const res = await fetch(url);",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/extension/content.js#L10"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/plugin-mcp.mjs",
+        "line": 84,
+        "snippet": "await fsp.rm(lockDir, { recursive: true, force: true }).catch(() => {});",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/scripts/plugin-mcp.mjs#L84"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/plugin-mcp.mjs",
+        "line": 93,
+        "snippet": "await fsp.rm(lockDir, { recursive: true, force: true }).catch(() => {});",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/scripts/plugin-mcp.mjs#L93"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/plugin-mcp.mjs",
+        "line": 158,
+        "snippet": "await fsp.rm(markerFile, { force: true });",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/scripts/plugin-mcp.mjs#L158"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/plugin-mcp.mjs",
+        "line": 160,
+        "snippet": "await fsp.rm(runtimeSrcDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/scripts/plugin-mcp.mjs#L160"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/plugin-mcp.mjs",
+        "line": 170,
+        "snippet": "await fsp.rm(runtimeLockfile, { force: true });",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/scripts/plugin-mcp.mjs#L170"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/plugin-mcp.mjs",
+        "line": 180,
+        "snippet": "await fsp.writeFile(markerFile, `${expectedVersion}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/scripts/plugin-mcp.mjs#L180"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/hub.mjs",
+        "line": 43,
+        "snippet": "fs.appendFile(HUB_LOG_FILE, line, () => {});",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/hub.mjs#L43"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/hub.mjs",
+        "line": 608,
+        "snippet": "await fsp.writeFile(PID_FILE, String(process.pid), \"utf8\");",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/hub.mjs#L608"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/hub.mjs",
+        "line": 609,
+        "snippet": "await fsp.writeFile(HUB_TOKEN_FILE, HUB_TOKEN, { encoding: \"utf8\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/hub.mjs#L609"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/hub.mjs",
+        "line": 630,
+        "snippet": "await fsp.unlink(PID_FILE);",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/hub.mjs#L630"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/hub.mjs",
+        "line": 633,
+        "snippet": "await fsp.unlink(HUB_TOKEN_FILE);",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/hub.mjs#L633"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/mcp-server.mjs",
+        "line": 36,
+        "snippet": "fs.appendFile(MCP_LOG_FILE, line, () => {});",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/mcp-server.mjs#L36"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/mcp-server.mjs",
+        "line": 53,
+        "snippet": "const res = await fetch(`${HUB_BASE_URL}${urlPath}`, { ...options, signal: controller.signal, headers: { \"Content-Type\": \"application/json\", ...(token ? { \"x-hub-token\": token } : ",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/mcp-server.mjs#L53"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/transcript.mjs",
+        "line": 61,
+        "snippet": "await fs.appendFile(filePath, entry, \"utf8\");",
+        "githubBlobUrl": "https://github.com/fangjing2021/gemini-web-bridge/blob/20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc/src/transcript.mjs#L61"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.8",
+      "sha": "20ad9bdf44e7c8ced3378f9d4683a6b3e0798dbc",
+      "scannedAt": "2026-12-08T18:16:13.941Z",
+      "riskTier": "high",
+      "capabilities": [
+        "credential_access",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

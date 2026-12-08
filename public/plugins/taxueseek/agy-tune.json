@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "taxueseek/agy-tune",
-  "sha": "a75297d01b51d034579f16fc5d36b0a8b2cae2b3",
+  "sha": "6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-12-07T06:26:06.748Z",
+  "scannedAt": "2026-12-08T18:16:58.817Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-tune",
     "displayName": "AGY Tune",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -19,6 +19,16 @@
         "matcher": "read_file",
         "type": "command",
         "command": "[ -x ./bin/context-guard ] && exec ./bin/context-guard || exec ./scripts/run-guard.sh",
+        "prompt": null,
+        "timeout": 5
+      },
+      {
+        "group": "agy-tune-cmd-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "run_command",
+        "type": "command",
+        "command": "[ -x ./bin/context-guard ] && exec ./bin/context-guard cmd-guard || { for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do command -v \"$p\" >/dev/null 2>&1 && exec \"$p\" ./scripts/cmd_guard.py; done; printf '{\"decision\":\"allow\"}\\n'; }",
         "prompt": null,
         "timeout": 5
       }
@@ -41,8 +51,10 @@
     "mcpServerNames": [],
     "agentNames": [],
     "hookEvents": [
+      "PreInvocation",
       "PreToolUse",
-      "SessionStart"
+      "SessionStart",
+      "Stop"
     ]
   },
   "credentials": {
@@ -50,7 +62,7 @@
     "oauthProviders": []
   },
   "readmeMarkdown": "# agy-tune\n\n**English** | [中文](README.zh.md) | [日本語](README.ja.md)\n\n**Performance, token-saving, hot-control guard, and environment diagnostics plugin for Google Antigravity (`agy` CLI & Desktop).**\n\n*Stop context bloat, keep `read_file` guard hooks at ~4.5–7 ms with instant pause/status, avoid desktop cloud-review traps, and audit your Antigravity setup — zero external dependencies.*\n\n---\n\n## How It Works\n\n```mermaid\nflowchart LR\n  Agent[\"Agent Session\\n(CLI / Desktop)\"] --> Rules[\"rules/AGENTS.md\\n(CLI rg / Desktop Allowlist + Short Replies)\"]\n  Agent --> Hook[\"PreToolUse: run-guard.sh\\n(Zero-Fork Router)\"]\n  Hook --> Pause{\"paused sentinel?\\n(<0.05ms stat)\"}\n  Pause -- Yes --> Allow[\"allow\"]\n  Pause -- No --> Guard[\"bin/context-guard (C99 ~7ms)\\nfallback: context_guard.py\"]\n  Guard -- \"allow fast-path\" --> Allow\n  Guard -- \"clamp / deny / dedup\" --> Log[\"PLUGIN_DATA/events.jsonl\\n(256KB rotate)\"]\n  User[\"User / Skill run.py\"] --> Control[\"status / pause / resume\\ndoctor / audit\"]\n  Log --> Control\n```\n\n1. **Anti-Bloat Rules (`rules/AGENTS.md`)**: Locate exact lines first, then read in 150–200 line slices; prefer `rg -n` on CLI and built-in read-only allowlist commands (`grep -rn`, `git ls-files` with `|`) on Antigravity Desktop to skip 2–3 s cloud review delays; keep final replies conclusion-first without dumping large code blocks.\n2. **Millisecond Guard Hooks (`PreToolUse` + `SessionStart`)**: Dual cap at 250 lines and 32 KB, native `overwrite` auto-clamp to 200 lines by default, non-blocking `flock` 60 s duplicate-read dedup cache, long-context image read circuit breaker, `<0.05 ms` restart-free `pause` sentinel, and zero-write `allow` fast path with 256 KB rotating `events.jsonl` for instant `status` verification.\n3. **Offline Diagnostics & Trend Audit (`doctor.py` + `audit_context_bloat.py`)**: Detect fake-disabled zombie MCP processes, static prefix token bloat, duplicate skills, and before/after session bloat trends.\n\n---\n\n## Measured Impact\n\nBenchmarked on macOS (arm64) + `agy 1.5.14` with controlled A/B tasks (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):\n\n| Metric | Before | After | Delta |\n| :--- | :--- | :--- | :--- |\n| Peak context on broad multi-file investigation | 79.9k tokens | **44.2k tokens** | **-44.8%** |\n| New input / cache read tokens on multi-file task | 82.0k / 277.0k | **44.2k / 102.8k** | **-46.1% / -62.9%** |\n| 50 KB single-line minified file guard latency (20-run median) | 288.1 ms (Python) | **7.2 ms (Native C)** | **-97.5% (39.8x faster)** |\n| `run-guard.sh` zero-fork router pass-through (median / p95) | 9.39 ms / 15.46 ms | **4.55 ms / 5.04 ms** | **-51.5% / -67.4%** |\n| Fake-disabled MCP zombie subprocesses per session | 1 / session | **0** | **Eliminated** |\n\n---\n\n## Quick Install (1 Minute)\n\n### Option 1: One-command npm / npx install (Recommended)\n\nInstalls the full Antigravity plugin (`rules`, `PreToolUse`/`SessionStart` hooks, built-in `agy-tune` skill), compiles the native C99 guard, and enables it automatically:\n\n```bash\nnpx -y agy-tune install\n```\n\n### Option 2: Let Antigravity install it for you\n\nSend this message directly in Antigravity:\n\n```text\nPlease install the full agy-tune Antigravity plugin (rules, PreToolUse hook, and diagnostics skill) by running `npx -y agy-tune install`, then run `status` and `doctor` to verify the native C guard is active.\n```\n\n### Option 3: Install via `agy plugin install`\n\n```bash\nagy plugin install https://github.com/taxueseek/agy-tune\n# Optional: compile the native C99 guard in ~0.2s (falls back to stdlib Python 3 automatically)\n~/.gemini/config/plugins/agy-tune/scripts/build-native.sh\n```\n\n### Option 4: Try the diagnostics skill via `skills.sh`\n\n```bash\nnpx skills add taxueseek/agy-tune\n```\n\n> Note: Installing only the standalone skill via `skills.sh` enables `doctor`, `audit`, and guard control; run `npx -y agy-tune install` to activate the full `PreToolUse` native C guard and `rules/AGENTS.md`.\n\n---\n\n## Control & Diagnostics\n\n```bash\n# 1. Check guard mode (Native C / Python), pause state, and recent clamp/deny events\nnpx -y agy-tune status\n\n# 2. Pause or resume the read_file guard without restarting your session\nnpx -y agy-tune pause\nnpx -y agy-tune resume\n\n# 3. Audit environment hygiene & practical floor headroom (zombie MCPs, prefix tokens, skills, hooks)\nnpx -y agy-tune doctor --workspace \"$PWD\"\n\n# 4. Audit historical session context bloat, cache hit ratio, and period trends\nnpx -y agy-tune audit --since 2026-11-01\n\n# 5. Run interleaved A/B benchmark with correctness gates (local guard or end-to-end `agy -p`)\nnpx -y agy-tune bench guard --samples 7\nnpx -y agy-tune bench agy --samples 3 --control-args \"--effort low\" --candidate-args \"--effort medium\"\n\n# 6. Record or inspect tuning experiments, negative results, and plateau detection\nnpx -y agy-tune ledger show\nnpx -y agy-tune ledger add --lever \"trim-heavy-desc\" --verdict keep --delta-tokens -420 --reason \"Trimmed 4 verbose SKILL.md descriptions\"\n```\n\nInside Antigravity, you can also click the suggested prompts in the plugin panel or ask directly: *\"Check agy-tune status\"*, *\"Pause agy-tune guard temporarily\"*, or *\"Audit and optimize my Antigravity setup with agy-tune\"*.\n\n---\n\n## Environment Variables\n\n| Variable | Default | Description |\n| :--- | :--- | :--- |\n| `AGY_CONTEXT_GUARD_MAX_LINES` | `250` | Maximum allowed lines / slice span per `read_file` call |\n| `AGY_CONTEXT_GUARD_MAX_BYTES` | `32768` | Maximum allowed bytes per `read_file` call (covers both unbounded and sliced single-line minified files) |\n| `AGY_CONTEXT_GUARD_DEDUP_SEC` | `60` | Duplicate-read dedup window in seconds within the same session for unchanged files (`0` to disable; isolated by session ID and invalidated on `mtime`/`size` change) |\n| `AGY_CONTEXT_GUARD_IMAGE_KB` | `400` | Long-context image read circuit-breaker threshold in KB of `transcript.jsonl` (blocks direct main-session image `read_file` to protect prompt cache; `0` to disable) |\n| `AGY_CONTEXT_GUARD_MODE` | `clamp` | Oversized read handling: `clamp` (default, auto-clamps to 200 lines via Antigravity native `overwrite` and allows immediately, saving 1 retry turn) or `deny` (hard block) |\n| `AGY_CONTEXT_GUARD_OUTLINE` | `0` | Optional slow-path enhancement (`1` to enable): when oversized source-code reads are denied and local `ast-grep` (>= 0.51) is installed, inlines a `<=1600 B` symbol outline (200 ms timeout, zero-dependency fail-open) directly into the deny reason |\n| `AGY_CONTEXT_GUARD_DATA_DIR` | `PLUGIN_DATA` | Override directory for `paused` sentinel, dedup cache, `events.jsonl`, and `tuning-ledger.jsonl` (defaults to `PLUGIN_DATA`, then `$TMPDIR/agy-tune-data-<uid>`) |\n| `AGY_TUNE_LEDGER_FILE` | `<DATA_DIR>/tuning-ledger.jsonl` | Optional explicit path for the tuning experiment ledger JSONL file |\n| `AGY_HOME` | `~/.gemini` | Override diagnostics root directory for `doctor.py` and `audit_context_bloat.py` |\n\n---\n\n## Optional 3-Layer Stack\n\n| Layer | Tool | Role & Install |\n| :--- | :--- | :--- |\n| **Upstream Local Search** | [`argo-search`](https://github.com/taxueseek/argo) (`local-seek`) | `argo seek --outline` for structure, `--dot` for hidden dirs/symlinks, `--count` before reading. Install: `npx -y argo-search` |\n| **Midstream Read Guard & Audit** | **`agy-tune`** (this plugin) | `read_file` 250-line / 32 KB guard (~4.5 ms), instant pause/resume, anti-bloat rules, environment doctor & trend audit. Install: `npx -y agy-tune install` |\n| **Sidecar Shell Compression** | [`rtk`](https://github.com/rtk-ai/rtk) | Compresses noisy `run_command` shell output; operates on a disjoint tool set with zero conflict. |\n\n---\n\n## Scope & Limitations\n\n- **Verified Platforms**: macOS (arm64) verified with C/Python parity unit tests, restricted `PATH=/usr/bin:/bin` smoke tests (`scripts/smoke.sh`), and live sessions; Linux compatible with POSIX shell and `flock`; Windows does not yet support the POSIX `run-guard.sh` entrypoint and `flock`.\n- **CLI vs Desktop**: `PreToolUse` guard and `rules/AGENTS.md` apply to both `agy` CLI and Antigravity Desktop. Desktop's built-in cloud-review allowlist may evolve across releases. `audit_context_bloat.py` scans `~/.gemini/antigravity-cli/brain/` session logs by default.\n- **Privacy**: 100% local and offline — zero network calls, zero extra LLM calls. `events.jsonl` stores only timestamps, actions, file basenames, and line ranges (never file contents) and rotates automatically at 256 KB.\n\n---\n\n## Uninstall\n\n```bash\nnpx -y agy-tune uninstall\n# Or via native agy CLI\nagy plugin disable agy-tune && agy plugin uninstall agy-tune\n```\n\n---\n\n## Project Layout\n\n```text\nagy-tune/\n├── package.json                 # npm manifest (npx -y agy-tune install)\n├── plugin.json                  # Antigravity native plugin manifest (with suggestedPrompts)\n├── hooks.json                   # PreToolUse & SessionStart hooks (relative paths)\n├── rules/AGENTS.md              # Anti-context-bloat rules (CLI + Desktop allowlist-aware)\n├── skills/agy-tune/\n│   ├── SKILL.md                 # Built-in diagnostics & hot-control skill\n│   └── scripts/run.py           # Self-locating entrypoint wrapper\n├── scripts/\n│   ├── cli.js                   # Zero-dependency Node CLI (install/uninstall/status/pause/resume/doctor/audit)\n│   ├── run-guard.sh             # Zero-fork native C / Python router (restricted PATH safe)\n│   ├── build-native.sh          # Optional local C99 build script\n│   ├── context_guard.c          # Zero-dependency C99 guard (paused sentinel + flock + 256KB rotating log)\n│   ├── context_guard.py         # Pure stdlib Python fallback (behavior parity with C99)\n│   ├── control.py               # Runtime control plane (status / pause / resume)\n│   ├── doctor.py                # Environment diagnostics\n│   ├── audit_context_bloat.py   # Historical context bloat, cache hit & quota audit\n│   ├── session_start.py         # SessionStart cold-start micro-snapshot hook (<=1.2KB, 200ms timeout)\n│   └── smoke.sh                 # Restricted-PATH end-to-end smoke test\n├── tests/test_agy_tune.py       # C/Python parity, SSOT & control-plane unit tests\n└── docs/ARCHITECTURE.md         # First-principles architecture & benchmark report\n```\n\n## License\n\n[MIT](LICENSE) © 2026 [taxueseek](https://github.com/taxueseek)\n",
-  "latestReleaseNotes": "## What's Changed Since v1.1.1\n\n### 1. Unified Native C99 Engine (~100x Faster Local Workflow)\n- Consolidated `guard`, `session-start`, `audit`, `status`, `pause`, and `resume` into a single `-O3` compiled C99 binary (`bin/context-guard`, built automatically via `scripts/build-native.sh`).\n- **`SessionStart` hook (`bin/context-guard session-start`)**: Eliminates Python startup and synchronous `git status` forks; reads `.git/HEAD`, manifests, and top-level tree natively while folding `YYYY-MM-DD_*` dated archive directories (`109.3 ms -> 2.6 ms`, **42x faster**).\n- **Incremental transcript audit (`bin/context-guard audit`)**: Single-pass scanner with binary `mtime/size` cache (`.agy-tune-audit-cache.bin`) (`613.1 ms -> 2.7 ms` warm on 408 sessions / 98.7 MB, **228.7x faster**).\n- **Control plane (`status` / `pause` / `resume`)**: Direct `os.execv` native dispatch from `skills/agy-tune/scripts/run.py`, `scripts/control.py`, and `scripts/cli.js` (`26.9 ms -> 2.2 ms`, **12.1x faster**).\n- **End-to-end local workflow** (`session-start` + `status` + `audit`): `749.3 ms -> 7.5 ms` (**99.7x faster**).\n\n### 2. Codebase Halved (-52.2%) With Zero Feature Loss\n- Reduced total codebase (`scripts/`, `skills/`, `rules/`, `tests/`) from **4,480 lines to 2,143 lines** (`+1,624 / -4,837` across 17 files) while preserving full stdlib Python 3 fallback parity when no C compiler is available.\n- Fixed and expanded `tests/test_agy_tune.py` with isolated per-test state directories covering C/Python parity, `clamp` vs `deny`, 60s dedup, `session-start`, `doctor`, `audit`, and `control`/`ledger`.\n\n### 3. Further Token Reduction\n- `rules/AGENTS.md` static prefix: `1,674 B -> 1,075 B` (**-35.8%** per turn).\n- `skills/agy-tune/SKILL.md`: `3,059 B -> 1,620 B` (**-47.0%**).\n- `SessionStart` snapshot cap tightened from `1,200 B` to `800 B` (**-36.6%**).\n\n### Opt-In Flags & Dependencies\n- **Dependencies**: Zero external runtime dependencies. C compiler (`cc`/`clang`/`gcc`) is optional for native acceleration; Python 3 stdlib fallback works out of the box.\n- **Default-off / configurable options**:\n  - `AGY_CONTEXT_GUARD_OUTLINE=1`: Enable inline `ast-grep outline` hints on `deny` (requires `ast-grep` installed).\n  - `AGY_CONTEXT_GUARD_MODE=deny`: Switch from default `clamp` mode to hard `deny` on oversized slices.\n  - `AGY_SESSION_START_DISABLED=1`: Disable the `SessionStart` workspace snapshot hook.\n  - `AGY_FORCE_PYTHON=1`: Force Python fallback for `audit` / `status` / `pause` / `resume`.\n\n### Install / Upgrade\n```bash\nnpx -y agy-tune@1.2.0 install\n```\n\n**Full Changelog**: https://github.com/taxueseek/agy-tune/compare/v1.1.1...v1.2.0",
+  "latestReleaseNotes": "## What's Changed Since v1.2.0\n\n### 1. Deterministic Shell Safety Guard (`cmd-guard`, Native C99 + Python Fallback)\n\n- Added `PreToolUse` (`run_command`) guardrail (`bin/context-guard cmd-guard` / `scripts/cmd_guard.py`, ~2 ms native C99, zero external dependencies).\n- Emits `deny` for catastrophic `rm -rf` targets (`/`, `~`, `$HOME`, `/etc`, etc.) and direct secret/credential printing (`.env`, SSH private keys, OAuth creds; `.env.example` and `.pub` remain allowed).\n- Emits `force_ask` for `git push --force`/`-f`, direct push to `main`/`master`, `git reset --hard`/`clean -f`, out-of-workspace `rm -rf`, `docker system/volume prune`, and SQL `DROP`/`TRUNCATE`.\n- Shares the `paused` sentinel and `events.jsonl` telemetry (`cmd_deny` / `cmd_ask`).\n\n### 2. Opt-In Native High-Context Auto-Compact (`stop-compact` & `agy-tune compact`)\n\n- Added two-stage `Stop` hook (`bin/context-guard stop-compact` / `scripts/auto_compact.py --stop-hook`) plus `agy-tune compact` CLI.\n- Calibrated default thresholds to `220k` immediate / `160k` idle (`15m`), ahead of Antigravity's ~255k backend compaction while preserving high cache hit rates.\n- Hardened `Stop` hook safety gates (`fullyIdle != false`, `continuationActive != true`, normal termination `NO_TOOL_CALL` / `TERMINAL_STEP_TYPE`) and added a 300s retry cooldown after compaction errors.\n- Triggers native `SYSTEM CHECKPOINT` via `agy acp --stdio` with zero HTTP proxy.\n\n### 3. One-Shot Post-Compact Workspace Restore (`PreInvocation`)\n\n- Added `PreInvocation` hook (`bin/context-guard post-compact` / `scripts/auto_compact.py --post-compact`) that restores workspace context once per new `CHECKPOINT` (idempotent via per-session `restore-<cid>.step`).\n- Zero KV-cache churn on normal turns: skips `invocationNum != 0` and non-checkpoint turns in ~2.1 ms (`{}`).\n- On the first turn after a new `CHECKPOINT`, scans up to 256 KB prior to the checkpoint (~6.0 ms native C99 vs 35.8 ms Python) to re-anchor the top 5 existing pre-compact `[edit]`/`[read]` files, current `.git/HEAD` branch, and a 1-line side-effect guard (`<= 700 B`), logged as `post_compact` in `status`.\n\n### 4. Packaging & Verification Hardening\n\n- Fixed `package.json` `files` manifest to include `scripts/cmd_guard.py` and `scripts/auto_compact.py`, and excluded `__pycache__` / `*.pyc` artifacts.\n- Expanded `tests/test_agy_tune.py` (16/16 passing) and `scripts/smoke.sh` to cover C99/Python parity across all 5 hooks and package manifest completeness.\n\n### Opt-In Flags & Dependencies\n\n- **Dependencies**: Zero external runtime dependencies. C compiler (`cc`/`clang`/`gcc`) is optional for native acceleration; Python 3 stdlib fallback works out of the box. `agy-tune compact` / `stop-compact` invokes the local `agy` CLI (`agy acp --stdio`).\n- **Default-off / configurable options**:\n  - `AGY_AUTO_COMPACT=1`: Enable the opt-in `Stop` hook background auto-compaction (off by default).\n  - `AGY_COMPACT_IMMEDIATE_TOKENS` / `AGY_COMPACT_MIN_TOKENS` / `AGY_COMPACT_RETRY_COOLDOWN_SEC`: Tune immediate threshold (default `220000`), idle threshold (default `160000`), and error retry cooldown (default `300`s).\n  - `AGY_CMD_GUARD_DISABLE=1`: Bypass the shell `cmd-guard` hook.\n  - `AGY_POST_COMPACT_DISABLE=1`: Bypass the `PreInvocation` post-compact workspace restore hook.\n\n### Install / Upgrade\n\n```bash\n# From GitHub release tarball or repo:\ngit clone https://github.com/taxueseek/agy-tune.git && node agy-tune/scripts/cli.js install\n```\n\nFull Changelog: https://github.com/taxueseek/agy-tune/compare/v1.2.0...v1.3.0\n",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -66,11 +78,44 @@
         "severity": "high",
         "layer": "manifest",
         "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"agy-tune-cmd-guard\" executes a shell command on PreToolUse (matcher: run_command).",
+        "file": "hooks.json",
+        "line": 1,
+        "snippet": "[ -x ./bin/context-guard ] && exec ./bin/context-guard cmd-guard || { for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do command -v \"$p\" >/dev/null 2>&1 && exec ",
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/hooks.json#L1"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
         "message": "Lifecycle hook \"agy-tune-context-guard\" executes a shell command on PreToolUse (matcher: read_file).",
         "file": "hooks.json",
         "line": 10,
         "snippet": "[ -x ./bin/context-guard ] && exec ./bin/context-guard || exec ./scripts/run-guard.sh",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/hooks.json#L10"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/hooks.json#L10"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/auto_compact.py",
+        "line": 236,
+        "snippet": "proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)",
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/auto_compact.py#L236"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/auto_compact.py",
+        "line": 565,
+        "snippet": "subprocess.Popen( [sys.executable, \"-c\", \"import subprocess, sys, time; time.sleep(3); subprocess.run(sys.argv[1:], check=False)\", *args], stdin=subprocess.DEVNULL, stdout=subproce",
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/auto_compact.py#L565"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -81,7 +126,7 @@
         "file": "scripts/bench.py",
         "line": 54,
         "snippet": "p = subprocess.run(cmd, input=payload, capture_output=True, env=env)",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/bench.py#L54"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/bench.py#L54"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -92,7 +137,7 @@
         "file": "scripts/bench.py",
         "line": 92,
         "snippet": "p = subprocess.run([agy, \"-p\", prompt, \"--output-format\", \"json\", *extra], capture_output=True, text=True, timeout=timeout, env=env)",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/bench.py#L92"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/bench.py#L92"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -103,7 +148,7 @@
         "file": "scripts/cli.js",
         "line": 8,
         "snippet": "const run = (c, a, o = {}) => spawnSync(c, a, { stdio: \"inherit\", ...o });",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/cli.js#L8"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/cli.js#L8"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -114,7 +159,7 @@
         "file": "scripts/cli.js",
         "line": 9,
         "snippet": "const has = (c) => spawnSync(\"sh\", [\"-c\", `command -v ${c} >/dev/null 2>&1`]).status === 0;",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/cli.js#L9"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/cli.js#L9"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -125,7 +170,7 @@
         "file": "scripts/context_guard.py",
         "line": 116,
         "snippet": "p = subprocess.run([ag, \"outline\", path], capture_output=True, text=True, timeout=0.2)",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/context_guard.py#L116"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/context_guard.py#L116"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -136,7 +181,29 @@
         "file": "scripts/audit_context_bloat.py",
         "line": 74,
         "snippet": "if sum(1 for _ in open(p, \"rb\")) > 200: unb += 1",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/audit_context_bloat.py#L74"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/audit_context_bloat.py#L74"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/auto_compact.py",
+        "line": 306,
+        "snippet": "tmp.write_text(json.dumps(state, indent=2) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/auto_compact.py#L306"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/auto_compact.py",
+        "line": 505,
+        "snippet": "step_file.write_text(f\"{ckpt_step}\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/auto_compact.py#L505"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -147,7 +214,7 @@
         "file": "scripts/bench.py",
         "line": 71,
         "snippet": "(tp / \"small.py\").write_text(\"\\n\".join(f\"x={i}\" for i in range(100)) + \"\\n\")",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/bench.py#L71"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/bench.py#L71"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -158,7 +225,7 @@
         "file": "scripts/bench.py",
         "line": 72,
         "snippet": "(tp / \"large.py\").write_text(\"\\n\".join(f\"x={i}\" for i in range(400)) + \"\\n\")",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/bench.py#L72"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/bench.py#L72"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -169,7 +236,7 @@
         "file": "scripts/bench.py",
         "line": 73,
         "snippet": "(tp / \"min.json\").write_text('{\"k\":\"' + \"a\" * 45000 + '\"}')",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/bench.py#L73"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/bench.py#L73"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -180,7 +247,7 @@
         "file": "scripts/cli.js",
         "line": 47,
         "snippet": "else if (cmd === \"uninstall\") { if (has(\"agy\")) run(\"agy\", [\"plugin\", \"disable\", \"agy-tune\"]); fs.rmSync(pluginDir(), { recursive: true, force: true }); console.log(\"agy-tune: unin",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/cli.js#L47"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/cli.js#L47"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -191,7 +258,7 @@
         "file": "scripts/context_guard.py",
         "line": 58,
         "snippet": "with open(path, \"rb\") as fh:",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/context_guard.py#L58"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/context_guard.py#L58"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -202,7 +269,7 @@
         "file": "scripts/context_guard.py",
         "line": 66,
         "snippet": "with open(path, \"rb\") as fh:",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/context_guard.py#L66"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/context_guard.py#L66"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -213,7 +280,7 @@
         "file": "scripts/control.py",
         "line": 86,
         "snippet": "sent.write_text(f\"{int(time.time())}\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/control.py#L86"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/control.py#L86"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -224,7 +291,7 @@
         "file": "scripts/doctor.py",
         "line": 62,
         "snippet": "(\"global:~/.agents/skills\", ahome / \"skills\"), (\"global:~/.gemini/skills\", ghome / \"skills\"),",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/doctor.py#L62"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/doctor.py#L62"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -235,7 +302,7 @@
         "file": "scripts/doctor.py",
         "line": 63,
         "snippet": "(\"global:~/.gemini/config/skills\", ghome / \"config/skills\"), (\"cli:~/.gemini/antigravity-cli/skills\", ghome / \"antigravity-cli/skills\"),",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/doctor.py#L63"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/doctor.py#L63"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -246,7 +313,7 @@
         "file": "scripts/doctor.py",
         "line": 132,
         "snippet": "fs = [_f(\"INFO\", \"state\", f\"{zc} empty (0-byte) crash logs.\", \"find ~/.gemini/antigravity-cli/crashes -name '*.log' -size 0 -delete\", risk=\"SAFE_REVERSIBLE\")] if zc >= 5 else []",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/scripts/doctor.py#L132"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/scripts/doctor.py#L132"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -257,7 +324,7 @@
         "file": "skills/agy-tune/SKILL.md",
         "line": 15,
         "snippet": "- Guard control: `python3 <RUN> status|pause|resume [--json|--agent]`",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/skills/agy-tune/SKILL.md#L15"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/skills/agy-tune/SKILL.md#L15"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -268,7 +335,7 @@
         "file": "skills/agy-tune/SKILL.md",
         "line": 16,
         "snippet": "- Ledger: `python3 <RUN> ledger show|add [--json|--agent]`",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/skills/agy-tune/SKILL.md#L16"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/skills/agy-tune/SKILL.md#L16"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -279,11 +346,24 @@
         "file": "skills/agy-tune/SKILL.md",
         "line": 17,
         "snippet": "- Interleaved A/B bench: `python3 <RUN> bench guard|agy`",
-        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/a75297d01b51d034579f16fc5d36b0a8b2cae2b3/skills/agy-tune/SKILL.md#L17"
+        "githubBlobUrl": "https://github.com/taxueseek/agy-tune/blob/6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35/skills/agy-tune/SKILL.md#L17"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.3.0",
+      "sha": "6d7e4f0214de4b5fe43cb9ee72a1ad946ad6bb35",
+      "scannedAt": "2026-12-08T18:16:58.817Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "1.2.0",
       "sha": "a75297d01b51d034579f16fc5d36b0a8b2cae2b3",

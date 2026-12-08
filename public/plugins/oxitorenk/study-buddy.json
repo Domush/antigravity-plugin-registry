@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "id": "oxitorenk/study-buddy",
+  "sha": "cd3b6a2f7d85871bc15f1a0c28315e5b9bd7628e",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-08T18:16:52.799Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "study-buddy",
+    "displayName": "Study Buddy",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "study-buddy",
+        "runtimeName": "study-buddy_study-buddy",
+        "transport": "stdio",
+        "command": "uv",
+        "args": [
+          "run",
+          "--directory",
+          "${PLUGIN_ROOT}",
+          "study-buddy-mcp"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "study-buddy-help",
+        "slashCommand": "/study-buddy-help",
+        "description": "Analyze a single wrong AÖF exam question screenshot strictly against indexed AÖF textbook PDFs, open the highlighted source page, and silently log the mistake. Use when the user runs /study-buddy-help or asks why their answer to an AÖF ques",
+        "disableModelInvocation": false,
+        "file": "skills/study-buddy-help/SKILL.md"
+      },
+      {
+        "name": "study-buddy-index",
+        "slashCommand": "/study-buddy-index",
+        "description": "Index or overwrite a single official AÖF unit PDF into the local Study Buddy knowledge base. Use when the user runs /study-buddy-index or wants to add/update a course unit PDF.",
+        "disableModelInvocation": false,
+        "file": "skills/study-buddy-index/SKILL.md"
+      },
+      {
+        "name": "study-buddy",
+        "slashCommand": "/study-buddy",
+        "description": "View AÖF study progress and recurring weak spots, or ask free-form concept questions grounded strictly in indexed AÖF textbooks. Use when the user runs /study-buddy, asks about their mistakes/progress, or asks a textbook concept question.",
+        "disableModelInvocation": false,
+        "file": "skills/study-buddy/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/study-buddy",
+      "/study-buddy-help",
+      "/study-buddy-index"
+    ],
+    "mcpServerNames": [
+      "study-buddy_study-buddy"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"assets/logo.png\" width=\"112\" height=\"112\" alt=\"Study Buddy icon\">\n</p>\n\n<h1 align=\"center\">Study Buddy</h1>\n\n<p align=\"center\">\n  <a href=\"#key-features\">Features</a> ·\n  <a href=\"#installation-windows--macos\">Install</a> ·\n  <a href=\"#usage\">Usage</a> ·\n  <a href=\"#adapting-for-your-own-sources\">Adapt</a> ·\n  <a href=\"#privacy--local-data-storage\">Privacy</a> ·\n  <a href=\"#development--testing\">Development</a> ·\n  <a href=\"#license\">License</a>\n</p>\n\nA 100% local, zero-hallucination **RAG MCP Server + Antigravity Plugin** for studying from official PDF textbooks, analyzing wrong exam answers, and tracking recurring weak spots.\n\n> **Originally built for Anadolu University AÖF:**  \n> Study Buddy's PDF parser, Turkish text normalization, and skill prompts are tailored out of the box for official **Anadolu University AÖF** unit PDFs (mixed 1/2-column layouts, InDesign soft-hyphen artifacts, printed vs. PDF page offsets, and `✓` definition callout boxes). Because the architecture is modular, you can easily adapt it to your own university's textbooks, exam prep materials, or language — see [Adapting for Your Own Sources](#adapting-for-your-own-sources) below.\n\n## Key Features\n\n- **Zero-Hallucination Retrieval:** Hybrid Dense (`fastembed` / `intfloat/multilingual-e5-large`) + SQLite `FTS5` BM25 search with Reciprocal Rank Fusion (RRF) across **all indexed units** of a course, guarded by a strict confidence gate (`FOUND` / `LOW_CONFIDENCE` / `NO_INDEXED_COURSE`).\n- **AÖF-Aware PDF Ingestion:** Preserves 2-column reading order, `✓` callout boxes, heading hierarchy across page breaks, and printed book page numbers vs. 1-indexed PDF pages while skipping bibliographies and figure captions.\n- **Offline Side-Pane PDF Viewer (MCP App):** Renders the exact cited textbook page via PyMuPDF with automatic yellow quote highlighting, page navigation, and zoom controls — zero Node.js required at runtime.\n- **Silent Mistake & Weak-Spot Tracker:** Logs every analyzed wrong answer in SQLite and flags recurring weaknesses (default: `>= 2` mistakes on the same topic or `>= 3` in the same unit).\n\n## Prerequisites\n\n- [uv](https://docs.astral.sh/uv/) (Python 3.12+ is managed automatically via `.python-version`)\n- [Antigravity](https://antigravity.google/) (or any MCP-compatible agent client)\n\n## Installation (Windows & macOS)\n\n### Antigravity (Recommended)\n\n#### Option A — Antigravity CLI\n\n```bash\nagy plugin install https://github.com/oxitorenk/study-buddy\n```\n\nThen run a one-time dependency sync inside the installed plugin directory so the first MCP startup does not time out while downloading packages:\n\n```bash\nuv --directory ~/.gemini/config/plugins/study-buddy sync\n```\n\n#### Option B — Manual Git Clone\n\n```bash\ngit clone https://github.com/oxitorenk/study-buddy ~/.gemini/config/plugins/study-buddy\ncd ~/.gemini/config/plugins/study-buddy\nuv sync\n```\n\nAntigravity automatically discovers any plugin under `~/.gemini/config/plugins/<name>/` containing a `plugin.json`.\n\n### Other MCP Clients (Claude Code, Claude Desktop, Cursor, Codex)\n\nThe core MCP server (`study-buddy-mcp`) uses standard MCP stdio transport, and the skills under `skills/` follow the standard `SKILL.md` format:\n\n```json\n{\n  \"mcpServers\": {\n    \"study-buddy\": {\n      \"command\": \"uv\",\n      \"args\": [\"run\", \"--directory\", \"/path/to/study-buddy\", \"study-buddy-mcp\"],\n      \"env\": {\n        \"STUDY_BUDDY_DATA_DIR\": \"/path/to/study-buddy/data\"\n      }\n    }\n  }\n}\n```\n\n> **Note:** Auto-discovery via `plugin.json` and the integrated side-pane PDF viewer (`aux_pane` MCP App entrypoint) are Antigravity-specific. Other MCP clients still get all indexing, hybrid search, mistake tracking tools, and clickable `file://` PDF page links.\n\n## Usage\n\nStudy Buddy exposes three slash-command skills:\n\n- **`/study-buddy-index`** — Index or overwrite a single unit PDF (requires course name + unit name + 1 PDF).\n  ```text\n  /study-buddy-index Course: Görsel Estetik, Unit: Bölüm 1  [attach 1 PDF]\n  ```\n- **`/study-buddy-help`** — Analyze a single wrong-answer question screenshot strictly against your indexed textbooks, open the highlighted page in the side pane, and silently log the mistake.\n  ```text\n  /study-buddy-help Course: Görsel Estetik  [attach 1 single-question screenshot]\n  ```\n- **`/study-buddy`** — View your progress report and recurring weak spots, or ask free-form concept questions grounded in your indexed PDFs.\n  ```text\n  /study-buddy Show my weak topics for Görsel Estetik\n  ```\n\n## Adapting for Your Own Sources\n\nBecause Study Buddy was designed specifically around **Anadolu University AÖF** textbooks, here is where the AÖF- and Turkish-specific logic lives so you can customize it for any other curriculum, textbook publisher, or language:\n\n1. **PDF Layout & Section Rules ([`src/study_buddy_mcp/ingestion/pdf_parser.py`](src/study_buddy_mcp/ingestion/pdf_parser.py))**\n   - Margin bands (`y1 < 0.085 * H` for running headers, `y0 > 0.915 * H` for printed page numbers).\n   - Section/mode regexes (`Kaynakça`, `Resim X.Y`, `öğrenme çıktıları ve bölüm özeti`, `neler öğrendik?`, `yanıt anahtarı`).\n   - Replace or relax these patterns to match your own textbook layout (e.g., `References`, `Figure X.Y`, `Chapter Summary`, `Answer Key`).\n2. **Language Normalization ([`src/study_buddy_mcp/ingestion/turkish_text.py`](src/study_buddy_mcp/ingestion/turkish_text.py))**\n   - Handles Turkish `İ/ı/I` lowercasing, diacritic folding, and InDesign soft-hyphen cleanup.\n   - For non-Turkish textbooks, the Unicode `NFC` + hyphen-rejoin + FTS5 sanitizer works out of the box, or you can swap the folding table for another language.\n3. **Skill Prompts & Output Language ([`skills/`](skills/))**\n   - Edit `skills/study-buddy-index/SKILL.md`, `skills/study-buddy-help/SKILL.md`, and `skills/study-buddy/SKILL.md` to change the response language (currently Turkish), answer structure, or citation style.\n4. **Embedding Model & Thresholds ([`src/study_buddy_mcp/config.py`](src/study_buddy_mcp/config.py))**\n   - Override defaults via environment variables in `mcp_config.json` without editing code:\n     - `STUDY_BUDDY_EMBEDDING_MODEL` (default: `intfloat/multilingual-e5-large`)\n     - `STUDY_BUDDY_EMBEDDING_DIM` (default: `1024`)\n     - `STUDY_BUDDY_DENSE_FOUND_THRESHOLD` (default: `0.78`)\n     - `STUDY_BUDDY_DENSE_LOW_THRESHOLD` (default: `0.65`)\n     - `STUDY_BUDDY_REPEAT_TOPIC_THRESHOLD` (default: `2`)\n     - `STUDY_BUDDY_REPEAT_UNIT_THRESHOLD` (default: `3`)\n\n## Privacy & Local Data Storage\n\nAll indexed PDFs, embeddings, and mistake logs stay **100% local** on your machine under `${PLUGIN_DATA}` (`STUDY_BUDDY_DATA_DIR`, falling back to `./data` during local development). Updating the plugin never deletes your PDFs or SQLite database (`study_buddy.db`), and `data/` is strictly git-ignored.\n\n## Development & Testing\n\n### Python Environment & Test Suite\n\n```bash\n# Install runtime + dev dependencies\nuv sync\n\n# Run the full test suite (unit, integration, viewer, and E2E tests)\nuv run pytest\n\n# Run a specific test module\nuv run pytest tests/test_hybrid_search.py\n```\n\n### Running the MCP Server Locally\n\n```bash\nuv run study-buddy-mcp\n```\n\nAll server logs are written strictly to `stderr` so `stdio` JSON-RPC frames on `stdout` remain clean.\n\n### Rebuilding the Side-Pane PDF Viewer UI\n\nEnd users do not need Node.js because the compiled single-file bundle (`src/study_buddy_mcp/viewer/app.html`) is committed to the repository. If you modify `src/study_buddy_mcp/viewer/ui_src/viewer.ts` or `template.html`, rebuild it with:\n\n```bash\nnpm --prefix src/study_buddy_mcp/viewer/ui_src install\nnpm --prefix src/study_buddy_mcp/viewer/ui_src run build\n```\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/study_buddy_mcp/viewer/ui_src/build.mjs",
+        "line": 34,
+        "snippet": "writeFileSync(outHtmlPath, finalHtml, \"utf8\");",
+        "githubBlobUrl": "https://github.com/oxitorenk/study-buddy/blob/cd3b6a2f7d85871bc15f1a0c28315e5b9bd7628e/src/study_buddy_mcp/viewer/ui_src/build.mjs#L34"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "cd3b6a2f7d85871bc15f1a0c28315e5b9bd7628e",
+      "scannedAt": "2026-12-08T18:16:52.799Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec"
+      ]
+    }
+  ]
+}

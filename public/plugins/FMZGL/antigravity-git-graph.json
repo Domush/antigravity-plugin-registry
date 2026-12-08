@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "id": "FMZGL/antigravity-git-graph",
+  "sha": "59053f24025ace6fa03c0d162f1b28fe12296340",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-08T18:16:28.866Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "git-graph",
+    "displayName": "Git Graph",
+    "version": "1.1.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "git-graph",
+        "runtimeName": "git-graph_git-graph",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/server/index.js",
+          "--data-dir=${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "git-graph",
+        "slashCommand": "/git-graph",
+        "description": "Open the read-only Git Graph side pane bound to the active Antigravity conversation workspace and its currently checked-out branch, to inspect branch commits, uncommitted changes, and file diffs. Use whenever the user asks to view Git Graph",
+        "disableModelInvocation": false,
+        "file": "skills/git-graph/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/git-graph"
+    ],
+    "mcpServerNames": [
+      "git-graph_git-graph"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Antigravity Git Graph\n\n[English](./README.md) | [简体中文](./README.zh-CN.md)\n\nA lightweight, **read-only** Git branch DAG graph & Commit Diff reviewer built natively as an **MCP App** plugin for the **Google Antigravity** side pane (`aux_pane`).\n\nInspired by `vscode-git-graph` and `dsh-dev-git-graph`, designed specifically for AI-assisted development workflows: inspect what changed across branches and commits visually, then attach any commit or file diff to your next Antigravity message with one click—without risky one-click Git mutations.\n\n---\n\n## Features\n\n- **Conversation-Synced Auto-Binding**: Automatically tracks the active Antigravity conversation's workspace and currently checked-out branch via plugin lifecycle hooks (`SessionStart` / `PreInvocation`) and agent context—no manual repo path entry or directory scanning required.\n- **Live Silent Refresh**: Lightweight background polling (~3s + window focus) detects branch switches, new commits, and uncommitted edits made during your conversation and refreshes the graph and open uncommitted diffs automatically.\n- **Colorful Commit DAG Graph**: Smooth SVG branch lanes, merge/branch curves, `HEAD`, local/remote branch & tag pills, branch filtering, keyword search (message / hash / author / ref), and incremental pagination.\n- **Pinned Uncommitted Changes**: Displays staged, unstaged, and untracked files right at the top of the graph—click any file (including brand-new untracked files) to inspect its diff immediately.\n- **Resizable Split Layout**: Drag the divider between the Commit Graph (top) and Commit Details + Changed Files list (bottom), with `A/M/D/R` status badges and `+add / -del` line stats.\n- **Built-in Unified & Split Diff Viewer**: Crisp red/green line-numbered diffs with instant **Unified ↔ Split** toggling and safe truncation for huge/binary files.\n- **Native AI Context Attachment**: Click **Attach to next message** on any commit, uncommitted list, or file diff to attach it as context via MCP App `updateModelContext`—never sends unsolicited chat messages.\n- **Strict Read-Only & Offline**: Runs only read-only `git` commands (`log`, `status`, `show`, `diff`, `branch`) via `execFile` (no shell injection), bundles into a single self-contained HTML file, and adapts automatically to Antigravity's Light & Dark themes.\n\n---\n\n## Prerequisites\n\n- **Google Antigravity** (with MCP Apps / Plugin support)\n- **Node.js** `>= 20`\n- **Git** available in `PATH`\n\n---\n\n## Installation\n\nClone directly into Antigravity's local plugins directory and build:\n\n### macOS / Linux\n\n```bash\ngit clone https://github.com/FMZGL/antigravity-git-graph.git ~/.gemini/config/plugins/git-graph\ncd ~/.gemini/config/plugins/git-graph\nnpm install\nnpm run build\n```\n\n### Windows (PowerShell)\n\n```powershell\ngit clone https://github.com/FMZGL/antigravity-git-graph.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\git-graph\"\ncd \"$env:USERPROFILE\\.gemini\\config\\plugins\\git-graph\"\nnpm install\nnpm run build\n```\n\nAntigravity automatically discovers plugins under `~/.gemini/config/plugins/<name>/` with a `plugin.json`—no manual registration required.\n\n---\n\n## Usage\n\n1. **Side Pane Menu**: Click **`+`** in the Antigravity right side pane and select **Git Graph**—it automatically opens on the current conversation's repository and checked-out branch.\n2. **From Chat**: Ask Antigravity *\"Open Git Graph\"*—the bundled `git-graph` skill passes your active project directory directly to the panel.\n3. **Inspect & Attach**:\n   - Use the branch dropdown to switch between the **current branch** (default, auto-following branch switches), **All Branches**, or any other local/remote branch.\n   - Click **Uncommitted Changes** or any commit row to inspect full metadata and changed files.\n   - Click any file to open the **Unified / Split** diff viewer.\n   - Click **📎 Attach** to attach the selected commit or file diff to your next chat message.\n\n---\n\n## Architecture\n\n```text\ngit-graph/\n├── plugin.json              # Antigravity plugin manifest\n├── mcp_config.json          # Stdio MCP server configuration\n├── hooks.json               # Lifecycle hooks syncing active conversation workspace\n├── hooks/\n│   └── sync-workspace.mjs   # Lightweight cross-platform workspace sync script\n├── assets/logo.svg          # Plugin icon\n├── skills/git-graph/\n│   └── SKILL.md             # Agent skill for opening Git Graph on current workspace\n├── src/\n│   ├── shared/types.ts      # Shared TypeScript contracts\n│   ├── server/\n│   │   ├── index.ts         # MCP server (ui:// resource + open_git_graph + app-only read tools)\n│   │   ├── git.ts           # Read-only Git command runner, fingerprint & unified diff parser\n│   │   └── state.ts         # Active conversation workspace store (${PLUGIN_DATA})\n│   └── ui/\n│       ├── App.tsx          # MCP App SDK bridge, split layout & context attachment\n│       ├── components/      # Toolbar, CommitGraph (SVG DAG), CommitDetail, DiffViewer\n│       └── utils/           # Deterministic branch lane layout algorithm\n└── dist/                    # Generated by `npm run build` (single-file HTML + Node bundle)\n```\n\n---\n\n## Development\n\n```bash\nnpm run typecheck   # TypeScript type checking\nnpm run build:ui    # Build single-file HTML into dist/ui/index.html\nnpm run build:server # Bundle MCP server into dist/server/index.js\nnpm run build       # Build both\n```\n\nFor fast UI iteration without restarting the MCP server, you can point `GIT_GRAPH_APP_HTML` to your built `index.html` and reopen the side pane tab.\n\n---\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec"
+    ],
+    "findings": [
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/sync-workspace.mjs",
+        "line": 78,
+        "snippet": "fs.writeFileSync(tmpFile, serialized, 'utf8');",
+        "githubBlobUrl": "https://github.com/FMZGL/antigravity-git-graph/blob/59053f24025ace6fa03c0d162f1b28fe12296340/hooks/sync-workspace.mjs#L78"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/sync-workspace.mjs",
+        "line": 82,
+        "snippet": "fs.writeFileSync(targetFile, serialized, 'utf8');",
+        "githubBlobUrl": "https://github.com/FMZGL/antigravity-git-graph/blob/59053f24025ace6fa03c0d162f1b28fe12296340/hooks/sync-workspace.mjs#L82"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "hooks/sync-workspace.mjs",
+        "line": 87,
+        "snippet": "if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);",
+        "githubBlobUrl": "https://github.com/FMZGL/antigravity-git-graph/blob/59053f24025ace6fa03c0d162f1b28fe12296340/hooks/sync-workspace.mjs#L87"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/state.ts",
+        "line": 90,
+        "snippet": "fs.writeFileSync(tmpFile, serialized, 'utf-8');",
+        "githubBlobUrl": "https://github.com/FMZGL/antigravity-git-graph/blob/59053f24025ace6fa03c0d162f1b28fe12296340/src/server/state.ts#L90"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/state.ts",
+        "line": 94,
+        "snippet": "fs.writeFileSync(this.filePath, serialized, 'utf-8');",
+        "githubBlobUrl": "https://github.com/FMZGL/antigravity-git-graph/blob/59053f24025ace6fa03c0d162f1b28fe12296340/src/server/state.ts#L94"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/server/state.ts",
+        "line": 99,
+        "snippet": "if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);",
+        "githubBlobUrl": "https://github.com/FMZGL/antigravity-git-graph/blob/59053f24025ace6fa03c0d162f1b28fe12296340/src/server/state.ts#L99"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.1.0",
+      "sha": "59053f24025ace6fa03c0d162f1b28fe12296340",
+      "scannedAt": "2026-12-08T18:16:28.866Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec"
+      ]
+    }
+  ]
+}
