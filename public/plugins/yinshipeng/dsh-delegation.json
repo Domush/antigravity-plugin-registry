@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "yinshipeng/dsh-delegation",
+  "sha": "f97e0c5aaa0204b3006110d03e6680b5ea650307",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-09T12:20:06.772Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "dsh-delegation",
+    "displayName": "DSH Delegation Router",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "dsh-executor",
+        "slashCommand": "/dsh-executor",
+        "description": "Structured Plan -> Delegate -> Review workflow for delegating well-scoped, high-volume coding work to the local DeepSeek Harness CLI (`dsh --profile headless`) while Antigravity owns architecture, scaffolding, and final verification. Use wh",
+        "disableModelInvocation": false,
+        "file": "skills/dsh-executor/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/dsh-executor"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"DSH Delegation Router logo\" width=\"96\" height=\"96\" />\n\n# DSH Delegation Router (`dsh-delegation`)\n\n**Smart Execution Router & Delegation Workflow Plugin for Google Antigravity + DeepSeek Harness (`dsh`)**\n\n[![Version](https://img.shields.io/badge/version-1.0.0-38BDF8?style=flat-square&labelColor=0F172A)](plugin.json)\n[![Antigravity Plugin](https://img.shields.io/badge/Google%20Antigravity-Plugin-818CF8?style=flat-square&labelColor=0F172A)](#installation)\n[![Executor](https://img.shields.io/badge/executor-dsh%20headless-F59E0B?style=flat-square&labelColor=0F172A)](#prerequisites)\n[![License: MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=0F172A)](LICENSE)\n\nEnglish · [简体中文](README.zh-CN.md)\n\n</div>\n\n---\n\n## Why This Plugin Exists\n\nWhen pairing **Google Antigravity** (frontier reasoning model) with a fast, cost-effective local coding CLI like **DeepSeek Harness (`dsh --profile headless`)**, developers constantly face the same dilemma:\n\n- **Execute everything in Antigravity?** High accuracy and warm context, but burns frontier quota on repetitive boilerplate and multi-file scaffolding.\n- **Delegate everything to `dsh`?** Naive token savings often backfire due to **Context Tax** (writing a giant spec + `dsh` re-reading the repo + Antigravity re-reading the full diff) and **Rework Amplification** (2+ review/fix cycles end up costing more tokens and wall-clock time than doing it directly).\n\n**`dsh-delegation`** solves this by letting Antigravity optimize for **total cost per verified delivery**:\n\n1. **Lightweight Always-On Routing Rule (`~250 tokens`)**: Decides upfront whether a task stays end-to-end in Antigravity (**Route A**) or gets delegated to `dsh headless` (**Route B**).\n2. **On-Demand Execution Skill (`0 tokens` until triggered)**: Only loads the full **Plan → Delegate → Review** runbook when Route B is chosen.\n3. **One-Click Toggle**: Packaged as a native Antigravity plugin so you can enable or disable both the rule and skill together at any time.\n\n---\n\n## How It Works\n\n```mermaid\nflowchart LR\n    U[\"User Task\"] --> R{\"Routing Rule<br/>(rules/AGENTS.md)\"}\n    R -->|\"Route A (Default)<br/>Small / Complex / Exploratory\"| A[\"Antigravity<br/>Plan + Execute + Verify\"]\n    R -->|\"Route B<br/>High-Volume / Frozen Spec / Strong Checks\"| S[\"Load Skill: dsh-executor\"]\n    S --> P[\"Antigravity Anchors<br/>Core Types + 1 Exemplar + Brief\"]\n    P --> D[\"dsh --profile headless<br/>Bulk Implementation + Self-Test\"]\n    D --> V{\"Antigravity 3-Layer Review<br/>Diff Audit + Independent Checks\"}\n    V -->|\"PASS\"| DONE[\"Verified Delivery\"]\n    V -->|\"L0 (<=20 lines)\"| FIX[\"Antigravity Fixes Directly\"] --> DONE\n    V -->|\"L1 (<=2 rounds)\"| RESUME[\"dsh --session-id Resume\"] --> V\n    V -->|\"L2 Circuit Breaker\"| TAKEOVER[\"Antigravity Takes Over\"] --> DONE\n    A --> DONE\n```\n\n---\n\n## Routing Criteria\n\n| Dimension | **Route A — Antigravity End-to-End (Default)** | **Route B — Antigravity Plan/Review + `dsh` Execution** |\n| :--- | :--- | :--- |\n| **Scope** | Small/medium (`<= 5` files or `< 300` lines), or explaining the plan costs nearly as much as coding | High-volume, repetitive edits (multi-file CRUD, batch refactors, scaffolding, large test suites, migrations) |\n| **Complexity** | Exploratory, ambiguous, root-cause debugging, tricky state/concurrency, UX polish | Frozen spec, clean file boundaries, predictable pattern |\n| **Safety Net** | Weak or manual verification | Strong automated checks (`typecheck`, `lint`, unit/integration tests) |\n| **Override** | User asks Antigravity to do it directly | User explicitly requests `dsh` or token-saving delegation |\n\n---\n\n## Built-In Accuracy Guardrails\n\n- **Skeleton + Exemplar Anchoring**: Instead of handing `dsh` a vague prose plan, Antigravity writes the core types/contracts and **1 canonical exemplar file** first, then instructs `dsh` to replicate that exact pattern across the remaining modules.\n- **6-Part Zero-Ambiguity Brief**: Every delegated run specifies Goal, Allowed/Forbidden Scope, Hard Constraints, Atomic Checklist, Mandatory Verification Commands, and a structured Final Report Contract.\n- **Safe Non-Interactive `dsh` Invocation**: Runs `dsh --profile headless --permission-mode workspace-write --approval-policy never` via stdin (`-`) with `--json` event logging so rework turns can resume the exact session (`--session-id`) without re-reading the codebase.\n- **3-Layer Independent Review**: Antigravity never rubber-stamps `dsh`'s self-report — it audits `git status` / `git diff`, checks for weakened/skipped tests or scope creep, and independently re-runs verification commands.\n- **Triage & 2-Round Circuit Breaker**:\n  - **L0 (`<= 20` lines)**: Fixed directly by Antigravity (never waste a full `dsh` turn on typos or minor tweaks).\n  - **L1 (Bounded defect)**: Surgical fix list sent via `--session-id` (max **2** rounds).\n  - **L2 (Drift / >2 rounds)**: Circuit breaker stops delegation and Antigravity completes the task directly.\n\n---\n\n## Prerequisites\n\n- **Google Antigravity** (Desktop, IDE, or `agy` CLI)\n- **DeepSeek Harness CLI (`dsh`)** installed and configured with a working `headless` profile:\n  ```bash\n  which dsh\n  dsh --profile headless --help\n  ```\n\n---\n\n## Installation\n\n### Option 1: Install via `agy` CLI\n\n```bash\ngit clone https://github.com/yinshipeng/dsh-delegation.git ~/.gemini/config/plugins/dsh-delegation\nagy plugin validate ~/.gemini/config/plugins/dsh-delegation --strict\nagy plugin enable dsh-delegation\n```\n\n> Or install from a local clone directly:\n> ```bash\n> git clone https://github.com/yinshipeng/dsh-delegation.git\n> agy plugin install ./dsh-delegation\n> ```\n\n### Option 2: Antigravity Desktop / IDE\n\n1. Clone or copy this repository into `~/.gemini/config/plugins/dsh-delegation`.\n2. Open **Customizations → Plugins** in Antigravity and confirm **DSH Delegation Router (`dsh-delegation`)** is enabled.\n3. Start a new conversation (or next turn) — the routing rule activates automatically.\n\n---\n\n## Usage Examples\n\nJust describe your task normally — Antigravity decides the route automatically:\n\n- *\"Fix this race condition in the auth token refresh middleware\"* → Automatically selects **Route A** (Antigravity end-to-end).\n- *\"Add CRUD endpoints and unit tests for 8 admin resources matching our existing `users` module\"* → Automatically selects **Route B**: Antigravity confirms contracts/exemplar, loads `dsh-executor`, delegates the repetitive modules to `dsh headless`, reviews the diff, and re-runs tests.\n- You can always override explicitly: *\"Do this directly\"* or *\"Plan and review this, delegate the implementation to dsh\"*.\n\n---\n\n## Repository Structure\n\n```text\ndsh-delegation/\n├── plugin.json                      # Antigravity plugin manifest\n├── assets/\n│   └── logo.svg                     # Dual-theme square vector logo\n├── rules/\n│   └── AGENTS.md                    # Lightweight always-on routing rule (~250 tokens)\n├── skills/\n│   └── dsh-executor/\n│       └── SKILL.md                 # On-demand Plan -> Delegate -> Review SOP\n├── README.md                        # English documentation\n├── README.zh-CN.md                  # Chinese documentation\n└── LICENSE                          # MIT License\n```\n\n---\n\n## License\n\n[MIT](LICENSE) © 2026 [yinshipeng](https://github.com/yinshipeng)\n",
+  "latestReleaseNotes": "## DSH Delegation Router (`dsh-delegation`) v1.0.0\n\nInitial public release of the **Google Antigravity × DeepSeek Harness (`dsh`)** smart execution router plugin.\n\n### Highlights\n- **Lightweight Always-On Routing Rule (`rules/AGENTS.md`, ~250 tokens)**: Automatically routes tasks between **Route A** (Antigravity end-to-end by default for small/complex/exploratory work) and **Route B** (Antigravity Plan/Review + `dsh --profile headless` execution for high-volume, well-scoped tasks with strong automated checks).\n- **On-Demand Execution Skill (`skills/dsh-executor/SKILL.md`)**: Zero context cost until Route B is selected; provides Skeleton + Exemplar anchoring, a 6-part zero-ambiguity Execution Brief template, safe non-interactive `dsh headless` invocation with `--session-id` resume, 3-layer independent review, and a 2-round rework circuit breaker.\n- **Marketplace-Ready Bundle**: Verified with `agy plugin validate --strict` (0 errors, 0 warnings), dual-theme vector `assets/logo.svg`, and English / Simplified Chinese documentation.\n\n### Installation\n```bash\ngit clone https://github.com/yinshipeng/dsh-delegation.git ~/.gemini/config/plugins/dsh-delegation\nagy plugin validate ~/.gemini/config/plugins/dsh-delegation --strict\nagy plugin enable dsh-delegation\n```",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_rules_only"
+    ],
+    "findings": []
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "f97e0c5aaa0204b3006110d03e6680b5ea650307",
+      "scannedAt": "2026-12-09T12:20:06.772Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_rules_only"
+      ]
+    }
+  ]
+}

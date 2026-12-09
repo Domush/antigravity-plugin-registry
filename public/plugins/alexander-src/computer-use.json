@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "alexander-src/computer-use",
-  "sha": "ef6abf9907abbba2a5de0d557e039acb403bf9ad",
+  "sha": "e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940",
   "scannerVersion": "1.2.0",
-  "scannedAt": "2026-11-30T12:17:52.909Z",
+  "scannedAt": "2026-12-09T12:20:04.216Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "computer-use",
     "displayName": "Computer Use",
-    "version": "2.15.0",
+    "version": "2.16.0",
     "minAppVersion": null,
     "mcpServers": [
       {
@@ -58,11 +58,12 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<div align=\"center\">\n\n# computer-use\n\n**Drive native Linux (Wayland/X11), Windows, and macOS desktop apps in the background without stealing your mouse.**\n\n[Quick start](#quick-start) · [How it compares](#how-it-compares) · [Benchmarks](#reducing-both-local-overhead-and-llm-round-trips) · [Background mode](#independent-ai-cursor-and-background-mode) · [Architecture](#cross-platform-architecture) · [MCP tools](#mcp-tools-7) · [Limitations](#limitations)\n\n<img alt=\"Animated computer-use demo showing independent user mouse, 120Hz cyan AI cursor, 4.5 ms capture, and background automation across Linux, Windows, and macOS\" src=\"assets/demo-animated.svg\" width=\"880\">\n\n</div>\n\n`computer-use` is a standalone stdio MCP server for Claude Code, Codex CLI, Cursor, Gemini CLI, Antigravity, and any MCP client. It delivers 4.5 ms full-screen capture + JPEG, a non-blocking 120Hz cyan AI cursor that leaves your physical mouse free, off-screen background automation (`Xvfb` on Linux, `PrintWindow` + `PostMessageW` on Windows, `CGWindowList` + `CGEventPostToPid` on macOS), 8-thread parallel local OCR returning inline `[x,y]` labels in 14 to 45 ms, closed-loop compound ops, and semantic AT-SPI2 / Windows UIA / macOS `AXUIElement` `[ref]` diffs.\n\n## Quick start\n\n### Linux (Arch, CachyOS, Ubuntu, Fedora) and macOS (Apple Silicon / Intel)\n\n```bash\ngit clone https://github.com/alexander-src/computer-use.git\ncd computer-use\n./install.sh --standalone\n```\n\nThis installs `~/.local/bin/computer-use-mcp` (pass `--prefix <DIR>` or `--bin-dir <DIR>` to customize install paths) and runs `--selftest`. Connect it to any MCP client in one line:\n\n```bash\n# Claude Code\nclaude mcp add computer-use -- ~/.local/bin/computer-use-mcp\n\n# Codex CLI\ncodex mcp add computer-use -- ~/.local/bin/computer-use-mcp\n```\n\n### Windows 10 / 11 (PowerShell, zero external binaries required)\n\n```powershell\ngit clone https://github.com/alexander-src/computer-use.git\ncd computer-use\npowershell -ExecutionPolicy Bypass -File .\\install.ps1 -Standalone\n```\n\nThis installs `%USERPROFILE%\\.local\\bin\\computer-use-mcp.cmd` (plus `.ps1`; pass `-Prefix <DIR>` or `-BinDir <DIR>` to customize install paths) and runs `--selftest`.\n\nOr paste this into Claude Code, Codex, Cursor, or Antigravity to install and verify automatically:\n\n```text\nInstall https://github.com/alexander-src/computer-use by following https://raw.githubusercontent.com/alexander-src/computer-use/main/INSTALL.md and verify with --selftest.\n```\n\nSee [INSTALL.md](INSTALL.md) for distro packages, macOS Accessibility / Screen Recording permissions, and Cursor / Gemini CLI / Antigravity config snippets.\n\n## How it compares\n\n| Capability | `computer-use` | macOS-only background tools | Full-screen screenshot MCP loops |\n| --- | :---: | :---: | :---: |\n| Linux (Wayland + X11), Windows 10/11, and macOS | Yes (all 3) | macOS only | Varies |\n| Background mode without stealing focus or mouse | Yes (`Xvfb` / `PrintWindow` / `CGEventPostToPid`) | macOS only | No |\n| Non-blocking 120Hz AI cursor preserving physical mouse | Yes | No | No |\n| Native `1920x1080` capture + JPEG latency | 4.54 ms (1.91 ms background) | 20 to 80 ms | 150 to 600 ms |\n| Diff-cropped local OCR (`wait_and_click` / `wait`) | 14 to 45 ms (8-thread `tessdata_fast`) | Cloud vision turn | Cloud vision turn |\n| Native accessibility `[ref]` diffs (AT-SPI2 / UIA / AX) | Yes | AX only | Rarely |\n| Zero cloud dependencies or VM overhead | Yes (local Python + OS APIs) | Yes | Often requires Docker/VM |\n\n## Reducing Both Local Overhead and LLM Round-Trips\n\nEnd-to-end speed in a desktop agent depends on both local action overhead and cloud LLM turns. `computer-use` cuts both:\n\n- Inline pre-warmed `tessdata_fast` OCR (`OMP_THREAD_LIMIT=1` in-process, or an automatic `memfd` + `mmap` isolated `OMP_THREAD_LIMIT=1` helper when hot-reloading an existing Linux host process) replaces double-turn image offloads: on apps with empty accessibility trees (Discord, Brave, Chrome, Electron, VS Code, Spotify), `desktop_observe()` and `desktop_act(observe=\"auto\")` run 8-thread `libtesseract` (`load_system_dawg=0`, blank-strip skip, silenced Leptonica stderr, 4x local dark/white/colored-button polarity normalization) and return clickable `[x,y] \"Label\"` coordinates inline plus a 1 ms `SCREENSHOT_PATH` grid JPEG for textless icons.\n- Diff-cropped `wait_and_click` and `wait(text=...)` plus bbox-locked `wait(gone=...)` collapse multi-dialog flows into one call: `launch` (focuses an already-open window in ~1.5 ms or waits for the matching window), `open_url`, `wait_and_click` and `wait(text=...)` (wait for post-click pixels to paint so they never match stale text on the previous screen, OCR only the newly changed popup/pane in ~14 to 45 ms, skip OCR on unchanged frames, auto-retry a swallowed click once after 420 ms, support `offset_x`/`offset_y`), `click_and_type`, `keys`, `repeat`, `wait(gone=\"...\")` (locks onto the target text's bounding box, polls pixel diff at ~0.25 ms, and confirms disappearance with a ~4.5 ms tiny crop instead of re-scanning the full screen), and `wait(change=true)`.\n- Pre-warmed `/dev/uinput` + non-blocking 120Hz cursor glide + smart post-submit settle: eliminates the 200 ms first-input uinput setup delay and 400 ms first-OCR init delay at server boot, animates the cyan AI cursor on a background thread (`0.008 ms` on the action path), and waits for dialog transitions after `wait_and_click`/`submit` so post-action OCR sees the updated screen instead of a stale closing modal.\n\nMeasured live on Arch Linux with KDE Plasma 6 (Wayland, `1920x1080`) via `python3 scripts/computer_use_mcp.py --bench` and tool profiling:\n\n| Operation | Backend | Measured | Notes |\n| --- | --- | ---: | --- |\n| `desktop_act(observe=\"none\")` overhead | Direct `/dev/uinput` | 0.05 ms | Zero capture, zero settle |\n| Smooth cyan AI cursor glide (`55 ms` curve) | 120Hz async overlay thread (`glide_to`) | 0.008 ms | Animates off the action path |\n| `desktop_act(observe=\"auto\")` (visual) | `KWin.ScreenShot2` + `896px` `libturbojpeg` | 7.37 ms | 43 KB base64 payload |\n| `desktop_observe(mode=\"hybrid\")` (visual) | KWin DBus + sparse AX cache + `896px` grid | 8.45 ms | 47 KB base64 payload |\n| `400x300` region capture | `org.kde.KWin.ScreenShot2` FD pipe | 0.25 ms | Sub-millisecond crop |\n| Full `1920x1080` capture + `896px` JPEG (`q=62`) | `KWin.ScreenShot2` + Cairo + AVX2 `libturbojpeg` | 4.54 ms | 41 KB (50 KB with grid) |\n| Tiny `220x60` `wait(gone)` bbox verify | Pre-warmed `tessdata_fast` + pixel-diff gate | 4.5 ms | 0.25 ms/poll while unchanged |\n| Modal popup `440x520` local OCR (`wait_and_click` / `wait`) | Pre-warmed 8-thread `tessdata_fast` + diff crop | 14 to 45 ms | Mixed dark/light/button normalization |\n| Full `1920x1080` local OCR | Pre-warmed 8-thread `tessdata_fast` (`no_dawg`) | 108 to 161 ms | Was 790 ms (`tessdata_best`) or 1,800 ms without OMP limit |\n| Window list + active window + cursor | `org.kde.KWin /Scripting` DBus | 1.23 ms | 1.15 ms min |\n| Clipboard read | `org.kde.klipper` DBus | 0.03 ms | Async restore saves ~110 ms/paste |\n| Private background capture (`800x600`) | Authenticated `Xvfb` + direct `libX11` | 1.91 ms | Zero interference with live session |\n\n## Independent AI Cursor and Background Mode\n\n### Non-Blocking 120Hz Custom AI Cursor (Keep Your Own Mouse)\n\nWhile the agent clicks a target, a click-through cyan AI pointer glides along an ease-in-out curve at 120Hz on the overlay thread (`0.008 ms` call time, no blocking sleep on the action path) and plays expanding click ripples using `zwlr_layer_shell_v1` on Linux Wayland, `WS_EX_LAYERED` + `WDA_EXCLUDEFROMCAPTURE` on Windows, or a dedicated main-thread AppKit `NSWindow` (`NSWindowSharingNone`) on macOS. Moving your physical mouse never aborts active batches by default; your physical cursor is restored immediately after each click. Preview it non-destructively with `python3 scripts/computer_use_mcp.py --demo-cursor`.\n\n### Background Computer Use (Linux, Windows, and macOS)\n\nPass `background: true` (after `desktop_background`) to automate apps without moving your mouse, stealing focus, or touching your clipboard:\n\n- Linux: `desktop_background(action=\"start\")` launches a private `MIT-MAGIC-COOKIE-1` authenticated `Xvfb` virtual display (`XGetImage` + `XTest`) with its own screen buffer and cursor.\n- Windows: `desktop_background(action=\"attach\", app=\"...\")` captures the target window with `PrintWindow(PW_RENDERFULLCONTENT)` and sends child-HWND `PostMessageW` mouse and keyboard events directly to it while it stays behind your active windows.\n- macOS: `desktop_background(action=\"attach\", app=\"...\")` (or `action=\"launch\"` via `open -g -a`) captures the target window even while occluded (`CGWindowListCreateImage` / `screencapture -l`), activates native controls via `AXPress`, and delivers pointer/scroll/Unicode keyboard events directly via `CGEventPostToPid`.\n\n## Cross-Platform Architecture\n\n| Subsystem | Linux (Wayland / X11) | Windows 10 / 11 | macOS 13+ (arm64 / x86_64) |\n| --- | --- | --- | --- |\n| Screen capture | `KWin.ScreenShot2` FD pipe, `grim`, `maim`, `scrot`, `spectacle` | Per-Monitor DPI v2 `BitBlt`, `PrintWindow` | CoreGraphics `CGWindowListCreateImage` + `/usr/sbin/screencapture` (ScreenCaptureKit) fallback, Retina HiDPI |\n| Image encode & overlays | Cairo + AVX2 `libturbojpeg`, `GdkPixbuf` (`glycin` compatible) | Built-in GDI+ exact-length `IStream`, `turbojpeg.dll`, 5x7 bitmap badges | `CGBitmapContext` bilinear scale + Apple `ImageIO` or Homebrew `libturbojpeg`, 5x7 bitmap badges |\n| Pointer & keyboard | Persistent `/dev/uinput` (US/UK layout aware + async atomic paste), `ydotool`, `xdotool`, `wtype` | `SendInput` (`MOUSEEVENTF_VIRTUALDESK`, `KEYEVENTF_EXTENDEDKEY`, `KEYEVENTF_UNICODE` UTF-16) | `CGEvent` (`kCGMouseEventClickState`, `CGEventCreateScrollWheelEvent2`, `CGEventKeyboardSetUnicodeString` UTF-16) |\n| Window management | KWin Scripting DBus, Hyprland, Sway, X11 (`wmctrl`/`xdotool`) | `EnumWindows` (`DWMWA_CLOAKED` filtered), `DWMWA_EXTENDED_FRAME_BOUNDS`, `AttachThreadInput` focus | `CGWindowListCopyWindowInfo`, `CGGetActiveDisplayList`, `NSWorkspace`/`NSRunningApplication`, `AXUIElement` |\n| Accessibility & local OCR | AT-SPI2 (Wayland calibrated, 4s sparse cache) + 8-thread `libtesseract` OCR | Native MTA `IUIAutomation` COM (`[ref]` diffs, `Invoke`) + optional `libtesseract` OCR | Native `AXUIElement` (`0.35s` timeout, `[ref]` diffs, `AXPress`) + optional Homebrew `libtesseract` OCR |\n| Clipboard | Klipper DBus, `wl-clipboard`, `xclip`, `xsel` | Win32 `CF_UNICODETEXT` with lock retry | UTF-8 `pbcopy` / `pbpaste` |\n| Custom AI cursor | 120Hz Wayland `zwlr_layer_shell_v1` + `wl_shm` + Cairo | 120Hz Win32 `WS_EX_LAYERED` + `WS_EX_TRANSPARENT` + `WDA_EXCLUDEFROMCAPTURE` | 120Hz main-thread AppKit `NSWindow` helper (`NSWindowSharingNone`) |\n| Background mode | Authenticated private `Xvfb` + `libX11`/`libXtst` | `PrintWindow` + child-HWND `PostMessageW` | Occluded `CGWindowList`/`screencapture -l` + `AXPress` + `CGEventPostToPid` |\n\n## MCP Tools (7)\n\n| Tool | Purpose |\n| --- | --- |\n| `desktop_observe` | 1-call window list + active or targeted window AT-SPI2/UIA/`AXUIElement` `[ref]` tree (`AX_DIFF` on repeat calls) + inline `[x,y]` `OCR_TEXT` (with opt-in `ocr_lines: true` multi-column line JSON, `find` + `occurrence` / `near` spatial disambiguation) + `scope: \"window\" | \"area\"` and `area: [x, y, w, h]` ROI cropping (reporting `ROI: [x,y,wxh]` with full-screen OCR coordinates) + `DIFF_REGIONS` (`changed_regions`) and `896px` JPEG fallback when OCR has <5 words or `mode: \"vision\"` is requested. |\n| `desktop_act` | Execute batched steps (`launch`, `open_url`, `wait_and_click`, `wait_any`, `assert_text`, `assert_gone`, `assert_window`, `assert_clipboard`, `click_and_type`, `keys`, `repeat`, `click`, `move`/`hover`, `drag`, `scroll`, `type`, `key`/`hotkey`, `ax_action`, `focus`, `window`, `wait`, `screenshot`) with pre-execution validation, `dry_run: true` plan inspection, app policy enforcement, per-step `optional: true` and bounded `retry` (up to 5 attempts, never bypassing policy), optional sanitized JSONL `trace: true` export, clustered `changed_regions` in `PIXEL_DIFF`, non-blocking 120Hz cyan cursor glide, local AX+OCR text targeting (with `occurrence` and directional `near` spatial anchors), and `observe: \"none\"` fast bursts. Supports `background: true`. |\n| `desktop_background` | Start, attach, launch into, inspect, or stop a background session (`Xvfb` on Linux, `PrintWindow` + `PostMessageW` on Windows, `CGWindowList` + `AXPress`/`CGEventPostToPid` on macOS). |\n| `desktop_screenshot` | Capture `screen`, `active`, `window`, `area`, `ref`, or `background` with optional Set-of-Marks `[ref]` badges, `0..1000` coordinate grid, and `diff_from_last` (including clustered `changed_regions`). |\n| `desktop_windows` | List, focus, minimize, maximize, unmaximize, move/resize, close, or launch desktop windows with unified cross-OS matching and ranking (`window_id`, exact > prefix > word-boundary > substring, visible/active/area tie-breakers) and app policy enforcement. |\n| `desktop_clipboard` | Read (with `max_chars` truncation metadata), write (rejecting embedded NUL bytes and writes over `COMPUTER_USE_MAX_CLIPBOARD_BYTES`), or clear the system clipboard. |\n| `desktop_status` | Report OS, active backends (including OCR), `keyboard_layout`, `ocr_tessdata_fast`, active `policy` summary, session `telemetry` counters (`total_act_calls`, `total_steps_executed`, `total_captures`, `ocr_cache_hits`, `ocr_cache_misses`, `avg_capture_ms`), macOS TCC permission status, overlay status, background status, and multi-monitor geometry. |\n\n## Testing and Diagnostics\n\n```bash\n# Print server name and version (e.g. computer-use 2.15.0)\npython3 scripts/computer_use_mcp.py --version\n\n# Non-destructive host dependency, OCR, permission, and config diagnostics (text or JSON)\npython3 scripts/computer_use_mcp.py --doctor\npython3 scripts/computer_use_mcp.py --doctor --json\n\n# Export machine-readable MCP tool JSON Schema matching tools/list\npython3 scripts/computer_use_mcp.py --schema\n\n# Evaluate COMPUTER_USE_ALLOW_APPS / DENY_APPS against an app, command, or URL (exit 0=allowed, 2=denied)\npython3 scripts/computer_use_mcp.py --check-policy 'bash -c \"1password\"' --kind command --json\n\n# Preflight-validate a JSON step runbook (file path or '-' for stdin) against schema and active app policy\npython3 scripts/computer_use_mcp.py --validate-steps runbook.json --json\n\n# Summarize active and rotated JSONL audit logs (tools, ops, policy denials, apps/windows, redaction)\npython3 scripts/computer_use_mcp.py --audit-summary /path/to/audit.jsonl --json\n\n# Export a validated replayable JSON workflow from a recorded trace (stdout or atomic --out)\npython3 scripts/computer_use_mcp.py --export-steps /path/to/trace.jsonl --out workflow.json\n\n# Filter a recorded JSONL trace by op/tool, errors, or latency (JSONL stdout, --json summary, or atomic --out)\npython3 scripts/computer_use_mcp.py --filter-trace /path/to/trace.jsonl --op click,type --errors-only --min-ms 25 --out filtered.jsonl\n\n# Render a step-by-step execution waterfall timeline (text, self-contained HTML, or JSON)\npython3 scripts/computer_use_mcp.py --trace-timeline /path/to/trace.jsonl --format html --output timeline.html\n\n# Merge multiple JSONL trace files in chronological order with source tagging and optional dedupe\npython3 scripts/computer_use_mcp.py --merge-traces run1.jsonl run2.jsonl --dedupe --output merged.jsonl\n\n# Non-destructive MCP protocol and live desktop backend check (human-readable or JSON)\npython3 scripts/computer_use_mcp.py --selftest\npython3 scripts/computer_use_mcp.py --selftest --json\n\n# Live subsystem latency benchmark including uncached and cached OCR (human-readable or JSON)\npython3 scripts/computer_use_mcp.py --bench\npython3 scripts/computer_use_mcp.py --bench --json\n\n# Validate a recorded JSONL action trace without executing actions (human-readable or JSON)\npython3 scripts/computer_use_mcp.py --replay-dry-run /path/to/trace.jsonl\npython3 scripts/computer_use_mcp.py --replay-dry-run /path/to/trace.jsonl --json\n\n# Compute per-op counts, error rate, p50/p95/max latency, and redaction checks on a JSONL trace\npython3 scripts/computer_use_mcp.py --trace-stats /path/to/trace.jsonl\npython3 scripts/computer_use_mcp.py --trace-stats /path/to/trace.jsonl --json\n\n# Compare two JSONL traces for failure, latency, and redaction regressions (exit 2 with --fail-on-regression)\npython3 scripts/computer_use_mcp.py --diff-traces before.jsonl after.jsonl --fail-on-regression --latency-threshold-pct 25 --json\n\n# Visual non-destructive preview of the smooth cyan AI cursor + click ripples\npython3 scripts/computer_use_mcp.py --demo-cursor\n\n# Full Linux, Windows, and macOS unit + integration test suite\npython3 -m unittest discover -s tests -v\n```\n\nSee [CHANGELOG.md](CHANGELOG.md) for release history (current release: `v2.15.0`). Set `COMPUTER_USE_ALLOW_APPS` and `COMPUTER_USE_DENY_APPS` (comma-separated case-insensitive glob or substring patterns; deny rules always take precedence over allow rules) to restrict which apps and commands can be launched, focused, attached, or controlled. Set `COMPUTER_USE_AUDIT_LOG=/path/to/audit.jsonl` to log tool calls, policy denials, and latency (bounded by `COMPUTER_USE_AUDIT_MAX_BYTES`, default 5 MiB, and `COMPUTER_USE_AUDIT_BACKUPS`, default 3). Set `COMPUTER_USE_TRACE_FILE=/path/to/trace.jsonl` (or pass `trace: true` on `desktop_act`) to append redacted JSONL action traces. Set `COMPUTER_USE_MAX_CLIPBOARD_BYTES` (default 4 MiB) to adjust the clipboard write cap. Set `COMPUTER_USE_OVERLAY=0` or `COMPUTER_USE_SMOOTH_CURSOR=0` to disable the custom cursor overlay or smooth glide. Set `COMPUTER_USE_HOT_RELOAD=0` to disable automatic in-process script reload on disk updates. Set `COMPUTER_USE_ENABLE_SCREENREADER=1` on Linux only if you want `org.a11y.Status.ScreenReaderEnabled` toggled on for Chromium/Electron AT-SPI2 trees (restored on exit).\n\n## Limitations\n\n- Total wall-clock time on multi-step tasks still depends on cloud LLM latency (typically 1 to 3 seconds per model turn). Inline local OCR and compound ops reduce the number of turns, but a task that needs 3 model turns will still spend most of its wall-clock time waiting on the model rather than local input/capture.\n- On macOS, clicking, typing, and `AXUIElement` trees require Accessibility permission, and capturing other apps' windows requires Screen Recording permission (System Settings -> Privacy & Security).\n- Local OCR text targeting uses system `libtesseract` when installed (`tesseract` + `tesseract-data-eng` on Linux, `brew install tesseract` on macOS, or Tesseract-OCR on Windows). Without it, accessibility trees and `0..1000` grid coordinates still work normally.\n- Windows (`PrintWindow` + `PostMessageW`) and macOS (`CGWindowList` + `CGEventPostToPid`) background modes require the target window to be unminimized (it can sit behind other windows); some GPU-composited or raw-input apps ignore background posted events unless focused.\n- On Linux Wayland, the click-through AI cursor overlay requires compositor support for `zwlr_layer_shell_v1` (supported on KDE Plasma 6, Hyprland, Sway, River, and COSMIC; GNOME Mutter does not expose `wlr-layer-shell`, so actions still work without the floating cyan cursor).\n- On Windows, clicking inside elevated (Administrator / UAC) windows requires running the MCP server with matching elevation due to Windows UIPI isolation.\n",
-  "latestReleaseNotes": "## What's Changed\n* feat: add --trace-timeline waterfall report and --merge-traces CLI by @alexander-src in https://github.com/alexander-src/computer-use/pull/36\n* chore: release v2.15.0 docs and changelog by @alexander-src in https://github.com/alexander-src/computer-use/pull/37\n\n\n**Full Changelog**: https://github.com/alexander-src/computer-use/compare/v2.14.0...v2.15.0",
+  "readmeMarkdown": "# computer-use\n\n`computer-use` provides a stdio MCP server which can be run locally, to drive most native applications on Linux (Wayland or X11), Windows 10 and 11, and macOS, from Gemini CLI, Claude Code, Codex CLI, Cursor, and Antigravity. It can take a screenshot of the entire screen in as little as 4.5 ms. It can perform OCR using up to 8 threads and read accessibility information. It displays its own 120Hz cyan-coloured cursor, meaning you don't need to move or give up your own mouse pointer. It can drive other windows, in the background, without taking focus.\n\n<img alt=\"Live Wayland multi-seat recording of computer-use driving an unfocused KDE KCalc window via ext-transient-seat-v1 and ext-image-copy-capture-v1 while the user workspace stays focused with zero focus steals\" src=\"assets/demo.gif\" width=\"880\">\n\n## Quick start\n\n### Linux and macOS\n\n```bash\ngit clone https://github.com/alexander-src/computer-use.git\ncd computer-use\n./install.sh --standalone\n```\n\nThis installs `~/.local/bin/computer-use-mcp`, builds the optional Wayland native background bridge (`libagcu_wl.so`) on Linux when headers are present, and runs `--selftest`. Connect it to your MCP client:\n\n```bash\n# Gemini CLI\ngemini mcp add -s user computer-use ~/.local/bin/computer-use-mcp\n\n# Claude Code\nclaude mcp add computer-use -- ~/.local/bin/computer-use-mcp\n\n# Codex CLI\ncodex mcp add computer-use -- ~/.local/bin/computer-use-mcp\n```\n\nOr print the resolved setup command and JSON block for any client (`gemini`, `claude`, `codex`, `cursor`, `antigravity`):\n\n```bash\n~/.local/bin/computer-use-mcp --print-config gemini\n```\n\n### Windows 10 / 11 (PowerShell, no compiler needed)\n\n```powershell\ngit clone https://github.com/alexander-src/computer-use.git\ncd computer-use\npowershell -ExecutionPolicy Bypass -File .\\install.ps1 -Standalone\n```\n\n```powershell\n# Gemini CLI\ngemini mcp add -s user computer-use \"$env:USERPROFILE\\.local\\bin\\computer-use-mcp.cmd\"\n\n# Claude Code\nclaude mcp add computer-use -- \"$env:USERPROFILE\\.local\\bin\\computer-use-mcp.cmd\"\n```\n\nSee [INSTALL.md](INSTALL.md) for Linux package lists, `/dev/uinput` setup, and macOS Accessibility / Screen Recording permissions.\n\n## How it works\n\nAs much as possible it avoids the expense of screenshotting the whole screen at each action. It reads information from the relevant accessibility API: AT-SPI2, UIAutomation and `AXUIElement` for Linux, Windows and macOS respectively. Where there is little or no information available, such as most web browsers, Electron and Discord, it runs local OCR with a pre-warmed 8-thread instance of Tesseract (`tessdata_fast`, `OMP_THREAD_LIMIT=1`). Multi-step sequences combine into one call with `wait_and_click`, `wait_any`, `click_and_type`, and bbox-locked `wait(gone=...)`, cutting both local overhead and LLM turns.\n\n### Background mode (`background: true`)\n\nWith `background: true`, all actions occur without moving your mouse pointer, changing the currently focused window, or clobbering the contents of your clipboard. On Wayland (Sway / wlroots), it captures from and sends events directly to the window with `ext-image-copy-capture-v1`, and uses a separate, private `ext-transient-seat-v1` seat. If the window is obscured or on another workspace, it moves it to a `HEADLESS` output, leaving a clickable `[AI Background]` proxy tab that restores the window to its original workspace when clicked. On X11 it uses `XGetImage` and `XSendEvent` (or spins up a private authenticated `Xvfb` screen). On Windows it uses `PrintWindow` and `PostMessageW` to a child HWND. On macOS it captures obscured windows via `CGWindowListCreateImage` (with `screencapture -l` fallback) and sends input via `AXPress` and `CGEventPostToPid`.\n\n### Measured latency\n\nMeasured live on Arch Linux (KDE Plasma 6 Wayland, `1920x1080`) with `python3 scripts/computer_use_mcp.py --bench`:\n\n| Operation | Backend | Measured |\n| --- | --- | ---: |\n| `desktop_act(observe=\"none\")` input | Persistent `/dev/uinput` | 0.05 ms |\n| 120Hz cyan AI cursor glide | Async `zwlr_layer_shell_v1` thread | 0.008 ms |\n| `400x300` region capture | `KWin.ScreenShot2` FD pipe | 0.25 ms |\n| `1920x1080` capture + `896px` JPEG (`q=62`) | `KWin.ScreenShot2` + Cairo + `libturbojpeg` | 4.54 ms |\n| `800x600` background capture | Authenticated `Xvfb` + `libX11` | 1.91 ms |\n| Modal `440x520` local OCR (`wait_and_click`) | 8-thread `tessdata_fast` diff crop | 14 to 45 ms |\n| `220x60` `wait(gone)` verification | Pixel-diff gate + tiny OCR crop | 4.5 ms |\n| Window list + active window + cursor | `KWin /Scripting` DBus | 1.23 ms |\n| Clipboard read | `org.kde.klipper` DBus | 0.03 ms |\n\n## Cross-platform backends\n\n| Subsystem | Linux (Wayland / X11) | Windows 10 / 11 | macOS 13+ |\n| --- | --- | --- | --- |\n| Capture | `KWin.ScreenShot2`, `ext-image-copy-capture-v1`, `grim`, `maim`, `scrot`, `spectacle` | DPI v2 `BitBlt`, `PrintWindow` | `CGWindowListCreateImage`, `screencapture`, Retina HiDPI |\n| Input | `/dev/uinput`, `zwlr_virtual_pointer_v1` + `zwp_virtual_keyboard_v1`, `ydotool`, `xdotool` | `SendInput` (`KEYEVENTF_UNICODE`), `PostMessageW` | `CGEvent`, `CGEventPostToPid` |\n| Accessibility | AT-SPI2 (`[ref]` diffs) | MTA `IUIAutomation` COM | `AXUIElement` (`AXPress`) |\n| AI cursor overlay | 120Hz `zwlr_layer_shell_v1` + Cairo | 120Hz `WS_EX_LAYERED` + `WDA_EXCLUDEFROMCAPTURE` | 120Hz AppKit `NSWindow` (`NSWindowSharingNone`) |\n| Background mode | Sway hybrid Wayland attach, X11 attach, `Xvfb` | `PrintWindow` + child-HWND `PostMessageW` | Occluded `CGWindowList` + `AXPress` / `CGEventPostToPid` |\n\n## MCP tools (7)\n\n| Tool | What it does |\n| --- | --- |\n| `desktop_observe` | Returns windows, AT-SPI2/UIA/AX `[ref]` diff tree, inline `[x,y]` OCR text, optional window/area ROI crop, and JPEG fallback when OCR is sparse. |\n| `desktop_act` | Runs batched steps (`launch`, `open_url`, `click`, `click_and_type`, `wait_and_click`, `wait_any`, `assert_text`, `assert_gone`, `assert_window`, `assert_clipboard`, `drag`, `scroll`, `type`, `keys`, `repeat`, `ax_action`, `window`, `wait`) with `dry_run`, `optional`/`retry`, policy checks, and `background: true`. |\n| `desktop_background` | Starts, attaches to an existing window, launches into, inspects, or stops a background session without stealing focus or moving your mouse. |\n| `desktop_screenshot` | Captures `screen`, `active`, `window`, `area`, `ref`, or `background` with optional `[ref]` badges, `0..1000` grid, and `diff_from_last`. |\n| `desktop_windows` | Lists, focuses, resizes, minimizes/maximizes, closes, or launches windows with unified cross-OS matching and app policy guards. |\n| `desktop_clipboard` | Reads, writes, or clears the system clipboard with NUL-byte and size guards. |\n| `desktop_status` | Reports active backends, keyboard layout, OCR status, active policy, session telemetry, permissions, and monitor geometry. |\n\n## CLI tools, policy, and tests\n\n```bash\ncomputer-use-mcp --doctor --json\ncomputer-use-mcp --selftest --bench\ncomputer-use-mcp --demo-cursor\npython3 -m unittest discover -s tests -v\n```\n\nFull CLI reference (`--schema`, `--print-config`, `--check-policy`, `--validate-steps`, `--trace-stats`, `--trace-timeline`, `--diff-traces`, `--filter-trace`, `--export-steps`, `--merge-traces`, `--audit-summary`) and environment variables (`COMPUTER_USE_ALLOW_APPS`, `COMPUTER_USE_DENY_APPS`, `COMPUTER_USE_AUDIT_LOG`, `COMPUTER_USE_TRACE_FILE`) are documented in [docs/CLI.md](docs/CLI.md). See [CHANGELOG.md](CHANGELOG.md) for release notes (`v2.16.0`).\n\n## Limitations\n\nVarious caveats: for most sequences involving several interactions with the model, overall time will be largely determined by the time to receive responses from the model. On macOS you will need to allow access for your terminal, or equivalent, running the MCP server, to both Accessibility and Screen Recording. If you wish to use OCR to identify locations to interact with, you need to have Tesseract installed, otherwise you can still use elements identified via the accessibility APIs, or positions specified as `x` and `y`, each `0..1000`. As mentioned, windows need to be unminimized for background operation on Windows and macOS; in addition, a small number of apps, typically those making heavy use of the GPU and direct mouse and keyboard access, will only respond to non-background events. The separate cursor is drawn to a `zwlr_layer_shell_v1` layer on Wayland (available on KDE Plasma 6, Hyprland, Sway, River, and COSMIC). On GNOME it is not available, but all other operations are unaffected. To control programs running as Administrator on Windows, you will need to run the server as Administrator.\n",
+  "latestReleaseNotes": "**Full Changelog**: https://github.com/alexander-src/computer-use/compare/v2.15.0...v2.16.0",
   "securityReport": {
     "riskTier": "elevated",
     "capabilities": [
+      "accesses_gemini_dir",
       "fs_write_workspace",
       "mcp_local_exec",
       "process_spawn"
@@ -74,10 +75,21 @@
         "layer": "code",
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/bg_proxy.py",
+        "line": 64,
+        "snippet": "subprocess.run([\"swaymsg\", \"; \".join(cmds)], capture_output=True, timeout=2)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/bg_proxy.py#L64"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/capture.py",
         "line": 882,
         "snippet": "subprocess.run(cmd, check=True, capture_output=True, timeout=5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/capture.py#L882"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/capture.py#L882"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -88,7 +100,7 @@
         "file": "scripts/capture.py",
         "line": 885,
         "snippet": "subprocess.run([\"spectacle\", \"-b\", \"-n\", \"-f\", \"-o\", out_path], check=True, capture_output=True, timeout=5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/capture.py#L885"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/capture.py#L885"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -99,7 +111,7 @@
         "file": "scripts/capture.py",
         "line": 894,
         "snippet": "subprocess.run(cmd, check=True, capture_output=True, timeout=5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/capture.py#L894"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/capture.py#L894"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -110,7 +122,7 @@
         "file": "scripts/capture.py",
         "line": 897,
         "snippet": "subprocess.run([\"scrot\", out_path], check=True, capture_output=True, timeout=5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/capture.py#L897"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/capture.py#L897"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -121,7 +133,7 @@
         "file": "scripts/clipboard.py",
         "line": 93,
         "snippet": "r = subprocess.run([\"wl-paste\", \"--no-newline\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/clipboard.py#L93"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/clipboard.py#L93"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -132,7 +144,7 @@
         "file": "scripts/clipboard.py",
         "line": 101,
         "snippet": "r = subprocess.run([\"xclip\", \"-selection\", \"clipboard\", \"-o\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/clipboard.py#L101"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/clipboard.py#L101"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -143,7 +155,7 @@
         "file": "scripts/clipboard.py",
         "line": 109,
         "snippet": "r = subprocess.run([\"xsel\", \"--clipboard\", \"--output\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/clipboard.py#L109"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/clipboard.py#L109"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -154,7 +166,7 @@
         "file": "scripts/clipboard.py",
         "line": 135,
         "snippet": "subprocess.run( [\"wl-copy\", \"--clear\"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/clipboard.py#L135"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/clipboard.py#L135"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -165,7 +177,7 @@
         "file": "scripts/clipboard.py",
         "line": 140,
         "snippet": "subprocess.run( [\"wl-copy\"], input=text, text=True, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/clipboard.py#L140"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/clipboard.py#L140"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -176,7 +188,7 @@
         "file": "scripts/clipboard.py",
         "line": 151,
         "snippet": "subprocess.run( [\"xclip\", \"-selection\", \"clipboard\", \"-i\"], input=text, text=True, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/clipboard.py#L151"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/clipboard.py#L151"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -187,7 +199,7 @@
         "file": "scripts/clipboard.py",
         "line": 162,
         "snippet": "subprocess.run( [\"xsel\", \"--clipboard\", \"--input\"], input=text, text=True, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/clipboard.py#L162"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/clipboard.py#L162"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -198,7 +210,7 @@
         "file": "scripts/cursor_overlay.py",
         "line": 985,
         "snippet": "self._proc = subprocess.Popen( [sys.executable, os.path.abspath(__file__), \"--mac-overlay-helper\"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=en",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/cursor_overlay.py#L985"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/cursor_overlay.py#L985"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -209,7 +221,7 @@
         "file": "scripts/fast_ocr.py",
         "line": 904,
         "snippet": "proc = subprocess.Popen( [sys.executable, os.path.abspath(__file__), \"--worker\", str(self._workers), str(fd)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVN",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/fast_ocr.py#L904"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/fast_ocr.py#L904"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -218,9 +230,163 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 230,
+        "line": 211,
+        "snippet": "subprocess.run( [ \"gcc\", \"-O2\", \"-fPIC\", \"-shared\", c_path, *proto_srcs, f\"-I{proto_dir}\", \"-lwayland-client\", \"-lxkbcommon\", \"-o\", so_path, ], check=True, capture_output=True, tim",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L211"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 465,
+        "snippet": "return json.loads(subprocess.check_output([\"swaymsg\", \"-t\", \"get_tree\"], text=True, timeout=2))",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L465"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 576,
+        "snippet": "subprocess.run( [\"swaymsg\", f\"assign [app_id={json.dumps(app_id)}] workspace {json.dumps(orig_ws)}; no_focus [app_id={json.dumps(app_id)}]\"], capture_output=True, timeout=2, )",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L576"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 580,
+        "snippet": "self._proxy_proc = subprocess.Popen( [sys.executable, proxy_script, app_id, cid, orig_ws, orig_border, orig_bw, orig_floating, title], stdin=subprocess.DEVNULL, stdout=subprocess.D",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L580"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 591,
+        "snippet": "subprocess.run([\"swaymsg\", \"create_output\"], check=True, capture_output=True, timeout=2)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L591"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 592,
+        "snippet": "outs = json.loads(subprocess.check_output([\"swaymsg\", \"-t\", \"get_outputs\"], text=True, timeout=2))",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L592"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 600,
+        "snippet": "subprocess.run( [\"swaymsg\", f\"output {out_name} resolution {self._headless_w}x{self._headless_h} pos 10000 10000\"], check=True, capture_output=True, timeout=2, )",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L600"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 605,
+        "snippet": "subprocess.run( [\"swaymsg\", f\"rename workspace {json.dumps(cur_ws)} to {json.dumps(ws_name)}\"], capture_output=True, timeout=2, )",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L605"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 609,
+        "snippet": "subprocess.run( [\"swaymsg\", f\"workspace {json.dumps(ws_name)} output {out_name}\"], capture_output=True, timeout=2, )",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L609"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 692,
+        "snippet": "subprocess.run([\"swaymsg\", \"; \".join(cmds)], check=True, capture_output=True, timeout=2)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L692"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 719,
+        "snippet": "seats = json.loads(subprocess.check_output([\"swaymsg\", \"-t\", \"get_seats\"], text=True, timeout=1.5))",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L719"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 732,
+        "snippet": "seats = json.loads(subprocess.check_output([\"swaymsg\", \"-t\", \"get_seats\"], text=True, timeout=1.5))",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L732"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 813,
+        "snippet": "subprocess.run([\"swaymsg\", \"; \".join(cmds)], capture_output=True, timeout=2)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L813"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 830,
+        "snippet": "subprocess.run([\"swaymsg\", f\"output {self._headless_out} unplug\"], capture_output=True, timeout=2)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L830"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 1049,
         "snippet": "self._proc = subprocess.Popen( [ xvfb, \"-displayfd\", str(w_fd), \"-screen\", \"0\", f\"{self._width}x{self._height}x24\", \"-auth\", auth_path, \"-nolisten\", \"tcp\", ], pass_fds=(w_fd,), std",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L230"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1049"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -229,9 +395,20 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 366,
+        "line": 1203,
+        "snippet": "proc = subprocess.Popen( argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, )",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1203"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 1234,
         "snippet": "proc = subprocess.Popen( argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L366"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1234"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -240,9 +417,31 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 422,
+        "line": 1334,
+        "snippet": "subprocess.run([\"grim\", \"-g\", f\"{wx},{wy} {ww}x{wh}\", p], check=True, capture_output=True, timeout=5)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1334"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 1336,
+        "snippet": "subprocess.run([\"grim\", \"-o\", self._wl_bound_output, p], check=True, capture_output=True, timeout=5)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1336"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/linux_bg.py",
+        "line": 1429,
         "snippet": "subprocess.run([\"xdotool\", \"mousemove\", str(cx), str(cy)], env=self._env(), check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L422"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1429"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -251,9 +450,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 450,
+        "line": 1536,
         "snippet": "subprocess.run([\"xdotool\", \"click\", \"--repeat\", str(n_clicks), str(b)], env=self._env(), check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L450"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1536"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -262,9 +461,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 481,
+        "line": 1588,
         "snippet": "subprocess.run([\"xdotool\", \"mousedown\", str(b)], env=env, check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L481"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1588"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -273,9 +472,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 489,
+        "line": 1596,
         "snippet": "subprocess.run([\"xdotool\", \"mouseup\", str(b)], env=env, check=False, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L489"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1596"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -284,9 +483,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 509,
+        "line": 1665,
         "snippet": "subprocess.run([\"xdotool\", \"click\", \"--repeat\", str(n), str(b)], env=self._env(), check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L509"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1665"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -295,9 +494,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 519,
+        "line": 1719,
         "snippet": "subprocess.run([\"xdotool\", \"type\", \"--clearmodifiers\", \"--delay\", \"2\", \"--\", text], env=self._env(), check=True, capture_output=True, timeout=10)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L519"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1719"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -306,9 +505,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/linux_bg.py",
-        "line": 530,
+        "line": 1790,
         "snippet": "subprocess.run([\"xdotool\", \"key\", \"--clearmodifiers\", combo], env=self._env(), check=True, capture_output=True, timeout=3)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L530"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1790"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -319,7 +518,7 @@
         "file": "scripts/macos_backend.py",
         "line": 1298,
         "snippet": "proc = subprocess.Popen(open_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1298"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/macos_backend.py#L1298"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -330,7 +529,7 @@
         "file": "scripts/macos_backend.py",
         "line": 1303,
         "snippet": "proc = subprocess.Popen(open_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1303"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/macos_backend.py#L1303"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -341,7 +540,7 @@
         "file": "scripts/macos_backend.py",
         "line": 1308,
         "snippet": "proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1308"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/macos_backend.py#L1308"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -352,7 +551,7 @@
         "file": "scripts/macos_backend.py",
         "line": 1712,
         "snippet": "r = subprocess.run( [\"pbpaste\"], capture_output=True, timeout=2.0, env=self._utf8_env(), )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1712"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/macos_backend.py#L1712"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -363,7 +562,7 @@
         "file": "scripts/macos_backend.py",
         "line": 1724,
         "snippet": "subprocess.run( [\"pbcopy\"], input=text.encode(\"utf-8\"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.0, env=self._utf8_env(), check=True, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1724"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/macos_backend.py#L1724"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -374,7 +573,7 @@
         "file": "scripts/macos_backend.py",
         "line": 1840,
         "snippet": "r = subprocess.run(cmd, capture_output=True, timeout=5.0)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1840"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/macos_backend.py#L1840"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -385,7 +584,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 196,
         "snippet": "r = subprocess.run( [\"gsettings\", \"get\", \"org.gnome.desktop.input-sources\", \"mru-sources\"], capture_output=True, text=True, timeout=1.5, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L196"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L196"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -396,7 +595,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 208,
         "snippet": "r = subprocess.run([\"localectl\", \"status\"], capture_output=True, text=True, timeout=1.5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L208"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L208"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -407,7 +606,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 222,
         "snippet": "r = subprocess.run([\"setxkbmap\", \"-query\"], capture_output=True, text=True, timeout=1.5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L222"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L222"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -418,7 +617,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 551,
         "snippet": "subprocess.run([\"ydotool\", \"mousemove\", \"--absolute\", f\"-x={cx}\", f\"-y={cy}\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L551"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L551"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -429,7 +628,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 555,
         "snippet": "subprocess.run([\"xdotool\", \"mousemove\", \"--sync\", str(cx), str(cy)], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L555"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L555"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -440,7 +639,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 601,
         "snippet": "subprocess.run([\"ydotool\", \"click\", code_map[btn_name]], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L601"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L601"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -451,7 +650,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 607,
         "snippet": "subprocess.run([\"xdotool\", \"keydown\", xm], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L607"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L607"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -462,7 +661,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 608,
         "snippet": "subprocess.run( [\"xdotool\", \"click\", \"--repeat\", str(max(1, int(count))), XDOTOOL_BUTTONS[btn_name]], check=True, capture_output=True, timeout=2, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L608"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L608"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -473,7 +672,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 614,
         "snippet": "subprocess.run([\"xdotool\", \"keyup\", xm], capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L614"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L614"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -484,7 +683,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 662,
         "snippet": "subprocess.run([\"xdotool\", \"mousedown\", xb], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L662"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L662"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -495,7 +694,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 664,
         "snippet": "subprocess.run([\"xdotool\", \"mousemove\", \"--sync\", str(end_x), str(end_y)], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L664"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L664"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -506,7 +705,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 666,
         "snippet": "subprocess.run([\"xdotool\", \"mouseup\", xb], capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L666"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L666"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -517,7 +716,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 699,
         "snippet": "subprocess.run([\"xdotool\", \"click\", \"--repeat\", str(n), bmap[d]], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L699"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L699"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -528,7 +727,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 727,
         "snippet": "subprocess.run([\"xdotool\", \"key\", \"--clearmodifiers\", combo], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L727"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L727"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -539,7 +738,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 761,
         "snippet": "subprocess.run([\"wtype\", \"--\", text], check=True, capture_output=True, timeout=5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L761"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L761"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -550,7 +749,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 764,
         "snippet": "subprocess.run([\"ydotool\", \"type\", \"--key-delay\", str(max(1, key_delay_ms)), \"--\", text], check=True, capture_output=True, timeout=5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L764"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L764"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -561,7 +760,7 @@
         "file": "scripts/uinput_driver.py",
         "line": 767,
         "snippet": "subprocess.run([\"xdotool\", \"type\", \"--delay\", str(max(1, key_delay_ms)), \"--\", text], check=True, capture_output=True, timeout=5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/uinput_driver.py#L767"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/uinput_driver.py#L767"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -572,7 +771,7 @@
         "file": "scripts/win32_backend.py",
         "line": 596,
         "snippet": "proc = subprocess.Popen( argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=CREATE_NEW_PROCESS_GROUP, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/win32_backend.py#L596"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/win32_backend.py#L596"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -583,7 +782,7 @@
         "file": "scripts/windows.py",
         "line": 223,
         "snippet": "mons = json.loads(subprocess.check_output([\"hyprctl\", \"monitors\", \"-j\"], text=True, timeout=2))",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L223"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L223"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -594,7 +793,7 @@
         "file": "scripts/windows.py",
         "line": 242,
         "snippet": "outs = json.loads(subprocess.check_output([\"swaymsg\", \"-t\", \"get_outputs\"], text=True, timeout=2))",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L242"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L242"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -605,7 +804,7 @@
         "file": "scripts/windows.py",
         "line": 254,
         "snippet": "r = subprocess.run([\"kscreen-doctor\", \"-o\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L254"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L254"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -616,7 +815,7 @@
         "file": "scripts/windows.py",
         "line": 263,
         "snippet": "r = subprocess.run([\"xrandr\", \"--current\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L263"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L263"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -627,7 +826,7 @@
         "file": "scripts/windows.py",
         "line": 359,
         "snippet": "raw = subprocess.check_output([\"hyprctl\", \"cursorpos\"], text=True, timeout=1.5).strip()",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L359"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L359"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -638,7 +837,7 @@
         "file": "scripts/windows.py",
         "line": 367,
         "snippet": "r = subprocess.run([\"xdotool\", \"getmouselocation\", \"--shell\"], capture_output=True, text=True, timeout=1.5)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L367"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L367"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -649,7 +848,7 @@
         "file": "scripts/windows.py",
         "line": 381,
         "snippet": "tree = json.loads(subprocess.check_output([\"swaymsg\", \"-t\", \"get_tree\"], text=True, timeout=2))",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L381"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L381"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -660,7 +859,7 @@
         "file": "scripts/windows.py",
         "line": 466,
         "snippet": "clients = json.loads(subprocess.check_output([\"hyprctl\", \"clients\", \"-j\"], text=True, timeout=2))",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L466"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L466"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -671,7 +870,7 @@
         "file": "scripts/windows.py",
         "line": 467,
         "snippet": "active_w = json.loads(subprocess.check_output([\"hyprctl\", \"activewindow\", \"-j\"], text=True, timeout=2))",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L467"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L467"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -682,7 +881,7 @@
         "file": "scripts/windows.py",
         "line": 468,
         "snippet": "cur_raw = subprocess.check_output([\"hyprctl\", \"cursorpos\"], text=True, timeout=2).strip()",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L468"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L468"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -693,7 +892,7 @@
         "file": "scripts/windows.py",
         "line": 507,
         "snippet": "r = subprocess.run([\"xdotool\", \"getmouselocation\", \"--shell\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L507"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L507"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -704,7 +903,7 @@
         "file": "scripts/windows.py",
         "line": 519,
         "snippet": "r2 = subprocess.run([\"xdotool\", \"getactivewindow\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L519"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L519"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -715,7 +914,7 @@
         "file": "scripts/windows.py",
         "line": 528,
         "snippet": "r = subprocess.run([\"wmctrl\", \"-lpGx\"], capture_output=True, text=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L528"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L528"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -726,7 +925,7 @@
         "file": "scripts/windows.py",
         "line": 677,
         "snippet": "subprocess.run([\"hyprctl\", \"dispatch\", \"focuswindow\", f\"address:{wid}\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L677"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L677"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -737,7 +936,7 @@
         "file": "scripts/windows.py",
         "line": 679,
         "snippet": "subprocess.run([\"hyprctl\", \"dispatch\", \"closewindow\", f\"address:{wid}\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L679"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L679"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -748,7 +947,7 @@
         "file": "scripts/windows.py",
         "line": 686,
         "snippet": "subprocess.run([\"swaymsg\", f\"[con_id={wid}] focus\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L686"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L686"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -759,7 +958,7 @@
         "file": "scripts/windows.py",
         "line": 688,
         "snippet": "subprocess.run([\"swaymsg\", f\"[con_id={wid}] kill\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L688"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L688"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -770,7 +969,7 @@
         "file": "scripts/windows.py",
         "line": 690,
         "snippet": "subprocess.run([\"swaymsg\", f\"[con_id={wid}] fullscreen enable\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L690"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L690"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -781,7 +980,7 @@
         "file": "scripts/windows.py",
         "line": 692,
         "snippet": "subprocess.run([\"swaymsg\", f\"[con_id={wid}] fullscreen disable\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L692"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L692"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -792,7 +991,7 @@
         "file": "scripts/windows.py",
         "line": 694,
         "snippet": "subprocess.run([\"swaymsg\", f\"[con_id={wid}] move scratchpad\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L694"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L694"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -803,7 +1002,7 @@
         "file": "scripts/windows.py",
         "line": 701,
         "snippet": "subprocess.run([\"xdotool\", \"windowminimize\", str(int(wid, 16))], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L701"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L701"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -814,7 +1013,7 @@
         "file": "scripts/windows.py",
         "line": 705,
         "snippet": "subprocess.run([\"wmctrl\", \"-i\", \"-a\", wid], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L705"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L705"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -825,7 +1024,7 @@
         "file": "scripts/windows.py",
         "line": 707,
         "snippet": "subprocess.run([\"wmctrl\", \"-i\", \"-c\", wid], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L707"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L707"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -836,7 +1035,7 @@
         "file": "scripts/windows.py",
         "line": 709,
         "snippet": "subprocess.run([\"wmctrl\", \"-i\", \"-r\", wid, \"-b\", \"add,maximized_vert,maximized_horz\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L709"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L709"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -847,7 +1046,7 @@
         "file": "scripts/windows.py",
         "line": 711,
         "snippet": "subprocess.run([\"wmctrl\", \"-i\", \"-r\", wid, \"-b\", \"remove,maximized_vert,maximized_horz\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L711"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L711"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -858,7 +1057,7 @@
         "file": "scripts/windows.py",
         "line": 717,
         "snippet": "subprocess.run([\"wmctrl\", \"-i\", \"-r\", wid, \"-e\", f\"0,{nx},{ny},{nw},{nh}\"], check=True, capture_output=True, timeout=2)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L717"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L717"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -869,7 +1068,7 @@
         "file": "scripts/windows.py",
         "line": 751,
         "snippet": "proc = subprocess.Popen( argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, )",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L751"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/windows.py#L751"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -878,9 +1077,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/computer_use_mcp.py",
-        "line": 1393,
+        "line": 1395,
         "snippet": "os.unlink(ss_path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/computer_use_mcp.py#L1393"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/computer_use_mcp.py#L1395"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -889,9 +1088,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/computer_use_mcp.py",
-        "line": 1554,
+        "line": 1556,
         "snippet": "os.unlink(path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/computer_use_mcp.py#L1554"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/computer_use_mcp.py#L1556"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -900,9 +1099,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/computer_use_mcp.py",
-        "line": 2952,
+        "line": 2954,
         "snippet": "os.unlink(tmp)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/computer_use_mcp.py#L2952"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/computer_use_mcp.py#L2954"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -911,9 +1110,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/computer_use_mcp.py",
-        "line": 5824,
+        "line": 5853,
         "snippet": "with open(path, \"r\", encoding=\"utf-8\") as fh:",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/computer_use_mcp.py#L5824"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/computer_use_mcp.py#L5853"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -922,9 +1121,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/computer_use_mcp.py",
-        "line": 6237,
+        "line": 6266,
         "snippet": "with open(source, \"rb\") as fh:",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/computer_use_mcp.py#L6237"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/computer_use_mcp.py#L6266"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -935,7 +1134,7 @@
         "file": "scripts/fast_ocr.py",
         "line": 55,
         "snippet": "with open(\"/proc/self/environ\", \"rb\") as f:",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/fast_ocr.py#L55"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/fast_ocr.py#L55"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -944,9 +1143,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/linux_bg.py",
-        "line": 315,
+        "line": 221,
+        "snippet": "os.unlink(so_path)",
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L221"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/linux_bg.py",
+        "line": 1142,
         "snippet": "os.unlink(self._auth_path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/linux_bg.py#L315"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/linux_bg.py#L1142"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -957,99 +1167,23 @@
         "file": "scripts/macos_backend.py",
         "line": 1847,
         "snippet": "with open(path, \"rb\") as f:",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1847"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/macos_backend.py",
-        "line": 1852,
-        "snippet": "os.unlink(path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/macos_backend.py#L1852"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/trace_stats.py",
-        "line": 1272,
-        "snippet": "with open(trace_path, \"rb\") as fh:",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/trace_stats.py#L1272"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/trace_stats.py",
-        "line": 1389,
-        "snippet": "os.unlink(tmp_path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/trace_stats.py#L1389"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/trace_stats.py",
-        "line": 1422,
-        "snippet": "os.unlink(tmp_path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/trace_stats.py#L1422"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/trace_stats.py",
-        "line": 1593,
-        "snippet": "with open(trace_path, \"rb\") as fh:",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/trace_stats.py#L1593"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/trace_stats.py",
-        "line": 1817,
-        "snippet": "with open(path, \"rb\") as fh:",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/trace_stats.py#L1817"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/trace_stats.py",
-        "line": 2167,
-        "snippet": "os.unlink(tmp_path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/trace_stats.py#L2167"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/windows.py",
-        "line": 342,
-        "snippet": "os.unlink(script_path)",
-        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/ef6abf9907abbba2a5de0d557e039acb403bf9ad/scripts/windows.py#L342"
+        "githubBlobUrl": "https://github.com/alexander-src/computer-use/blob/e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940/scripts/macos_backend.py#L1847"
       }
     ]
   },
   "history": [
+    {
+      "version": "2.16.0",
+      "sha": "e3fbdd50d9553e4bf7fcb37e816c7b3ffd682940",
+      "scannedAt": "2026-12-09T12:20:04.216Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    },
     {
       "version": "2.15.0",
       "sha": "ef6abf9907abbba2a5de0d557e039acb403bf9ad",

@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "id": "SpolzerMod/agy-nohang",
+  "sha": "519c306fa3109b861cef728f020043c60aff8135",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-09T12:19:54.284Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-nohang",
+    "displayName": "AGY NoHang",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PostInvocation",
+      "PreInvocation",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-nohang\n\n[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)\n![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)\n\nA lightweight plugin for Google Antigravity that helps prevent and catch the endless `Working...` / `Thinking...` hang.\n\nUses official Antigravity rules (`rules/AGENTS.md`) and lifecycle hooks (`hooks.json`) only. No binary patches, survives app updates, works across Antigravity App, IDE, and CLI.\n\n---\n\n## Why Antigravity hangs\n\nGoing through local `transcript.jsonl` logs across ~50 hangs showed four main causes:\n\n| Cause | What happens | How `agy-nohang` handles it |\n| :--- | :--- | :--- |\n| **Large file edits (SSE stall)** | Text and thinking stream incrementally, but big `write_file` / `edit_file` calls (200+ lines) buffer server-side with 0 bytes / no keepalive for 30-120s. NAT/VPN/proxies drop the silent connection, and `language_server` waits its 5-10 min idle timeout before retrying silently (sometimes 8+ times). | `rules/AGENTS.md` keeps writes/edits around **100-120 lines** (chaining `Append: true` or small edits). |\n| **Silent `503` / backend retries** | `503 No capacity`, `RESOURCE_EXHAUSTED`, or slow thinking queues sit for minutes with no UI hint. Hitting Stop + resending usually finishes in seconds. | Watchdog alerts immediately on real stream/`503` errors or **>90s** of silence. |\n| **Stuck UI after `DONE`** | Model already wrote `PLANNER_RESPONSE` (`status: DONE`, no `tool_calls`) to `transcript.jsonl`, but `Working...` stays stuck until Stop or window reload. | Watchdog alerts after **15s** if the response is already `DONE` while UI hasn't cleared. |\n| **Shell / ConPTY hangs** | File-editing shell one-liners and interactive commands tend to hang PowerShell (ConPTY) and `zsh`. | `rules/AGENTS.md` enforces native file tools (`read_file`/`edit_file`/`write_file`) and non-interactive commands. |\n\n---\n\n## Install\n\n### Windows (Antigravity App / IDE)\n\n**PowerShell (no `git` needed):**\n\n```powershell\nirm https://raw.githubusercontent.com/SpolzerMod/agy-nohang/main/install.ps1 | iex\n```\n\n**Or using `git` in Command Prompt (CMD):**\n\n```cmd\ngit clone https://github.com/SpolzerMod/agy-nohang.git \"%USERPROFILE%\\.gemini\\config\\plugins\\agy-nohang\"\n```\n\n*(In PowerShell with `git`, use `\"$HOME\\.gemini\\config\\plugins\\agy-nohang\"` instead of `%USERPROFILE%`.)*\n\n### macOS / Linux (Antigravity App / IDE)\n\n**Using `git`:**\n\n```sh\ngit clone https://github.com/SpolzerMod/agy-nohang.git ~/.gemini/config/plugins/agy-nohang\n```\n\n**Or without `git`:**\n\n```sh\ncurl -fsSL https://raw.githubusercontent.com/SpolzerMod/agy-nohang/main/install.sh | sh\n```\n\n### Antigravity CLI (`agy`)\n\nIf you use the standalone `agy` CLI:\n\n```sh\nagy plugin install https://github.com/SpolzerMod/agy-nohang\n```\n\n<details>\n<summary>Install for a single project only (workspace-scoped)</summary>\n\nRun inside your project's root folder:\n\n```sh\ngit clone https://github.com/SpolzerMod/agy-nohang.git .agents/plugins/agy-nohang\n```\n\n</details>\n\nAntigravity discovers plugins in `~/.gemini/config/plugins/` automatically (check **Customizations > Installed**). Start a new turn or reload the window to activate.\n\n> **Requirements:** Windows uses built-in PowerShell with native WinRT Toast notifications (zero extra dependencies). macOS (`osascript`) and Linux (`notify-send`) need `python3` for the background watchdog; the rules work everywhere regardless.\n\n---\n\n## Configuration (optional)\n\nAdjust watchdog timeouts with environment variables before starting Antigravity:\n\n| Variable | Default | Meaning |\n| :--- | :---: | :--- |\n| `AGY_NOHANG_SILENT_SEC` | `90` | Seconds of silence during an active turn before notifying |\n| `AGY_NOHANG_DEADLOCK_SEC` | `15` | Seconds after a final `DONE` response before alerting stuck UI |\n| `AGY_NOHANG_IDLE_EXIT_SEC` | `300` | Seconds of inactivity before the background watchdog exits |\n\n**Watchdog logs:**\n- Windows: `%USERPROFILE%\\.gemini\\antigravity\\plugin_data\\agy-nohang\\watchdog.log`\n- macOS / Linux: `~/.gemini/antigravity/plugin_data/agy-nohang/watchdog.log`\n\n---\n\n## Uninstall\n\n- **Antigravity App:** open **Customizations > Installed**, select **AGY NoHang**, click **Uninstall** (or disable it)\n- **Antigravity CLI:** `agy plugin uninstall agy-nohang`\n- **Manual:** delete `%USERPROFILE%\\.gemini\\config\\plugins\\agy-nohang` (Windows) or `~/.gemini/config/plugins/agy-nohang` (macOS/Linux)\n\n---\n\n## Notes\n\n- All hooks fail open (return `{}` with exit code `0`), so the plugin won't block Antigravity if anything fails.\n- Error detection only inspects actual error fields in `transcript.jsonl`, so mentioning `503` or `stream idle timeout` in normal chat won't cause false alerts.\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_mentions_shell"
+    ],
+    "findings": [
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "rules/AGENTS.md",
+        "line": 20,
+        "snippet": "- **Always use native file tools** (`read_file`, `edit_file`, `write_file`, search/grep tools) to read, search, or modify files instead of shell pipelines (`cat`, `sed`, `perl`, `p",
+        "githubBlobUrl": "https://github.com/SpolzerMod/agy-nohang/blob/519c306fa3109b861cef728f020043c60aff8135/rules/AGENTS.md#L20"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "519c306fa3109b861cef728f020043c60aff8135",
+      "scannedAt": "2026-12-09T12:19:54.284Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
