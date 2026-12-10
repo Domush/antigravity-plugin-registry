@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.1] - 2026-12-10
+
+### Improved
+- **Faster Parallel Scans & Incremental npm Backfill:** Runs repository scans concurrently with an extended workflow timeout and automatically backfills verified npm package stats on incremental runs without requiring full security rescans.
+
 ## [2.0.0] - 2026-12-10
 
 ### Added

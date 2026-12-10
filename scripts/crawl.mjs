@@ -16,12 +16,13 @@ import {
   buildDetailDoc,
   buildLegacyUpdateStubEntry,
   buildV2IndexEntry,
+  runWithConcurrency,
   upgradeLegacyDetailToV2,
 } from "./lib/index-builders.mjs";
 import {
   fetchNpmPackageStats,
   readCandidateNpmPackageName,
-  refreshNpmDownloadsIfStale,
+  resolveNpmStatsForCacheHit,
 } from "./lib/npm-client.mjs";
 import { fileExists, validateAndParsePlugin } from "./lib/plugin-parser.mjs";
 import { scanPluginSecurity } from "./security-scanner.mjs";
@@ -46,6 +47,7 @@ const CONFIG = {
   maxFiles: 5000,
   maxReadmeBytes: 32 * 1024,
   maxHistoryEntries: 10,
+  scanConcurrency: Math.max(1, Math.min(8, Number(process.env.SCAN_CONCURRENCY || 4) || 4)),
   searchStartDate: "2024-01-01",
   userAgent: "agy-plugin-registry-crawler/2.0.0",
 };
@@ -174,7 +176,7 @@ async function main() {
   // In single-repo mode, preserve all unrelated existing plugins from index-v2.json
   const nextPluginsMap = CONFIG.targetRepo ? new Map(prevV2Map) : new Map();
 
-  for (const repo of discovered) {
+  await runWithConcurrency(discovered, CONFIG.scanConcurrency, async (repo) => {
     const id = repo.full_name;
     const idKey = id.toLowerCase();
 
@@ -184,7 +186,7 @@ async function main() {
       if (CONFIG.targetRepo) {
         await writeTargetSummary({ status: "blocked", id, reason: "Repository or target SHA is listed in denylist.json." });
       }
-      continue;
+      return;
     }
 
     try {
@@ -196,7 +198,7 @@ async function main() {
         if (CONFIG.targetRepo) {
           await writeTargetSummary({ status: "blocked", id, reason: "Repository or target SHA is listed in denylist.json." });
         }
-        continue;
+        return;
       }
 
       const detailRelPath = `plugins/${id}.json`;
@@ -220,9 +222,11 @@ async function main() {
           openIssues: repo.open_issues_count || 0,
           pushedAt: repo.pushed_at,
         };
-        const refreshedNpm = prevDetail.npm
-          ? await refreshNpmDownloadsIfStale({ prevNpm: prevDetail.npm })
-          : null;
+        const { npm: refreshedNpm, npmCheckedAt } = await resolveNpmStatsForCacheHit({
+          prevDetail,
+          repoFullName: id,
+          sha: target.sha,
+        });
 
         let nextDetailDoc = prevDetail;
         if (prevDetail.schemaVersion !== CONFIG.schemaVersion) {
@@ -231,17 +235,21 @@ async function main() {
             prevDetailDoc: prevDetail,
             statsOverride: freshStats,
             npmOverride: refreshedNpm,
+            npmCheckedAt,
           });
         } else {
           nextDetailDoc = {
             ...prevDetail,
             stats: freshStats,
+            npmCheckedAt,
             ...(refreshedNpm ? { npm: refreshedNpm } : {}),
           };
         }
 
         const statsChanged = JSON.stringify(prevDetail.stats) !== JSON.stringify(freshStats);
-        const npmChanged = JSON.stringify(prevDetail.npm || null) !== JSON.stringify(refreshedNpm);
+        const npmChanged =
+          JSON.stringify(prevDetail.npm || null) !== JSON.stringify(refreshedNpm) ||
+          prevDetail.npmCheckedAt !== npmCheckedAt;
         if (prevDetail.schemaVersion !== CONFIG.schemaVersion || statsChanged || npmChanged) {
           await fs.writeFile(detailAbsPath, JSON.stringify(nextDetailDoc, null, 2) + "\n", "utf8");
         }
@@ -251,7 +259,7 @@ async function main() {
         if (CONFIG.targetRepo) {
           await writeTargetSummary({ status: "cached", id, indexEntry: cachedV2Entry });
         }
-        continue;
+        return;
       }
 
       // Cache miss: download, extract, hash, validate, and scan inside isolated temp dir
@@ -278,7 +286,7 @@ async function main() {
           if (CONFIG.targetRepo) {
             await writeTargetSummary({ status: "rejected", id, reason: parsed.reason });
           }
-          continue;
+          return;
         }
 
         const [security, candidateNpmPkg] = await Promise.all([
@@ -295,6 +303,7 @@ async function main() {
         const npmData = candidateNpmPkg
           ? await fetchNpmPackageStats({ packageName: candidateNpmPkg, repoFullName: id })
           : null;
+        const npmCheckedAt = new Date().toISOString();
 
         // Preserve rolling version/capability history for update permission-diff UI
         const historyEntry = {
@@ -363,6 +372,7 @@ async function main() {
             pushedAt: repo.pushed_at,
           },
           npm: npmData,
+          npmCheckedAt,
           scannerVersion: security.scannerVersion,
           scannedAt: security.scannedAt,
           manifest: {
@@ -407,7 +417,7 @@ async function main() {
         await writeTargetSummary({ status: "error", id, reason: err.message });
       }
     }
-  }
+  });
 
   // Sort deterministically by ID so registry-data commits produce clean diffs
   const plugins = [...nextPluginsMap.values()].sort((a, b) =>

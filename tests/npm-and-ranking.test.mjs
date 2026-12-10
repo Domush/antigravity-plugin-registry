@@ -3,13 +3,16 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { buildDetailDoc, runWithConcurrency } from "../scripts/lib/index-builders.mjs";
 import {
   doesNpmMetadataMatchRepo,
   extractGitHubRepoIdFromUrl,
+  fetchCandidateNpmPackageNameFromGitHub,
   fetchNpmPackageStats,
   isValidNpmPackageName,
   readCandidateNpmPackageName,
   refreshNpmDownloadsIfStale,
+  resolveNpmStatsForCacheHit,
 } from "../scripts/lib/npm-client.mjs";
 import { filterAndSortPlugins } from "../site/catalog.js";
 import { computeDefaultScore } from "../site/ranking.js";
@@ -118,6 +121,62 @@ describe("scripts/lib/npm-client.mjs — npm detection, ownership verification, 
       nowMs: Date.parse("2026-12-12T06:00:00.000Z"),
     });
     assert.equal(stale.weeklyDownloads, 2500);
+  });
+
+  it("backfills npm stats on cache hits via raw package.json and limits concurrency cleanly", async () => {
+    const rawPkg = await fetchCandidateNpmPackageNameFromGitHub({
+      repoFullName: "acme/my-plugin",
+      sha: "a".repeat(40),
+      fetchImpl: async (url) => {
+        assert.match(url, /raw\.githubusercontent\.com\/acme\/my-plugin\/a{40}\/package\.json/);
+        return { ok: true, status: 200, async json() { return { name: "my-plugin" }; } };
+      },
+    });
+    assert.equal(rawPkg, "my-plugin");
+
+    const backfillRes = await resolveNpmStatsForCacheHit({
+      prevDetail: { id: "acme/my-plugin" },
+      repoFullName: "acme/my-plugin",
+      sha: "a".repeat(40),
+      nowMs: Date.parse("2026-12-10T12:00:00.000Z"),
+      fetchImpl: async (url) => {
+        if (url.includes("raw.githubusercontent.com")) {
+          return { ok: true, status: 200, async json() { return { name: "my-plugin" }; } };
+        }
+        if (url.startsWith("https://registry.npmjs.org/")) {
+          return { ok: true, status: 200, async json() { return { repository: { url: "https://github.com/acme/my-plugin" } }; } };
+        }
+        return { ok: true, status: 200, async json() { return { downloads: 777 }; } };
+      },
+    });
+    assert.equal(backfillRes.npm.pkg, "my-plugin");
+    assert.equal(backfillRes.npm.weeklyDownloads, 777);
+    assert.equal(backfillRes.npmCheckedAt, "2026-12-10T12:00:00.000Z");
+
+    // Once npmCheckedAt is recorded with no npm package, subsequent cache hits do zero HTTP fetches
+    const skippedRes = await resolveNpmStatsForCacheHit({
+      prevDetail: { id: "acme/no-npm", npmCheckedAt: "2026-12-10T10:00:00.000Z" },
+      repoFullName: "acme/no-npm",
+      sha: "b".repeat(40),
+      fetchImpl: async () => {
+        throw new Error("Should not fetch when npmCheckedAt is already recorded");
+      },
+    });
+    assert.equal(skippedRes.npm, null);
+
+    let active = 0;
+    let maxActive = 0;
+    const seen = [];
+    await runWithConcurrency([1, 2, 3, 4, 5, 6], 3, async (item) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((r) => setTimeout(r, 10));
+      seen.push(item);
+      active -= 1;
+    });
+    assert.ok(maxActive <= 3 && maxActive >= 2);
+    assert.deepEqual(seen.sort((a, b) => a - b), [1, 2, 3, 4, 5, 6]);
+    assert.equal(typeof buildDetailDoc, "function");
   });
 });
 

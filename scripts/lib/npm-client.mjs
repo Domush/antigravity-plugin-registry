@@ -184,3 +184,70 @@ export async function refreshNpmDownloadsIfStale({
     fetchedAt: new Date(nowMs).toISOString(),
   };
 }
+
+/**
+ * Fetch a repository's root package.json directly from raw.githubusercontent.com
+ * to backfill npm package detection on incremental cache hits without tarball scans.
+ */
+export async function fetchCandidateNpmPackageNameFromGitHub({
+  repoFullName,
+  sha,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+}) {
+  if (typeof repoFullName !== "string" || !repoFullName.includes("/") || typeof sha !== "string" || !sha) {
+    return null;
+  }
+  const url = `https://raw.githubusercontent.com/${repoFullName}/${encodeURIComponent(sha)}/package.json`;
+  const res = await fetchJsonWithTimeout(url, fetchImpl, timeoutMs);
+  const pkg = res.data;
+  if (!pkg || typeof pkg !== "object" || pkg.private === true) return null;
+  const candidate = typeof pkg.name === "string" ? pkg.name.trim() : "";
+  return isValidNpmPackageName(candidate) ? candidate : null;
+}
+
+/**
+ * Refresh existing npm downloads when stale, or backfill npm metadata once
+ * on incremental cache hits when `npmCheckedAt` has not yet been recorded.
+ */
+export async function resolveNpmStatsForCacheHit({
+  prevDetail,
+  repoFullName,
+  sha,
+  fetchImpl = globalThis.fetch,
+  nowMs = Date.now(),
+}) {
+  const nowIso = new Date(nowMs).toISOString();
+  if (prevDetail?.npm) {
+    const refreshed = await refreshNpmDownloadsIfStale({
+      prevNpm: prevDetail.npm,
+      fetchImpl,
+      nowMs,
+    });
+    return {
+      npm: refreshed,
+      npmCheckedAt: prevDetail.npmCheckedAt || nowIso,
+    };
+  }
+
+  if (prevDetail?.npmCheckedAt) {
+    return { npm: null, npmCheckedAt: prevDetail.npmCheckedAt };
+  }
+
+  const candidatePkg = await fetchCandidateNpmPackageNameFromGitHub({
+    repoFullName,
+    sha,
+    fetchImpl,
+  });
+  if (!candidatePkg) {
+    return { npm: null, npmCheckedAt: nowIso };
+  }
+
+  const npmData = await fetchNpmPackageStats({
+    packageName: candidatePkg,
+    repoFullName,
+    fetchImpl,
+    nowIso,
+  });
+  return { npm: npmData, npmCheckedAt: nowIso };
+}

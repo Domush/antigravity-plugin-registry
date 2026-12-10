@@ -54,6 +54,7 @@ export function buildDetailDoc({
   requiresCredentials,
   stats,
   npm = null,
+  npmCheckedAt = null,
   scannerVersion,
   scannedAt,
   manifest,
@@ -84,6 +85,7 @@ export function buildDetailDoc({
     requiresCredentials: Boolean(requiresCredentials),
     stats,
     ...(npm ? { npm } : {}),
+    ...(npmCheckedAt ? { npmCheckedAt } : {}),
     scannerVersion,
     scannedAt,
     manifest,
@@ -157,7 +159,13 @@ export function buildV2IndexEntry(detailDoc, { nowMs = Date.now() } = {}) {
 /**
  * Upgrade an existing v1 detail JSON + legacy v1 index entry into a self-contained v2 detailDoc.
  */
-export function upgradeLegacyDetailToV2({ prevIndexEntry = null, prevDetailDoc, statsOverride = null, npmOverride = undefined }) {
+export function upgradeLegacyDetailToV2({
+  prevIndexEntry = null,
+  prevDetailDoc,
+  statsOverride = null,
+  npmOverride = undefined,
+  npmCheckedAt = null,
+}) {
   const id = prevDetailDoc.id || prevIndexEntry?.id;
   const release = prevDetailDoc.release || prevIndexEntry?.release;
   const stats = statsOverride || prevDetailDoc.stats || prevIndexEntry?.stats || {
@@ -207,6 +215,7 @@ export function upgradeLegacyDetailToV2({ prevIndexEntry = null, prevDetailDoc, 
       ),
     stats,
     npm,
+    npmCheckedAt: npmCheckedAt || prevDetailDoc.npmCheckedAt || null,
     scannerVersion: prevDetailDoc.scannerVersion,
     scannedAt: prevDetailDoc.scannedAt,
     manifest: prevDetailDoc.manifest,
@@ -319,4 +328,21 @@ export function buildLegacyUpdateStubEntry({
     },
     detailPath: `plugins/${clientRepoId}.json`,
   };
+}
+
+/**
+ * Execute an async worker across an array with bounded concurrency.
+ */
+export async function runWithConcurrency(items, concurrency, workerFn) {
+  const list = Array.isArray(items) ? items : [];
+  const limit = Math.max(1, Math.min(Number(concurrency) || 1, list.length || 1));
+  let cursor = 0;
+  const workers = Array.from({ length: limit }, async () => {
+    while (cursor < list.length) {
+      const idx = cursor;
+      cursor += 1;
+      await workerFn(list[idx], idx);
+    }
+  });
+  await Promise.all(workers);
 }
