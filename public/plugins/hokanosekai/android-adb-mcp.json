@@ -1,0 +1,422 @@
+{
+  "schemaVersion": 2,
+  "id": "hokanosekai/android-adb-mcp",
+  "name": "Android ADB",
+  "pluginName": "android-adb",
+  "summary": "Hardened Android ADB MCP server, live scrcpy/WebCodecs side panel & logcat viewer, and bash/mutation safety hooks.",
+  "author": {
+    "login": "hokanosekai",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/69720899?v=4",
+    "url": "https://github.com/hokanosekai"
+  },
+  "repoUrl": "https://github.com/hokanosekai/android-adb-mcp",
+  "license": "MIT",
+  "version": "0.1.0",
+  "minAppVersion": "2.34.0",
+  "sha": "a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9",
+  "release": {
+    "ref": "v0.1.0",
+    "sha": "a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9",
+    "tarballUrl": "https://api.github.com/repos/hokanosekai/android-adb-mcp/tarball/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9",
+    "contentTreeSha256": "6dd52a3e8e84a769b7140c8f606d28e56866cc81fd252aab313fb0c30b4e3f6f",
+    "archiveBytes": 527428,
+    "publishedAt": "2026-12-08T16:52:59Z"
+  },
+  "surface": {
+    "hasSidebarUi": true,
+    "uiSlots": [
+      "aux_pane",
+      "file",
+      "global"
+    ],
+    "components": [
+      "hooks",
+      "mcp_stdio",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "android",
+    "adb",
+    "scrcpy",
+    "logcat",
+    "mcp",
+    "mcp-app",
+    "mobile",
+    "android-debug-bridge",
+    "antigravity",
+    "google-antigravity"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-10T11:09:36Z"
+  },
+  "npmCheckedAt": "2026-12-10T17:44:13.779Z",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-10T17:44:13.644Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "android-adb",
+    "displayName": "Android ADB",
+    "version": "0.1.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "android-adb",
+        "runtimeName": "android-adb_android-adb",
+        "transport": "stdio",
+        "command": "bun",
+        "args": [
+          "${PLUGIN_ROOT}/dist/server.js",
+          "--data-dir",
+          "${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "android-adb",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "run_command|call_mcp_tool|mcp_tool|.*adb_(tap|tap_element|swipe|key|input_text|install_apk|deploy|launch_app|stop_app|clear_logcat|read_app_file|pull_app_file|set_screen|set_connectivity|demo_mode|screenrecord|scrcpy_record).*",
+        "type": "command",
+        "command": "bun ./dist/pre-tool-use.js",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "android-adb",
+        "slashCommand": "/android-adb",
+        "description": "Use when discovering Android devices/emulators, streaming or filtering logcat, inspecting UI hierarchy or screenshots, tapping/swiping UI elements, deploying debug APKs, reading private app files via run-as, managing device state/demo mode,",
+        "disableModelInvocation": false,
+        "file": "skills/android-adb/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/android-adb"
+    ],
+    "mcpServerNames": [
+      "android-adb_android-adb"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Android ADB MCP (`android-adb-mcp`)\n\nHardened Android ADB MCP server, embedded localhost WebSocket streamer, interactive MCP App side panel (`scrcpy` H.264 / WebCodecs + live logcat), and Antigravity `PreToolUse` safety plugin.\n\n---\n\n## Features\n\n- **35 agent-visible MCP tools** (+ 7 app-only UI tools) covering device discovery, diagnostics, logcat snapshot/follow/wait, UI hierarchy inspection, screenshots, element-targeted interactions, safe APK install/deploy, `run-as` private app files, device state/demo mode, and `screenrecord`/`scrcpy` video recording.\n- **Interactive MCP App Side Panel (`ui://android-adb/app.html`):**\n  - **Devices tab:** Live USB/emulator/Wi-Fi device picker, Gradle variant or installed third-party package selector (including workspace-free global sidebar mode), Launch / Force-Stop / Deploy / Screen & Connectivity controls.\n  - **Live Screen tab:** 30–60 fps H.264 streaming via `scrcpy-server` + Chromium WebCodecs `VideoDecoder` on `<canvas>`, automatic `adb exec-out screencap -p` PNG fallback, and `callServerTool` polling fallback. Supports direct click-to-tap, drag-to-swipe, hardware navigation keys, toggleable SVG UI-tree bounds overlay, Figma-style **Comment** mode (hover to inspect the smallest enclosing element, pin numbered `#1`/`#2` feedback badges, and export a locally saved annotated PNG + structured UI hierarchy path via `sendMessage` or `updateModelContext`), and capability-gated **\"Attach Screen / UI Tree to Chat\"**.\n  - **Live Logcat tab:** Real-time pushed `adb logcat -v threadtime` stream with bounded ring buffer, level/tag/regex filtering, pause/clear/auto-scroll controls, and capability-gated **\"Send Logs to Agent\"**.\n- **Defense-in-Depth Safety:**\n  - **No generic `adb shell` tool** — every operation uses bounded argv arrays with explicit `-s <serial>`.\n  - **Foreground focus enforcement** on agent UI input/recording tools (unless `allowSystemUi: true` is explicitly confirmed).\n  - **Canonical workspace-root APK containment** on `adb_install_apk` / `adb_deploy` (rejects path traversal and escaping symlinks).\n  - **`run-as` path confinement** on `adb_list_app_files`, `adb_read_app_file`, and `adb_pull_app_file`.\n  - **Secret redaction** (`Bearer`, JWTs, API keys, cookies, Basic auth, PEM blocks, passwords) applied to every stdout, stderr, logcat line, UI tree dump, and error before truncation.\n  - **`PreToolUse` Hook (`dist/pre-tool-use.js`):** Classifies `run_command` shell commands (including invoked `.sh` scripts) and gates mutating `adb_*` MCP tools (`ask` / `force_ask` / `deny`).\n- **Zero-Install Pre-Bundled `dist/`:** Self-contained `dist/server.js`, `dist/pre-tool-use.js`, and `dist/app.html` committed to the repository — no `node_modules` needed at install time.\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n  subgraph Host[\"Antigravity / MCP Host\"]\n    Agent[\"Agent / Model\"]\n    Hook[\"PreToolUse Hook\\n(dist/pre-tool-use.js)\"]\n    UI[\"MCP App Side Panel\\n(ui://android-adb/app.html)\\nWebCodecs + Logcat + Controls\"]\n  end\n\n  subgraph Server[\"Single Process: dist/server.js (Bun)\"]\n    MCP[\"MCP Stdio Server\\n(35 agent tools + 7 app tools + ui:// resource)\"]\n    Core[\"Core ADB Modules\\n(diagnostics, logcat, ui-tree, controls,\\ndeploy, app-files, device-state, scrcpy, redact)\"]\n    WS[\"Embedded WS Server\\n127.0.0.1:ephemeral + 256-bit token\\n(refcounted streams)\"]\n  end\n\n  subgraph Device[\"Android Device / Emulator\"]\n    ADB[\"adb -s serial\"]\n    Scrcpy[\"scrcpy-server (H.264)\\nor screencap (PNG)\"]\n    Logcat[\"adb logcat -v threadtime\"]\n  end\n\n  Agent -->|\"run_command / adb_* tools\"| Hook\n  Hook -->|\"allow / ask / force_ask / deny\"| MCP\n  UI <-->|\"ext-apps App Bridge\\n(callServerTool, sendMessage, updateModelContext)\"| MCP\n  UI <-->|\"WS binary H.264/PNG + JSON logcat/input\"| WS\n  MCP --> Core\n  WS --> Core\n  Core --> ADB\n  WS --> Scrcpy\n  WS --> Logcat\n```\n\n---\n\n## Requirements\n\n- **Bun** `>= 1.2`\n- **Android Platform Tools (`adb`)** available on `PATH` (or configured via `ADB_PATH`)\n- **Optional:** `scrcpy` + `scrcpy-server` (for 30–60 fps H.264 live screen streaming and `adb_scrcpy_record*`; falls back automatically to `adb exec-out screencap -p` PNG streaming when unavailable)\n- **Optional:** `ffprobe` (for MP4 duration metadata on `adb_scrcpy_record*`) and ImageMagick `magick`/`convert` (for scaled preview images on `adb_capture_screen`)\n\n---\n\n## Installation\n\n### Antigravity Plugin (GitHub or Local)\n\nInstall directly from GitHub in Antigravity's Plugin Manager using:\n\n```text\nhttps://github.com/hokanosekai/android-adb-mcp\n```\n\nOr install locally from a cloned checkout:\n\n```bash\ngit clone https://github.com/hokanosekai/android-adb-mcp\ncd android-adb-mcp\nmake install-plugin\n```\n\n`make install-plugin` copies `plugin.json`, `mcp_config.json`, `hooks.json`, `README.md`, `LICENSE`, `assets/`, `rules/`, `skills/`, and `dist/` into `~/.gemini/config/plugins/android-adb/` with zero `node_modules`.\n\n### Generic MCP Clients (Stdio)\n\nPoint any MCP-compatible client at the pre-bundled server:\n\n```json\n{\n  \"mcpServers\": {\n    \"android-adb\": {\n      \"command\": \"bun\",\n      \"args\": [\n        \"/path/to/android-adb-mcp/dist/server.js\",\n        \"--data-dir\",\n        \"/path/to/data-dir\"\n      ]\n    }\n  }\n}\n```\n\nWhen `ADB_SKIP_INTERNAL_CONFIRM` is unset (e.g. outside Antigravity's `PreToolUse` hook), mutating tools use MCP `elicitation/create` when supported by the client, alongside MCP tool `annotations` and foreground/workspace guards.\n\n---\n\n## Configuration & Environment Variables\n\n| Variable / Flag | Default | Description |\n|---|---|---|\n| `--data-dir <path>` / `ADB_DATA_DIR` | `$XDG_DATA_HOME/android-adb-mcp` or `~/.local/share/android-adb-mcp` | Directory for persistent target selection (`store.json`). |\n| `--workspace <path>` / `ADB_WORKSPACE` | *(auto via MCP `roots/list` or `cwd` markers)* | Fallback workspace root for Gradle variant discovery and APK containment. |\n| `ADB_PATH` | `adb` | Path to the `adb` binary. |\n| `ADB_DEFAULT_SERIAL` | *(empty)* | Preferred default device serial when multiple devices are connected. |\n| `ADB_LOGCAT_LINES` | `200` (max `5000`) | Default line count for `adb_logcat` snapshots. |\n| `ADB_OUTPUT_MAX_CHARS` | `8000` (max `1000000`) | Maximum character cap for bounded tool text output. |\n| `ADB_APP_ID_OVERRIDE` | *(empty)* | Override resolved `applicationId` when Gradle build files use dynamic IDs. |\n| `SCRCPY_SERVER_PATH` | *(auto-discovered)* | Explicit path to `scrcpy-server` for live H.264 panel streaming. |\n| `ADB_APP_HTML` | *(bundled `dist/app.html`)* | Optional override path for the MCP App panel HTML bundle. |\n| `ADB_SKIP_INTERNAL_CONFIRM` | `false` (`1` in `mcp_config.json`) | Skip internal elicitation prompts when an external `PreToolUse` hook handles user confirmation. |\n\n---\n\n## Tool Reference (35 Agent Tools)\n\n### Panel & Discovery\n\n| Tool | Mode | Description |\n|---|---|---|\n| `adb_open_panel` | Read-only | Open the interactive Android ADB panel (`devices`, `screen`, `logs`) in `aux_pane` or `global`. |\n| `adb_list_devices` | Read-only | List connected Android devices/emulators and their ADB states. |\n| `adb_inspect_device` | Read-only | Read device model and Android version / SDK level. |\n| `adb_inspect_app` | Read-only | Check package installation status, active PID, and launcher activity. |\n| `adb_device_status` | Read-only | Read battery, screen state/rotation, Wi-Fi/mobile data, `/data` free space, and epoch. |\n| `adb_app_process` | Read-only | Read app PID, RSS, threads, `dumpsys meminfo`, and `/data` free space. |\n| `adb_wait_device` | Read-only | Wait until a serial becomes authorized (8 s per call, up to 120 s total). |\n\n### Logcat\n\n| Tool | Mode | Description |\n|---|---|---|\n| `adb_logcat` | Read-only | Snapshot logcat filtered by app PID, priority level, and tag filterspecs. |\n| `adb_logcat_wait` | Read-only | Poll logcat until a regex pattern matches (8 s per call, up to 120 s total). |\n| `adb_logcat_follow` | Read-only | Start, read (up to 500 lines), or stop a bounded continuous logcat capture. |\n| `adb_clear_logcat` | Destructive (`force_ask`) | Clear device logcat buffers. |\n\n### UI Inspection & Capture\n\n| Tool | Mode | Description |\n|---|---|---|\n| `adb_get_ui_tree` | Read-only | Dump a compact foreground UI hierarchy with bounds and centers (supports regex `filter`). |\n| `adb_capture_screen` | Read-only | Capture the foreground screen to a local temp PNG (returns `{ path, bytes }`, never inline base64). |\n| `adb_wait_for` | Read-only | Wait for a UI node (`text`, `desc`, `id`) to appear or disappear (`gone: true`). |\n\n### UI Interaction\n\n| Tool | Mode | Description |\n|---|---|---|\n| `adb_tap_element` | Mutating | Find a foreground UI node by `text`, `desc`, or `id` and tap its center. |\n| `adb_tap` | Mutating | Tap screen pixel coordinates `(x, y)` with foreground package enforcement. |\n| `adb_swipe` | Mutating | Swipe by direction (`up`/`down`/`left`/`right`) + screen fraction, or explicit `(x1,y1)-(x2,y2)`. |\n| `adb_input_text` | Mutating | Type ASCII (or `transliterate: true`) text into the focused field of the target app. |\n| `adb_key` | Mutating | Send key events (`BACK`, `HOME`, `ENTER`, `ESCAPE`, `APP_SWITCH`, etc.). |\n\n### App Lifecycle & Deployment\n\n| Tool | Mode | Description |\n|---|---|---|\n| `adb_install_apk` | Mutating | Install/update an APK strictly contained within the canonical workspace root (`allowTestOnly` supported). |\n| `adb_deploy` | Mutating | Install debug APK, clear logcat, launch app, and optionally start `adb_logcat_follow`. |\n| `adb_launch_app` | Mutating | Launch the resolved launcher activity of the target package. |\n| `adb_stop_app` | Destructive | Force-stop the target package (`am force-stop`). |\n\n### Private App Files (`run-as`)\n\n| Tool | Mode | Description |\n|---|---|---|\n| `adb_list_app_files` | Read-only | List a private directory (`files/`, `databases/`, etc.) via `run-as`. |\n| `adb_read_app_file` | Read-only (`ask` gated) | Read a private text file under `files/`, `cache/`, `databases/`, `shared_prefs/`, `no_backup/`, or `code_cache/`. |\n| `adb_pull_app_file` | Read-only (`ask` gated) | Pull a private binary or SQLite file (including `-wal`/`-shm` sidecars) to a temp dir. |\n\n### Device State, Demo Mode & Recording\n\n| Tool | Mode | Description |\n|---|---|---|\n| `adb_set_screen` | Mutating | Toggle `stayAwake` or lock orientation (`auto`, `portrait`, `landscape`); auto-restores on exit. |\n| `adb_set_connectivity` | Mutating | Toggle Wi-Fi and mobile data for offline testing; auto-restores on exit. |\n| `adb_demo_mode` | Mutating | Enter or exit clean SystemUI demo mode (`9:41`, full battery/signal); auto-restores on exit. |\n| `adb_screenrecord` | Mutating | Blocking MP4 screen recording on-device (up to 180 s), pulled locally and deleted from device. |\n| `adb_screenrecord_start` | Mutating | Start a background on-device `screenrecord` session and return a handle. |\n| `adb_screenrecord_stop` | Mutating | Stop an active `screenrecord` session, pull the MP4 locally, and clean up the device. |\n| `adb_scrcpy_record` | Mutating | Blocking MP4 screen recording via host `scrcpy` (up to 600 s). |\n| `adb_scrcpy_record_start` | Mutating | Start a background `scrcpy` recording and return a handle. |\n| `adb_scrcpy_record_stop` | Mutating | Stop an active `scrcpy` recording (`SIGINT`), validate the MP4, and return its local path. |\n\n> Seven additional app-only tools (`app_get_state`, `app_select_target`, `app_get_ui_tree`, `app_device_action`, `app_screen_frame`, `app_logcat_poll`, `app_save_annotated_screenshot`) carry `_meta.ui.visibility: [\"app\"]` for internal MCP App panel communication and are hidden from the model.\n\n---\n\n## Security Model & Safety Guardrails\n\n1. **Loopback WebSocket + Per-Process Token:** `ws-server.ts` binds `127.0.0.1:0` before MCP stdio starts, advertising the exact `ws://127.0.0.1:<port>` origin in `_meta.ui.csp.connectDomains`. Connections require a valid loopback `Host` header and constant-time (`crypto.timingSafeEqual`) verification of a 256-bit random token that is injected only into the `ui://` resource HTML and never exposed in tool outputs.\n2. **PreToolUse Bash & Mutation Guard (`hooks.json`):**\n   - `run_command` calls (and `.sh` scripts they invoke) are parsed and classified: destructive commands (`fastboot`, `adb reboot`, `pm clear`, `adb uninstall`, `gradlew connectedCheck`, interactive `adb logcat` without `-d`) are denied; mutating `adb` commands require confirmation (`ask`); read-only `adb devices` / diagnostics pass.\n   - Mutating `adb_*` MCP calls (`call_mcp_tool`, `mcp_tool`, or direct/prefixed names) are gated with `ask`, or `force_ask` (uncached) for `adb_clear_logcat` and `allowSystemUi: true`.\n3. **Encoder & Subprocess Hygiene:** Live screen and logcat streams are reference-counted per subscriber and killed immediately when clients disconnect. Starting a recording automatically pauses active screen streaming to prevent hardware H.264 encoder contention and resumes on stop. Server shutdown (`SIGINT`, `SIGTERM`, stdin EOF) tears down all streams, recordings, `adb forward` tunnels, temp capture directories, and modified device/demo states.\n\n---\n\n## Development & Testing\n\n```bash\n# Install dependencies\nbun install\n\n# Type-check strict TypeScript\nbun run typecheck\n\n# Build dist/app.html, dist/server.js, and dist/pre-tool-use.js\nbun run build\n\n# Run full unit, integration, and bundle test suite\nbun test\n```\n\n---\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "Initial public release of **android-adb-mcp** (`android-adb` Antigravity plugin).\n\n### Highlights\n- **35 hardened MCP tools** (`adb_open_panel` + 34 `adb_*` tools): device discovery & diagnostics, logcat (`snapshot`, `follow`, `wait`, `clear`), UI hierarchy & screenshots, UI interactions (`tap`, `tap_element`, `swipe`, `key`, `input_text`, `wait_for`), safe APK deploy/install with canonical workspace containment, `run-as` private app files, device state & demo mode with automatic restoration, and `screenrecord` / `scrcpy` recording.\n- **Interactive MCP App Side Panel (`aux_pane` & `global`)**:\n  - **Live 30–60 fps H.264 screen streaming** via `scrcpy-server` (v2–v5+ protocol support) -> Chromium WebCodecs `VideoDecoder` over an embedded loopback WebSocket (`127.0.0.1:0` + 256-bit per-process auth token), with automatic PNG `screencap` + MCP polling fallback and clickable `H.264` / `PNG` mode switch.\n  - **Direct interaction**: click-to-tap, drag-to-swipe, mouse-wheel scrolling, and live keyboard typing + clipboard paste (with accent transliteration and FIFO input ordering).\n  - **Figma-style UI Element Comments**: hover-highlight the most specific UI node under the cursor (with automatic UI-tree resync after scrolls/interactions), pin numbered `#1`, `#2`, `#3`… review comments on screen, and send/attach an annotated local PNG screenshot + full element hierarchy paths directly to the agent.\n  - **Live Logcat tab**: real-time redacted `logcat` push stream with level/tag/regex filtering and one-click *Send Logs to Agent*.\n- **Antigravity `PreToolUse` Safety Hook**: guards raw `run_command` ADB/fastboot/Gradle/script invocations and prompts (`ask` / `force_ask`) on mutating `adb_*` MCP tools.\n- **Zero-install plugin packaging**: pre-built self-contained bundles committed in `dist/` (`server.js`, `pre-tool-use.js`, `app.html`) — requires only `bun` and `adb` (plus optional `scrcpy` for H.264 streaming).\n\n### Verification\n- `bun run typecheck`: 0 errors\n- `bun test`: 262 pass, 0 fail (1,460 assertions across 23 test files)\n- GitHub Actions CI green on `main`",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "contains_minified",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 17,
+      "medium": 7,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "dist/server.js",
+        "line": 13690,
+        "snippet": "\\u0153\\u0152\\u00E6\\u00C6\\u00DF\\u2019\\u2018\\u201C\\u201D\\u2026\\u2013\\u2014\\u20AC",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/dist/server.js#L13690"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"android-adb\" executes a shell command on PreToolUse (matcher: run_command|call_mcp_tool|mcp_tool|.*adb_(tap|tap_element|swipe|key|input_text|install_apk|deploy|launch_app|stop_app|clear_logcat|read_app_file|pull_app_file|set_screen|set_connectivity|demo_mode|screenrecord|scrcpy_record).*).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "bun ./dist/pre-tool-use.js",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/hooks.json#L9"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/bash-guard.ts",
+        "line": 347,
+        "snippet": ": /^-S(.+)$/s.exec(option)?.[1] ?? /^--split-string=(.*)$/s.exec(option)?.[1] ?? '';",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/core/bash-guard.ts#L347"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/scrcpy.ts",
+        "line": 100,
+        "snippet": "const match = /^([1-9]\\d{0,8})([KkMm]?)$/.exec(text);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/core/scrcpy.ts#L100"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/scrcpy.ts",
+        "line": 182,
+        "snippet": "const version = /scrcpy\\s+v?(\\d+)\\.(\\d+)(?:\\.(\\d+))?/i.exec(stdout);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/core/scrcpy.ts#L182"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/targets.ts",
+        "line": 91,
+        "snippet": "const match = expression.exec(source);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/core/targets.ts#L91"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/targets.ts",
+        "line": 102,
+        "snippet": "while ((match = header.exec(source))) {",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/core/targets.ts#L102"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/targets.ts",
+        "line": 114,
+        "snippet": "const match = expression.exec(body);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/core/targets.ts#L114"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/core/targets.ts",
+        "line": 122,
+        "snippet": "const match = expression.exec(body);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/core/targets.ts#L122"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/tools.ts",
+        "line": 404,
+        "snippet": "const proc = Bun.spawn(argv, { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/mcp/tools.ts#L404"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/tools.ts",
+        "line": 1189,
+        "snippet": "const overrideMatch = /Override size:\\s*(\\d+)x(\\d+)/i.exec(wmRes.stdout);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/mcp/tools.ts#L1189"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/tools.ts",
+        "line": 1190,
+        "snippet": "const physicalMatch = /Physical size:\\s*(\\d+)x(\\d+)/i.exec(wmRes.stdout);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/mcp/tools.ts#L1190"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/runtime/process.ts",
+        "line": 150,
+        "snippet": "const proc = Bun.spawn(argv, { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', });",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/runtime/process.ts#L150"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/runtime/process.ts",
+        "line": 232,
+        "snippet": "const proc = Bun.spawn(argv, { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', });",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/runtime/process.ts#L232"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/stream/scrcpy-stream.ts",
+        "line": 111,
+        "snippet": "const proc = Bun.spawn(argv, { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', });",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/stream/scrcpy-stream.ts#L111"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/stream/scrcpy-stream.ts",
+        "line": 200,
+        "snippet": "const proc = Bun.spawn(argv, { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', });",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/stream/scrcpy-stream.ts#L200"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/stream/scrcpy-stream.ts",
+        "line": 306,
+        "snippet": "const match = /^scrcpy\\s+([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)/m.exec(out.stdout ?? '');",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/stream/scrcpy-stream.ts#L306"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-ui.ts",
+        "line": 73,
+        "snippet": "await writeFile(OUT_HTML_PATH, finalHtml, 'utf8');",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/scripts/build-ui.ts#L73"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/mcp/tools.ts",
+        "line": 1676,
+        "snippet": "await writeFile(filePath, bytes, { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/mcp/tools.ts#L1676"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/mcp/tools.ts",
+        "line": 1684,
+        "snippet": "await rm(dir, { recursive: true, force: true }).catch(() => {});",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/mcp/tools.ts#L1684"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/mcp/tools.ts",
+        "line": 1755,
+        "snippet": "await rm(dir, { recursive: true, force: true }).catch(() => {});",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/mcp/tools.ts#L1755"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/runtime/store.ts",
+        "line": 42,
+        "snippet": "await writeFile(tmpPath, `${JSON.stringify(data, null, 2)}\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/runtime/store.ts#L42"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/runtime/store.ts",
+        "line": 46,
+        "snippet": "await unlink(tmpPath);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/src/runtime/store.ts#L46"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "ui/main.ts",
+        "line": 626,
+        "snippet": "socket = new WebSocket(cfg.wsUrl);",
+        "githubBlobUrl": "https://github.com/hokanosekai/android-adb-mcp/blob/a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9/ui/main.ts#L626"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "a8a63d0a7ce5205210e5f900b29dc9c83d65d7c9",
+      "scannedAt": "2026-12-10T17:44:13.644Z",
+      "riskTier": "high",
+      "capabilities": [
+        "contains_minified",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

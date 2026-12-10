@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "id": "kolphi312/antigravity-chunked-output",
+  "name": "Chunked Output Guard",
+  "pluginName": "chunked-output",
+  "summary": "Prevents Antigravity SSE stream timeouts (unexpected EOF / Model unavailable retry loops) on large projects by enforcing incremental chunked writes and providing EOF diagnostics.",
+  "author": {
+    "login": "kolphi312",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/329866037?v=4",
+    "url": "https://github.com/kolphi312"
+  },
+  "repoUrl": "https://github.com/kolphi312/antigravity-chunked-output",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "726ed7fabe789c2ca475e2df72b3816382d40eea",
+  "release": {
+    "ref": "v1.0.0",
+    "sha": "726ed7fabe789c2ca475e2df72b3816382d40eea",
+    "tarballUrl": "https://api.github.com/repos/kolphi312/antigravity-chunked-output/tarball/726ed7fabe789c2ca475e2df72b3816382d40eea",
+    "contentTreeSha256": "9653b4f80e1e4135cbbf42c6a71f3b9b6ba44854c2cfbc3961d8a9584bd7edd2",
+    "archiveBytes": 8408,
+    "publishedAt": "2026-12-10T10:02:52Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agent",
+    "antigravity",
+    "developer-tools",
+    "gemini",
+    "google-antigravity"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-10T10:02:51Z"
+  },
+  "npmCheckedAt": "2026-12-10T17:44:21.335Z",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-10T17:44:21.335Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "chunked-output",
+    "displayName": "Chunked Output Guard",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "diagnose-eof",
+        "slashCommand": "/diagnose-eof",
+        "description": "Diagnose why an Antigravity conversation repeatedly fails with \"Model unavailable\", \"unexpected EOF\", or \"connection reset by peer\". Inspects conversation transcripts and tests network connectivity to distinguish 60-second silence/monolithi",
+        "disableModelInvocation": false,
+        "file": "skills/diagnose-eof/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/diagnose-eof"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Chunked Output Guard (`antigravity-chunked-output`)\n\n[English](./README.md) | [简体中文](./README.zh-CN.md)\n\nA lightweight Google Antigravity plugin that prevents recurring **`Model unavailable, retrying (attempt x/9)`** and **`stream reading error: unexpected EOF`** loops when working on large documents, deep refactors, or multi-page scraping tasks.\n\n## Why Does `Model unavailable` Keep Happening on Large Projects?\n\nWhen an Antigravity agent performs heavy reasoning or attempts to write an entire long file (200–1,000+ lines) inside a single `write_file` tool call, the model serializes the entire JSON argument before flushing bytes over SSE. If that silent window exceeds **~60 seconds**, the TLS/gateway layer (or local proxy middlebox) drops the stream with `unexpected EOF`. Antigravity then surfaces `Model unavailable` and blindly retries the exact same monolithic write up to 9 times.\n\n## What This Plugin Includes\n\n```text\nantigravity-chunked-output/\n├── plugin.json                  # Antigravity plugin manifest\n├── assets/logo.svg              # Plugin icon\n├── rules/AGENTS.md              # Always-on rule enforcing <=150-line incremental writes\n├── skills/diagnose-eof/SKILL.md # Diagnostic runbook for stalled sessions & network checks\n└── scripts/check-connectivity.sh# CLI script to verify proxy/TUN/TLS latency & region\n```\n\n1. **Always-On Rule (`rules/AGENTS.md`)**\n   - Caps every `write_file` / `edit_file` call at **<= 150 lines (~6 KB)**.\n   - Enforces incremental drafting (`write_file` skeleton + `write_file(Append: true)` per section/module).\n   - Persists scraped/analyzed batches to disk early instead of accumulating 50k+ tokens in context.\n   - Drops chunk size to **<= 100 lines** automatically when resuming after a stream error.\n2. **Diagnostic Skill (`diagnose-eof`)**\n   - Inspects stalled conversation transcripts (`transcript.jsonl`) to distinguish **60s monolithic-write EOF loops** from **proxy/TUN/QUIC/region** issues.\n3. **Connectivity Script (`scripts/check-connectivity.sh`)**\n   - Checks macOS/Linux proxy & TUN state, egress IP/ASN, Google API TLS latency, and `gemini.google.com` region eligibility.\n\n## Installation\n\n### Option 1: Copy into Global Plugins Directory (Recommended)\n```bash\ngit clone https://github.com/kolphi312/antigravity-chunked-output.git \\\n  ~/.gemini/config/plugins/chunked-output\n```\n\nIt loads automatically — no restart required. You can toggle **Chunked Output Guard** on/off anytime in Antigravity **Settings → Plugins**.\n\n### Option 2: Project-Only Installation\nCopy the folder into `<your-project>/.agents/plugins/chunked-output/`.\n\n## Companion Tips for Large Projects\n\n- **Stop blind retry loops early**: If you see `Model unavailable, retrying (attempt 2/9)` on a large write, click **Stop** and tell the agent to append in 100-line chunks.\n- **Shrink bloated contexts**: Run `/compact` when context grows past ~50k tokens, or use `/plan` / `/teamwork` to split large jobs.\n- **Clash / Mihomo users**: Enable **TUN mode**, lock a single low-latency supported-region node (US/JP/SG/TW), and reject UDP 443 (QUIC) for `googleapis.com` to force stable TCP HTTP/2:\n  ```yaml\n  - AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,googleapis.com)),REJECT\n  ```\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "Initial release of **Chunked Output Guard** for Google Antigravity.\n\n### What's Included\n- **Always-on Rule (`rules/AGENTS.md`)**: Enforces `<= 150` lines per `write_file` / `edit_file` call, incremental `Append: true` drafting, early batch persistence, and `<= 100` line fallback after stream errors to prevent 60s SSE silence timeouts (`unexpected EOF` / `Model unavailable` retry loops).\n- **Diagnostic Skill (`skills/diagnose-eof/SKILL.md`)**: Inspects stalled conversation transcripts and network paths to distinguish monolithic-write EOF loops from proxy, DNS, QUIC, or regional IP issues.\n- **Connectivity Script (`scripts/check-connectivity.sh`)**: Standalone CLI check for proxy/TUN status, egress IP/ASN, Google API TLS latency, and Google AI region eligibility.\n- **Bilingual Documentation**: English (`README.md`) and Simplified Chinese (`README.zh-CN.md`).",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_rules_only"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": []
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "726ed7fabe789c2ca475e2df72b3816382d40eea",
+      "scannedAt": "2026-12-10T17:44:21.335Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_rules_only"
+      ]
+    }
+  ]
+}
