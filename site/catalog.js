@@ -144,8 +144,10 @@ export async function fetchVerifiedPluginDetail(plugin, detailCache) {
  */
 export function filterAndSortPlugins(state) {
   const q = state.q.trim().toLowerCase();
+  const authorFilter = typeof state.author === "string" ? state.author.trim().toLowerCase() : "";
   const list = (state.index.plugins || []).filter((p) => {
     if (state.bookmarksOnly && !state.bookmarks.has(p.id)) return false;
+    if (authorFilter && String(p.author?.login || "").toLowerCase() !== authorFilter) return false;
     if (state.cat !== "all" && !(p.categories || []).includes(state.cat)) return false;
     if (state.noCreds && p.requiresCredentials) return false;
     if (state.npmOnly && !p.npm) return false;

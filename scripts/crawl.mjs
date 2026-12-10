@@ -16,6 +16,7 @@ import {
   buildDetailDoc,
   buildLegacyUpdateStubEntry,
   buildV2IndexEntry,
+  pruneStaleDetails,
   runWithConcurrency,
   upgradeLegacyDetailToV2,
 } from "./lib/index-builders.mjs";
@@ -102,41 +103,6 @@ async function loadClientReleasePolicy(filePath) {
   }
 }
 
-async function pruneStaleDetails(pluginsDir, activeIds) {
-  let owners;
-  try {
-    owners = await fs.readdir(pluginsDir, { withFileTypes: true });
-  } catch (err) {
-    if (err.code !== "ENOENT") {
-      console.warn(`[prune] Could not read ${pluginsDir}: ${err.message}`);
-    }
-    return;
-  }
-
-  for (const ownerDir of owners) {
-    if (!ownerDir.isDirectory()) continue;
-    const ownerPath = path.join(pluginsDir, ownerDir.name);
-    const repoFiles = await fs.readdir(ownerPath, { withFileTypes: true });
-    let remaining = 0;
-
-    for (const file of repoFiles) {
-      if (!file.isFile() || !file.name.endsWith(".json")) continue;
-      const repoName = file.name.slice(0, -".json".length);
-      const id = `${ownerDir.name}/${repoName}`.toLowerCase();
-      if (!activeIds.has(id)) {
-        await fs.rm(path.join(ownerPath, file.name), { force: true });
-        console.log(`[prune] Removed stale detail file for ${ownerDir.name}/${repoName}`);
-      } else {
-        remaining += 1;
-      }
-    }
-
-    if (remaining === 0) {
-      await fs.rm(ownerPath, { recursive: true, force: true });
-    }
-  }
-}
-
 async function writeTargetSummary(payload) {
   if (!CONFIG.summaryPath) return;
   await fs.writeFile(CONFIG.summaryPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
@@ -176,6 +142,10 @@ async function main() {
   // In single-repo mode, preserve all unrelated existing plugins from index-v2.json
   const nextPluginsMap = CONFIG.targetRepo ? new Map(prevV2Map) : new Map();
 
+  const nonBlockedRepos = discovered.filter((r) => !blockedRepos.has(r.full_name.toLowerCase()));
+  const prefetchedTargets = await gh.resolveTargetReleasesBatch(nonBlockedRepos);
+  console.log(`[discover] Batch-resolved ${prefetchedTargets.size}/${nonBlockedRepos.length} target releases via GraphQL`);
+
   await runWithConcurrency(discovered, CONFIG.scanConcurrency, async (repo) => {
     const id = repo.full_name;
     const idKey = id.toLowerCase();
@@ -190,7 +160,7 @@ async function main() {
     }
 
     try {
-      const target = await gh.resolveTargetRelease(repo);
+      const target = prefetchedTargets.get(idKey) || (await gh.resolveTargetRelease(repo));
 
       if (blockedShas.has(`${idKey}@${target.sha.toLowerCase()}`)) {
         console.log(`[skip] ${id}@${target.sha.slice(0, 8)} is in denylist.blockedShas`);
@@ -413,6 +383,19 @@ async function main() {
       }
     } catch (err) {
       console.error(`[error] Skipping ${id}: ${err.message}`);
+      const detailAbsPath = path.join(CONFIG.registryDir, "plugins", ...id.split("/")) + ".json";
+      const prevEntry = prevV2Map.get(idKey);
+      const prevDetail = prevEntry ? await loadJsonSafe(detailAbsPath, null) : null;
+      const prevSha = String(prevDetail?.release?.sha || prevDetail?.sha || "").toLowerCase();
+      if (
+        prevEntry &&
+        prevDetail?.schemaVersion === CONFIG.schemaVersion &&
+        !blockedRepos.has(idKey) &&
+        (!prevSha || !blockedShas.has(`${idKey}@${prevSha}`))
+      ) {
+        nextPluginsMap.set(idKey, prevEntry);
+        console.warn(`[preserve] Retained previous catalog entry for ${id} after transient error`);
+      }
       if (CONFIG.targetRepo) {
         await writeTargetSummary({ status: "error", id, reason: err.message });
       }

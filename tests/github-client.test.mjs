@@ -117,4 +117,75 @@ describe("scripts/lib/github-client.mjs — multi-topic discovery & release reso
     assert.equal(headTarget.sha, headSha);
     assert.equal(headTarget.releaseNotes, "");
   });
+
+  it("resolveTargetReleasesBatch resolves releases and default branches via GraphQL and skips drafts/missing", async () => {
+    const relSha = "c".repeat(40);
+    const branchSha = "d".repeat(64);
+    let graphqlCalls = 0;
+
+    const client = createGitHubClient({
+      githubToken: "test-token",
+      userAgent: "test-agent/1.0.0",
+      searchDelayMs: 0,
+      fetchImpl: async (url, opts) => {
+        assert.equal(url, "https://api.github.com/graphql");
+        assert.equal(opts.method, "POST");
+        graphqlCalls += 1;
+        return makeJsonResponse({
+          data: {
+            r0: {
+              latestRelease: {
+                tagName: "v2.0.0",
+                isDraft: false,
+                isPrerelease: false,
+                publishedAt: "2026-12-01T00:00:00Z",
+                description: "Stable release",
+                tagCommit: { oid: relSha, committedDate: "2026-12-01T00:00:00Z" },
+              },
+              defaultBranchRef: {
+                name: "main",
+                target: { oid: "e".repeat(40), committedDate: "2026-11-30T00:00:00Z" },
+              },
+            },
+            r1: {
+              latestRelease: {
+                tagName: "v3.0.0-rc1",
+                isDraft: false,
+                isPrerelease: true,
+                publishedAt: "2026-12-02T00:00:00Z",
+                description: "Pre-release",
+                tagCommit: { oid: "f".repeat(40), committedDate: "2026-12-02T00:00:00Z" },
+              },
+              defaultBranchRef: {
+                name: "develop",
+                target: { oid: branchSha, committedDate: "2026-12-03T00:00:00Z" },
+              },
+            },
+            r2: null,
+          },
+        });
+      },
+    });
+
+    const batch = await client.resolveTargetReleasesBatch([
+      { full_name: "acme/released", default_branch: "main", pushed_at: "2026-12-01T00:00:00Z" },
+      { full_name: "acme/prerelease-only", default_branch: "develop", pushed_at: "2026-12-03T00:00:00Z" },
+      { full_name: "acme/missing", default_branch: "main", pushed_at: "2026-12-03T00:00:00Z" },
+    ]);
+
+    assert.equal(graphqlCalls, 1);
+    assert.deepEqual(batch.get("acme/released"), {
+      ref: "v2.0.0",
+      sha: relSha,
+      publishedAt: "2026-12-01T00:00:00Z",
+      releaseNotes: "Stable release",
+    });
+    assert.deepEqual(batch.get("acme/prerelease-only"), {
+      ref: "develop",
+      sha: branchSha,
+      publishedAt: "2026-12-03T00:00:00Z",
+      releaseNotes: "",
+    });
+    assert.equal(batch.has("acme/missing"), false);
+  });
 });

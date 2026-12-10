@@ -2,6 +2,16 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.4] - 2026-12-10
+
+### Improved
+- **Batched Release Discovery & Transient Error Protection:** Resolves repository releases and default-branch commits in batched GitHub GraphQL queries (cutting API usage by ~98%) and retains existing valid catalog entries if an upstream repository encounters a transient network or rate-limit error.
+
+## [2.0.3] - 2026-12-10
+
+### Improved
+- **Cleaner Plugin Cards & Author Filtering:** Displays full plugin descriptions directly without a Read more toggle, allows card titles to wrap cleanly across two lines, prevents bottom-row capability pills from clipping vertically, and lets you click any author name to filter the catalog by that author.
+
 ## [2.0.2] - 2026-12-10
 
 ### Fixed

@@ -162,38 +162,38 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
     assert.doesNotMatch(cardHtml, /data-copy=/);
     assert.match(cardHtml, /<span class="muted card-github-link">GitHub unavailable<\/span>/);
 
-    // Description toggle boundary: <= 95 chars omits button; > 95 toggles Read more / Show less.
-    const exact95 = renderCard(makePlugin({ summary: "x".repeat(95) }), makeCardState());
-    assert.doesNotMatch(exact95, /class="desc-toggle"/);
+    // Full description is always rendered directly without Read more / Show less toggle.
+    const longPlugin = makePlugin({ summary: "x".repeat(160) });
+    const cardWithLongDesc = renderCard(longPlugin, makeCardState());
+    assert.match(cardWithLongDesc, new RegExp(`<p class="card-summary">${"x".repeat(160)}</p>`));
+    assert.doesNotMatch(cardWithLongDesc, /class="desc-toggle"|Read more|Show less/);
 
-    const longPlugin = makePlugin({ summary: "x".repeat(96) });
-    const collapsedHtml = renderCard(longPlugin, makeCardState());
-    assert.match(collapsedHtml, /<p class="card-summary "/);
-    assert.doesNotMatch(collapsedHtml, /card-summary is-expanded/);
-    assert.match(collapsedHtml, /class="desc-toggle" data-toggle-desc="acme\/sample-plugin" aria-expanded="false"[^>]*>Read more<\/button>/);
-
-    const expandedHtml = renderCard(
-      longPlugin,
-      makeCardState({ expandedIds: new Set([longPlugin.id]) })
+    // Author name renders as a clickable filter button separate from the title link.
+    assert.match(
+      cardWithLongDesc,
+      /<button type="button" class="author-filter-btn" data-filter-author="acme-dev"[^>]*>acme-dev<\/button>/
     );
-    assert.match(expandedHtml, /<p class="card-summary is-expanded"/);
-    assert.match(expandedHtml, /class="desc-toggle" data-toggle-desc="acme\/sample-plugin" aria-expanded="true"[^>]*>Show less<\/button>/);
+    const activeAuthorCard = renderCard(longPlugin, makeCardState({ author: "ACME-DEV" }));
+    assert.match(
+      activeAuthorCard,
+      /class="author-filter-btn is-active" data-filter-author="acme-dev" aria-pressed="true"/
+    );
 
     // Valid repoUrl enables Copy CLI, renders safe GitHub anchor, and links to per-plugin static page.
     assert.match(
-      collapsedHtml,
+      cardWithLongDesc,
       /data-copy="agy plugin install https:\/\/github\.com\/acme\/sample-plugin"/
     );
     assert.match(
-      collapsedHtml,
+      cardWithLongDesc,
       /href="https:\/\/github\.com\/acme\/sample-plugin"[\s\S]*rel="noopener noreferrer"[\s\S]*GitHub &nearr;/
     );
     assert.match(
-      collapsedHtml,
+      cardWithLongDesc,
       /class="card-title-link"\s+href="\.\/plugins\/acme\/sample-plugin\/"/
     );
     assert.match(
-      collapsedHtml,
+      cardWithLongDesc,
       /class="btn btn-details"\s+href="\.\/plugins\/acme\/sample-plugin\/"/
     );
   });

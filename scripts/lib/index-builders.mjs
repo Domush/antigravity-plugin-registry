@@ -1,4 +1,6 @@
 import { computeDefaultScore } from "../../site/ranking.js";
+import fs from "node:fs/promises";
+import path from "node:path";
 
 const INDEX_SUMMARY_MAX_LEN = 200;
 const INDEX_MAX_CAPS = 6;
@@ -345,4 +347,42 @@ export async function runWithConcurrency(items, concurrency, workerFn) {
     }
   });
   await Promise.all(workers);
+}
+
+/**
+ * Remove stale per-plugin detail JSON files and empty owner directories.
+ */
+export async function pruneStaleDetails(pluginsDir, activeIds) {
+  let owners;
+  try {
+    owners = await fs.readdir(pluginsDir, { withFileTypes: true });
+  } catch (err) {
+    if (err.code !== "ENOENT") {
+      console.warn(`[prune] Could not read ${pluginsDir}: ${err.message}`);
+    }
+    return;
+  }
+
+  for (const ownerDir of owners) {
+    if (!ownerDir.isDirectory()) continue;
+    const ownerPath = path.join(pluginsDir, ownerDir.name);
+    const repoFiles = await fs.readdir(ownerPath, { withFileTypes: true });
+    let remaining = 0;
+
+    for (const file of repoFiles) {
+      if (!file.isFile() || !file.name.endsWith(".json")) continue;
+      const repoName = file.name.slice(0, -".json".length);
+      const id = `${ownerDir.name}/${repoName}`.toLowerCase();
+      if (!activeIds.has(id)) {
+        await fs.rm(path.join(ownerPath, file.name), { force: true });
+        console.log(`[prune] Removed stale detail file for ${ownerDir.name}/${repoName}`);
+      } else {
+        remaining += 1;
+      }
+    }
+
+    if (remaining === 0) {
+      await fs.rm(ownerPath, { recursive: true, force: true });
+    }
+  }
 }

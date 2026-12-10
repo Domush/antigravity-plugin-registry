@@ -17,6 +17,7 @@ import {
 function makeDefaultState(overrides = {}) {
   return {
     q: "",
+    author: "",
     cat: "all",
     surface: "all",
     risk: "all",
@@ -80,6 +81,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
     assert.equal(hasActiveResettableFilters(makeDefaultState({ q: "   \t\n  " })), false);
 
     assert.equal(hasActiveResettableFilters(makeDefaultState({ q: "mcp" })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ author: "Domush" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ cat: "devops" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ surface: "sidebar_ui" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ risk: "low" })), true);
@@ -128,6 +130,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
   it("parseFilterParams hydrates defaults, validates enums, and rejects non-string queries", () => {
     assert.deepEqual(parseFilterParams(), {
       q: "",
+      author: "",
       cat: "all",
       surface: "all",
       risk: "all",
@@ -138,6 +141,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
     });
     assert.deepEqual(parseFilterParams(""), {
       q: "",
+      author: "",
       cat: "all",
       surface: "all",
       risk: "all",
@@ -149,10 +153,11 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
 
     assert.deepEqual(
       parseFilterParams(
-        "?q=git%20helper&cat=developer-tools&surface=mcp_stdio&risk=elevated&sort=updated&nocreds=1&npm=1&saved=1"
+        "?q=git%20helper&author=Domush&cat=developer-tools&surface=mcp_stdio&risk=elevated&sort=updated&nocreds=1&npm=1&saved=1"
       ),
       {
         q: "git helper",
+        author: "Domush",
         cat: "developer-tools",
         surface: "mcp_stdio",
         risk: "elevated",
@@ -168,6 +173,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       parseFilterParams("surface=evil&risk=high&sort=arbitrary&nocreds=true&npm=yes&saved=0"),
       {
         q: "",
+        author: "",
         cat: "all",
         surface: "all",
         risk: "all",
@@ -218,6 +224,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
 
     const activeState = makeDefaultState({
       q: "  vector search  ",
+      author: "acme",
       cat: "ai",
       surface: "mcp_remote",
       risk: "low",
@@ -230,6 +237,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
 
     const params = buildFilterSearchParams(activeState);
     assert.equal(params.get("q"), "vector search");
+    assert.equal(params.get("author"), "acme");
     assert.equal(params.get("cat"), "ai");
     assert.equal(params.get("surface"), "mcp_remote");
     assert.equal(params.get("risk"), "low");
@@ -242,6 +250,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
     const hydrated = parseFilterParams(params.toString());
     assert.deepEqual(hydrated, {
       q: "vector search",
+      author: "acme",
       cat: "ai",
       surface: "mcp_remote",
       risk: "low",

@@ -1,4 +1,4 @@
-import { buildPluginPath, isValidPluginId, shouldTruncateDescription } from "./filters.js";
+import { buildPluginPath, isValidPluginId } from "./filters.js";
 
 // ---------------------------------------------------------------------------
 // Formatting, Icon, Stat & Card DOM Rendering Helpers
@@ -254,7 +254,6 @@ export function clampCardPillRows(rootEl) {
 export function renderCard(p, state, { basePrefix = "./" } = {}) {
   const risk = p.security?.riskTier || "unverified";
   const isSaved = Boolean(state.bookmarks?.has?.(p.id));
-  const isExpanded = Boolean(state.expandedIds?.has?.(p.id));
   const prefixCount =
     1 + (p.surface?.hasSidebarUi ? 1 : 0) + (p.requiresCredentials ? 1 : 0);
   const caps = (p.security?.capabilities || []).slice(0, Math.max(0, MAX_CARD_PILLS - prefixCount));
@@ -263,7 +262,12 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
   const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
   const pluginHref = buildPluginHref(p?.id, basePrefix);
   const summaryText = p.summary || "No description provided.";
-  const showDescToggle = shouldTruncateDescription(summaryText);
+  const authorLogin = typeof p?.author?.login === "string" ? p.author.login.trim() : "";
+  const activeAuthor = typeof state.author === "string" ? state.author.trim().toLowerCase() : "";
+  const isAuthorFiltered = Boolean(activeAuthor && authorLogin && activeAuthor === authorLogin.toLowerCase());
+  const authorEl = authorLogin
+    ? `<button type="button" class="author-filter-btn${isAuthorFiltered ? " is-active" : ""}" data-filter-author="${esc(authorLogin)}" aria-pressed="${isAuthorFiltered}" title="${esc(isAuthorFiltered ? `Clear author filter (${authorLogin})` : `Show all plugins by ${authorLogin}`)}">${esc(authorLogin)}</button>`
+    : "unknown";
 
   const titleEl = pluginHref
     ? `<a
@@ -274,9 +278,6 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
             title="${esc(`Open ${p.name} details and README`)}"
           >
             <span class="card-name">${esc(p.name)}</span>
-            <span class="card-sub">
-              ${esc(p.author?.login || "unknown")} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
-            </span>
           </a>`
     : `<button
             type="button"
@@ -286,9 +287,6 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
             title="${esc(`Open ${p.name} details and README`)}"
           >
             <span class="card-name">${esc(p.name)}</span>
-            <span class="card-sub">
-              ${esc(p.author?.login || "unknown")} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
-            </span>
           </button>`;
 
   const riskBadgeEl = pluginHref
@@ -336,7 +334,12 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
       <div class="card-head">
         <div class="card-identity">
           ${renderPluginIcon(p)}
-          ${titleEl}
+          <div class="card-title-group">
+            ${titleEl}
+            <div class="card-sub">
+              ${authorEl} &middot; v${esc(p.version)} &middot; &#9733; ${esc(p.stats?.stars ?? 0)}
+            </div>
+          </div>
         </div>
         <button
           type="button"
@@ -350,14 +353,7 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
         </button>
       </div>
 
-      <div class="desc-wrap">
-        <p class="card-summary ${isExpanded ? "is-expanded" : ""}" title="${esc(summaryText)}">${esc(summaryText)}</p>
-        ${
-          showDescToggle
-            ? `<button type="button" class="desc-toggle" data-toggle-desc="${esc(p.id)}" aria-expanded="${isExpanded}" title="${isExpanded ? "Collapse description" : "Expand full description"}">${isExpanded ? "Show less" : "Read more"}</button>`
-            : ""
-        }
-      </div>
+      <p class="card-summary">${esc(summaryText)}</p>
 
       <div class="pill-row">
         ${riskBadgeEl}

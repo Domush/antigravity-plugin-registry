@@ -100,6 +100,7 @@ export function hasActiveResettableFilters(state) {
   return (
     getActiveFilterCount(state) > 0 ||
     Boolean(typeof state.q === "string" && state.q.trim()) ||
+    Boolean(typeof state.author === "string" && state.author.trim()) ||
     Boolean(state.sort && state.sort !== "default") ||
     Boolean(state.bookmarksOnly)
   );
@@ -137,6 +138,7 @@ export function parseFilterParams(search = "") {
 
   return {
     q: params.get("q") || "",
+    author: params.get("author") || "",
     cat: params.get("cat") || "all",
     surface: VALID_SURFACES.has(rawSurface) ? rawSurface : "all",
     risk: VALID_RISKS.has(rawRisk) ? rawRisk : "all",
@@ -154,6 +156,7 @@ export function buildFilterSearchParams(state) {
   assertStateObject(state, "buildFilterSearchParams");
   const params = new URLSearchParams();
   if (typeof state.q === "string" && state.q.trim()) params.set("q", state.q.trim());
+  if (typeof state.author === "string" && state.author.trim()) params.set("author", state.author.trim());
   if (state.cat && state.cat !== "all") params.set("cat", state.cat);
   if (state.surface && state.surface !== "all") params.set("surface", state.surface);
   if (state.risk && state.risk !== "all") params.set("risk", state.risk);

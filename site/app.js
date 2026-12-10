@@ -3,6 +3,7 @@ import {
   filterAndSortPlugins,
   loadVerifiedRegistry,
 } from "./catalog.js";
+import { applyTheme, copyText, loadJsonStorage } from "./dom-utils.js";
 import { renderDrawerContent } from "./drawer.js";
 import {
   buildFilterSearchParams,
@@ -46,13 +47,13 @@ const state = {
   sigState: "pending", // "verified" | "unconfigured" | "unsupported" | "invalid"
   sigWarning: "",
   bookmarks: new Set(loadJsonStorage(STORAGE_BOOKMARKS, [])),
-  expandedIds: new Set(),
   bookmarksOnly: false,
   filtersOpen: false,
   error: "",
 
   // URL-synced filters
   q: "",
+  author: "",
   cat: "all",
   surface: "all",
   risk: "all",
@@ -75,46 +76,6 @@ const state = {
 const drawerGuard = createSequenceGuard();
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-function loadJsonStorage(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-let toastTimer = null;
-function showToast(message) {
-  const el = document.getElementById("toast");
-  el.textContent = message;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.hidden = true;
-  }, 2200);
-}
-
-async function copyText(text, label = "Copied to clipboard") {
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast(label);
-  } catch {
-    window.prompt("Copy command:", text);
-  }
-}
-
-function applyTheme(theme) {
-  if (theme === "light" || theme === "dark") {
-    document.documentElement.dataset.theme = theme;
-  } else {
-    delete document.documentElement.dataset.theme;
-  }
-}
-
-// ---------------------------------------------------------------------------
 // URL State Sync (Shareable Filtered Views & Deep-Linked Plugin Drawers)
 // ---------------------------------------------------------------------------
 function updateHeadForPlugin(plugin) {
@@ -135,6 +96,7 @@ function updateHeadForPlugin(plugin) {
 function readUrlState() {
   const parsed = parseFilterParams(window.location.search);
   state.q = parsed.q;
+  state.author = parsed.author;
   state.cat = parsed.cat;
   state.surface = parsed.surface;
   state.risk = parsed.risk;
@@ -227,8 +189,16 @@ function render() {
   const activeHintEl = document.getElementById("active-filter-hint");
   if (activeHintEl) {
     const activeCount = getActiveFilterCount(state);
-    activeHintEl.textContent =
-      activeCount > 0 ? `${activeCount} filter${activeCount === 1 ? "" : "s"} active` : "";
+    const parts = [];
+    if (state.author) {
+      parts.push(
+        `<button type="button" class="badge badge-accent author-chip" data-clear-author title="Clear author filter">Author: ${esc(state.author)} &times;</button>`
+      );
+    }
+    if (activeCount > 0) {
+      parts.push(`${activeCount} filter${activeCount === 1 ? "" : "s"} active`);
+    }
+    activeHintEl.innerHTML = parts.join(" ");
   }
 
   const grid = document.getElementById("plugin-grid");
@@ -351,6 +321,7 @@ function bindEvents() {
 
   const resetAll = () => {
     state.q = "";
+    state.author = "";
     state.cat = "all";
     state.surface = "all";
     state.risk = "all";
@@ -401,8 +372,17 @@ function bindEvents() {
   gridEl.addEventListener("error", swapBrokenIcon, true);
   drawerEl.addEventListener("error", swapBrokenIcon, true);
 
+  const activeHintEl = document.getElementById("active-filter-hint");
+  if (activeHintEl) {
+    activeHintEl.addEventListener("click", (e) => {
+      const clearAuthorBtn = e.target.closest("[data-clear-author]");
+      if (!clearAuthorBtn) return;
+      updateFilter(() => { state.author = ""; });
+    });
+  }
+
   gridEl.addEventListener("click", (e) => {
-    const el = e.target.closest("[data-open-plugin], [data-bookmark], [data-copy], [data-toggle-desc]");
+    const el = e.target.closest("[data-open-plugin], [data-bookmark], [data-copy], [data-filter-author]");
     if (!el) return;
     if (el.dataset.openPlugin) {
       if (
@@ -415,16 +395,17 @@ function bindEvents() {
       const requestedTab = el.dataset.openTab;
       const tab = requestedTab === "install" || requestedTab === "audit" ? requestedTab : "readme";
       openDrawer(el.dataset.openPlugin, { tab });
+    } else if (el.dataset.filterAuthor) {
+      const clickedAuthor = el.dataset.filterAuthor.trim();
+      updateFilter(() => {
+        state.author =
+          state.author.trim().toLowerCase() === clickedAuthor.toLowerCase() ? "" : clickedAuthor;
+      });
     } else if (el.dataset.bookmark) {
       const id = el.dataset.bookmark;
       if (state.bookmarks.has(id)) state.bookmarks.delete(id);
       else state.bookmarks.add(id);
       localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify([...state.bookmarks]));
-      render();
-    } else if (el.dataset.toggleDesc) {
-      const id = el.dataset.toggleDesc;
-      if (state.expandedIds.has(id)) state.expandedIds.delete(id);
-      else state.expandedIds.add(id);
       render();
     } else if (el.dataset.copy) {
       copyText(el.dataset.copy, "CLI install command copied");
@@ -478,6 +459,10 @@ function bindEvents() {
 
 async function boot() {
   bindEvents();
+  clampCardPillRows(document.getElementById("plugin-grid"));
+  document.fonts?.ready?.then(() => {
+    clampCardPillRows(document.getElementById("plugin-grid"));
+  });
   const initialPlugin = readUrlState();
   await loadVerifiedRegistry(state, {
     onReady: () => {

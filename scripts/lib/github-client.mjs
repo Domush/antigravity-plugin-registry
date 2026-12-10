@@ -1,3 +1,5 @@
+import { resolveBatchTargetsViaGraphQL } from "./graphql-releases.mjs";
+
 const API_BASE = "https://api.github.com";
 
 export const DEFAULT_DISCOVERY_TOPICS = ["agy-plugin", "antigravity-plugin"];
@@ -39,18 +41,33 @@ export function createGitHubClient({
     throw new RangeError("createGitHubClient requires searchDelayMs to be a non-negative finite number.");
   }
 
-  async function githubFetch(url, { accept = "application/vnd.github+json", retries = 3 } = {}) {
+  async function githubFetch(
+    url,
+    {
+      accept = "application/vnd.github+json",
+      method = "GET",
+      body = undefined,
+      headers: extraHeaders = {},
+      retries = 3,
+    } = {}
+  ) {
     const headers = {
       Accept: accept,
       "User-Agent": userAgent,
       "X-GitHub-Api-Version": "2022-11-28",
+      ...extraHeaders,
     };
     if (githubToken) {
       headers.Authorization = `Bearer ${githubToken}`;
     }
 
     for (let attempt = 1; attempt <= retries; attempt++) {
-      const res = await fetchImpl(url, { headers, redirect: "follow" });
+      const res = await fetchImpl(url, {
+        method,
+        headers,
+        ...(body !== undefined ? { body } : {}),
+        redirect: "follow",
+      });
 
       if (res.status === 403 || res.status === 429) {
         const remaining = Number(res.headers.get("x-ratelimit-remaining") ?? "1");
@@ -183,11 +200,23 @@ export function createGitHubClient({
     };
   }
 
+  async function resolveTargetReleasesBatch(repos) {
+    if (!githubToken || !Array.isArray(repos) || repos.length === 0) {
+      return new Map();
+    }
+    return resolveBatchTargetsViaGraphQL({
+      repos,
+      githubFetch,
+      apiBase: API_BASE,
+    });
+  }
+
   return {
     apiBase: API_BASE,
     githubFetch,
     githubJson,
     discoverRepositories,
     resolveTargetRelease,
+    resolveTargetReleasesBatch,
   };
 }

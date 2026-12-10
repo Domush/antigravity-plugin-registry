@@ -270,5 +270,38 @@ describe("site/ranking.js & site/catalog.js — weighted default ranking and npm
       bookmarks: new Set(),
     });
     assert.deepEqual(npmFiltered.map((p) => p.id), ["acme/fresh-npm"]);
+
+    const authorFiltered = filterAndSortPlugins({
+      index: {
+        plugins: [
+          ...plugins,
+          {
+            id: "other/tool",
+            name: "Other Tool",
+            summary: "Different author",
+            author: { login: "other" },
+            version: "1.0.0",
+            categories: [],
+            tags: [],
+            surface: { hasSidebarUi: false, components: ["skills"] },
+            requiresCredentials: false,
+            stats: { stars: 100, pushedAt: "2026-12-09T00:00:00Z" },
+            score: 90,
+            security: { riskTier: "low", capabilities: [] },
+          },
+        ],
+      },
+      q: "",
+      author: "ACME",
+      cat: "all",
+      surface: "all",
+      risk: "all",
+      sort: "default",
+      noCreds: false,
+      npmOnly: false,
+      bookmarksOnly: false,
+      bookmarks: new Set(),
+    });
+    assert.deepEqual(authorFiltered.map((p) => p.id), ["acme/fresh-npm", "acme/stale-stars"]);
   });
 });
