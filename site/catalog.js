@@ -1,3 +1,4 @@
+import { computeDefaultScore } from "./ranking.js";
 import {
   importTrustedEd25519Keys,
   sha256Hex,
@@ -56,8 +57,8 @@ export async function loadVerifiedRegistry(state, { onReady, onError }) {
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       const cacheMode = attempt === 1 ? "no-cache" : "reload";
-      const res = await fetch(resolveSiteAssetUrl("index.json"), { cache: cacheMode });
-      if (!res.ok) throw new Error(`HTTP ${res.status} loading index.json`);
+      const res = await fetch(resolveSiteAssetUrl("index-v2.json"), { cache: cacheMode });
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading index-v2.json`);
       rawBuf = await res.arrayBuffer();
 
       if (!keyMap || keyMap.size === 0) {
@@ -66,13 +67,13 @@ export async function loadVerifiedRegistry(state, { onReady, onError }) {
       }
 
       try {
-        const sigRes = await fetch(resolveSiteAssetUrl("index.json.sig"), { cache: "reload" });
+        const sigRes = await fetch(resolveSiteAssetUrl("index-v2.json.sig"), { cache: "reload" });
         if (!sigRes.ok) {
-          throw new Error(`Missing detached signature index.json.sig (HTTP ${sigRes.status}).`);
+          throw new Error(`Missing detached signature index-v2.json.sig (HTTP ${sigRes.status}).`);
         }
         const sigEnvelope = await sigRes.json();
         const verified = await verifyDetachedEd25519({
-          fileName: "index.json",
+          fileName: "index-v2.json",
           rawBuf,
           sigEnvelope,
           keyMap,
@@ -147,6 +148,7 @@ export function filterAndSortPlugins(state) {
     if (state.bookmarksOnly && !state.bookmarks.has(p.id)) return false;
     if (state.cat !== "all" && !(p.categories || []).includes(state.cat)) return false;
     if (state.noCreds && p.requiresCredentials) return false;
+    if (state.npmOnly && !p.npm) return false;
 
     if (state.surface === "sidebar_ui" && !p.surface?.hasSidebarUi) return false;
     if (state.surface === "prompt_only" && !(p.security?.capabilities || []).includes("prompt_rules_only")) return false;
@@ -177,6 +179,15 @@ export function filterAndSortPlugins(state) {
   });
 
   list.sort((a, b) => {
+    if (!state.sort || state.sort === "default") {
+      const scoreA = typeof a.score === "number" ? a.score : computeDefaultScore(a);
+      const scoreB = typeof b.score === "number" ? b.score : computeDefaultScore(b);
+      return (
+        scoreB - scoreA ||
+        (b.stats?.stars || 0) - (a.stats?.stars || 0) ||
+        a.name.localeCompare(b.name)
+      );
+    }
     if (state.sort === "stars") return (b.stats?.stars || 0) - (a.stats?.stars || 0);
     if (state.sort === "updated") return Date.parse(b.stats?.pushedAt || 0) - Date.parse(a.stats?.pushedAt || 0);
     if (state.sort === "risk") return (RISK_ORDER[a.security?.riskTier] ?? 3) - (RISK_ORDER[b.security?.riskTier] ?? 3);

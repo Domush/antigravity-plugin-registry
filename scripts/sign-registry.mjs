@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SIGNING_DOMAIN = "agy-registry-sig-v1";
-const FILES_TO_SIGN = ["index.json", "denylist.json"];
+const FILES_TO_SIGN = ["index.json", "index-v2.json", "denylist.json"];
 
 /**
  * Compute the 16-char hex SPKI SHA-256 fingerprint for an Ed25519 public key.

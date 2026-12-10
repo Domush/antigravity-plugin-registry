@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { renderDrawerContent } from "../site/drawer.js";
 import {
   capLabel,
+  clampCardPillRows,
   renderCard,
   renderPluginIcon,
   safeHttpUrl,
@@ -194,6 +195,53 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
     assert.match(
       collapsedHtml,
       /class="btn btn-details"\s+href="\.\/plugins\/acme\/sample-plugin\/"/
+    );
+  });
+
+  it("renderCard emits up to 6 total pills and clampCardPillRows hides pills wrapping past 2 rows", () => {
+    const richPlugin = makePlugin({
+      surface: { hasSidebarUi: true },
+      requiresCredentials: true,
+      security: {
+        riskTier: "elevated",
+        capabilities: [
+          "mcp_local_exec",
+          "network_outbound",
+          "fs_write_workspace",
+          "process_spawn",
+          "dynamic_code_exec",
+        ],
+      },
+    });
+    const html = renderCard(richPlugin, makeCardState());
+    const badgeMatches = html.match(/class="badge(?:\s|")/g) || [];
+    // 3 prefix badges (Risk, Sidebar UI, API Key / OAuth) + 3 capability badges = 6 total
+    assert.equal(badgeMatches.length, 6);
+
+    const mockPills = [0, 0, 26, 26, 52, 52].map((top) => ({
+      offsetTop: top,
+      hidden: false,
+      dataset: {},
+    }));
+    const mockRoot = {
+      querySelectorAll(selector) {
+        assert.equal(selector, ".card .pill-row");
+        return [{ children: mockPills }];
+      },
+    };
+    clampCardPillRows(mockRoot);
+    assert.deepEqual(
+      mockPills.map((p) => p.hidden),
+      [false, false, false, false, true, true]
+    );
+
+    // Expanding width puts pills back on 2 rows -> un-hides clamped pills
+    mockPills[4].offsetTop = 26;
+    mockPills[5].offsetTop = 26;
+    clampCardPillRows(mockRoot);
+    assert.deepEqual(
+      mockPills.map((p) => p.hidden),
+      [false, false, false, false, false, false]
     );
   });
 });
@@ -393,6 +441,9 @@ describe("site/index.html — structural hooks and accessibility contract", () =
     assert.match(toggleBtnMatch[0], /\baria-expanded="(?:true|false)"/);
 
     assert.match(html, /<div\b[^>]*\bid="filter-drawer"[^>]*>/);
+    assert.match(html, /<option value="default">Sort: Recommended<\/option>/);
+    assert.match(html, /<input type="checkbox" id="chk-npm-only" \/>/);
+    assert.match(html, /href="\.\/index-v2\.json"/);
     assert.match(html, /<link\b[^>]*\brel="canonical"[^>]*>/);
     assert.match(html, /<link\b[^>]*\bhref="\.\/favicon\.ico"[^>]*>/);
     assert.match(html, /<link\b[^>]*\bhref="\.\/icon\.svg"[^>]*>/);

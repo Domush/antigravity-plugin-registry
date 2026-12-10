@@ -51,8 +51,8 @@ async function verifyCatalogSignature() {
     }
 
     const [indexRes, sigRes] = await Promise.all([
-      fetch(new URL("index.json", SITE_BASE_URL).href, { cache: "no-cache" }),
-      fetch(new URL("index.json.sig", SITE_BASE_URL).href, { cache: "reload" }),
+      fetch(new URL("index-v2.json", SITE_BASE_URL).href, { cache: "no-cache" }),
+      fetch(new URL("index-v2.json.sig", SITE_BASE_URL).href, { cache: "reload" }),
     ]);
     if (!indexRes.ok || !sigRes.ok) {
       sigEl.textContent = "Signature check unavailable";
@@ -61,7 +61,7 @@ async function verifyCatalogSignature() {
 
     const [rawBuf, sigEnvelope] = await Promise.all([indexRes.arrayBuffer(), sigRes.json()]);
     const verified = await verifyDetachedEd25519({
-      fileName: "index.json",
+      fileName: "index-v2.json",
       rawBuf,
       sigEnvelope,
       keyMap,

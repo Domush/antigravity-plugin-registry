@@ -1,0 +1,322 @@
+import { computeDefaultScore } from "../../site/ranking.js";
+
+const INDEX_SUMMARY_MAX_LEN = 200;
+const INDEX_MAX_CAPS = 6;
+const LEGACY_UPDATE_TITLE = "Antigravity Community Marketplace (Update Required)";
+const LEGACY_UPDATE_SUMMARY =
+  "Your marketplace plugin version is outdated for the v2 registry. Update to the latest release to browse all community plugins.";
+
+/**
+ * Select up to 6 capabilities for compact index entries while preserving
+ * `prompt_rules_only` when present so surface filtering remains accurate.
+ */
+export function selectIndexCapabilities(capabilities = [], limit = INDEX_MAX_CAPS) {
+  const list = Array.isArray(capabilities)
+    ? [...new Set(capabilities.filter((c) => typeof c === "string" && c.trim().length > 0))]
+    : [];
+  if (list.length <= limit) return list;
+
+  const head = list.slice(0, limit);
+  if (list.includes("prompt_rules_only") && !head.includes("prompt_rules_only")) {
+    return [...head.slice(0, limit - 1), "prompt_rules_only"];
+  }
+  return head;
+}
+
+function buildCompactAuthor(author = {}, hasIcon = false) {
+  const login = typeof author.login === "string" && author.login.trim() ? author.login.trim() : "unknown";
+  if (hasIcon || typeof author.avatarUrl !== "string" || !author.avatarUrl.startsWith("https://")) {
+    return { login };
+  }
+  return { login, avatarUrl: author.avatarUrl };
+}
+
+/**
+ * Build an enriched v2 per-plugin detail document containing full provenance,
+ * metadata, stats, npm status, and security report.
+ */
+export function buildDetailDoc({
+  schemaVersion = 2,
+  id,
+  name,
+  pluginName,
+  summary,
+  iconUrl = null,
+  author,
+  repoUrl,
+  license,
+  version,
+  minAppVersion,
+  release,
+  surface,
+  categories,
+  tags,
+  requiresCredentials,
+  stats,
+  npm = null,
+  scannerVersion,
+  scannedAt,
+  manifest,
+  collisions,
+  credentials,
+  readmeMarkdown,
+  latestReleaseNotes,
+  securityReport,
+  history,
+}) {
+  return {
+    schemaVersion,
+    id,
+    name,
+    pluginName,
+    summary,
+    ...(iconUrl ? { iconUrl } : {}),
+    author,
+    repoUrl,
+    license,
+    version,
+    minAppVersion,
+    sha: release.sha,
+    release,
+    surface,
+    categories,
+    tags,
+    requiresCredentials: Boolean(requiresCredentials),
+    stats,
+    ...(npm ? { npm } : {}),
+    scannerVersion,
+    scannedAt,
+    manifest,
+    collisions,
+    credentials,
+    readmeMarkdown,
+    latestReleaseNotes,
+    securityReport,
+    history,
+  };
+}
+
+/**
+ * Build a slim v2 index entry containing only fields needed for listing cards,
+ * search, filtering, and weighted ranking.
+ */
+export function buildV2IndexEntry(detailDoc, { nowMs = Date.now() } = {}) {
+  const name = detailDoc.name || detailDoc.pluginName || detailDoc.id;
+  const pluginName = detailDoc.pluginName;
+  const hasIcon = Boolean(detailDoc.iconUrl);
+  const rawSummary = typeof detailDoc.summary === "string" ? detailDoc.summary.trim() : "";
+  const summary =
+    rawSummary.length > INDEX_SUMMARY_MAX_LEN
+      ? `${rawSummary.slice(0, INDEX_SUMMARY_MAX_LEN - 1).trimEnd()}…`
+      : rawSummary;
+
+  const entry = {
+    id: detailDoc.id,
+    name,
+    ...(pluginName && pluginName !== name ? { pluginName } : {}),
+    summary,
+    ...(detailDoc.iconUrl ? { iconUrl: detailDoc.iconUrl } : {}),
+    author: buildCompactAuthor(detailDoc.author, hasIcon),
+    version: detailDoc.version,
+    surface: {
+      hasSidebarUi: Boolean(detailDoc.surface?.hasSidebarUi),
+      components: Array.isArray(detailDoc.surface?.components) ? detailDoc.surface.components : [],
+    },
+    categories: Array.isArray(detailDoc.categories) ? detailDoc.categories.slice(0, 5) : [],
+    tags: Array.isArray(detailDoc.tags) ? detailDoc.tags.slice(0, 10) : [],
+    requiresCredentials: Boolean(detailDoc.requiresCredentials),
+    stats: {
+      stars: detailDoc.stats?.stars || 0,
+      pushedAt: detailDoc.stats?.pushedAt || detailDoc.release?.publishedAt || detailDoc.scannedAt,
+    },
+    ...(detailDoc.npm?.pkg
+      ? {
+          npm: {
+            pkg: detailDoc.npm.pkg,
+            weeklyDownloads: detailDoc.npm.weeklyDownloads || 0,
+          },
+        }
+      : {}),
+    security: {
+      riskTier: detailDoc.securityReport?.riskTier || "unverified",
+      capabilities: selectIndexCapabilities(detailDoc.securityReport?.capabilities || []),
+    },
+  };
+
+  entry.score = computeDefaultScore(
+    {
+      ...entry,
+      release: detailDoc.release,
+    },
+    { nowMs, hasIcon }
+  );
+
+  return entry;
+}
+
+/**
+ * Upgrade an existing v1 detail JSON + legacy v1 index entry into a self-contained v2 detailDoc.
+ */
+export function upgradeLegacyDetailToV2({ prevIndexEntry = null, prevDetailDoc, statsOverride = null, npmOverride = undefined }) {
+  const id = prevDetailDoc.id || prevIndexEntry?.id;
+  const release = prevDetailDoc.release || prevIndexEntry?.release;
+  const stats = statsOverride || prevDetailDoc.stats || prevIndexEntry?.stats || {
+    stars: 0,
+    forks: 0,
+    openIssues: 0,
+    pushedAt: prevDetailDoc.scannedAt,
+  };
+  const findings = prevDetailDoc.securityReport?.findings || [];
+  const findingCounts = prevDetailDoc.securityReport?.findingCounts || prevIndexEntry?.security?.findingCounts || {
+    critical: findings.filter((f) => f.severity === "critical").length,
+    high: findings.filter((f) => f.severity === "high").length,
+    medium: findings.filter((f) => f.severity === "medium").length,
+    low: findings.filter((f) => f.severity === "low").length,
+  };
+
+  const pluginName = prevDetailDoc.pluginName || prevDetailDoc.manifest?.name || prevIndexEntry?.pluginName || id.split("/")[1];
+  const name = prevDetailDoc.name || prevDetailDoc.manifest?.displayName || prevIndexEntry?.name || pluginName;
+  const npm = npmOverride !== undefined ? npmOverride : prevDetailDoc.npm || prevIndexEntry?.npm || null;
+
+  return buildDetailDoc({
+    schemaVersion: 2,
+    id,
+    name,
+    pluginName,
+    summary: prevDetailDoc.summary ?? prevIndexEntry?.summary ?? "",
+    iconUrl: prevDetailDoc.iconUrl || prevIndexEntry?.iconUrl || null,
+    author: prevDetailDoc.author || prevIndexEntry?.author || {
+      login: id.split("/")[0],
+      avatarUrl: `https://github.com/${id.split("/")[0]}.png`,
+      url: `https://github.com/${id.split("/")[0]}`,
+    },
+    repoUrl: prevDetailDoc.repoUrl || prevIndexEntry?.repoUrl || `https://github.com/${id}`,
+    license: prevDetailDoc.license || prevIndexEntry?.license || "UNKNOWN",
+    version: prevDetailDoc.version || prevDetailDoc.manifest?.version || prevIndexEntry?.version,
+    minAppVersion: prevDetailDoc.minAppVersion ?? prevDetailDoc.manifest?.minAppVersion ?? prevIndexEntry?.minAppVersion ?? null,
+    release,
+    surface: prevDetailDoc.surface || prevIndexEntry?.surface || { hasSidebarUi: false, uiSlots: [], components: [] },
+    categories: prevDetailDoc.categories || prevIndexEntry?.categories || [],
+    tags: prevDetailDoc.tags || prevIndexEntry?.tags || [],
+    requiresCredentials:
+      prevDetailDoc.requiresCredentials ??
+      prevIndexEntry?.requiresCredentials ??
+      Boolean(
+        prevDetailDoc.credentials?.envVars?.some((e) => e.required) ||
+          prevDetailDoc.credentials?.oauthProviders?.length > 0
+      ),
+    stats,
+    npm,
+    scannerVersion: prevDetailDoc.scannerVersion,
+    scannedAt: prevDetailDoc.scannedAt,
+    manifest: prevDetailDoc.manifest,
+    collisions: prevDetailDoc.collisions,
+    credentials: prevDetailDoc.credentials,
+    readmeMarkdown: prevDetailDoc.readmeMarkdown,
+    latestReleaseNotes: prevDetailDoc.latestReleaseNotes,
+    securityReport: {
+      riskTier: prevDetailDoc.securityReport?.riskTier || prevIndexEntry?.security?.riskTier || "unverified",
+      capabilities: prevDetailDoc.securityReport?.capabilities || [],
+      findingCounts,
+      findings,
+    },
+    history: prevDetailDoc.history || [],
+  });
+}
+
+/**
+ * Build a full v1-compatible single-entry update stub for legacy clients reading index.json.
+ */
+export function buildLegacyUpdateStubEntry({
+  clientRepoId,
+  detailDoc = null,
+  previousLegacyEntry = null,
+  marketplaceClient,
+  scannerVersion,
+  generatedAt,
+}) {
+  if (detailDoc) {
+    return {
+      id: detailDoc.id,
+      name: LEGACY_UPDATE_TITLE,
+      pluginName: detailDoc.pluginName || detailDoc.manifest?.name || clientRepoId.split("/")[1],
+      summary: LEGACY_UPDATE_SUMMARY,
+      ...(detailDoc.iconUrl ? { iconUrl: detailDoc.iconUrl } : {}),
+      author: detailDoc.author,
+      repoUrl: detailDoc.repoUrl || `https://github.com/${detailDoc.id}`,
+      license: detailDoc.license || "MIT",
+      version: detailDoc.version || marketplaceClient.latestVersion,
+      minAppVersion: detailDoc.minAppVersion ?? null,
+      release: detailDoc.release,
+      surface: detailDoc.surface || { hasSidebarUi: true, uiSlots: ["global"], components: ["mcp_stdio"] },
+      categories: detailDoc.categories || [],
+      tags: detailDoc.tags || [],
+      requiresCredentials: Boolean(detailDoc.requiresCredentials),
+      stats: detailDoc.stats,
+      security: {
+        riskTier: detailDoc.securityReport?.riskTier || "low",
+        scannerVersion: detailDoc.scannerVersion || scannerVersion,
+        scannedAt: detailDoc.scannedAt || generatedAt,
+        capabilities: detailDoc.securityReport?.capabilities || [],
+        findingCounts: detailDoc.securityReport?.findingCounts || { critical: 0, high: 0, medium: 0, low: 0 },
+      },
+      detailPath: `plugins/${detailDoc.id}.json`,
+    };
+  }
+
+  if (previousLegacyEntry && previousLegacyEntry.id?.toLowerCase() === clientRepoId.toLowerCase()) {
+    return {
+      ...previousLegacyEntry,
+      name: LEGACY_UPDATE_TITLE,
+      summary: LEGACY_UPDATE_SUMMARY,
+    };
+  }
+
+  const [owner, repo] = clientRepoId.split("/");
+  const fallbackSha = "0".repeat(40);
+  return {
+    id: clientRepoId,
+    name: LEGACY_UPDATE_TITLE,
+    pluginName: repo,
+    summary: LEGACY_UPDATE_SUMMARY,
+    author: {
+      login: owner,
+      avatarUrl: `https://github.com/${owner}.png`,
+      url: `https://github.com/${owner}`,
+    },
+    repoUrl: `https://github.com/${clientRepoId}`,
+    license: "MIT",
+    version: marketplaceClient.latestVersion,
+    minAppVersion: null,
+    release: {
+      ref: `v${marketplaceClient.latestVersion}`,
+      sha: fallbackSha,
+      tarballUrl: `https://api.github.com/repos/${clientRepoId}/tarball/${fallbackSha}`,
+      contentTreeSha256: "0".repeat(64),
+      archiveBytes: 1,
+      publishedAt: generatedAt,
+    },
+    surface: {
+      hasSidebarUi: true,
+      uiSlots: ["global"],
+      components: ["mcp_stdio"],
+    },
+    categories: ["marketplace"],
+    tags: ["update-required"],
+    requiresCredentials: false,
+    stats: {
+      stars: 0,
+      forks: 0,
+      openIssues: 0,
+      pushedAt: generatedAt,
+    },
+    security: {
+      riskTier: "low",
+      scannerVersion,
+      scannedAt: generatedAt,
+      capabilities: [],
+      findingCounts: { critical: 0, high: 0, medium: 0, low: 0 },
+    },
+    detailPath: `plugins/${clientRepoId}.json`,
+  };
+}

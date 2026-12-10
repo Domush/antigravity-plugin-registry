@@ -11,6 +11,11 @@ import {
   runSecurityScan,
   validateAndParsePlugin,
 } from "../scripts/crawl.mjs";
+import {
+  buildDetailDoc,
+  buildLegacyUpdateStubEntry,
+  buildV2IndexEntry,
+} from "../scripts/lib/index-builders.mjs";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -73,10 +78,7 @@ async function runValidateOutput(publicDir) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// End-to-End CI Gate Verification (scripts/validate-output.mjs)
-// ---------------------------------------------------------------------------
-describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () => {
+describe("scripts/validate-output.mjs — end-to-end v1 stub + v2 catalog pass and fail gates", () => {
   async function buildValidPublicRegistry(publicDir) {
     const fixtureRepoDir = path.join(publicDir, "..", "mock-plugin-src");
     await fs.mkdir(fixtureRepoDir, { recursive: true });
@@ -121,66 +123,50 @@ describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () =>
       blockedShas: [],
     };
 
-    const indexDoc = {
-      schemaVersion: 1,
-      generatedAt: now,
-      crawlerVersion: "1.0.0",
-      scannerVersion: security.scannerVersion,
-      totalPlugins: 1,
-      marketplaceClient: {
-        latestVersion: "1.1.0",
-        minSupportedVersion: "1.0.0",
-        releaseUrl: "https://github.com/acme-dev/agy-community-marketplace/releases/latest",
-      },
-      plugins: [
-        {
-          id: repo.full_name,
-          name: parsed.displayName,
-          pluginName: parsed.pluginName,
-          summary: parsed.manifest.description,
-          author: {
-            login: repo.owner.login,
-            avatarUrl: repo.owner.avatar_url,
-            url: repo.owner.html_url,
-          },
-          repoUrl: repo.html_url,
-          license: "MIT",
-          version: parsed.manifest.version,
-          minAppVersion: null,
-          release: {
-            ref: "v1.4.0",
-            sha,
-            tarballUrl: `https://api.github.com/repos/${repo.full_name}/tarball/${sha}`,
-            contentTreeSha256,
-            archiveBytes: 2048,
-            publishedAt: now,
-          },
-          surface: parsed.surface,
-          categories: parsed.categories,
-          tags: parsed.tags,
-          requiresCredentials: false,
-          stats: {
-            stars: repo.stargazers_count,
-            forks: repo.forks_count,
-            openIssues: repo.open_issues_count,
-            pushedAt: repo.pushed_at,
-          },
-          security: {
-            riskTier: security.riskTier,
-            scannerVersion: security.scannerVersion,
-            scannedAt: security.scannedAt,
-            capabilities: security.capabilities,
-            findingCounts: security.findingCounts,
-          },
-          detailPath: detailRelPath,
-        },
-      ],
+    const marketplaceClient = {
+      latestVersion: "1.1.0",
+      minSupportedVersion: "1.1.0",
+      releaseUrl: "https://github.com/Domush/antigravity-community-marketplace/releases/latest",
     };
 
-    const detailDoc = {
-      schemaVersion: 1,
+    const detailDoc = buildDetailDoc({
+      schemaVersion: 2,
       id: repo.full_name,
-      sha,
+      name: parsed.displayName,
+      pluginName: parsed.pluginName,
+      summary: parsed.manifest.description,
+      author: {
+        login: repo.owner.login,
+        avatarUrl: repo.owner.avatar_url,
+        url: repo.owner.html_url,
+      },
+      repoUrl: repo.html_url,
+      license: "MIT",
+      version: parsed.manifest.version,
+      minAppVersion: null,
+      release: {
+        ref: "v1.4.0",
+        sha,
+        tarballUrl: `https://api.github.com/repos/${repo.full_name}/tarball/${sha}`,
+        contentTreeSha256,
+        archiveBytes: 2048,
+        publishedAt: now,
+      },
+      surface: parsed.surface,
+      categories: parsed.categories,
+      tags: parsed.tags,
+      requiresCredentials: false,
+      stats: {
+        stars: repo.stargazers_count,
+        forks: repo.forks_count,
+        openIssues: repo.open_issues_count,
+        pushedAt: repo.pushed_at,
+      },
+      npm: {
+        pkg: "agy-unity-helper",
+        weeklyDownloads: 320,
+        fetchedAt: now,
+      },
       scannerVersion: security.scannerVersion,
       scannedAt: security.scannedAt,
       manifest: {
@@ -201,6 +187,7 @@ describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () =>
       securityReport: {
         riskTier: security.riskTier,
         capabilities: security.capabilities,
+        findingCounts: security.findingCounts,
         findings: security.findings,
       },
       history: [
@@ -212,25 +199,57 @@ describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () =>
           capabilities: security.capabilities,
         },
       ],
+    });
+
+    const v2Entry = buildV2IndexEntry(detailDoc);
+    const indexV2Doc = {
+      schemaVersion: 2,
+      generatedAt: now,
+      crawlerVersion: "2.0.0",
+      scannerVersion: security.scannerVersion,
+      totalPlugins: 1,
+      marketplaceClient,
+      plugins: [v2Entry],
+    };
+
+    const legacyEntry = buildLegacyUpdateStubEntry({
+      clientRepoId: "Domush/antigravity-community-marketplace",
+      marketplaceClient,
+      scannerVersion: security.scannerVersion,
+      generatedAt: now,
+    });
+    const legacyIndexDoc = {
+      schemaVersion: 1,
+      generatedAt: now,
+      crawlerVersion: "2.0.0",
+      scannerVersion: security.scannerVersion,
+      totalPlugins: 1,
+      marketplaceClient,
+      plugins: [legacyEntry],
     };
 
     await writeFixtureFiles(publicDir, {
       "denylist.json": denylist,
-      "index.json": indexDoc,
+      "index.json": legacyIndexDoc,
+      "index-v2.json": indexV2Doc,
       [detailRelPath]: detailDoc,
     });
 
-    return { indexDoc, detailDoc, detailRelPath };
+    return { indexV2Doc, legacyIndexDoc, detailDoc, detailRelPath };
   }
 
-  it("exits 0 on a valid generated registry (including optional HTTPS iconUrl)", async () => {
+  it("exits 0 on a valid v1 stub + v2 catalog (including optional HTTPS iconUrl)", async () => {
     await withTempDir(async (tmp) => {
       const publicDir = path.join(tmp, "public");
-      const { indexDoc } = await buildValidPublicRegistry(publicDir);
+      const { indexV2Doc, detailDoc, detailRelPath } = await buildValidPublicRegistry(publicDir);
 
-      // Verify optional HTTPS iconUrl passes validation
-      indexDoc.plugins[0].iconUrl = `https://raw.githubusercontent.com/${indexDoc.plugins[0].id}/${indexDoc.plugins[0].release.sha}/icon.svg`;
-      await fs.writeFile(path.join(publicDir, "index.json"), JSON.stringify(indexDoc, null, 2));
+      const pinnedIcon = `https://raw.githubusercontent.com/${detailDoc.id}/${detailDoc.release.sha}/icon.svg`;
+      indexV2Doc.plugins[0].iconUrl = pinnedIcon;
+      detailDoc.iconUrl = pinnedIcon;
+      await writeFixtureFiles(publicDir, {
+        "index-v2.json": indexV2Doc,
+        [detailRelPath]: detailDoc,
+      });
 
       const res = await runValidateOutput(publicDir);
       assert.equal(res.code, 0, `Expected pass, got stderr:\n${res.stderr}`);
@@ -241,13 +260,13 @@ describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () =>
   it("rejects insecure, unpinned, off-origin, empty, query/fragment, traversal, and non-image iconUrl values", async () => {
     await withTempDir(async (tmp) => {
       const publicDir = path.join(tmp, "public");
-      const { indexDoc } = await buildValidPublicRegistry(publicDir);
-      const { id } = indexDoc.plugins[0];
-      const { sha } = indexDoc.plugins[0].release;
+      const { indexV2Doc, detailDoc } = await buildValidPublicRegistry(publicDir);
+      const { id } = detailDoc;
+      const { sha } = detailDoc.release;
 
       const badIconUrls = [
-        ["http://raw.githubusercontent.com/" + `${id}/${sha}/icon.svg`, /iconUrl must pin exact repo and commit SHA/],
-        ["https://evil.example/pixel.png", /iconUrl must pin exact repo and commit SHA/],
+        ["http://raw.githubusercontent.com/" + `${id}/${sha}/icon.svg`, /Expected URL starting with "https:\/\/raw\.githubusercontent\.com\//],
+        ["https://evil.example/pixel.png", /Expected URL starting with "https:\/\/raw\.githubusercontent\.com\//],
         [`https://raw.githubusercontent.com/${id}/main/icon.svg`, /iconUrl must pin exact repo and commit SHA/],
         [`https://raw.githubusercontent.com/${id}/${sha}/`, /iconUrl contains empty path or disallowed characters/],
         [`https://raw.githubusercontent.com/${id}/${sha}/icon.svg?t=1`, /iconUrl contains empty path or disallowed characters/],
@@ -258,8 +277,8 @@ describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () =>
       ];
 
       for (const [badUrl, expectedErr] of badIconUrls) {
-        indexDoc.plugins[0].iconUrl = badUrl;
-        await fs.writeFile(path.join(publicDir, "index.json"), JSON.stringify(indexDoc, null, 2));
+        indexV2Doc.plugins[0].iconUrl = badUrl;
+        await fs.writeFile(path.join(publicDir, "index-v2.json"), JSON.stringify(indexV2Doc, null, 2));
 
         const res = await runValidateOutput(publicDir);
         assert.equal(res.code, 1, `Expected failure for iconUrl: ${badUrl}`);
@@ -268,12 +287,32 @@ describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () =>
     });
   });
 
+  it("rejects legacy index.json when plugins.length !== 1 or index-v2.json exceeds hard size cap", async () => {
+    await withTempDir(async (tmp) => {
+      const publicDir = path.join(tmp, "public");
+      const { legacyIndexDoc, indexV2Doc } = await buildValidPublicRegistry(publicDir);
+
+      legacyIndexDoc.plugins = [];
+      legacyIndexDoc.totalPlugins = 0;
+      indexV2Doc.plugins[0].summary = "x".repeat(250);
+      await writeFixtureFiles(publicDir, {
+        "index.json": legacyIndexDoc,
+        "index-v2.json": indexV2Doc,
+      });
+
+      const res = await runValidateOutput(publicDir);
+      assert.equal(res.code, 1);
+      assert.match(res.stderr, /Legacy index\.json must contain exactly 1 update-stub entry/);
+      assert.match(res.stderr, /Summary exceeds 200 chars/);
+    });
+  });
+
   it("blocks deployment when a denylisted repo, mutable tarball URL, secret leak, parity drift, or orphan file appears", async () => {
     await withTempDir(async (tmp) => {
       const publicDir = path.join(tmp, "public");
-      const { indexDoc, detailDoc, detailRelPath } = await buildValidPublicRegistry(publicDir);
+      const { indexV2Doc, detailDoc, detailRelPath } = await buildValidPublicRegistry(publicDir);
 
-      indexDoc.plugins[0].release.tarballUrl =
+      detailDoc.release.tarballUrl =
         "https://api.github.com/repos/acme-dev/agy-unity-helper/tarball/main";
 
       const denylistPath = path.join(publicDir, "denylist.json");
@@ -294,17 +333,17 @@ describe("scripts/validate-output.mjs — end-to-end pass and fail gates", () =>
       });
 
       await writeFixtureFiles(publicDir, {
-        "index.json": indexDoc,
+        "index-v2.json": indexV2Doc,
         [detailRelPath]: detailDoc,
         "plugins/ghost/orphan.json": { orphan: true },
       });
 
       const res = await runValidateOutput(publicDir);
       assert.equal(res.code, 1, "Expected validate-output.mjs to fail with exit code 1");
-      assert.match(res.stderr, /Denylisted repository .* leaked into index\.json/);
+      assert.match(res.stderr, /Denylisted repository .* leaked into index-v2\.json/);
       assert.match(res.stderr, /Tarball URL must pin exact commit SHA/);
       assert.match(res.stderr, /Secret-leak violation/);
-      assert.match(res.stderr, /Mismatch with index\.json security\.riskTier/);
+      assert.match(res.stderr, /Mismatch with index-v2\.json security\.riskTier/);
       assert.match(res.stderr, /Orphaned plugin detail file/);
     });
   });

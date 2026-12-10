@@ -15,6 +15,7 @@ import {
   parsePluginPath,
 } from "./filters.js";
 import {
+  clampCardPillRows,
   esc,
   populateCategories,
   renderCard,
@@ -55,8 +56,9 @@ const state = {
   cat: "all",
   surface: "all",
   risk: "all",
-  sort: "stars",
+  sort: "default",
   noCreds: false,
+  npmOnly: false,
 
   // Drawer state
   drawer: {
@@ -138,6 +140,7 @@ function readUrlState() {
   state.risk = parsed.risk;
   state.sort = parsed.sort;
   state.noCreds = parsed.noCreds;
+  state.npmOnly = parsed.npmOnly;
   state.bookmarksOnly = parsed.bookmarksOnly;
 
   document.getElementById("search-input").value = state.q;
@@ -151,6 +154,7 @@ function readUrlState() {
   document.getElementById("filter-risk").value = state.risk;
   document.getElementById("sort-select").value = state.sort;
   document.getElementById("chk-no-creds").checked = state.noCreds;
+  document.getElementById("chk-npm-only").checked = state.npmOnly;
 
   return parsePluginPath(window.location.pathname, SITE_BASE_PATH);
 }
@@ -234,6 +238,7 @@ function render() {
     grid.innerHTML = filtered
       .map((p) => renderCard(p, state, { basePrefix: SITE_BASE_PATH }))
       .join("");
+    clampCardPillRows(grid);
   }
 }
 
@@ -332,6 +337,9 @@ function bindEvents() {
   document.getElementById("chk-no-creds").addEventListener("change", (e) =>
     updateFilter(() => { state.noCreds = e.target.checked; })
   );
+  document.getElementById("chk-npm-only").addEventListener("change", (e) =>
+    updateFilter(() => { state.npmOnly = e.target.checked; })
+  );
   document.getElementById("btn-bookmarks").addEventListener("click", () =>
     updateFilter(() => { state.bookmarksOnly = !state.bookmarksOnly; })
   );
@@ -346,18 +354,29 @@ function bindEvents() {
     state.cat = "all";
     state.surface = "all";
     state.risk = "all";
-    state.sort = "stars";
+    state.sort = "default";
     state.noCreds = false;
+    state.npmOnly = false;
     state.bookmarksOnly = false;
     document.getElementById("search-input").value = "";
     document.getElementById("filter-category").value = "all";
     document.getElementById("filter-surface").value = "all";
     document.getElementById("filter-risk").value = "all";
-    document.getElementById("sort-select").value = "stars";
+    document.getElementById("sort-select").value = "default";
     document.getElementById("chk-no-creds").checked = false;
+    document.getElementById("chk-npm-only").checked = false;
     syncUrlState({ push: false });
     render();
   };
+
+  let resizeRaf = 0;
+  window.addEventListener("resize", () => {
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      clampCardPillRows(document.getElementById("plugin-grid"));
+    });
+  });
 
   document.getElementById("btn-clear-filters").addEventListener("click", resetAll);
   document.getElementById("brand-reset").addEventListener("click", (e) => {

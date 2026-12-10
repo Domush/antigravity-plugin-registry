@@ -1,4 +1,5 @@
 import { buildPluginPath } from "../../site/filters.js";
+import { computeDefaultScore } from "../../site/ranking.js";
 import { esc, formatDate, renderCard } from "../../site/render.js";
 
 export const DEFAULT_SITE_BASE_URL = "https://domush.github.io/antigravity-plugin-registry/";
@@ -119,11 +120,15 @@ export function prerenderIndexHtml(templateHtml, { siteBaseUrl, indexDoc }) {
   const base = normalizeSiteBaseUrl(siteBaseUrl);
   const plugins = Array.isArray(indexDoc?.plugins) ? [...indexDoc.plugins] : [];
 
-  plugins.sort(
-    (a, b) =>
+  plugins.sort((a, b) => {
+    const scoreA = typeof a?.score === "number" ? a.score : computeDefaultScore(a);
+    const scoreB = typeof b?.score === "number" ? b.score : computeDefaultScore(b);
+    return (
+      scoreB - scoreA ||
       (b?.stats?.stars || 0) - (a?.stats?.stars || 0) ||
       String(a?.name || "").localeCompare(String(b?.name || ""))
-  );
+    );
+  });
 
   const total = plugins.length;
   const lowRisk = plugins.filter((p) => p?.security?.riskTier === "low").length;

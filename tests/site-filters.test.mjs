@@ -20,8 +20,9 @@ function makeDefaultState(overrides = {}) {
     cat: "all",
     surface: "all",
     risk: "all",
-    sort: "stars",
+    sort: "default",
     noCreds: false,
+    npmOnly: false,
     bookmarksOnly: false,
     drawer: { open: false, pluginId: null },
     ...overrides,
@@ -59,10 +60,11 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
           surface: "hooks",
           risk: "elevated",
           noCreds: true,
+          npmOnly: true,
           sort: "name",
         })
       ),
-      4
+      5
     );
 
     for (const invalid of [null, undefined, "all", 42, true]) {
@@ -82,6 +84,8 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
     assert.equal(hasActiveResettableFilters(makeDefaultState({ surface: "sidebar_ui" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ risk: "low" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ noCreds: true })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ npmOnly: true })), true);
+    assert.equal(hasActiveResettableFilters(makeDefaultState({ sort: "stars" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ sort: "updated" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ sort: "risk" })), true);
     assert.equal(hasActiveResettableFilters(makeDefaultState({ sort: "name" })), true);
@@ -127,8 +131,9 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       cat: "all",
       surface: "all",
       risk: "all",
-      sort: "stars",
+      sort: "default",
       noCreds: false,
+      npmOnly: false,
       bookmarksOnly: false,
     });
     assert.deepEqual(parseFilterParams(""), {
@@ -136,14 +141,15 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       cat: "all",
       surface: "all",
       risk: "all",
-      sort: "stars",
+      sort: "default",
       noCreds: false,
+      npmOnly: false,
       bookmarksOnly: false,
     });
 
     assert.deepEqual(
       parseFilterParams(
-        "?q=git%20helper&cat=developer-tools&surface=mcp_stdio&risk=elevated&sort=updated&nocreds=1&saved=1"
+        "?q=git%20helper&cat=developer-tools&surface=mcp_stdio&risk=elevated&sort=updated&nocreds=1&npm=1&saved=1"
       ),
       {
         q: "git helper",
@@ -152,20 +158,22 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
         risk: "elevated",
         sort: "updated",
         noCreds: true,
+        npmOnly: true,
         bookmarksOnly: true,
       }
     );
 
     // Invalid enum values fall back safely; non-"1" boolean flags stay false.
     assert.deepEqual(
-      parseFilterParams("surface=evil&risk=high&sort=arbitrary&nocreds=true&saved=0"),
+      parseFilterParams("surface=evil&risk=high&sort=arbitrary&nocreds=true&npm=yes&saved=0"),
       {
         q: "",
         cat: "all",
         surface: "all",
         risk: "all",
-        sort: "stars",
+        sort: "default",
         noCreds: false,
+        npmOnly: false,
         bookmarksOnly: false,
       }
     );
@@ -176,7 +184,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
     for (const risk of ["all", "low", "elevated"]) {
       assert.equal(parseFilterParams(`risk=${risk}`).risk, risk);
     }
-    for (const sort of ["stars", "updated", "risk", "name"]) {
+    for (const sort of ["default", "stars", "updated", "risk", "name"]) {
       assert.equal(parseFilterParams(`sort=${sort}`).sort, sort);
     }
 
@@ -215,6 +223,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       risk: "low",
       sort: "name",
       noCreds: true,
+      npmOnly: true,
       bookmarksOnly: true,
       drawer: { open: true, pluginId: "acme/vector-search" },
     });
@@ -226,6 +235,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
     assert.equal(params.get("risk"), "low");
     assert.equal(params.get("sort"), "name");
     assert.equal(params.get("nocreds"), "1");
+    assert.equal(params.get("npm"), "1");
     assert.equal(params.get("saved"), "1");
     assert.equal(params.has("plugin"), false);
 
@@ -237,6 +247,7 @@ describe("site/filters.js — filter state, truncation, URL sync, and sequence g
       risk: "low",
       sort: "name",
       noCreds: true,
+      npmOnly: true,
       bookmarksOnly: true,
     });
 

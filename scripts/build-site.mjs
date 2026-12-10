@@ -54,7 +54,7 @@ export async function buildSiteDist(
   const indexHtmlPath = path.join(absDist, "index.html");
   const templateHtml = await fs.readFile(indexHtmlPath, "utf8");
 
-  const indexDoc = await readJsonOptional(path.join(absDist, "index.json"));
+  const indexDoc = await readJsonOptional(path.join(absDist, "index-v2.json"));
   const plugins = Array.isArray(indexDoc?.plugins) ? indexDoc.plugins : [];
 
   const prerenderedIndex = prerenderIndexHtml(templateHtml, {

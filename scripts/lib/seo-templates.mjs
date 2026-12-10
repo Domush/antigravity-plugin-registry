@@ -3,6 +3,7 @@ import {
   renderAuditTab,
   renderInstallTab,
   renderReadmeTab,
+  resolveRepoHref,
 } from "../../site/drawer.js";
 import { buildPluginPath, isValidPluginId } from "../../site/filters.js";
 import {
@@ -83,8 +84,13 @@ export function renderPluginPageHtml({ plugin, detail, siteBaseUrl }) {
   const risk = plugin.security?.riskTier || "unverified";
   const caps = detail?.securityReport?.capabilities || plugin.security?.capabilities || [];
   const findings = detail?.securityReport?.findings || [];
-  const release = getReleaseInfo(plugin);
-  const repoHref = safeHttpUrl(plugin.repoUrl);
+  const release = getReleaseInfo(plugin, detail);
+  const repoHref = resolveRepoHref(plugin, detail);
+  const license = detail?.license || plugin.license || "Unknown";
+  const authorUrl = safeHttpUrl(
+    detail?.author?.url || plugin.author?.url || `https://github.com/${encodeURIComponent(authorLogin)}`
+  );
+  const scannedAt = detail?.scannedAt || plugin.security?.scannedAt;
   const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
   const reportHref = safeHttpUrl(
     `${REGISTRY_GITHUB_REPO}/issues/new?title=${encodeURIComponent(`Report plugin: ${plugin.id}`)}` +
@@ -110,7 +116,7 @@ export function renderPluginPageHtml({ plugin, detail, siteBaseUrl }) {
         url: canonicalUrl,
         dateModified:
           formatIsoDateOrNull(plugin.stats?.pushedAt) ||
-          formatIsoDateOrNull(plugin.security?.scannedAt) ||
+          formatIsoDateOrNull(scannedAt) ||
           undefined,
         codeRepository: repoHref || undefined,
         keywords:
@@ -118,7 +124,7 @@ export function renderPluginPageHtml({ plugin, detail, siteBaseUrl }) {
         author: {
           "@type": "Person",
           name: authorLogin,
-          url: safeHttpUrl(plugin.author?.url) || undefined,
+          url: authorUrl || undefined,
         },
       },
       {
@@ -222,7 +228,7 @@ ${serializeJsonLd(jsonLd)}
             <div>
               <h1 class="plugin-hero-title">${esc(displayName)}</h1>
               <div class="muted plugin-hero-sub">
-                ${esc(plugin.id)} &middot; v${esc(version)} &middot; ${esc(plugin.license || "Unknown")} &middot; &#9733; ${esc(plugin.stats?.stars ?? 0)} &middot; Updated ${esc(formatDate(plugin.stats?.pushedAt))}
+                ${esc(plugin.id)} &middot; v${esc(version)} &middot; ${esc(license)} &middot; &#9733; ${esc(plugin.stats?.stars ?? 0)} &middot; Updated ${esc(formatDate(plugin.stats?.pushedAt))}
               </div>
             </div>
           </div>
@@ -280,7 +286,7 @@ ${serializeJsonLd(jsonLd)}
         <div class="footer-links">
           <a href="${assetPrefix}">Catalog Home</a>
           <a href="${assetPrefix}sitemap.xml" target="_blank" rel="noopener noreferrer">sitemap.xml</a>
-          <a href="${assetPrefix}index.json" target="_blank" rel="noopener noreferrer">index.json</a>
+          <a href="${assetPrefix}index-v2.json" target="_blank" rel="noopener noreferrer">index-v2.json</a>
           <a href="${esc(REGISTRY_GITHUB_REPO)}" target="_blank" rel="noopener noreferrer">Registry GitHub</a>
         </div>
       </div>

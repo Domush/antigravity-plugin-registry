@@ -15,7 +15,7 @@ const VALID_SURFACES = new Set([
   "hooks",
 ]);
 const VALID_RISKS = new Set(["all", "low", "elevated"]);
-const VALID_SORTS = new Set(["stars", "updated", "risk", "name"]);
+const VALID_SORTS = new Set(["default", "stars", "updated", "risk", "name"]);
 
 function assertStateObject(state, fnName) {
   if (!state || typeof state !== "object") {
@@ -88,6 +88,7 @@ export function getActiveFilterCount(state) {
   if (state.surface && state.surface !== "all") count += 1;
   if (state.risk && state.risk !== "all") count += 1;
   if (Boolean(state.noCreds)) count += 1;
+  if (Boolean(state.npmOnly)) count += 1;
   return count;
 }
 
@@ -99,7 +100,7 @@ export function hasActiveResettableFilters(state) {
   return (
     getActiveFilterCount(state) > 0 ||
     Boolean(typeof state.q === "string" && state.q.trim()) ||
-    Boolean(state.sort && state.sort !== "stars") ||
+    Boolean(state.sort && state.sort !== "default") ||
     Boolean(state.bookmarksOnly)
   );
 }
@@ -132,15 +133,16 @@ export function parseFilterParams(search = "") {
   const params = new URLSearchParams(search);
   const rawSurface = params.get("surface") || "all";
   const rawRisk = params.get("risk") || "all";
-  const rawSort = params.get("sort") || "stars";
+  const rawSort = params.get("sort") || "default";
 
   return {
     q: params.get("q") || "",
     cat: params.get("cat") || "all",
     surface: VALID_SURFACES.has(rawSurface) ? rawSurface : "all",
     risk: VALID_RISKS.has(rawRisk) ? rawRisk : "all",
-    sort: VALID_SORTS.has(rawSort) ? rawSort : "stars",
+    sort: VALID_SORTS.has(rawSort) ? rawSort : "default",
     noCreds: params.get("nocreds") === "1",
+    npmOnly: params.get("npm") === "1",
     bookmarksOnly: params.get("saved") === "1",
   };
 }
@@ -155,8 +157,9 @@ export function buildFilterSearchParams(state) {
   if (state.cat && state.cat !== "all") params.set("cat", state.cat);
   if (state.surface && state.surface !== "all") params.set("surface", state.surface);
   if (state.risk && state.risk !== "all") params.set("risk", state.risk);
-  if (state.sort && state.sort !== "stars") params.set("sort", state.sort);
+  if (state.sort && state.sort !== "default") params.set("sort", state.sort);
   if (state.noCreds) params.set("nocreds", "1");
+  if (state.npmOnly) params.set("npm", "1");
   if (state.bookmarksOnly) params.set("saved", "1");
   return params;
 }

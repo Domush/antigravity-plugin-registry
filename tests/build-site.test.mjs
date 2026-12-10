@@ -16,14 +16,14 @@ async function makeTempDist({ withIndex = true, plugins = [], details = {} } = {
 
   if (withIndex) {
     const indexDoc = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       generatedAt: "2026-12-06T12:00:00.000Z",
-      crawlerVersion: "1.0.1",
+      crawlerVersion: "2.0.0",
       scannerVersion: "1.2.0",
       totalPlugins: plugins.length,
       plugins,
     };
-    await fs.writeFile(path.join(dir, "index.json"), JSON.stringify(indexDoc), "utf8");
+    await fs.writeFile(path.join(dir, "index-v2.json"), JSON.stringify(indexDoc), "utf8");
 
     for (const [id, detailDoc] of Object.entries(details)) {
       const detailPath = path.join(dir, "plugins", ...id.split("/"));
@@ -90,7 +90,7 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
     assert.match(serialized, /\\u003c\/script\\u003e/);
   });
 
-  it("handles missing index.json gracefully while writing robots.txt, sitemap.xml, and 404.html", async () => {
+  it("handles missing index-v2.json gracefully while writing robots.txt, sitemap.xml, and 404.html", async () => {
     const distDir = await makeTempDist({ withIndex: false });
     try {
       const result = await buildSiteDist(distDir);
@@ -123,6 +123,7 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
     const p1 = makePluginFixture({
       id: "acme/alpha-plugin",
       name: "Alpha Plugin",
+      score: 40,
       stats: { stars: 5, forks: 0, openIssues: 0, pushedAt: "2026-12-01T00:00:00Z" },
     });
     const p2 = makePluginFixture({
@@ -131,6 +132,7 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
       summary: "Top starred plugin for Antigravity.",
       iconUrl: undefined,
       categories: ["productivity"],
+      score: 85,
       stats: { stars: 100, forks: 10, openIssues: 2, pushedAt: "2026-12-06T00:00:00Z" },
       detailPath: "plugins/beta/top-star-plugin.json",
     });
@@ -185,7 +187,7 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
       assert.match(indexHtml, /href="\.\/plugins\/acme\/alpha-plugin\/"/);
       assert.match(indexHtml, /href="\.\/plugins\/beta\/top-star-plugin\/"/);
       assert.match(indexHtml, /"CollectionPage"/);
-      // Sorted by stars descending in pre-rendered HTML: beta appears before acme
+      // Sorted by weighted default score descending in pre-rendered HTML: beta appears before acme
       assert.ok(
         indexHtml.indexOf("plugins/beta/top-star-plugin/") <
           indexHtml.indexOf("plugins/acme/alpha-plugin/")

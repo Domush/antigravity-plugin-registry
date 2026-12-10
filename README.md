@@ -6,7 +6,7 @@ Automated discovery, static security auditing, and cryptographic publishing pipe
 - **Submit or Refresh a Plugin:** [Open Issue-Ops Submission Form](https://github.com/Domush/antigravity-plugin-registry/issues/new?template=submit-plugin.yml)
 - **Companion Sidebar Client:** [Antigravity Community Marketplace Releases](https://github.com/Domush/antigravity-community-marketplace/releases/latest)
 
-Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, runs multi-layer static and AST security checks, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters, expandable plugin summaries, rich README rendering (including tables, badges, and sanitized images), dedicated shareable plugin pages with search-engine-ready sitemaps and metadata, and slide-over security audit and installation drawers.
+Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, enriches verified npm package download signals, runs multi-layer static and AST security checks, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters (including **On npm** filtering and **Recommended** balanced ranking), expandable plugin summaries, rich README rendering (including tables, badges, and sanitized images), dedicated shareable plugin pages with search-engine-ready sitemaps and metadata, and slide-over security audit and installation drawers.
 
 ---
 
@@ -62,7 +62,7 @@ Every candidate commit passes through four static analysis passes (`scripts/secu
 - **Keep Code Unminified & Auditable:** Avoid minified/bundled code files (`> 2,000` characters per line or dense single-line bundles) and dense `\x` / `\u` escape sequences so static and Semgrep AST rules can inspect every file cleanly.
 - **Keep Prompts Clean:** Markdown skills, rules, agents, and prompt hooks are scanned for invisible zero-width/bidirectional/Unicode Tag characters, hidden HTML comment directives (`<!-- ... -->`), long embedded base64 payloads, guardrail-override phrasing, and credential-exfiltration directives.
 - **Deterministic Tree Hashing (`contentTreeSha256`):** The crawler and client compute a SHA-256 digest over sorted POSIX file paths and raw file bytes (`<path>\0<byteLength>\0<bytes>\0`) tied to the exact 40-character GitHub commit SHA.
-- **Ed25519 Catalog Signing:** `scripts/sign-registry.mjs` signs `index.json` and `denylist.json` using an `agy-registry-sig-v1` domain-separated transcript, producing `index.json.sig` and `denylist.json.sig` verified in the browser (`site/verify.js`) and client.
+- **Ed25519 Catalog Signing:** `scripts/sign-registry.mjs` signs `index.json`, `index-v2.json`, and `denylist.json` using an `agy-registry-sig-v1` domain-separated transcript, producing `.sig` envelopes verified in the browser (`site/verify.js`) and client.
 
 ---
 
@@ -95,7 +95,7 @@ Follow these steps when initializing or rotating a registry deployment:
    - Ensure the repository has these labels under **Issues → Labels**: `plugin-submission`, `indexed`, and `rejected`.
 4. **Run Initial Crawl & Publish:**
    - Open **Actions → Crawl and Publish Plugin Registry** (`.github/workflows/crawl-registry.yml`) and click **Run workflow** (`workflow_dispatch`).
-   - This initializes the `registry-data` branch, validates schemas, signs `index.json` and `denylist.json`, and publishes the combined catalog and web portal (`site/`) to GitHub Pages.
+   - This initializes the `registry-data` branch, validates schemas, signs `index.json`, `index-v2.json`, and `denylist.json`, and publishes the combined catalog and web portal (`site/`) to GitHub Pages.
 
 ### Local Verification
 

@@ -1,4 +1,4 @@
-import { buildPluginPath } from "./filters.js";
+import { buildPluginPath, isValidPluginId } from "./filters.js";
 import { renderMarkdown } from "./markdown.js";
 import {
   capLabel,
@@ -13,8 +13,10 @@ import {
 // ---------------------------------------------------------------------------
 // Slide-Over Plugin Detail, Security Audit & README Drawer Rendering
 // ---------------------------------------------------------------------------
-export function getReleaseInfo(plugin) {
-  const rel = plugin?.release && typeof plugin.release === "object" ? plugin.release : {};
+export function getReleaseInfo(plugin, detail = null) {
+  const rel =
+    (detail?.release && typeof detail.release === "object" ? detail.release : null) ||
+    (plugin?.release && typeof plugin.release === "object" ? plugin.release : {});
   return {
     sha: typeof rel.sha === "string" ? rel.sha.trim() : "",
     ref: typeof rel.ref === "string" ? rel.ref.trim() : "",
@@ -24,14 +26,24 @@ export function getReleaseInfo(plugin) {
   };
 }
 
+export function resolveRepoHref(plugin, detail = null) {
+  const raw =
+    detail?.repoUrl ??
+    plugin?.repoUrl ??
+    (isValidPluginId(plugin?.id) ? `https://github.com/${plugin.id}` : "");
+  return safeHttpUrl(raw);
+}
+
 export function renderInstallTab(p, detail, { cliCmd, clientPluginRepo, caps }) {
   const envVars = detail?.credentials?.envVars || [];
   const oauth = detail?.credentials?.oauthProviders || [];
   const slashCmds = detail?.collisions?.slashCommands || [];
   const mcpNames = detail?.collisions?.mcpServerNames || [];
 
-  const release = getReleaseInfo(p);
-  const repoHref = safeHttpUrl(p?.repoUrl);
+  const release = getReleaseInfo(p, detail);
+  const repoHref = resolveRepoHref(p, detail);
+  const minAppVersion = detail?.minAppVersion ?? detail?.manifest?.minAppVersion ?? p?.minAppVersion;
+  const npmInfo = detail?.npm || p?.npm || null;
   const clientHref = safeHttpUrl(clientPluginRepo);
   const commitHref =
     repoHref && release.sha
@@ -74,7 +86,8 @@ export function renderInstallTab(p, detail, { cliCmd, clientPluginRepo, caps }) 
             ? `<a href="${esc(tarballHref)}" target="_blank" rel="noopener noreferrer">Download audited tarball</a> (${Math.round(release.archiveBytes / 1024)} KB)`
             : `<span class="muted">Archive download unavailable</span>`
         }</li>
-        ${p.minAppVersion ? `<li><strong>Minimum Antigravity App:</strong> v${esc(p.minAppVersion)}</li>` : ""}
+        ${minAppVersion ? `<li><strong>Minimum Antigravity App:</strong> v${esc(minAppVersion)}</li>` : ""}
+        ${npmInfo?.pkg ? `<li><strong>npm Package:</strong> <code>${esc(npmInfo.pkg)}</code> (${esc(npmInfo.weeklyDownloads ?? 0)} weekly downloads)</li>` : ""}
       </ul>
     </section>
 
@@ -187,10 +200,10 @@ export function renderAuditTab(detail, findings) {
 }
 
 export function renderReadmeTab(p, detail) {
-  const release = getReleaseInfo(p);
+  const release = getReleaseInfo(p, detail);
   const mdOpts = {
     linkMode: "anchor",
-    repoUrl: safeHttpUrl(p?.repoUrl),
+    repoUrl: resolveRepoHref(p, detail),
     sha: release.sha,
   };
   const releaseNotesHtml = detail?.latestReleaseNotes
@@ -255,12 +268,13 @@ export function renderDrawerContent(state, { registryGithubRepo, clientPluginRep
     return;
   }
 
-  const release = getReleaseInfo(p);
-  const repoHref = safeHttpUrl(p?.repoUrl);
-  const registryHref = safeHttpUrl(registryGithubRepo);
   const detail = state.drawer.detail;
+  const release = getReleaseInfo(p, detail);
+  const repoHref = resolveRepoHref(p, detail);
+  const registryHref = safeHttpUrl(registryGithubRepo);
   const findings = detail?.securityReport?.findings || [];
   const caps = detail?.securityReport?.capabilities || p.security?.capabilities || [];
+  const license = detail?.license || p?.license || "Unknown";
   const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
   const shareUrl = buildPluginShareUrl(p.id, { siteBaseUrl });
   const reportHref = registryHref
@@ -299,7 +313,7 @@ export function renderDrawerContent(state, { registryGithubRepo, clientPluginRep
         <div class="drawer-title-meta">
           <h2 class="drawer-title">${esc(p.name)}</h2>
           <div class="muted drawer-subtitle">
-            ${esc(p.id)} &middot; v${esc(p.version)} &middot; ${esc(p.license || "Unknown")} &middot; Updated ${esc(formatDate(p.stats?.pushedAt))}
+            ${esc(p.id)} &middot; v${esc(p.version)} &middot; ${esc(license)} &middot; Updated ${esc(formatDate(p.stats?.pushedAt))}
           </div>
         </div>
       </div>

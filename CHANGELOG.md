@@ -2,6 +2,15 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.0] - 2026-12-10
+
+### Added
+- **Recommended Ranking & npm Package Insights:** Introduces a balanced **Recommended** default sort order combining repository stars, recent maintenance activity, security posture, interface completeness, and verified npm package popularity, along with an **On npm** filter to spotlight plugins published on npm.
+- **Compact Catalog Format & Legacy Update Support:** Publishes a streamlined catalog index paired with self-contained per-plugin detail pages so the catalog stays fast and compact as hundreds more plugins are indexed, while directing earlier marketplace clients to update seamlessly.
+
+### Improved
+- **Richer Plugin Card Badges:** Expands capability badges on plugin cards up to six pills cleanly constrained to two rows for a balanced, scannable layout.
+
 ## [1.0.5] - 2026-12-06
 
 ### Added

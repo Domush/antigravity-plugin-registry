@@ -73,13 +73,17 @@ describe("scripts/sign-registry.mjs — CLI keygen and file signing", () => {
     assert.equal(computeKeyId(crypto.createPublicKey(privObj)), keyIdMatch[1]);
   });
 
-  it("signs index.json and denylist.json using both multiline and \\n-escaped CI secrets", async () => {
+  it("signs index.json, index-v2.json, and denylist.json using both multiline and \\n-escaped CI secrets", async () => {
     const kp = makeKeypair();
 
     await withTempDir(async (publicDir) => {
       await fs.writeFile(
         path.join(publicDir, "index.json"),
         JSON.stringify(makeSampleIndex("2026-11-27T00:00:00Z"), null, 2) + "\n"
+      );
+      await fs.writeFile(
+        path.join(publicDir, "index-v2.json"),
+        JSON.stringify({ ...makeSampleIndex("2026-11-27T00:00:00Z"), schemaVersion: 2 }, null, 2) + "\n"
       );
       await fs.writeFile(
         path.join(publicDir, "denylist.json"),
@@ -91,7 +95,7 @@ describe("scripts/sign-registry.mjs — CLI keygen and file signing", () => {
           env: { ...process.env, REGISTRY_SIGNING_PRIVATE_KEY: secretValue },
         });
 
-        for (const fileName of ["index.json", "denylist.json"]) {
+        for (const fileName of ["index.json", "index-v2.json", "denylist.json"]) {
           const rawBytes = await fs.readFile(path.join(publicDir, fileName));
           const sigEnvelope = JSON.parse(await fs.readFile(path.join(publicDir, `${fileName}.sig`), "utf8"));
 

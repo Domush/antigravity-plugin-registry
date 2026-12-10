@@ -12,6 +12,17 @@ import {
 import { resolveClientRelease } from "./lib/client-release.mjs";
 import { createGitHubClient } from "./lib/github-client.mjs";
 import { buildPinnedIconUrl } from "./lib/icon-resolver.mjs";
+import {
+  buildDetailDoc,
+  buildLegacyUpdateStubEntry,
+  buildV2IndexEntry,
+  upgradeLegacyDetailToV2,
+} from "./lib/index-builders.mjs";
+import {
+  fetchNpmPackageStats,
+  readCandidateNpmPackageName,
+  refreshNpmDownloadsIfStale,
+} from "./lib/npm-client.mjs";
 import { fileExists, validateAndParsePlugin } from "./lib/plugin-parser.mjs";
 import { scanPluginSecurity } from "./security-scanner.mjs";
 
@@ -27,16 +38,16 @@ const CONFIG = {
   targetRepo: (process.env.TARGET_REPO || "").trim(),
   summaryPath: (process.env.CRAWL_SUMMARY_PATH || "").trim(),
   topics: ["agy-plugin", "antigravity-plugin"],
-  crawlerVersion: "1.0.1",
+  crawlerVersion: "2.0.0",
   scannerVersion: "1.2.0",
-  schemaVersion: 1,
+  schemaVersion: 2,
   maxArchiveBytes: Number(process.env.MAX_ARCHIVE_BYTES || 25 * 1024 * 1024), // 25 MB compressed
   maxUncompressedBytes: 50 * 1024 * 1024, // 50 MB uncompressed
   maxFiles: 5000,
   maxReadmeBytes: 32 * 1024,
   maxHistoryEntries: 10,
   searchStartDate: "2024-01-01",
-  userAgent: "agy-plugin-registry-crawler/1.0.1",
+  userAgent: "agy-plugin-registry-crawler/2.0.0",
 };
 
 const gh = createGitHubClient({
@@ -133,7 +144,8 @@ async function writeTargetSummary(payload) {
 // Main Pipeline
 // ---------------------------------------------------------------------------
 async function main() {
-  const indexPath = path.join(CONFIG.registryDir, "index.json");
+  const legacyIndexPath = path.join(CONFIG.registryDir, "index.json");
+  const v2IndexPath = path.join(CONFIG.registryDir, "index-v2.json");
   const pluginsDir = path.join(CONFIG.registryDir, "plugins");
   await fs.mkdir(pluginsDir, { recursive: true });
 
@@ -143,21 +155,24 @@ async function main() {
     (denylist.blockedShas || []).map((b) => `${b.id.toLowerCase()}@${b.sha.toLowerCase()}`)
   );
 
-  const prevIndex = await loadJsonSafe(indexPath, { plugins: [] });
-  const prevMap = new Map((prevIndex.plugins || []).map((p) => [p.id.toLowerCase(), p]));
+  const prevLegacyIndex = await loadJsonSafe(legacyIndexPath, { plugins: [] });
+  const prevV2Index = await loadJsonSafe(v2IndexPath, null);
+  const prevLegacyMap = new Map((prevLegacyIndex.plugins || []).map((p) => [p.id.toLowerCase(), p]));
+  const prevV2Map = new Map(((prevV2Index?.plugins) || []).map((p) => [p.id.toLowerCase(), p]));
 
   const clientReleasePolicy = await loadClientReleasePolicy(CONFIG.clientReleasePath);
+  const clientRepoId = clientReleasePolicy.repo.trim();
   const marketplaceClient = await resolveClientRelease({
     policy: clientReleasePolicy,
     githubJson: gh.githubJson,
-    previousClientRelease: prevIndex.marketplaceClient,
+    previousClientRelease: prevV2Index?.marketplaceClient || prevLegacyIndex.marketplaceClient,
   });
 
   const discovered = await gh.discoverRepositories(CONFIG.targetRepo);
   console.log(`[discover] Found ${discovered.length} candidate repositories`);
 
-  // In single-repo mode, preserve all unrelated existing plugins
-  const nextPluginsMap = CONFIG.targetRepo ? new Map(prevMap) : new Map();
+  // In single-repo mode, preserve all unrelated existing plugins from index-v2.json
+  const nextPluginsMap = CONFIG.targetRepo ? new Map(prevV2Map) : new Map();
 
   for (const repo of discovered) {
     const id = repo.full_name;
@@ -186,30 +201,55 @@ async function main() {
 
       const detailRelPath = `plugins/${id}.json`;
       const detailAbsPath = path.join(CONFIG.registryDir, ...detailRelPath.split("/"));
-      const prev = prevMap.get(idKey);
+      const prevDetail = await loadJsonSafe(detailAbsPath, null);
+      const prevLegacy = prevLegacyMap.get(idKey);
+      const prevSha = prevDetail?.release?.sha || prevDetail?.sha || prevLegacy?.release?.sha;
 
-      // Incremental cache hit: same SHA + same scannerVersion + detail file intact
       const isCacheHit =
         !CONFIG.forceRescan &&
-        prev &&
-        prev.release?.sha === target.sha &&
-        prev.security?.scannerVersion === CONFIG.scannerVersion &&
-        (await fileExists(detailAbsPath));
+        prevDetail &&
+        prevSha === target.sha &&
+        prevDetail.scannerVersion === CONFIG.scannerVersion &&
+        (prevDetail.schemaVersion === CONFIG.schemaVersion || Boolean(prevDetail.release || prevLegacy?.release));
 
       if (isCacheHit) {
-        console.log(`[cache-hit] ${id}@${target.sha.slice(0, 8)} (refreshing stats only)`);
-        const cachedEntry = {
-          ...prev,
-          stats: {
-            stars: repo.stargazers_count || 0,
-            forks: repo.forks_count || 0,
-            openIssues: repo.open_issues_count || 0,
-            pushedAt: repo.pushed_at,
-          },
+        console.log(`[cache-hit] ${id}@${target.sha.slice(0, 8)} (refreshing stats & npm)`);
+        const freshStats = {
+          stars: repo.stargazers_count || 0,
+          forks: repo.forks_count || 0,
+          openIssues: repo.open_issues_count || 0,
+          pushedAt: repo.pushed_at,
         };
-        nextPluginsMap.set(idKey, cachedEntry);
+        const refreshedNpm = prevDetail.npm
+          ? await refreshNpmDownloadsIfStale({ prevNpm: prevDetail.npm })
+          : null;
+
+        let nextDetailDoc = prevDetail;
+        if (prevDetail.schemaVersion !== CONFIG.schemaVersion) {
+          nextDetailDoc = upgradeLegacyDetailToV2({
+            prevIndexEntry: prevLegacy,
+            prevDetailDoc: prevDetail,
+            statsOverride: freshStats,
+            npmOverride: refreshedNpm,
+          });
+        } else {
+          nextDetailDoc = {
+            ...prevDetail,
+            stats: freshStats,
+            ...(refreshedNpm ? { npm: refreshedNpm } : {}),
+          };
+        }
+
+        const statsChanged = JSON.stringify(prevDetail.stats) !== JSON.stringify(freshStats);
+        const npmChanged = JSON.stringify(prevDetail.npm || null) !== JSON.stringify(refreshedNpm);
+        if (prevDetail.schemaVersion !== CONFIG.schemaVersion || statsChanged || npmChanged) {
+          await fs.writeFile(detailAbsPath, JSON.stringify(nextDetailDoc, null, 2) + "\n", "utf8");
+        }
+
+        const cachedV2Entry = buildV2IndexEntry(nextDetailDoc);
+        nextPluginsMap.set(idKey, cachedV2Entry);
         if (CONFIG.targetRepo) {
-          await writeTargetSummary({ status: "cached", id, indexEntry: cachedEntry });
+          await writeTargetSummary({ status: "cached", id, indexEntry: cachedV2Entry });
         }
         continue;
       }
@@ -241,16 +281,22 @@ async function main() {
           continue;
         }
 
-        const security = await runSecurityScan({
-          sandboxDir,
-          files,
-          parsed,
-          repoFullName: id,
-          sha: target.sha,
-        });
+        const [security, candidateNpmPkg] = await Promise.all([
+          runSecurityScan({
+            sandboxDir,
+            files,
+            parsed,
+            repoFullName: id,
+            sha: target.sha,
+          }),
+          readCandidateNpmPackageName(sandboxDir),
+        ]);
+
+        const npmData = candidateNpmPkg
+          ? await fetchNpmPackageStats({ packageName: candidateNpmPkg, repoFullName: id })
+          : null;
 
         // Preserve rolling version/capability history for update permission-diff UI
-        const prevDetail = await loadJsonSafe(detailAbsPath, { history: [] });
         const historyEntry = {
           version: parsed.manifest.version,
           sha: target.sha,
@@ -260,7 +306,7 @@ async function main() {
         };
         const history = [
           historyEntry,
-          ...(prevDetail.history || []).filter((h) => h.sha !== target.sha),
+          ...((prevDetail?.history) || []).filter((h) => h.sha !== target.sha),
         ].slice(0, CONFIG.maxHistoryEntries);
 
         const rawSummary =
@@ -278,13 +324,17 @@ async function main() {
               : null;
 
         const iconUrl = buildPinnedIconUrl(id, target.sha, parsed.iconPath);
+        const requiresCredentials =
+          parsed.credentials.envVars.some((e) => e.required) ||
+          parsed.credentials.oauthProviders.length > 0;
 
-        const indexEntry = {
+        const detailDoc = buildDetailDoc({
+          schemaVersion: CONFIG.schemaVersion,
           id,
           name: parsed.displayName,
           pluginName: parsed.pluginName,
           summary: rawSummary.slice(0, 240),
-          ...(iconUrl ? { iconUrl } : {}),
+          iconUrl,
           author: {
             login: repo.owner.login,
             avatarUrl: repo.owner.avatar_url,
@@ -305,29 +355,14 @@ async function main() {
           surface: parsed.surface,
           categories: parsed.categories,
           tags: parsed.tags,
-          requiresCredentials:
-            parsed.credentials.envVars.some((e) => e.required) ||
-            parsed.credentials.oauthProviders.length > 0,
+          requiresCredentials,
           stats: {
             stars: repo.stargazers_count || 0,
             forks: repo.forks_count || 0,
             openIssues: repo.open_issues_count || 0,
             pushedAt: repo.pushed_at,
           },
-          security: {
-            riskTier: security.riskTier,
-            scannerVersion: security.scannerVersion,
-            scannedAt: security.scannedAt,
-            capabilities: security.capabilities,
-            findingCounts: security.findingCounts,
-          },
-          detailPath: detailRelPath,
-        };
-
-        const detailDoc = {
-          schemaVersion: CONFIG.schemaVersion,
-          id,
-          sha: target.sha,
+          npm: npmData,
           scannerVersion: security.scannerVersion,
           scannedAt: security.scannedAt,
           manifest: {
@@ -335,7 +370,7 @@ async function main() {
             name: parsed.pluginName,
             displayName: parsed.displayName,
             version: parsed.manifest.version,
-            minAppVersion: indexEntry.minAppVersion,
+            minAppVersion,
             mcpServers: parsed.mcpServers,
             hooks: parsed.hooks.commandHooks,
             skills: parsed.skills,
@@ -348,17 +383,20 @@ async function main() {
           securityReport: {
             riskTier: security.riskTier,
             capabilities: security.capabilities,
+            findingCounts: security.findingCounts,
             findings: security.findings,
           },
           history,
-        };
+        });
 
         await fs.mkdir(path.dirname(detailAbsPath), { recursive: true });
         await fs.writeFile(detailAbsPath, JSON.stringify(detailDoc, null, 2) + "\n", "utf8");
-        nextPluginsMap.set(idKey, indexEntry);
+
+        const v2Entry = buildV2IndexEntry(detailDoc);
+        nextPluginsMap.set(idKey, v2Entry);
 
         if (CONFIG.targetRepo) {
-          await writeTargetSummary({ status: "indexed", id, indexEntry, findings: security.findings });
+          await writeTargetSummary({ status: "indexed", id, indexEntry: v2Entry, findings: security.findings });
         }
       } finally {
         await fs.rm(sandboxDir, { recursive: true, force: true });
@@ -376,9 +414,10 @@ async function main() {
     a.id.toLowerCase() < b.id.toLowerCase() ? -1 : a.id.toLowerCase() > b.id.toLowerCase() ? 1 : 0
   );
 
-  const nextIndex = {
+  const generatedAt = new Date().toISOString();
+  const nextV2Index = {
     schemaVersion: CONFIG.schemaVersion,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     crawlerVersion: CONFIG.crawlerVersion,
     scannerVersion: CONFIG.scannerVersion,
     totalPlugins: plugins.length,
@@ -386,11 +425,34 @@ async function main() {
     plugins,
   };
 
-  await fs.writeFile(indexPath, JSON.stringify(nextIndex) + "\n", "utf8");
+  await fs.writeFile(v2IndexPath, JSON.stringify(nextV2Index) + "\n", "utf8");
+
+  // Publish single-entry schemaVersion 1 stub so legacy clients see only the marketplace update prompt
+  const clientDetailPath = path.join(CONFIG.registryDir, "plugins", ...clientRepoId.split("/")) + ".json";
+  const clientDetailDoc = await loadJsonSafe(clientDetailPath, null);
+  const legacyStubEntry = buildLegacyUpdateStubEntry({
+    clientRepoId,
+    detailDoc: clientDetailDoc,
+    previousLegacyEntry: prevLegacyMap.get(clientRepoId.toLowerCase()) || null,
+    marketplaceClient,
+    scannerVersion: CONFIG.scannerVersion,
+    generatedAt,
+  });
+  const nextLegacyIndex = {
+    schemaVersion: 1,
+    generatedAt,
+    crawlerVersion: CONFIG.crawlerVersion,
+    scannerVersion: CONFIG.scannerVersion,
+    totalPlugins: 1,
+    marketplaceClient,
+    plugins: [legacyStubEntry],
+  };
+
+  await fs.writeFile(legacyIndexPath, JSON.stringify(nextLegacyIndex) + "\n", "utf8");
 
   await pruneStaleDetails(pluginsDir, new Set(nextPluginsMap.keys()));
 
-  console.log(`[done] Published ${plugins.length} valid plugins to ${indexPath}`);
+  console.log(`[done] Published ${plugins.length} valid plugins to ${v2IndexPath} (+ 1-entry legacy stub at ${legacyIndexPath})`);
 }
 
 export {

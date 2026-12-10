@@ -1,4 +1,4 @@
-import { buildPluginPath, shouldTruncateDescription } from "./filters.js";
+import { buildPluginPath, isValidPluginId, shouldTruncateDescription } from "./filters.js";
 
 // ---------------------------------------------------------------------------
 // Formatting, Icon, Stat & Card DOM Rendering Helpers
@@ -120,7 +120,14 @@ function computeInitials(name) {
 
 export function renderPluginIcon(p, { size = 34 } = {}) {
   const iconUrl = safeHttpsImageUrl(p?.iconUrl);
-  const avatarUrl = safeHttpsImageUrl(p?.author?.avatarUrl);
+  const hasExplicitAvatar = Boolean(p?.author && "avatarUrl" in p.author);
+  const explicitAvatar = safeHttpsImageUrl(p?.author?.avatarUrl);
+  const login = typeof p?.author?.login === "string" ? p.author.login.trim() : "";
+  const derivedAvatar =
+    !hasExplicitAvatar && login && /^[A-Za-z0-9-]+$/.test(login)
+      ? safeHttpsImageUrl(`https://github.com/${encodeURIComponent(login)}.png?size=64`)
+      : "";
+  const avatarUrl = explicitAvatar || derivedAvatar;
   const primaryUrl = iconUrl || avatarUrl;
   const initials = computeInitials(p?.name || p?.pluginName || p?.id);
   const sizeClass = size >= 38 ? "avatar avatar-lg" : "avatar";
@@ -213,12 +220,46 @@ export function buildPluginHref(pluginId, basePrefix = "./") {
   return `${normalized}${rel}`;
 }
 
+const MAX_CARD_PILLS = 6;
+
+/**
+ * Clamp each card's `.pill-row` to at most 2 wrapped rows so extra pills never
+ * spill onto a 3rd row or get half-clipped.
+ */
+export function clampCardPillRows(rootEl) {
+  if (!rootEl?.querySelectorAll) return;
+  for (const row of rootEl.querySelectorAll(".card .pill-row")) {
+    const items = [...row.children];
+    for (const item of items) {
+      if (item.dataset?.rowClamped === "1") {
+        item.hidden = false;
+        delete item.dataset.rowClamped;
+      }
+    }
+    const rowTops = [];
+    for (const item of items) {
+      if (item.hidden) continue;
+      const top = item.offsetTop;
+      if (rowTops.length === 0 || top > rowTops[rowTops.length - 1] + 2) {
+        rowTops.push(top);
+      }
+      if (rowTops.length > 2) {
+        item.hidden = true;
+        item.dataset.rowClamped = "1";
+      }
+    }
+  }
+}
+
 export function renderCard(p, state, { basePrefix = "./" } = {}) {
   const risk = p.security?.riskTier || "unverified";
   const isSaved = Boolean(state.bookmarks?.has?.(p.id));
   const isExpanded = Boolean(state.expandedIds?.has?.(p.id));
-  const caps = (p.security?.capabilities || []).slice(0, 3);
-  const repoHref = safeHttpUrl(p?.repoUrl);
+  const prefixCount =
+    1 + (p.surface?.hasSidebarUi ? 1 : 0) + (p.requiresCredentials ? 1 : 0);
+  const caps = (p.security?.capabilities || []).slice(0, Math.max(0, MAX_CARD_PILLS - prefixCount));
+  const rawRepo = p?.repoUrl ?? (isValidPluginId(p?.id) ? `https://github.com/${p.id}` : "");
+  const repoHref = safeHttpUrl(rawRepo);
   const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
   const pluginHref = buildPluginHref(p?.id, basePrefix);
   const summaryText = p.summary || "No description provided.";
