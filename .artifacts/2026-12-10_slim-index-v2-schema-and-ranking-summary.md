@@ -1,7 +1,7 @@
 # Summary: Slim `index-v2.json` Schema, Legacy v1 Update Stub, Weighted Default Ranking, npm Signals & 2-Row Card Pills
 
 - **Date:** 2026-12-10
-- **Version:** `2.0.1` (`package.json`, `crawlerVersion: "2.0.0"`, `config/client-release.json` `minSupportedVersion: "1.1.0"`)
+- **Version:** `2.0.2` (`package.json`, `crawlerVersion: "2.0.0"`, `config/client-release.json` `minSupportedVersion: "1.1.0"`)
 - **Verification:** `npm test` passed (`98/98` tests across `25` suites, logged to `Logs/registry-test.log`).
 
 ## Created Files

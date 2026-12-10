@@ -2,12 +2,12 @@ import path from "node:path";
 import { validatePinnedIconUrl } from "./icon-resolver.mjs";
 import { isValidNpmPackageName } from "./npm-client.mjs";
 import {
+  COMMIT_SHA_RE,
   DETAIL_PATH_RE,
   readJsonWithStats,
   REPO_ID_RE,
   SEMVER_RE,
   SHA256_RE,
-  SHA40_RE,
   VALID_COMPONENTS,
   VALID_RISK_TIERS,
   VALID_SEVERITIES,
@@ -41,8 +41,8 @@ function validateReleaseBlock(v, file, ctx, id, release) {
     return;
   }
   v.assertString(file, `${ctx}.ref`, release.ref);
-  if (!SHA40_RE.test(release.sha || "")) {
-    v.error(file, `${ctx}.sha`, `Expected 40-char lowercase hex commit SHA, got "${release.sha}"`);
+  if (!COMMIT_SHA_RE.test(release.sha || "")) {
+    v.error(file, `${ctx}.sha`, `Expected 40-char or 64-char lowercase hex commit SHA, got "${release.sha}"`);
   }
   const expectedTarball = `https://api.github.com/repos/${id}/tarball/${release.sha}`;
   if (release.tarballUrl !== expectedTarball) {

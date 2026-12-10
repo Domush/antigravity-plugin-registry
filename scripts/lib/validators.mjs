@@ -4,6 +4,7 @@ import path from "node:path";
 export const REPO_ID_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 export const SHA40_RE = /^[a-f0-9]{40}$/;
 export const SHA256_RE = /^[a-f0-9]{64}$/;
+export const COMMIT_SHA_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 export const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 export const DETAIL_PATH_RE = /^plugins\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\.json$/;
 
@@ -169,10 +170,10 @@ export async function validateDenylist(v, publicDir) {
         return;
       }
       if (!REPO_ID_RE.test(entry.id || "")) v.error(file, `${p}.id`, `Invalid owner/repo "${entry.id}"`);
-      if (!SHA40_RE.test((entry.sha || "").toLowerCase())) {
-        v.error(file, `${p}.sha`, `Expected 40-char hex commit SHA, got "${entry.sha}"`);
+      if (!COMMIT_SHA_RE.test((entry.sha || "").toLowerCase())) {
+        v.error(file, `${p}.sha`, `Expected 40-char or 64-char hex commit SHA, got "${entry.sha}"`);
       }
-      if (REPO_ID_RE.test(entry.id || "") && SHA40_RE.test((entry.sha || "").toLowerCase())) {
+      if (REPO_ID_RE.test(entry.id || "") && COMMIT_SHA_RE.test((entry.sha || "").toLowerCase())) {
         blockedShas.add(`${entry.id.toLowerCase()}@${entry.sha.toLowerCase()}`);
       }
       v.assertString(file, `${p}.reason`, entry.reason);

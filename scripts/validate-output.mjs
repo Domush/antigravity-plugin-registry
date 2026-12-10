@@ -10,9 +10,9 @@ import {
 } from "./lib/output-validators.mjs";
 import {
   collectAllFiles,
+  COMMIT_SHA_RE,
   readJsonWithStats,
   SEMVER_RE,
-  SHA40_RE,
   VALID_COMPONENTS,
   VALID_FINDING_LAYERS,
   VALID_RISK_TIERS,
@@ -233,7 +233,7 @@ async function validatePluginDetailV2(v, indexEntry, { blockedShas }) {
     const seenHistoryShas = new Set();
     doc.history.forEach((h, i) => {
       const p = `history[${i}]`;
-      if (!SHA40_RE.test(h?.sha || "")) v.error(relPath, `${p}.sha`, "Invalid 40-char commit SHA");
+      if (!COMMIT_SHA_RE.test(h?.sha || "")) v.error(relPath, `${p}.sha`, "Invalid commit SHA");
       else if (seenHistoryShas.has(h.sha)) v.error(relPath, `${p}.sha`, `Duplicate SHA "${h.sha}" in history`);
       else seenHistoryShas.add(h.sha);
 

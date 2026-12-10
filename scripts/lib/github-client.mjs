@@ -157,7 +157,7 @@ export function createGitHubClient({
       const commit = await githubJson(
         `/repos/${fullName}/commits/${encodeURIComponent(latestRelease.tag_name)}`
       );
-      if (commit?.sha) {
+      if (commit?.sha && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(commit.sha)) {
         return {
           ref: latestRelease.tag_name,
           sha: commit.sha,
@@ -171,8 +171,8 @@ export function createGitHubClient({
     const headCommit = await githubJson(
       `/repos/${fullName}/commits/${encodeURIComponent(defaultBranch)}`
     );
-    if (!headCommit?.sha) {
-      throw new Error(`Could not resolve HEAD commit for ${fullName}`);
+    if (!headCommit?.sha || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(headCommit.sha)) {
+      throw new Error(`Could not resolve valid commit SHA for ${fullName}`);
     }
 
     return {

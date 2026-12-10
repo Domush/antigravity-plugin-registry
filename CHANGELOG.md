@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.2] - 2026-12-10
+
+### Fixed
+- **SHA-256 Git Commit Support:** Accepts both 40-character SHA-1 and 64-character SHA-256 Git commit hashes during release resolution and schema validation.
+
 ## [2.0.1] - 2026-12-10
 
 ### Improved

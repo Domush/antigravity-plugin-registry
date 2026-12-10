@@ -307,6 +307,27 @@ describe("scripts/validate-output.mjs — end-to-end v1 stub + v2 catalog pass a
     });
   });
 
+  it("accepts 64-char SHA-256 Git commit SHAs alongside 40-char SHA-1 commit SHAs", async () => {
+    await withTempDir(async (tmp) => {
+      const publicDir = path.join(tmp, "public");
+      const { indexV2Doc, detailDoc, detailRelPath } = await buildValidPublicRegistry(publicDir);
+
+      const sha256Commit = "efb764c9fb3f6e1074d8fd351f884d0fd22c7524f25b170c10b44009bf324322";
+      detailDoc.sha = sha256Commit;
+      detailDoc.release.sha = sha256Commit;
+      detailDoc.release.tarballUrl = `https://api.github.com/repos/${detailDoc.id}/tarball/${sha256Commit}`;
+      detailDoc.history[0].sha = sha256Commit;
+      await writeFixtureFiles(publicDir, {
+        "index-v2.json": indexV2Doc,
+        [detailRelPath]: detailDoc,
+      });
+
+      const res = await runValidateOutput(publicDir);
+      assert.equal(res.code, 0, `Expected pass for SHA-256 commit, got stderr:\n${res.stderr}`);
+      assert.match(res.stdout, /PASSED: 1 plugin\(s\)/);
+    });
+  });
+
   it("blocks deployment when a denylisted repo, mutable tarball URL, secret leak, parity drift, or orphan file appears", async () => {
     await withTempDir(async (tmp) => {
       const publicDir = path.join(tmp, "public");
