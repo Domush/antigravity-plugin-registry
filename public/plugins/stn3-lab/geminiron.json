@@ -1,0 +1,1249 @@
+{
+  "schemaVersion": 2,
+  "id": "stn3-lab/geminiron",
+  "name": "GeminIron",
+  "pluginName": "geminiron",
+  "summary": "An orchestration layer for Antigravity that delegates execution to the local coding agents you already have, powered by any LLM.",
+  "author": {
+    "login": "stn3-lab",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/13452500?v=4",
+    "url": "https://github.com/stn3-lab"
+  },
+  "repoUrl": "https://github.com/stn3-lab/geminiron",
+  "license": "UNKNOWN",
+  "version": "0.2.0",
+  "minAppVersion": "2.34.0",
+  "sha": "2c3a519ccd228a86e5e1d267622a7bf0f29d5fef",
+  "release": {
+    "ref": "master",
+    "sha": "2c3a519ccd228a86e5e1d267622a7bf0f29d5fef",
+    "tarballUrl": "https://api.github.com/repos/stn3-lab/geminiron/tarball/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef",
+    "contentTreeSha256": "586f90f867dafdabcd427a23a731d7ee8e44a1b52a6ed63e4b7795f8f8080dba",
+    "archiveBytes": 2442306,
+    "publishedAt": "2026-12-09T22:03:41Z"
+  },
+  "surface": {
+    "hasSidebarUi": true,
+    "uiSlots": [
+      "aux_pane",
+      "file"
+    ],
+    "components": [
+      "hooks",
+      "mcp_stdio",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "agent-orchestration",
+    "antigravity"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 3,
+    "pushedAt": "2026-12-10T03:57:07Z"
+  },
+  "npmCheckedAt": "2026-12-10T19:41:08.158Z",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-10T19:41:08.158Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "geminiron",
+    "displayName": "GeminIron",
+    "version": "0.2.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "geminiron_bridge",
+        "runtimeName": "geminiron_geminiron_bridge",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dist/server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "geminiron-agy-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "read_file|view_file|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|apply_patch|run_command|schedule|call_mcp_tool",
+        "type": "command",
+        "command": "node ./dist/hook-guard.mjs",
+        "prompt": null,
+        "timeout": 10
+      }
+    ],
+    "skills": [
+      {
+        "name": "delegate-and-review",
+        "slashCommand": "/delegate-and-review",
+        "description": "Use this skill for coding, debugging, refactoring, UI, or codebase exploration work when AGY should stay product-facing while delegating all execution to local DeepSeek Harness (default), Claude Code, and Codex CLI workers through GeminIron",
+        "disableModelInvocation": false,
+        "file": "skills/delegate-and-review/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/delegate-and-review"
+    ],
+    "mcpServerNames": [
+      "geminiron_geminiron_bridge"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "PreToolUse",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"assets/geminiron-reveal.gif\" alt=\"GeminIron armor suit-up reveal\" width=\"480\">\n</p>\n\n<h1 align=\"center\">GeminIron</h1>\n\n<p align=\"center\">An orchestration layer for Antigravity that delegates execution to the local coding agents you already have, powered by any LLM.</p>\n\n## What it does\n\nGeminIron keeps Antigravity in the product and architecture control room. Reading code, editing code, and\nrunning tests are handed off to the local coding agents already installed on your machine through one bridge:\n`dsh` (DeepSeek Harness, the default), `claude` (Claude Code), or `codex` (Codex CLI), with no opinion about\nwhich model runs underneath.\n\nThe trade is deliberate: a small, controlled quality cost in exchange for a very large token and cost\nleverage. Antigravity's planning context is expensive and compounds with every turn. A local executor burns\nits own cheap context on the file work and returns a bounded summary plus a diff, so you review the outcome\ninstead of paying to re-read the transcript.\n\nThe always-visible **Agent Flow** side panel opens with `open_side_panel` (not a throwaway inline card) and\nshares one surface with the live **Context & Usage** view, so architecture decisions, delegated work, and\ncontext pressure stay in the same cockpit.\n\n### One-Prompt Install\n\nCopy this prompt to the agent inside Antigravity (or any coding agent with shell access) and let it install\nGeminIron for you.\n\n```text\nInstall the GeminIron Antigravity plugin on this machine.\n\n1. Prefer the prebuilt release: download the newest geminiron-v*.tar.gz from\n   https://github.com/stn3/geminiron/releases/latest and extract it into\n   ~/.gemini/config/plugins/geminiron (create the directory first). The archive\n   already contains plugin.json, hooks.json, mcp_config.json, dist/, assets/,\n   rules/, skills/ and the docs, so it needs no build step.\n2. If no release is available or the network is restricted, build from source:\n   git clone https://github.com/stn3/geminiron.git\n   cd geminiron && npm ci && npm --prefix ui ci\n   npm run publish:local\n3. Verify that ~/.gemini/config/plugins/geminiron/dist/server.mjs exists and\n   that ~/.gemini/antigravity/plugin_data/geminiron/.package-id contains\n   com.stn3.geminiron.\n4. Tell me to toggle GeminIron off/on in the left sidebar Customizations\n   (or restart Antigravity) so the MCP server reloads.\n```\n\nRequirements: Antigravity, Node.js 18 or newer, and at least one of `dsh`, `claude`, or `codex` on `PATH`.\n`dsh` is the default executor; the others are used when you ask for them, or when a review should run on a\ndifferent engine than the implementer. From a source checkout, `npm run publish:local` runs the full\nverification gate (typecheck, build, tests) and syncs the runtime plugin into\n`~/.gemini/config/plugins/geminiron`; set `GEMINIRON_PLUGIN_DIR` to publish elsewhere.\n\n<details>\n<summary>Manual install from a terminal</summary>\n\n```bash\ngit clone https://github.com/stn3/geminiron.git && cd geminiron\nnpm ci && npm --prefix ui ci\nnpm run publish:local\n```\n\n</details>\n\n### Everyday use\n\n- **Ship a change** — \"Refactor billing to the new pricing API and make the tests pass.\" Antigravity plans it, dispatches it to `dsh`, and reports the outcome and the diff.\n- **Understand a codebase** — \"Map where auth lives before we touch anything.\" A read-only explorer job returns the paths, constraints, and risks.\n- **Get a second opinion** — \"Have Claude review what Codex just wrote.\" The reviewer runs on a different engine than the implementer.\n\n### Where you work\n\nGeminIron opens in Antigravity's side panel through `open_side_panel`; the inline dashboard is opt-in with\n`open_dashboard`. The panel keeps the task graph, the Brain Orb, and `Context & Usage` telemetry visible\nwhile the delegated work runs.\n\n## Benchmarks / Real-World Impact\n\nGeminIron's promise is leverage: the same work for far fewer of the expensive planning tokens. Numbers below are filled in by the upcoming A/B benchmark, not estimated.\n\n**Token leverage per task** — where the tokens are actually spent.\n\n| Scenario | Antigravity tokens | Local executor tokens | Leverage (AGY ÷ executor) | Notes |\n| --- | --- | --- | --- | --- |\n| One-line fix | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n| Single-module feature | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n| Multi-module refactor | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n| Read-only exploration | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n\n**Same task, with and without GeminIron** — cost, time, and quality side by side.\n\n| Task | Mode | Cost | Wall time | Quality | Verdict |\n| --- | --- | --- | --- | --- | --- |\n| Single-module feature | Antigravity does the edits | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n| Single-module feature | GeminIron + `dsh` | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n| Multi-module refactor | Antigravity does the edits | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n| Multi-module refactor | GeminIron + `dsh` | *TBD* | *TBD* | *TBD* | *TBD — next milestone A/B benchmark* |\n\nQuality is scored on the same acceptance checks per task (tests pass, review approved, no out-of-scope changes), so the comparison does not reward speed at the expense of correctness.\n\n## Going deeper\n\nArchitecture, environment variables, executor configuration, hook guard, telemetry contract, and build/release instructions live in [DEVELOPMENT.md](DEVELOPMENT.md) — the developer and agent specification.\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 75,
+      "medium": 25,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"geminiron-agy-guard\" executes a shell command on PreToolUse (matcher: read_file|view_file|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|apply_patch|run_command|schedule|call_mcp_tool).",
+        "file": "hooks.json",
+        "line": 10,
+        "snippet": "node ./dist/hook-guard.mjs",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/hooks.json#L10"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/build-info.mjs",
+        "line": 32,
+        "snippet": "const sha = execFileSync(\"git\", [\"rev-parse\", \"--short\", \"HEAD\"], { cwd: rootDir, encoding: \"utf8\", stdio: [\"ignore\", \"pipe\", \"ignore\"], }).trim();",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/build-info.mjs#L32"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/publish.mjs",
+        "line": 176,
+        "snippet": "const result = spawnSync(invocation.command, invocation.args, { cwd: REPO_ROOT, env: process.env, stdio: \"inherit\", shell: false, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/publish.mjs#L176"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/ui-dev.mjs",
+        "line": 51,
+        "snippet": "const res = spawnSync(process.execPath, [path.join(uiDir, \"build.mjs\")], { cwd: uiDir, stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/ui-dev.mjs#L51"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/ui-dev.mjs",
+        "line": 63,
+        "snippet": "const existing = /<meta\\s+name=[\"']agent-flow-surface[\"'][^>]*>/i.exec(html);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/ui-dev.mjs#L63"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/ui-dev.mjs",
+        "line": 67,
+        "snippet": "const head = /<head[^>]*>/i.exec(html);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/ui-dev.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "scripts/ui-dev.mjs",
+        "line": 85,
+        "snippet": "const res = spawnSync(process.execPath, [path.join(rootDir, \"scripts\", \"build.mjs\")], { cwd: rootDir, stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/ui-dev.mjs#L85"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/agy_timing.test.ts",
+        "line": 113,
+        "snippet": "db.exec(\"CREATE TABLE steps (idx INTEGER PRIMARY KEY, metadata BLOB)\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/agy_timing.test.ts#L113"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/brain_state.ts",
+        "line": 599,
+        "snippet": "const result = spawnSync(process.execPath, [\"-e\", SYNC_RPC_SCRIPT], { input: JSON.stringify({ url: config.url, token: config.token, conversationId, timeoutMs: BRAIN_RPC_TIMEOUT_MS,",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/brain_state.ts#L599"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/context/helpers.ts",
+        "line": 139,
+        "snippet": "/^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:[.,](\\d{1,9}))?)?)?(Z|[+-]\\d{2}:?\\d{2})?$/.exec( source, );",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/context/helpers.ts#L139"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/context/helpers.ts",
+        "line": 155,
+        "snippet": "const zoneMatch = /^([+-])(\\d{2}):?(\\d{2})$/.exec(zone)!;",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/context/helpers.ts#L155"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/context/sqlite_reader.ts",
+        "line": 51,
+        "snippet": "const match = TITLE_RE.exec(content);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/context/sqlite_reader.ts#L51"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/context/trajectory_rows.ts",
+        "line": 108,
+        "snippet": "/(?:^|\\n)Created At:\\s*([^\\n]+)\\nCompleted At:\\s*([^\\n]+)/.exec( text(step.content), );",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/context/trajectory_rows.ts#L108"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/context/trajectory_rows.ts",
+        "line": 251,
+        "snippet": "const request = /<USER_REQUEST>([\\s\\S]*?)<\\/USER_REQUEST>/i.exec(source);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/context/trajectory_rows.ts#L251"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/cockpit/context/transcript_reader.ts",
+        "line": 41,
+        "snippet": "while ((match = FILE_URI_RE.exec(step.content)) !== null) {",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/context/transcript_reader.ts#L41"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/hook_guard.test.ts",
+        "line": 22,
+        "snippet": "const result = spawnSync(process.execPath, [path.join(PLUGIN_DIR, \"scripts\", \"build.mjs\")], { cwd: PLUGIN_DIR, encoding: \"utf8\", });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/guard/hook_guard.test.ts#L22"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/guard/hook_guard.test.ts",
+        "line": 48,
+        "snippet": "const proc = spawnSync(process.execPath, [GUARD], { input: rawInput, encoding: \"utf8\", timeout: 20000, env, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/guard/hook_guard.test.ts#L48"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/capabilities.ts",
+        "line": 167,
+        "snippet": "const result = spawnSync(bin, [\"--version\"], { env: env as NodeJS.ProcessEnv, encoding: \"utf8\", timeout: VERSION_PROBE_TIMEOUT_MS, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/capabilities.ts#L167"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/capabilities.ts",
+        "line": 202,
+        "snippet": "child = spawn(bin, [\"--version\"], { env: env as NodeJS.ProcessEnv, windowsHide: true, stdio: [\"ignore\", \"pipe\", \"pipe\"], });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/capabilities.ts#L202"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/diff_and_batches.test.ts",
+        "line": 49,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd: repo, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/diff_and_batches.test.ts#L49"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/diff_and_batches.test.ts",
+        "line": 742,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd: repo, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/diff_and_batches.test.ts#L742"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/dsh.test.ts",
+        "line": 68,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/dsh.test.ts#L68"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/dsh.ts",
+        "line": 236,
+        "snippet": "result = spawnSync(\"git\", [\"rev-parse\", \"--git-common-dir\"], { cwd: effective, encoding: \"utf8\", timeout: 10_000, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/dsh.ts#L236"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/dsh.ts",
+        "line": 257,
+        "snippet": "const top = spawnSync(\"git\", [\"rev-parse\", \"--show-toplevel\"], { cwd: effective, encoding: \"utf8\", timeout: 10_000, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/dsh.ts#L257"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/dsh.ts",
+        "line": 374,
+        "snippet": "const match = DENIAL_MARKER_RE.exec(raw.trimStart());",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/dsh.ts#L374"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/git_ops.test.ts",
+        "line": 69,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/git_ops.test.ts#L69"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/git_ops.test.ts",
+        "line": 107,
+        "snippet": "spawnSync(\"git\", [\"worktree\", \"prune\"], { cwd: repoRoot });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/git_ops.test.ts#L107"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/git_ops.ts",
+        "line": 27,
+        "snippet": "const result = spawnSync(\"git\", [\"-c\", \"core.quotePath=false\", ...args], { cwd, encoding: \"utf8\", timeout, maxBuffer: 64 * 1024 * 1024, env: env ?? process.env, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/git_ops.ts#L27"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/git_ops.ts",
+        "line": 633,
+        "snippet": "const patchRes = spawnSync( \"git\", [\"-c\", \"core.quotePath=false\", \"diff\", \"--binary\", \"HEAD\"], { cwd: worktreeRoot, timeout: 30_000, maxBuffer: 64 * 1024 * 1024, }, );",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/git_ops.ts#L633"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/git_ops.ts",
+        "line": 653,
+        "snippet": "const checkRes = spawnSync(\"git\", [\"apply\", \"--check\", \"-\"], { cwd: targetRepoRoot, input: patchBytes, timeout: 30_000, maxBuffer: 64 * 1024 * 1024, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/git_ops.ts#L653"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/git_ops.ts",
+        "line": 670,
+        "snippet": "const applyRes = spawnSync(\"git\", [\"apply\", \"-\"], { cwd: targetRepoRoot, input: patchBytes, timeout: 30_000, maxBuffer: 64 * 1024 * 1024, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/git_ops.ts#L670"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/helpers.ts",
+        "line": 267,
+        "snippet": "result = spawnSync(\"git\", [\"rev-parse\", \"--git-common-dir\"], { cwd, encoding: \"utf8\", timeout: 10_000, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/helpers.ts#L267"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/jobs.test.ts",
+        "line": 200,
+        "snippet": "spawnSync(\"git\", args, { cwd: repo, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/jobs.test.ts#L200"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/jobs.test.ts",
+        "line": 238,
+        "snippet": "const child = execFile( process.execPath, args, { timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: process.env, encoding: \"utf8\", }, (error, stdout, stderr) => { if (error && ",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/jobs.test.ts#L238"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/jobs.test.ts",
+        "line": 435,
+        "snippet": "const dead = spawn(process.execPath, [\"-e\", \"process.exit(0)\"]);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/jobs.test.ts#L435"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/jobs.test.ts",
+        "line": 486,
+        "snippet": "const dead = spawn(process.execPath, [\"-e\", \"process.exit(0)\"]);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/jobs.test.ts#L486"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/jobs.test.ts",
+        "line": 712,
+        "snippet": "const child = spawn(process.execPath, [\"-e\", \"setTimeout(() => {}, 60000)\"], { detached: true, stdio: \"ignore\", });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/jobs.test.ts#L712"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/jobs/runner.ts",
+        "line": 204,
+        "snippet": "childProcess = spawn(cmd[0], cmd.slice(1), { cwd: effectiveCwd, env: spawnEnv, stdio: [stdinText !== null ? \"pipe\" : \"ignore\", outFd, errFd], detached: true, });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/jobs/runner.ts#L204"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/bootstrap.test.ts",
+        "line": 241,
+        "snippet": "const result = spawnSync(process.execPath, [serverPath], { input: \"\", encoding: \"utf8\", timeout: 30000, env: { ...process.env, PLUGIN_DATA: path.join(blocker, \"state\"), GEMINIRON_S",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/mcp/bootstrap.test.ts#L241"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/cli_command.test.ts",
+        "line": 104,
+        "snippet": "assert.equal(spawnSync(\"git\", [\"add\", \"sub\"], { cwd: repo, encoding: \"utf8\" }).status, 0);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/mcp/cli_command.test.ts#L104"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/cli_command.test.ts",
+        "line": 106,
+        "snippet": "spawnSync(\"git\", [\"commit\", \"-m\", \"sub\"], { cwd: repo, encoding: \"utf8\" }).status,",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/mcp/cli_command.test.ts#L106"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/project_scope.test.ts",
+        "line": 104,
+        "snippet": "spawnSync(\"git\", [\"worktree\", \"add\", \"-b\", \"linked\", linked, \"HEAD\"], { cwd: repo, encoding: \"utf8\", }).status,",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/mcp/project_scope.test.ts#L104"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/project_scope.test.ts",
+        "line": 1275,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd: repo, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/mcp/project_scope.test.ts#L1275"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/resources.ts",
+        "line": 45,
+        "snippet": "const existing = /<meta\\s+name=[\"']agent-flow-surface[\"'][^>]*>/i.exec(html);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/mcp/resources.ts#L45"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/mcp/resources.ts",
+        "line": 49,
+        "snippet": "const head = /<head[^>]*>/i.exec(html);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/mcp/resources.ts#L49"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/shared/utils.test.ts",
+        "line": 66,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/shared/utils.test.ts#L66"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/shared/utils.ts",
+        "line": 300,
+        "snippet": "spawnSync(\"taskkill\", [\"/pid\", String(pid), \"/T\", \"/F\"], { stdio: \"ignore\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/shared/utils.ts#L300"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/telemetry/stream_parser.test.ts",
+        "line": 44,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/telemetry/stream_parser.test.ts#L44"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/telemetry/stream_parser.ts",
+        "line": 314,
+        "snippet": "const match = SHELL_WRAPPER_RE.exec(text);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/telemetry/stream_parser.ts#L314"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/telemetry/telemetry.ts",
+        "line": 595,
+        "snippet": "const statFiles = /(\\d+)\\s+files?\\s+changed/.exec(stat);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/telemetry/telemetry.ts#L595"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/telemetry/telemetry.ts",
+        "line": 596,
+        "snippet": "const insertions = /(\\d+)\\s+insertions?\\(\\+\\)/.exec(stat);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/telemetry/telemetry.ts#L596"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/telemetry/telemetry.ts",
+        "line": 597,
+        "snippet": "const deletions = /(\\d+)\\s+deletions?\\(-\\)/.exec(stat);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/telemetry/telemetry.ts#L597"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/conversation_store.ts",
+        "line": 132,
+        "snippet": "const result = spawnSync( \"sqlite3\", [ \"-readonly\", \"-batch\", dbPath, \"SELECT COUNT(*) || '|' || IFNULL(MAX(idx), -1) FROM steps;\", ], { encoding: \"utf8\", timeout: 2_000, maxBuffer",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/conversation_store.ts#L132"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/ls_hub.ts",
+        "line": 396,
+        "snippet": "const result = spawnSync(\"lsof\", [\"-t\", \"--\", lockFile], { encoding: \"utf8\", timeout: DEFAULT_LSOF_TIMEOUT_MS, maxBuffer: 64 * 1024, stdio: [\"ignore\", \"pipe\", \"ignore\"], windowsHid",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/ls_hub.ts#L396"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/notifier.test.ts",
+        "line": 737,
+        "snippet": "const child = spawn(process.execPath, [\"-e\", \"setTimeout(() => {}, 60000)\"], { detached: true, stdio: \"ignore\", });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/notifier.test.ts#L737"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/pending_completions.test.ts",
+        "line": 337,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd: repo, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/pending_completions.test.ts#L337"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/pending_completions.test.ts",
+        "line": 540,
+        "snippet": "const child = spawn( process.execPath, [ \"-e\", [ \"const fs=require('fs');\", `const lock=${JSON.stringify(lockPath)};`, \"fs.writeFileSync(lock,'child',{flag:'wx'});\", \"setTimeout(()",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/pending_completions.test.ts#L540"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/wait_jobs.test.ts",
+        "line": 17,
+        "snippet": "const result = spawnSync(process.execPath, [path.join(PLUGIN_DIR, \"scripts\", \"build.mjs\")], { cwd: PLUGIN_DIR, encoding: \"utf8\", });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/wait_jobs.test.ts#L17"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/wait_jobs.test.ts",
+        "line": 66,
+        "snippet": "const result = spawnSync(process.execPath, [\"-e\", \"process.exit(0)\"]);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/wait_jobs.test.ts#L66"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/wait_jobs.test.ts",
+        "line": 79,
+        "snippet": "const result = spawnSync( process.execPath, [WAITER, ...args, \"--poll-sec\", \"0.05\", \"--max-wait-sec\", \"2\"], { encoding: \"utf8\", timeout: 5000, env: cleanEnv() }, );",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/wait_jobs.test.ts#L79"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/wait_jobs.test.ts",
+        "line": 122,
+        "snippet": "const child = spawn( process.execPath, [ WAITER, \"finalizing\", \"--state-dir\", state, \"--poll-sec\", \"0.05\", \"--max-wait-sec\", \"5\", \"--dead-pid-grace-sec\", \"30\", ], { env: cleanEnv()",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/wait_jobs.test.ts#L122"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/wake/wake_anchor.test.ts",
+        "line": 97,
+        "snippet": "const result = spawnSync(\"git\", args, { cwd: repo, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/wake/wake_anchor.test.ts#L97"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/app/normalize.ts",
+        "line": 350,
+        "snippet": "const match = /^\\s*(.+?)\\s*\\|\\s*(\\d+)\\s*([+-]*)\\s*$/.exec(line);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/app/normalize.ts#L350"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/cockpitContract.test.ts",
+        "line": 704,
+        "snippet": "const res = spawnSync(\"git\", args, { cwd, encoding: \"utf8\" });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/cockpitContract.test.ts#L704"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/contract/jobs.ts",
+        "line": 138,
+        "snippet": "const match = /^\\s*(.+?)\\s*\\|\\s*(\\d+)\\s*([+-]*)\\s*$/.exec(line);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/contract/jobs.ts#L138"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/fileUri.ts",
+        "line": 94,
+        "snippet": "const windowsDriveMatch = /^([a-zA-Z]):[\\\\/]/.exec(rawPath);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/fileUri.ts#L94"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/fileUri.ts",
+        "line": 97,
+        "snippet": "const cwdDrive = /^([a-zA-Z]):[\\\\/]/.exec(cwdRaw);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/fileUri.ts#L97"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/gitGraph.test.ts",
+        "line": 352,
+        "snippet": "const rail = /^M[\\d.]+,([\\d.]+) L[\\d.]+,([\\d.]+) C/.exec(curve.d);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/gitGraph.test.ts#L352"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/gitGraph.test.ts",
+        "line": 396,
+        "snippet": ".map((part) => /d=\"([^\"]+)\"/.exec(part)?.[1] ?? \"\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/gitGraph.test.ts#L396"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/gitGraph.test.ts",
+        "line": 837,
+        "snippet": "const rail = /^M([\\d.]+),([\\d.]+) L([\\d.]+),([\\d.]+) C/.exec(aCurve.d);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/gitGraph.test.ts#L837"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/gitGraph.test.ts",
+        "line": 1016,
+        "snippet": "const rail = /^M([\\d.]+),([\\d.]+) L([\\d.]+),([\\d.]+) C/.exec(curve.d);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/gitGraph.test.ts#L1016"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/gitGraphMerge.test.ts",
+        "line": 389,
+        "snippet": "const match = /^M([\\d.]+),([\\d.]+) L([\\d.]+),([\\d.]+) C([\\d.]+),([\\d.]+) ([\\d.]+),([\\d.]+) ([\\d.]+),([\\d.]+)$/.exec( tall, );",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/gitGraphMerge.test.ts#L389"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/topology.test.ts",
+        "line": 1079,
+        "snippet": "const canvas = /\\.gi-star-canvas \\{([\\s\\S]*?)\\}/.exec(css)?.[1] ?? \"\";",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/topology.test.ts#L1079"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/topology.test.ts",
+        "line": 1088,
+        "snippet": "const map = /\\.gi-star-map \\{([\\s\\S]*?)\\}/.exec(css)?.[1] ?? \"\";",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/topology.test.ts#L1088"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "ui/src/cockpit/topology.test.ts",
+        "line": 1091,
+        "snippet": "const stage = /\\.gi-star-stage \\{([\\s\\S]*?)\\}/.exec(css)?.[1] ?? \"\";",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/ui/src/cockpit/topology.test.ts#L1091"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-info.mjs",
+        "line": 103,
+        "snippet": "writeFileSync(buildInfoPath(distDir), `${JSON.stringify(buildInfo, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/build-info.mjs#L103"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/publish.mjs",
+        "line": 187,
+        "snippet": "fs.rmSync(target, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/publish.mjs#L187"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/publish.mjs",
+        "line": 212,
+        "snippet": "fs.rmSync(stale, { force: true });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/publish.mjs#L212"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/publish.mjs",
+        "line": 237,
+        "snippet": "fs.rmSync(artifact, { force: true });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/publish.mjs#L237"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/publish.mjs",
+        "line": 288,
+        "snippet": "fs.writeFileSync(path.join(STATE_DIR, \".package-id\"), `${PACKAGE_ID}\\n`);",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/publish.mjs#L288"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/publish.mjs",
+        "line": 295,
+        "snippet": "const response = await fetch( `http://${address}/exa.language_server_pb.LanguageServerService/RefreshMcpServers`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\", \"",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/scripts/publish.mjs#L295"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "shared/contracts/contracts.test.ts",
+        "line": 83,
+        "snippet": "fs.rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/shared/contracts/contracts.test.ts#L83"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "shared/contracts/contracts.test.ts",
+        "line": 697,
+        "snippet": "fs.writeFileSync(target, `${steps.map((step) => JSON.stringify(step)).join(\"\\n\")}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/shared/contracts/contracts.test.ts#L697"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "shared/contracts/contracts.test.ts",
+        "line": 707,
+        "snippet": "fs.writeFileSync(stdoutPath, \"done\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/shared/contracts/contracts.test.ts#L707"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "shared/contracts/contracts.test.ts",
+        "line": 708,
+        "snippet": "fs.writeFileSync(stderrPath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/shared/contracts/contracts.test.ts#L708"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "shared/contracts/contracts.test.ts",
+        "line": 709,
+        "snippet": "fs.writeFileSync(lastMsgPath, \"Contracts aligned.\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/shared/contracts/contracts.test.ts#L709"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "shared/contracts/contracts.test.ts",
+        "line": 776,
+        "snippet": "fs.writeFileSync( path.join(fixture.state, \"config.json\"), JSON.stringify({ delegation_granularity: \"fine\", default_executor: \"codex\", strict_delegate: false, poll_guard_enabled: f",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/shared/contracts/contracts.test.ts#L776"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/agy_timing.test.ts",
+        "line": 134,
+        "snippet": "fs.rmSync(base, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/agy_timing.test.ts#L134"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 58,
+        "snippet": "fs.rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L58"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 115,
+        "snippet": "fs.writeFileSync(target, `${steps.map((step) => JSON.stringify(step)).join(\"\\n\")}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L115"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 145,
+        "snippet": "fs.writeFileSync(stdoutPath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L145"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 146,
+        "snippet": "fs.writeFileSync(stderrPath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L146"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 147,
+        "snippet": "fs.writeFileSync(lastMsgPath, String(meta.summary ?? \"\"), \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L147"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 171,
+        "snippet": "fs.writeFileSync(target, `#!/bin/sh\\necho \"${version}\"\\n`, { mode: 0o755 });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L171"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 402,
+        "snippet": "fs.rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L402"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 468,
+        "snippet": "fs.writeFileSync( target, `${steps.map((step) => JSON.stringify(step)).join(\"\\n\")}\\n`, \"utf8\", );",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L468"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 484,
+        "snippet": "fs.writeFileSync(stdoutPath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L484"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 485,
+        "snippet": "fs.writeFileSync(stderrPath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L485"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/attention.test.ts",
+        "line": 486,
+        "snippet": "fs.writeFileSync(lastMsgPath, String(meta.summary ?? \"\"), \"utf8\");",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/attention.test.ts#L486"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/cockpit/brain_state.test.ts",
+        "line": 61,
+        "snippet": "fs.rmSync(dir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/stn3-lab/geminiron/blob/2c3a519ccd228a86e5e1d267622a7bf0f29d5fef/src/cockpit/brain_state.test.ts#L61"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.2.0",
+      "sha": "2c3a519ccd228a86e5e1d267622a7bf0f29d5fef",
+      "scannedAt": "2026-12-10T19:41:08.158Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
