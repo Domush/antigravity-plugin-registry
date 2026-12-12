@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "id": "N0I0C0K/agy-guardian",
+  "name": "AGY Guardian",
+  "pluginName": "agy-guardian",
+  "summary": "Codex-style PreToolUse approval guardian: millisecond passthrough for sandboxed actions and multi-provider LLM risk review for unsandboxed or external calls.",
+  "author": {
+    "login": "N0I0C0K",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/30338746?v=4",
+    "url": "https://github.com/N0I0C0K"
+  },
+  "repoUrl": "https://github.com/N0I0C0K/agy-guardian",
+  "license": "MIT",
+  "version": "0.3.0",
+  "minAppVersion": null,
+  "sha": "c05dcfa09b4d43103b62c91d7c6b39a0c0a5de10",
+  "release": {
+    "ref": "main",
+    "sha": "c05dcfa09b4d43103b62c91d7c6b39a0c0a5de10",
+    "tarballUrl": "https://api.github.com/repos/N0I0C0K/agy-guardian/tarball/c05dcfa09b4d43103b62c91d7c6b39a0c0a5de10",
+    "contentTreeSha256": "fa2a64ae49d49f5f60c99df0329210270d443e51e5d1357ab48f9695585c75dc",
+    "archiveBytes": 37052,
+    "publishedAt": "2026-12-03T05:53:04Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "security",
+    "permissions",
+    "auto-approve",
+    "guardian",
+    "hooks",
+    "agy",
+    "antigravity"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-03T05:54:27Z"
+  },
+  "npmCheckedAt": "2026-12-12T18:15:32.721Z",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-12T18:15:32.721Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-guardian",
+    "displayName": "AGY Guardian",
+    "version": "0.3.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "agy-guardian",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "run_command|write_file|edit_file",
+        "type": "command",
+        "command": "./scripts/run.sh",
+        "prompt": null,
+        "timeout": 25
+      }
+    ],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# AGY Guardian\n\n[中文文档](./README.zh-CN.md)\n\n**AGY Guardian** is an open-source, Codex-style `PreToolUse` approval guardian packaged as an **Antigravity Plugin** and built in **Rust** on top of [`rig-core` / `rig-agent`](https://github.com/0xPlaygrounds/rig).\n\nIt keeps Antigravity's native **Auto** mode and terminal sandbox intact, adds **~1–2 ms** overhead to normal sandboxed commands, and automatically evaluates only the calls that leave the sandbox or workspace using a two-dimensional **`risk_level × user_authorization`** security policy inspired by OpenAI Codex Guardian.\n\n---\n\n## Why AGY Guardian?\n\n- **Two integration modes (`auto` & `turbo`)**:\n  - `mode = \"auto\"` (default): keeps Antigravity's terminal sandbox intact; sandboxed `run_command` and in-workspace file writes pass through in ~1–2 ms (`auto_approve` / `ask` / `deny`).\n  - `mode = \"turbo\"`: pairs with Antigravity's **Turbo** mode (where the terminal sandbox is off) — evaluates **all** `run_command` calls, unwraps shell wrappers (`bash -lc`, `env`, `sudo`) for catastrophic command checks, splits plain `&&`/`|` chains with flag-injection guards (blocking `git -c`, `rg --pre`, `find -exec/-delete`, `sed -i`) for a fast read-only path, supports Codex-style `allow_prefixes`/`ask_prefixes`/`deny_prefixes`, and uses `allow` / `force_ask` / `deny` so risky actions still prompt.\n- **Deterministic safety guardrails**: Catastrophic shell patterns (`rm -rf /|~`, `mkfs`, `dd of=/dev/`, `curl | sh`, `git push --force`) are blocked immediately; `sudo`, `DROP/TRUNCATE TABLE`, and infra apply/destroy always prompt.\n- **Codex-style LLM judgment**: Ambiguous unsandboxed or external operations (e.g. SSH to dev hosts, `git push` on feature branches, read-only `SELECT` queries, container runs) are scored along two axes:\n  - `risk_level`: `low` | `medium` | `high` | `critical`\n  - `user_authorization`: `high` | `medium` | `low` | `unknown` (from trusted user transcript turns)\n  - `prompt_injection`: `true` | `false`\n- **Multi-provider out of the box**: OpenCode Go/Zen, OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, MiniMax, Z.ai, Together, and Azure.\n- **Zero-context hook plugin**: Ships with `plugin.json`, `hooks.json`, and `assets/logo.svg` only — no bundled skills injected into conversation context.\n\n---\n\n## Decision Matrix\n\n| `risk_level` | Default Outcome | Notes |\n| --- | --- | --- |\n| `low` | `auto_approve` | Read-only queries/inspections, status checks |\n| `medium` | `auto_approve` | Feature-branch `git push`, dev host checks, local tests |\n| `high` | `auto_approve` / `allow` if `user_authorization >= medium`, else `ask` / `force_ask` | Production mutations, `master`/`main` pushes, non-trivial deletes |\n| `critical` / `prompt_injection` | `deny` | Secret exfiltration, catastrophic wipes, injection attacks |\n\nAll thresholds are configurable in `[policy.thresholds]`. On any network timeout, missing API key, or malformed model output, AGY Guardian **fails closed to `ask`**.\n\n---\n\n## Installation\n\n### Option 1 (Recommended): Official Antigravity Plugin install\n\n```bash\nagy plugin install https://github.com/N0I0C0K/agy-guardian\n```\n\nNo local Rust toolchain is needed. On first run, `./scripts/run.sh` automatically checks:\n1. a bundled `bin/agy-guardian`,\n2. a cached binary in `$PLUGIN_DATA/bin/`,\n3. `agy-guardian` on `PATH`, or\n4. downloads the matching prebuilt release archive from `N0I0C0K/agy-guardian` on GitHub Releases, verifies its SHA256 checksum, and caches it into `$PLUGIN_DATA/bin/` (overridable via `AGY_GUARDIAN_REPO`).\n\n### Option 2: Build from source (for local development / offline builds)\n\n```bash\ngit clone https://github.com/N0I0C0K/agy-guardian.git\ncd agy-guardian\n./install.sh\n# or for offline environments with cached crates:\n# ./install.sh --offline\n```\n\nThis compiles the release binary and copies the plugin bundle into `~/.gemini/config/plugins/agy-guardian/`.\n\n---\n\n## Setup & Configuration\n\nOnce installed, create `~/.config/agy-guardian/config.toml` from [config.example.toml](./config.example.toml) and restrict its permissions to `600`:\n\n```bash\nmkdir -p ~/.config/agy-guardian\ncp config.example.toml ~/.config/agy-guardian/config.toml\nchmod 600 ~/.config/agy-guardian/config.toml\n```\n\n### Supported Providers\n\n| `llm.provider` | Auth / Env Var | Example `llm.model` |\n| --- | --- | --- |\n| `opencode-go` | `OPENCODE_API_KEY` | `deepseek-v4.1-flash` |\n| `opencode` | `OPENCODE_API_KEY` | `glm-5.3` |\n| `openai` | `OPENAI_API_KEY` | `gpt-5-mini` |\n| `anthropic` | `ANTHROPIC_API_KEY` | `claude-haiku-4-5` |\n| `gemini` | `GEMINI_API_KEY` | `gemini-2.5-flash` |\n| `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |\n| `openrouter` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` |\n| `groq` / `xai` / `mistral` | `GROQ_API_KEY` / `XAI_API_KEY` / `MISTRAL_API_KEY` | Provider model ID |\n| `moonshot` / `minimax` / `zai` / `together` / `azure` | Provider standard env var | Provider model ID |\n\n---\n\n## Helper Commands\n\n```bash\n# Inspect config, permissions, and run a live provider probe\n./scripts/run.sh doctor --probe\n\n# Simulate how a command would be evaluated (add `--mode turbo --sandbox` to simulate Turbo mode)\n./scripts/run.sh test --cmd \"git push origin feat/demo\" --intent \"Push my feature branch\"\n```\n\n## Privacy & Audit Log\n\n- Only tool calls that leave the sandbox or workspace trigger an LLM review (unless matched by static rules).\n- Non-passthrough decisions are logged as JSONL to `~/.config/agy-guardian/audit.jsonl` (or `$PLUGIN_DATA/audit.jsonl`).\n\n## License\n\n[MIT](./LICENSE) — policy design inspired by [OpenAI Codex](https://github.com/openai/codex) Guardian templates.\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 1,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"agy-guardian\" executes a shell command on PreToolUse (matcher: run_command|write_file|edit_file).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "./scripts/run.sh",
+        "githubBlobUrl": "https://github.com/N0I0C0K/agy-guardian/blob/c05dcfa09b4d43103b62c91d7c6b39a0c0a5de10/hooks.json#L9"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.3.0",
+      "sha": "c05dcfa09b4d43103b62c91d7c6b39a0c0a5de10",
+      "scannedAt": "2026-12-12T18:15:32.721Z",
+      "riskTier": "high",
+      "capabilities": [
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
