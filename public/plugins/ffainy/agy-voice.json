@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 2,
+  "id": "ffainy/agy-voice",
+  "name": "AGY Voice",
+  "pluginName": "agy-voice",
+  "summary": "本地零依赖 Antigravity 桌面端语音播报插件：复用本机 GPT-SoVITS 单例与声线包，支持语音总结播报、声线切换与一键/空闲内存释放。",
+  "author": {
+    "login": "ffainy",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/146551891?v=4",
+    "url": "https://github.com/ffainy"
+  },
+  "repoUrl": "https://github.com/ffainy/agy-voice",
+  "license": "UNKNOWN",
+  "version": "0.1.0",
+  "minAppVersion": null,
+  "sha": "c440b9abc509ccde1cd97c2b6e33f18e4059b4c3",
+  "release": {
+    "ref": "master",
+    "sha": "c440b9abc509ccde1cd97c2b6e33f18e4059b4c3",
+    "tarballUrl": "https://api.github.com/repos/ffainy/agy-voice/tarball/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3",
+    "contentTreeSha256": "b71734804fed34dfb001b4598b4e846731c2407cbe5a7e69022fb1262566c680",
+    "archiveBytes": 19235,
+    "publishedAt": "2026-12-13T14:31:11Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "mcp_stdio",
+      "rules"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "voice",
+    "tts",
+    "gpt-sovits",
+    "audio",
+    "speech"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-13T14:31:23Z"
+  },
+  "npmCheckedAt": "2026-12-13T18:15:55.527Z",
+  "scannerVersion": "1.2.0",
+  "scannedAt": "2026-12-13T18:15:55.527Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-voice",
+    "displayName": "AGY Voice",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "voice",
+        "runtimeName": "agy-voice_voice",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "agy-voice_voice"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"./assets/logo.svg\" alt=\"AGY Voice Logo\" width=\"112\" height=\"112\" />\n  <h1>AGY Voice</h1>\n  <p><em>本地零依赖 Antigravity 桌面端语音播报插件：复用本机 GPT-SoVITS 单例与声线包。</em></p>\n  <p><strong>简体中文</strong> · <a href=\"./README.en.md\">English</a></p>\n</div>\n\n**AGY Voice** 为 Antigravity 提供原生 MCP 语音播报与命令行工具。零外部 npm 依赖，直接复用本机监听在 `127.0.0.1:9880` 的 GPT-SoVITS `api_v2.py` 单例与声线包，避免重复启动多份模型进程吃爆内存；只在真正发声时按需拉起引擎（默认 CPU 模式），支持闲置自动回收与一键释放内存。\n\n---\n\n## 核心特性\n\n- **单例复用 & 按需懒启动**：优先接入本机已运行的 `127.0.0.1:9880` GPT-SoVITS 服务；仅在未监听且需要合成时才按需启动，不常驻抢占显存与内存。\n- **低内存与游戏友好**：由 AGY 拉起的引擎默认闲置 `15` 分钟自动退出（可设为 `0` 关闭），也可随时通过 `voice_release` 或 `--release` 立即优雅关闭并释放约 6 GB 内存。\n- **口语净化与响度归一化**：合成前自动剥离 Markdown 标记、代码块、表格与 URL；对输出的 16-bit PCM WAV 自动做峰值归一化（默认 `targetPeakPct: 78`、`maxGain: 2.6`），音量稳定不削波。\n- **零闪窗静默播放**：Windows 优先调用原生 `/target:winexe` 无窗口播放器 `native/play-wav.exe`（`System.Media.SoundPlayer`），并支持 `ffplay` / `mpv` 兜底，播完自动清理临时 WAV。\n- **多目录声线复用**：同时扫描 `~/.agy-voice/voice-packs` 与 `~/.dsh/voice-packs`（同名时前者优先），不修改 `~/.dsh/voice/config.json`。\n\n---\n\n## MCP 工具与 CLI 用法\n\n插件通过 `mcp_config.json` 暴露 5 个工具（运行时服务名 `agy-voice_voice`）：\n\n| 工具名 | 加载方式 | 说明 |\n| --- | --- | --- |\n| `voice_speak` | `eager`（常驻直调） | 合成口语中文并播放，支持指定 `voice`、`speed` 与异步 `wait: false` |\n| `voice_list` | lazy | 列出所有声线包、健康状态与当前默认声线 |\n| `voice_set_default` | lazy | 设置默认声线、语速或闲置自动退出分钟数（写入 `~/.agy-voice/config.json`） |\n| `voice_status` | lazy | 检查 `127.0.0.1:9880` 服务状态、当前声线与进程内存占用 |\n| `voice_release` | lazy | 优雅关闭本机 GPT-SoVITS 引擎释放内存 |\n\n命令行回退入口 `scripts/speak-cli.mjs` 共享同一套服务层：\n\n```bash\nnode scripts/speak-cli.mjs --status\nnode scripts/speak-cli.mjs --list\nnode scripts/speak-cli.mjs --text \"测试完成，全部通过\" --voice doubao --speed 1.0\nnode scripts/speak-cli.mjs --text \"导出语音文件\" --save out.wav --no-wait\nnode scripts/speak-cli.mjs --set-default --voice doubao --idle-minutes 15\nnode scripts/speak-cli.mjs --release\n```\n\n---\n\n## 安装、声线包与配置\n\n- **前置要求**：Node.js 22+；本机已有 GPT-SoVITS（含 `api_v2.py` 与 `GPT_SoVITS/pretrained_models`）及至少一个声线包。\n- **本地挂载**：在 `~/.gemini/config/plugins.json` 中直挂源码目录（或运行 `agy plugin install /path/to/agy-voice`）：\n\n```json\n{\n  \"entries\": [\n    {\n      \"path\": \"G:/_dev\",\n      \"include_only\": [\"agy-voice\"]\n    }\n  ]\n}\n```\n\n> Windows 下切勿使用 `mklink /J` 挂进 `~/.gemini/config/plugins/`，Antigravity Language Server 会跳过 NTFS Junction。\n\n**声线包目录结构**（放在 `~/.agy-voice/voice-packs/<name>/` 或 `~/.dsh/voice-packs/<name>/`）：\n\n```text\n<name>/\n├── pack.json   # 包含 version / gpt / sovits 权重路径（以及可选 notice）\n├── ref.wav     # 参考音频 .wav\n└── ref.txt     # 参考文本（或 prompt.txt）\n```\n\n**配置文件与临时目录**：\n- 用户配置存放在 `~/.agy-voice/config.json`（缺失字段只读回退 `~/.dsh/voice/config.json`）。\n- 临时文件（`runtime.json`、`gptsovits_api.yaml`、`gptsovits_api.log` 与瞬态 WAV）可通过 `AGY_VOICE_TEMP_DIR` 指定；Windows 若存在 `H:\\` 盘则默认写入 `H:\\_temp\\agy-voice`（避免占用 C 盘空间），其余环境回退系统临时目录。\n\n---\n\n## 目录结构与校验\n\n```text\nagy-voice/\n├── plugin.json             # 插件清单\n├── mcp_config.json         # MCP Stdio 服务声明\n├── rules/AGENTS.md         # 语音播报与内存释放引导规则\n├── assets/logo.svg         # 插件图标\n├── native/                 # Windows 无窗口 WAV 播放器源码与二进制\n├── scripts/\n│   ├── mcp-server.mjs      # MCP Server 入口\n│   └── speak-cli.mjs       # 命令行工具入口\n└── src/                    # 配置、声线加载、GPT-SoVITS 客户端与播放器\n```\n\n```bash\nagy plugin validate --strict .   # 校验插件清单、Rules 与 MCP 配置\n```\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 3,
+      "medium": 12,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/gptsovits.mjs",
+        "line": 235,
+        "snippet": "const child = spawn( config.python, ['api_v2.py', '-c', API_YAML_PATH(), '-a', '127.0.0.1', '-p', String(port)], { cwd: config.engineRoot, detached: true, windowsHide: true, stdio:",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L235"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/gptsovits.mjs",
+        "line": 451,
+        "snippet": "const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'], })",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L451"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process.",
+        "file": "src/player.mjs",
+        "line": 18,
+        "snippet": "const child = spawn(cmd, args, { windowsHide: true, stdio: 'ignore', env, })",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/player.mjs#L18"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/config.mjs",
+        "line": 152,
+        "snippet": "writeFileSync(AGY_VOICE_CONFIG_PATH, `${JSON.stringify(next, null, 2)}\\n`, 'utf8')",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/config.mjs#L152"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/gptsovits.mjs",
+        "line": 16,
+        "snippet": "writeFileSync(RUNTIME_PATH(), `${JSON.stringify(next, null, 2)}\\n`, 'utf8')",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L16"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/gptsovits.mjs",
+        "line": 22,
+        "snippet": "rmSync(RUNTIME_PATH(), { force: true })",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/gptsovits.mjs",
+        "line": 34,
+        "snippet": "await fetch(`${base}/control`, { method: 'GET', signal: controller.signal })",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L34"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/gptsovits.mjs",
+        "line": 179,
+        "snippet": "writeFileSync(API_YAML_PATH(), `${lines.join('\\n')}\\n`, 'utf8')",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L179"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/gptsovits.mjs",
+        "line": 201,
+        "snippet": "const res = await fetch(`${base}/set_gpt_weights?weights_path=${encodeURIComponent(pack.gpt)}`)",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L201"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/gptsovits.mjs",
+        "line": 209,
+        "snippet": "const res = await fetch(`${base}/set_sovits_weights?weights_path=${encodeURIComponent(pack.sovits)}`)",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L209"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/gptsovits.mjs",
+        "line": 303,
+        "snippet": "const response = await fetch(`${config.serverUrl}/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ text: cleanText, te",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L303"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/gptsovits.mjs",
+        "line": 345,
+        "snippet": "writeFileSync(wavPath, wavBytes)",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L345"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/gptsovits.mjs",
+        "line": 385,
+        "snippet": "await fetch(`${config.serverUrl}/control`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ command: 'exit' }), }).catch(() => {})",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L385"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/gptsovits.mjs",
+        "line": 394,
+        "snippet": "await fetch(`${config.serverUrl}/control?command=exit`).catch(() => {})",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/gptsovits.mjs#L394"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/player.mjs",
+        "line": 10,
+        "snippet": "rmSync(filePath, { force: true })",
+        "githubBlobUrl": "https://github.com/ffainy/agy-voice/blob/c440b9abc509ccde1cd97c2b6e33f18e4059b4c3/src/player.mjs#L10"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "c440b9abc509ccde1cd97c2b6e33f18e4059b4c3",
+      "scannedAt": "2026-12-13T18:15:55.527Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
