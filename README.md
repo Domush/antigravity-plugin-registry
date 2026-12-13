@@ -1,8 +1,9 @@
 # Antigravity Community Plugin Registry
 
-Automated discovery, static security auditing, and cryptographic publishing pipeline for community-made Google Antigravity App plugins.
+Automated discovery, static security auditing, and cryptographic publishing pipeline for community-made Google Antigravity App plugins, built by **Everything Antigravity**.
 
 - **Live Web Portal:** <https://domush.github.io/antigravity-plugin-registry/>
+- **YouTube Channel:** [Everything Antigravity (@EverythingAntigravity)](https://www.youtube.com/@EverythingAntigravity) — 60-second plugin reviews, Antigravity 2.0 news, and step-by-step how-to guides
 - **Submit or Refresh a Plugin:** [Open Issue-Ops Submission Form](https://github.com/Domush/antigravity-plugin-registry/issues/new?template=submit-plugin.yml)
 - **Companion Sidebar Client:** [Antigravity Community Marketplace Releases](https://github.com/Domush/antigravity-community-marketplace/releases/latest)
 

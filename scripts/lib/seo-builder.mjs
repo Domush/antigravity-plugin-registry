@@ -5,6 +5,7 @@ import { esc, formatDate, renderCard } from "../../site/render.js";
 export const DEFAULT_SITE_BASE_URL = "https://domush.github.io/antigravity-plugin-registry/";
 export const REGISTRY_GITHUB_REPO = "https://github.com/Domush/antigravity-plugin-registry";
 export const CLIENT_PLUGIN_REPO = "https://github.com/Domush/antigravity-community-marketplace";
+export const EVERYTHING_ANTIGRAVITY_YOUTUBE_URL = "https://www.youtube.com/@EverythingAntigravity";
 export const GA_MEASUREMENT_ID = "G-8G4WJTR906";
 
 /**
@@ -170,6 +171,12 @@ export function prerenderIndexHtml(templateHtml, { siteBaseUrl, indexDoc }) {
         url: base,
         description:
           "Browse, search, and audit community-made Google Antigravity App plugins with pinned commit SHAs and static security reports.",
+        publisher: {
+          "@type": "Organization",
+          name: "Everything Antigravity",
+          url: EVERYTHING_ANTIGRAVITY_YOUTUBE_URL,
+          sameAs: [EVERYTHING_ANTIGRAVITY_YOUTUBE_URL],
+        },
       },
       {
         "@type": "CollectionPage",

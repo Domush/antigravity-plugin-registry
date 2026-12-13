@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.5] - 2026-12-13
+
+### Added
+- **Everything Antigravity Branding & YouTube Channel Integration:** Prominently showcases the registry as a product of Everything Antigravity across the header, hero banner, per-plugin pages, and footer, with direct links and an invitation to watch 60-second plugin reviews, Antigravity 2.0 news, and how-to guides on the `@EverythingAntigravity` YouTube channel.
+
 ## [2.0.4] - 2026-12-10
 
 ### Improved

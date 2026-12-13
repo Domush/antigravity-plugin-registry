@@ -29,6 +29,7 @@ import {
 // ---------------------------------------------------------------------------
 const REGISTRY_GITHUB_REPO = "https://github.com/Domush/antigravity-plugin-registry";
 const CLIENT_PLUGIN_REPO = "https://github.com/Domush/antigravity-community-marketplace";
+const EVERYTHING_ANTIGRAVITY_YOUTUBE_URL = "https://www.youtube.com/@EverythingAntigravity";
 const SITE_BASE_URL = new URL("./", import.meta.url);
 const SITE_BASE_PATH = SITE_BASE_URL.pathname;
 const DEFAULT_TITLE = document.title;
@@ -282,6 +283,10 @@ function bindEvents() {
     `${REGISTRY_GITHUB_REPO}/issues/new?template=submit-plugin.yml`;
   document.getElementById("link-install-client").href = CLIENT_PLUGIN_REPO;
   document.getElementById("link-registry-repo").href = REGISTRY_GITHUB_REPO;
+  for (const ytId of ["link-youtube-channel", "link-channel-cta", "link-footer-youtube"]) {
+    const el = document.getElementById(ytId);
+    if (el) el.href = EVERYTHING_ANTIGRAVITY_YOUTUBE_URL;
+  }
 
   const updateFilter = (fn) => {
     fn();

@@ -187,6 +187,12 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
       assert.match(indexHtml, /href="\.\/plugins\/acme\/alpha-plugin\/"/);
       assert.match(indexHtml, /href="\.\/plugins\/beta\/top-star-plugin\/"/);
       assert.match(indexHtml, /"CollectionPage"/);
+      assert.match(indexHtml, /"publisher"/);
+      assert.match(indexHtml, /https:\/\/www\.youtube\.com\/@EverythingAntigravity/);
+      assert.match(indexHtml, /A product of <strong>Everything Antigravity<\/strong>/);
+      assert.match(indexHtml, /everything-antigravity-logo\.png/);
+      const logoStat = await fs.stat(path.join(distDir, "everything-antigravity-logo.png"));
+      assert.ok(logoStat.size > 0);
       // Sorted by weighted default score descending in pre-rendered HTML: beta appears before acme
       assert.ok(
         indexHtml.indexOf("plugins/beta/top-star-plugin/") <
@@ -206,8 +212,14 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
       assert.match(alphaHtml, /Added SEO test coverage\./);
       assert.match(alphaHtml, /"SoftwareApplication"/);
       assert.match(alphaHtml, /"BreadcrumbList"/);
+      assert.match(alphaHtml, /https:\/\/www\.youtube\.com\/@EverythingAntigravity/);
+      assert.match(alphaHtml, /A product of <strong>Everything Antigravity<\/strong>/);
+      assert.match(alphaHtml, /\.\.\/\.\.\/\.\.\/everything-antigravity-logo\.png/);
       assert.match(alphaHtml, /<link rel="stylesheet" href="\.\.\/\.\.\/\.\.\/plugin-page\.css" \/>/);
       assert.match(alphaHtml, /<script type="module" src="\.\.\/\.\.\/\.\.\/plugin-page\.js"><\/script>/);
+
+      const notFoundHtml = await fs.readFile(path.join(distDir, "404.html"), "utf8");
+      assert.match(notFoundHtml, /https:\/\/www\.youtube\.com\/@EverythingAntigravity/);
 
       // Untrusted XSS title/readme payloads are escaped cleanly and fallback og-image.png is used
       const betaHtml = await fs.readFile(

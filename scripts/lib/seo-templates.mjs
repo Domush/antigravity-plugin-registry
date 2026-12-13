@@ -17,6 +17,7 @@ import {
 } from "../../site/render.js";
 import {
   CLIENT_PLUGIN_REPO,
+  EVERYTHING_ANTIGRAVITY_YOUTUBE_URL,
   GA_MEASUREMENT_ID,
   REGISTRY_GITHUB_REPO,
   formatIsoDateOrNull,
@@ -203,6 +204,9 @@ ${serializeJsonLd(jsonLd)}
 
         <div class="nav-actions">
           <a href="${assetPrefix}" class="btn btn-ghost">All Plugins</a>
+          <a href="${esc(EVERYTHING_ANTIGRAVITY_YOUTUBE_URL)}" class="btn btn-youtube"
+            target="_blank" rel="noopener noreferrer"
+            title="Watch 60-second plugin reviews, Antigravity 2.0 news, and how-tos on Everything Antigravity">YouTube</a>
           <a href="${esc(REGISTRY_GITHUB_REPO)}/issues/new?template=submit-plugin.yml" class="btn btn-primary"
             target="_blank" rel="noopener noreferrer">+ Submit Plugin</a>
           <a href="${esc(CLIENT_PLUGIN_REPO)}" class="btn btn-secondary"
@@ -216,11 +220,18 @@ ${serializeJsonLd(jsonLd)}
 
     <section class="plugin-hero">
       <div class="container">
-        <nav class="breadcrumb muted" aria-label="Breadcrumb">
-          <a href="${assetPrefix}">Plugin Registry</a>
-          <span aria-hidden="true">/</span>
-          <span>${esc(plugin.id)}</span>
-        </nav>
+        <div class="plugin-hero-top-row">
+          <nav class="breadcrumb muted" aria-label="Breadcrumb">
+            <a href="${assetPrefix}">Plugin Registry</a>
+            <span aria-hidden="true">/</span>
+            <span>${esc(plugin.id)}</span>
+          </nav>
+          <a class="brand-product-pill" href="${esc(EVERYTHING_ANTIGRAVITY_YOUTUBE_URL)}" target="_blank"
+            rel="noopener noreferrer" title="Visit the Everything Antigravity YouTube channel">
+            <img src="${assetPrefix}everything-antigravity-logo.png" alt="Everything Antigravity" width="22" height="22" />
+            <span>A product of <strong>Everything Antigravity</strong></span>
+          </a>
+        </div>
 
         <div class="plugin-hero-top">
           <div class="plugin-hero-identity">
@@ -275,15 +286,31 @@ ${serializeJsonLd(jsonLd)}
           ${auditHtml}
         </section>
       </article>
+
+      <div class="channel-callout channel-callout-spaced">
+        <div class="channel-callout-copy">
+          <img class="channel-callout-logo" src="${assetPrefix}everything-antigravity-logo.png"
+            alt="Everything Antigravity logo" width="42" height="42" />
+          <div>
+            <strong>Watch @EverythingAntigravity on YouTube</strong>
+            <span class="muted">
+              Check out our channel for plain-English 60-second plugin reviews, Antigravity 2.0 news, and step-by-step how-to guides.
+            </span>
+          </div>
+        </div>
+        <a class="btn btn-youtube-cta" href="${esc(EVERYTHING_ANTIGRAVITY_YOUTUBE_URL)}" target="_blank"
+          rel="noopener noreferrer">Check Out the Channel &nearr;</a>
+      </div>
     </main>
 
     <footer class="site-footer">
       <div class="container footer-inner muted">
         <span>
-          Community-run registry. Not affiliated with Google. Always inspect pinned source code before installing
-          elevated or high-risk plugins.
+          A product of <a href="${esc(EVERYTHING_ANTIGRAVITY_YOUTUBE_URL)}" target="_blank"
+            rel="noopener noreferrer">Everything Antigravity</a>. Community-run registry. Not affiliated with Google. Always inspect pinned source code before installing elevated or high-risk plugins.
         </span>
         <div class="footer-links">
+          <a href="${esc(EVERYTHING_ANTIGRAVITY_YOUTUBE_URL)}" target="_blank" rel="noopener noreferrer">YouTube (@EverythingAntigravity)</a>
           <a href="${assetPrefix}">Catalog Home</a>
           <a href="${assetPrefix}sitemap.xml" target="_blank" rel="noopener noreferrer">sitemap.xml</a>
           <a href="${assetPrefix}index-v2.json" target="_blank" rel="noopener noreferrer">index-v2.json</a>
@@ -344,6 +371,8 @@ export function renderNotFoundHtml(siteBaseUrl) {
           The requested plugin URL could not be found in the current signed registry catalog.
         </p>
         <a href="${esc(basePath)}" class="btn btn-primary">Browse All Plugins</a>
+        <a href="${esc(EVERYTHING_ANTIGRAVITY_YOUTUBE_URL)}" class="btn btn-youtube-cta" target="_blank"
+          rel="noopener noreferrer" style="margin-left:8px">Visit @EverythingAntigravity on YouTube &nearr;</a>
       </div>
     </main>
   </div>
