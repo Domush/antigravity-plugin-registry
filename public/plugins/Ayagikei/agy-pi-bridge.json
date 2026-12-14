@@ -11,16 +11,16 @@
   },
   "repoUrl": "https://github.com/Ayagikei/agy-pi-bridge",
   "license": "MIT",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "minAppVersion": null,
-  "sha": "2044c2419a788221ce8ebb675db3dbd2ee0d8a5e",
+  "sha": "ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20",
   "release": {
-    "ref": "v0.2.7",
-    "sha": "2044c2419a788221ce8ebb675db3dbd2ee0d8a5e",
-    "tarballUrl": "https://api.github.com/repos/Ayagikei/agy-pi-bridge/tarball/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e",
-    "contentTreeSha256": "4b523b1d312e9d4a2fed075b452bb83d0a6fd882049330c684ee5b5d2daea8fb",
-    "archiveBytes": 95645,
-    "publishedAt": "2026-12-13T16:35:03Z"
+    "ref": "v0.2.8",
+    "sha": "ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20",
+    "tarballUrl": "https://api.github.com/repos/Ayagikei/agy-pi-bridge/tarball/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20",
+    "contentTreeSha256": "40f40132242ab5d8e4430ef5df3c34684674dac1186e63d8409f6d79150bd7de",
+    "archiveBytes": 104103,
+    "publishedAt": "2026-12-14T16:31:24Z"
   },
   "surface": {
     "hasSidebarUi": false,
@@ -43,25 +43,25 @@
     "stars": 0,
     "forks": 0,
     "openIssues": 0,
-    "pushedAt": "2026-12-13T16:35:00Z"
+    "pushedAt": "2026-12-14T16:31:18Z"
   },
-  "npmCheckedAt": "2026-12-14T06:58:31.773Z",
+  "npmCheckedAt": "2026-12-14T18:17:14.178Z",
   "scannerVersion": "1.4.0",
-  "scannedAt": "2026-12-14T06:58:31.714Z",
+  "scannedAt": "2026-12-14T18:17:14.068Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-pi-bridge",
     "displayName": "Pi Agent Bridge",
-    "version": "0.2.7",
+    "version": "0.2.8",
     "minAppVersion": null,
     "mcpServers": [
       {
         "name": "bridge",
         "runtimeName": "agy-pi-bridge_bridge",
         "transport": "stdio",
-        "command": "node",
+        "command": "/bin/sh",
         "args": [
-          "${PLUGIN_ROOT}/bin/mcp-server.mjs"
+          "${PLUGIN_ROOT}/bin/mcp-server.sh"
         ],
         "url": null
       }
@@ -92,8 +92,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"agy-pi-bridge logo\" width=\"76\" />\n\n# agy-pi-bridge\n\n**Structured Pi CLI agent orchestration plugin for Google Antigravity**\n\nTyped MCP tools · Zero-polling event waiter (`agy-pi wait`) · Streaming `--mode json` liveness watchdog · Visual **Roles Studio** & **Settings** Sidecar UI\n\nEnglish · [简体中文](README.zh-CN.md)\n\n</div>\n\n---\n\n## Why `agy-pi-bridge`?\n\nCalling `pi -p` through ad-hoc shell commands works for one-off prompts, but creates heavy friction in daily multi-agent workflows:\n- Hand-crafting long CLI flags (`--model`, `--thinking`, `--exclude-tools`, `--append-system-prompt`, temp prompt files, output redirects) every turn.\n- Text-mode `pi -p` buffers output until completion, leaving `/tmp/pi-*.md` at 0 bytes while the main agent burns turns on timers, `ps`, `pgrep`, and `tail` liveness checks.\n- Antigravity enforces a 180s MCP call timeout and has no built-in push callback for long-running background MCP calls.\n\n`agy-pi-bridge` solves this with a **hybrid architecture**:\n\n1. **Typed MCP Control Plane (`agy-pi-bridge_bridge`)**: 6 lazy-safe MCP tools (`pi_run`, `pi_batch_run`, `pi_status`, `pi_result`, `pi_cancel`, `pi_roles`) with inline schemas in `rules/AGENTS.md` (zero extra schema-read turns, never truncated by Antigravity eager-tool budgets). Short tasks (`mode: \"auto\"`, `syncWaitSec <= 140`) complete in **1 turn**; long tasks degrade gracefully to async without killing the run.\n2. **Zero-Polling Event Waiter (`agy-pi wait`)**: Pairs with Antigravity's native background `run_command` Reactive Wakeup. Exits the exact moment Pi finishes (or triggers the stall detector) and prints a concise structured summary + incremental changed files—zero timer loops.\n3. **Streaming `--mode json` + Smart Liveness Watchdog**: Strictly LF-framed JSONL parser tracks turns, active tools, retries, and child process tree CPU (distinguishes `busy_child` builds/tests from truly `stalled` runs), with full `PGID` tree termination on cancel or hard timeout.\n4. **Native Sidecar Panel (`sidecar://agy-pi-bridge/bridge/`)**:\n   - **Runs**: Live run monitor, activity timeline (tool calls + optional Pi text output & live streaming), collapsible Task Prompt preview, incremental changed files, Quick Run drawer, Resume, Cancel & Send to Chat.\n   - **Roles Studio**: Visually create, edit, duplicate, reset, or import/export role profiles with local `pi --list-models` autocomplete and `Allow External MCP` read-only guardrails—persisted live to `profiles.json`.\n   - **Settings**: English / 简体中文 switcher (default English, persisted across sessions), toggle Task Prompt & Pi Text Output visibility in Run Details, polling cadence, runtime diagnostics, maintenance actions, and one-click Agent Role Setup prompt handoff.\n5. **1x Quota Friendly**: Contains no Antigravity custom/plugin `agents/*.md` definitions; only MCP, CLI, rules, skill, and sidecar.\n\n---\n\n## Requirements\n\n- **Node.js >= 22** (zero external runtime dependencies; `install.sh` / `install.ps1` also auto-detect Antigravity's bundled `agy-node`)\n- **[Pi CLI](https://github.com/earendil-works/pi)** installed and authenticated (`pi --list-models`)\n- **Google Antigravity** (Desktop / IDE / CLI)\n\n---\n\n## Installation\n\n### Option 1: Clone & install script (recommended)\n\n```bash\ngit clone https://github.com/Ayagikei/agy-pi-bridge.git\ncd agy-pi-bridge\n\n# Copy install into ~/.gemini/config/plugins/agy-pi-bridge\n./install.sh\n# Or symlink install for local development\n./install.sh --link\n```\n\nWindows PowerShell:\n\n```powershell\ngit clone https://github.com/Ayagikei/agy-pi-bridge.git\ncd agy-pi-bridge\n.\\install.ps1\n# Or junction link install:\n.\\install.ps1 --link\n```\n\n### Option 2: Direct clone into Antigravity's plugins folder\n\n```bash\ngit clone https://github.com/Ayagikei/agy-pi-bridge.git ~/.gemini/config/plugins/agy-pi-bridge\n```\n\n### Option 3: Ask Antigravity to install it for you\n\nSend this directly in Antigravity chat:\n\n```text\nClone https://github.com/Ayagikei/agy-pi-bridge.git and run its install.sh (or install.ps1 on Windows), then show me the link to enable the plugin and open the Pi Bridge sidecar panel.\n```\n\nAfter installation:\n1. Open **Customizations → Installed** (or click `customization://agy-pi-bridge`) and ensure **Pi Agent Bridge** is enabled.\n2. Start a **new conversation** so Antigravity loads the `agy-pi-bridge_bridge` MCP tools and plugin routing rules.\n3. Open the sidecar panel via `sidecar://agy-pi-bridge/bridge/` (you can switch between **English** and **简体中文** anytime in the **Settings** tab).\n\n---\n\n## Configuring Roles (Recommended First Step)\n\nBecause every user has different Pi providers and subscriptions, **all 10 built-in roles ship with safe guardrails and an empty `model: \"\"`** (inheriting your Pi CLI default model) so nothing breaks out-of-the-box.\n\nYou have **three easy ways** to assign models and thinking levels to each role:\n\n### Way 1: Let Antigravity Configure Roles Automatically (Fastest)\n\nCopy and send this prompt to Antigravity in a new conversation (also available as a one-click button inside **Pi Bridge → Settings**):\n\n```text\nPlease inspect my local Pi models using pi_roles(operation: \"models\") (filter by provider if needed) and configure my agy-pi-bridge roles via pi_roles(operation: \"upsert\") so explore, implement, review, and accept_mobile roles each use my best available models and thinking levels.\n```\n\nYou can also customize the mapping explicitly, for example:\n\n```text\nInspect my local Pi models via pi_roles(operation: \"models\", provider: \"openai\") and configure agy-pi-bridge roles using pi_roles(operation: \"upsert\"):\n- explore_fast / explore_deep: my fast / deep reasoning model (read-only)\n- implement_logic / implement_complex: my coding model (leaf, no subagents)\n- review_routine / review_deep: my independent code review model\n- accept_mobile: my multimodal UI validation model (keep requireDeviceSerial: true)\nShow me a summary table after saving.\n```\n\n> **Tip for Agent Authors**: Always call `pi_roles(operation: \"models\", provider: \"...\")` or `query: \"...\"` instead of dumping hundreds of models unfiltered. All `pi_roles(operation: \"upsert\")` edits write atomically to `~/.gemini/antigravity/plugin_state/agy-pi-bridge/profiles.json` and take effect immediately for MCP, CLI, and the Sidecar UI.\n\n### Way 2: Visual Roles Studio (Sidecar UI)\n\nOpen **Pi Bridge** (`sidecar://agy-pi-bridge/bridge/`) → **Roles**:\n- Pick any built-in role or click **+ New Role**.\n- Click **Models** to fetch your local `pi --list-models` catalog for autocomplete.\n- Configure primary model, thinking level, fallback model, session mode, read-only/subagent/device-lock toggles, excluded tools, watchdog timeouts, and appended system prompt.\n- Click **Save** — changes apply live with zero restart. Use **JSON** to export/import or share profiles.\n\n**Codex Fast mode** is configured per role with `codexFastMode`. The default `\"inherit\"` leaves Pi settings unchanged. With [@nijaru/pi-fast-mode](https://www.npmjs.com/package/@nijaru/pi-fast-mode) installed, `\"on\"` requests `--service-tier openai:priority` or `--service-tier openai-codex:priority` and `\"off\"` passes `--service-tier off`. Each launch, including fallback, checks the explicit model prefix (case-insensitive). Other providers and models without a provider prefix receive no flag. Session overrides take precedence. Pi rejects `--service-tier` if the extension is not installed. Fast may consume more quota on supported subscription models.\n\n### Way 3: Edit `profiles.json` Directly\n\nOverrides are stored in `~/.gemini/antigravity/plugin_state/agy-pi-bridge/profiles.json` (array of partial or full role objects merged onto built-in defaults):\n\n```json\n[\n  {\n    \"id\": \"explore_fast\",\n    \"model\": \"your-provider/your-fast-model\",\n    \"thinking\": \"medium\"\n  },\n  {\n    \"id\": \"implement_logic\",\n    \"model\": \"your-provider/your-coding-model\",\n    \"thinking\": \"low\",\n    \"systemPromptAppend\": \"Perform all code edits and tests directly. Do not delegate edits to subagents. Do not commit or push.\"\n  },\n  {\n    \"id\": \"review_deep\",\n    \"model\": \"your-provider/your-reasoning-model\",\n    \"thinking\": \"high\"\n  },\n  {\n    \"id\": \"accept_mobile\",\n    \"model\": \"your-provider/your-multimodal-model\",\n    \"thinking\": \"high\"\n  }\n]\n```\n\n---\n\n## Built-in Roles\n\n| Role ID | Category | Default Guardrails | Session |\n| :--- | :--- | :--- | :--- |\n| `explore_fast` / `explore_broad` / `explore_deep` | Explore | Read-only (`edit,write,bash` excluded), leaf (`no subagents`) | Ephemeral |\n| `implement_logic` / `implement_complex` / `implement_hard` | Implement | Direct edits, leaf (`no subagents`) | Persistent |\n| `review_routine` / `review_deep` | Review | Read-only, leaf, prioritized findings contract | Persistent |\n| `accept_mobile` | Accept | Repo read-only (`edit,write` excluded), `bash` enabled, `deviceSerial` mutex lock | Persistent |\n| `accept_orchestrator` | Accept | Repo read-only (`edit,write` excluded), subagents allowed | Persistent |\n\n---\n\n## MCP Tools & CLI Reference\n\n### MCP Tools (`agy-pi-bridge_bridge`)\n\n| Tool | Purpose |\n| :--- | :--- |\n| `pi_run` | Run a role or resume a finished persistent run via `resumeRunId` (`mode: \"auto\" \\| \"sync\" \\| \"async\"`, `syncWaitSec <= 140`, optional `sessionId`, `whitelist`, `deviceSerial`, `model`, `thinking`) |\n| `pi_batch_run` | Launch multiple independent tasks concurrently (rejects duplicate `deviceSerial` before starting; rolls back cleanly on sibling conflict) |\n| `pi_status` | Live health (`healthy` / `busy_child` / `stalled`), turns, tools, elapsed time, and active subprocess info |\n| `pi_result` | Bounded (`<= 7.5 KB`) output by section (`summary` / `full_excerpt` / `errors` / `timeline`) + disk artifact paths |\n| `pi_cancel` | Terminate the entire process group (`-PGID`) and report incremental changed files |\n| `pi_roles` | `list`, `get`, `upsert`, `delete`, `reset`, or `models` (supports `provider` & `query` filters + provider-grouped overview) |\n\n### CLI (`bin/agy-pi.mjs`)\n\n```bash\n# Zero-polling event wait (exit 0=done, 1=failed, 124=stalled alert, 130=cancelled)\nnode bin/agy-pi.mjs wait <runId...> [--mode all|any] [--no-stall-exit]\n\n# Launch, inspect, or cancel from terminal\nnode bin/agy-pi.mjs run --role review_routine --cwd /path/to/repo --prompt \"Review git diff\"\nnode bin/agy-pi.mjs run --resume-run <runId> --prompt \"Address P1-1 and re-run tests\"\nnode bin/agy-pi.mjs status [runId]\nnode bin/agy-pi.mjs cancel <runId>\n\n# Inspect roles or filter local Pi models\nnode bin/agy-pi.mjs roles list\nnode bin/agy-pi.mjs roles models\nnode bin/agy-pi.mjs roles models --provider openai --query mini\n```\n\n---\n\n## Uninstall\n\n```bash\n./uninstall.sh\n# Optionally also remove saved profiles.json, settings.json, and run history:\n./uninstall.sh --purge-state\n```\n\nWindows PowerShell:\n\n```powershell\n.\\uninstall.ps1\n# Or with state cleanup:\n.\\uninstall.ps1 --purge-state\n```\n\n---\n\n## Testing\n\n```bash\nnpm test\n```\n\n## License\n\nMIT\n",
-  "latestReleaseNotes": "## What's Changed\n\n### Fixes & Reliability\n- **Full report persistence on interrupted/timed-out runs**:\n  - `PiEventTracker` now keeps a shared 512 KiB head-preserving streaming buffer (`fullPartialText`, lazily assembled) alongside the 8 KiB live UI preview (`partialText`), and clears streaming buffers on `message_end` so stale tail slices can never shadow authoritative `finalText`.\n  - `buildInterruptedResult()` writes the complete `lastAssistantText` to `result.md` instead of truncating at 2,000 chars, while `meta.excerpt` (2,500 chars), MCP `pi_result` (<8.3 KB), and CLI `wait` remain strictly bounded.\n- **Bounded hard-timeout finish grace**:\n  - **Settled exit grace (up to 15s)**: When a run has already emitted non-aborted `agent_settled` or a text-only `message_end(stop)` and is only finishing process exit at `hardTimeoutSec`, allow it to complete cleanly instead of killing it as `failed`.\n  - **Text-only streaming finish grace (up to `min(120s, 25% * hardTimeoutSec)`, disabled when `hardTimeoutSec < 30s`)**: When actively streaming final text (`activeTools === 0`, no `toolcall_*`, fresh `text_delta` within 15s), allow only the current turn to finish writing. Immediately stops if a new turn or tool call begins, stream stalls >15s, or the cap is reached.\n  - **Post-deadline fallback guard**: Prevent `#closed()` from launching `fallbackModel` after `hardTimeoutSec` / grace so already-generated long reports are never overwritten.\n- **Metadata & UI polling hygiene**:\n  - Bound `extractHighlights()` output (`findings` up to 50 × 300 chars while keeping exact `findingCount`; `verdict` up to 400 chars).\n  - Skip redundant `/api/runs/<id>` detail fetches on background UI polls when the selected run has already ended and has not changed.\n\n### Verification\n- `npm test`: 31/31 passing (including settled exit grace, active stream finish grace, >10 KB interrupted persistence, `toolcall_delta` exclusion, post-deadline fallback guard, absolute stream cap, immediate stop on late tool calls, >16 text blocks head retention, and MCP large interrupted excerpt cap).",
+  "readmeMarkdown": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"agy-pi-bridge logo\" width=\"76\" />\n\n# agy-pi-bridge\n\n**Structured Pi CLI agent orchestration plugin for Google Antigravity**\n\nTyped MCP tools · Zero-polling event waiter (`agy-pi wait`) · Streaming `--mode json` liveness watchdog · Visual **Roles Studio** & **Settings** Sidecar UI\n\nEnglish · [简体中文](README.zh-CN.md)\n\n</div>\n\n---\n\n## Why `agy-pi-bridge`?\n\nCalling `pi -p` through ad-hoc shell commands works for one-off prompts, but creates heavy friction in daily multi-agent workflows:\n- Hand-crafting long CLI flags (`--model`, `--thinking`, `--exclude-tools`, `--append-system-prompt`, temp prompt files, output redirects) every turn.\n- Text-mode `pi -p` buffers output until completion, leaving `/tmp/pi-*.md` at 0 bytes while the main agent burns turns on timers, `ps`, `pgrep`, and `tail` liveness checks.\n- Antigravity enforces a 180s MCP call timeout and has no built-in push callback for long-running background MCP calls.\n\n`agy-pi-bridge` solves this with a **hybrid architecture**:\n\n1. **Typed MCP Control Plane (`agy-pi-bridge_bridge`)**: 6 lazy-safe MCP tools (`pi_run`, `pi_batch_run`, `pi_status`, `pi_result`, `pi_cancel`, `pi_roles`) with inline schemas in `rules/AGENTS.md` (zero extra schema-read turns, never truncated by Antigravity eager-tool budgets). Short tasks (`mode: \"auto\"`, `syncWaitSec <= 140`) complete in **1 turn**; long tasks degrade gracefully to async without killing the run.\n2. **Zero-Polling Event Waiter (`agy-pi wait`)**: Pairs with Antigravity's native background `run_command` Reactive Wakeup. Exits the exact moment Pi finishes (or triggers the stall detector) and prints a concise structured summary + incremental changed files—zero timer loops.\n3. **Streaming `--mode json` + Smart Liveness Watchdog**: Strictly LF-framed JSONL parser tracks turns, active tools, retries, and child process tree CPU (distinguishes `busy_child` builds/tests from truly `stalled` runs), with full `PGID` tree termination on cancel or hard timeout.\n4. **Native Sidecar Panel (`sidecar://agy-pi-bridge/bridge/`)**:\n   - **Runs**: Live run monitor, activity timeline (tool calls + optional Pi text output & live streaming), collapsible Task Prompt preview, incremental changed files, Quick Run drawer, Resume, Cancel & Send to Chat.\n   - **Roles Studio**: Visually create, edit, duplicate, reset, or import/export role profiles with local `pi --list-models` autocomplete and `Allow External MCP` read-only guardrails—persisted live to `profiles.json`.\n   - **Settings**: English / 简体中文 switcher (default English, persisted across sessions), toggle Task Prompt & Pi Text Output visibility in Run Details, polling cadence, runtime diagnostics, maintenance actions, and one-click Agent Role Setup prompt handoff.\n5. **1x Quota Friendly**: Contains no Antigravity custom/plugin `agents/*.md` definitions; only MCP, CLI, rules, skill, and sidecar.\n\n---\n\n## Requirements\n\n- **Node.js >= 22** (zero external runtime dependencies; `install.sh` / `install.ps1` also auto-detect Antigravity's bundled `agy-node`)\n- **[Pi CLI](https://github.com/earendil-works/pi)** installed and authenticated (`pi --list-models`)\n- **Google Antigravity** (Desktop / IDE / CLI)\n\n---\n\n## Installation\n\n### Option 1: Clone & install script (recommended)\n\n```bash\ngit clone https://github.com/Ayagikei/agy-pi-bridge.git\ncd agy-pi-bridge\n\n# Copy install into ~/.gemini/config/plugins/agy-pi-bridge\n./install.sh\n# Or symlink install for local development\n./install.sh --link\n```\n\nWindows PowerShell:\n\n```powershell\ngit clone https://github.com/Ayagikei/agy-pi-bridge.git\ncd agy-pi-bridge\n.\\install.ps1\n```\n\n### Option 2: Direct clone into Antigravity's plugins folder (macOS / Linux with `/bin/sh`)\n\n```bash\ngit clone https://github.com/Ayagikei/agy-pi-bridge.git ~/.gemini/config/plugins/agy-pi-bridge\n```\n\n### Option 3: Ask Antigravity to install it for you\n\nSend this directly in Antigravity chat:\n\n```text\nClone https://github.com/Ayagikei/agy-pi-bridge.git and run its install.sh (or install.ps1 on Windows), then show me the link to enable the plugin and open the Pi Bridge sidecar panel.\n```\n\nAfter installation:\n1. Open **Customizations → Installed** (or click `customization://agy-pi-bridge`) and ensure **Pi Agent Bridge** is enabled.\n2. Start a **new conversation** so Antigravity loads the `agy-pi-bridge_bridge` MCP tools and plugin routing rules.\n3. Open the sidecar panel via `sidecar://agy-pi-bridge/bridge/` (you can switch between **English** and **简体中文** anytime in the **Settings** tab).\n\n---\n\n## Configuring Roles (Recommended First Step)\n\nBecause every user has different Pi providers and subscriptions, **all 10 built-in roles ship with safe guardrails and an empty `model: \"\"`** (inheriting your Pi CLI default model) so nothing breaks out-of-the-box.\n\nYou have **three easy ways** to assign models and thinking levels to each role:\n\n### Way 1: Let Antigravity Configure Roles Automatically (Fastest)\n\nCopy and send this prompt to Antigravity in a new conversation (also available as a one-click button inside **Pi Bridge → Settings**):\n\n```text\nPlease inspect my local Pi models using pi_roles(operation: \"models\") (filter by provider if needed) and configure my agy-pi-bridge roles via pi_roles(operation: \"upsert\") so explore, implement, review, and accept_mobile roles each use my best available models and thinking levels.\n```\n\nYou can also customize the mapping explicitly, for example:\n\n```text\nInspect my local Pi models via pi_roles(operation: \"models\", provider: \"openai\") and configure agy-pi-bridge roles using pi_roles(operation: \"upsert\"):\n- explore_fast / explore_deep: my fast / deep reasoning model (read-only)\n- implement_logic / implement_complex: my coding model (leaf, no subagents)\n- review_routine / review_deep: my independent code review model\n- accept_mobile: my multimodal UI validation model (keep requireDeviceSerial: true)\nShow me a summary table after saving.\n```\n\n> **Tip for Agent Authors**: Always call `pi_roles(operation: \"models\", provider: \"...\")` or `query: \"...\"` instead of dumping hundreds of models unfiltered. All `pi_roles(operation: \"upsert\")` edits write atomically to `~/.gemini/antigravity/plugin_state/agy-pi-bridge/profiles.json` and take effect immediately for MCP, CLI, and the Sidecar UI.\n\n### Way 2: Visual Roles Studio (Sidecar UI)\n\nOpen **Pi Bridge** (`sidecar://agy-pi-bridge/bridge/`) → **Roles**:\n- Pick any built-in role or click **+ New Role**.\n- Click **Models** to fetch your local `pi --list-models` catalog for autocomplete.\n- Configure primary model, thinking level, fallback model, session mode, read-only/subagent/device-lock toggles, excluded tools, watchdog timeouts, and appended system prompt.\n- Click **Save** — changes apply live with zero restart. Use **JSON** to export/import or share profiles.\n\n**Codex Fast mode** is configured per role with `codexFastMode`. The default `\"inherit\"` leaves Pi settings unchanged. With [@nijaru/pi-fast-mode](https://www.npmjs.com/package/@nijaru/pi-fast-mode) installed, `\"on\"` requests `--service-tier openai:priority` or `--service-tier openai-codex:priority` and `\"off\"` passes `--service-tier off`. Each launch, including fallback, checks the explicit model prefix (case-insensitive). Other providers and models without a provider prefix receive no flag. Session overrides take precedence. Pi rejects `--service-tier` if the extension is not installed. Fast may consume more quota on supported subscription models.\n\n### Way 3: Edit `profiles.json` Directly\n\nOverrides are stored in `~/.gemini/antigravity/plugin_state/agy-pi-bridge/profiles.json` (array of partial or full role objects merged onto built-in defaults):\n\n```json\n[\n  {\n    \"id\": \"explore_fast\",\n    \"model\": \"your-provider/your-fast-model\",\n    \"thinking\": \"medium\"\n  },\n  {\n    \"id\": \"implement_logic\",\n    \"model\": \"your-provider/your-coding-model\",\n    \"thinking\": \"low\",\n    \"systemPromptAppend\": \"Perform all code edits and tests directly. Do not delegate edits to subagents. Do not commit or push.\"\n  },\n  {\n    \"id\": \"review_deep\",\n    \"model\": \"your-provider/your-reasoning-model\",\n    \"thinking\": \"high\"\n  },\n  {\n    \"id\": \"accept_mobile\",\n    \"model\": \"your-provider/your-multimodal-model\",\n    \"thinking\": \"high\"\n  }\n]\n```\n\n---\n\n## Built-in Roles\n\n| Role ID | Category | Default Guardrails | Session |\n| :--- | :--- | :--- | :--- |\n| `explore_fast` / `explore_broad` | Explore | Read-only (`edit,write,bash` excluded), leaf (`no subagents`) | Ephemeral |\n| `explore_deep` | Explore | Read-only deep trace (`edit,write,bash` excluded), leaf (`no subagents`) | Persistent |\n| `implement_logic` / `implement_complex` / `implement_hard` | Implement | Direct edits, leaf (`no subagents`) | Persistent |\n| `review_routine` / `review_deep` | Review | Read-only, leaf, prioritized findings contract | Persistent |\n| `accept_mobile` | Accept | Repo read-only (`edit,write` excluded), `bash` enabled, `deviceSerial` mutex lock | Persistent |\n| `accept_orchestrator` | Accept | Repo read-only (`edit,write` excluded), subagents allowed | Persistent |\n\n> **Session persistence & cleanup note:** `explore_deep` defaults to `persistent` so long deep-trace runs can be resumed via `resumeRunId` if interrupted; override `sessionMode: \"ephemeral\"` if you prefer `--no-session`. Bridge history cleanup (`Prune Events`, `Clear Finished Runs`, `--purge-state`) only manages files under `~/.gemini/antigravity/plugin_state/agy-pi-bridge/` and does not delete Pi's own native session history. On Windows, install with `.\\install.ps1` (without `--link`) so `mcp_config.json` automatically uses the native Node.js executable instead of `/bin/sh`.\n\n---\n\n## MCP Tools & CLI Reference\n\n### MCP Tools (`agy-pi-bridge_bridge`)\n\n| Tool | Purpose |\n| :--- | :--- |\n| `pi_run` | Run a role or resume a finished persistent run via `resumeRunId` (`mode: \"auto\" \\| \"sync\" \\| \"async\"`, `syncWaitSec <= 140`, optional `sessionId`, `whitelist`, `deviceSerial`, `model`, `thinking`) |\n| `pi_batch_run` | Launch multiple independent tasks concurrently (rejects duplicate `deviceSerial` before starting; rolls back cleanly on sibling conflict) |\n| `pi_status` | Live health (`healthy` / `busy_child` / `stalled`), turns, tools, elapsed time, and active subprocess info |\n| `pi_result` | Bounded (`<= 7.5 KB`) output by section (`summary` / `full_excerpt` / `errors` / `timeline`) + disk artifact paths |\n| `pi_cancel` | Terminate the entire process group (`-PGID`) and report incremental changed files |\n| `pi_roles` | `list`, `get`, `upsert`, `delete`, `reset`, or `models` (supports `provider` & `query` filters + provider-grouped overview) |\n\n### CLI (`bin/agy-pi.mjs`)\n\n```bash\n# Zero-polling event wait (exit 0=done, 1=failed, 124=stalled alert, 130=cancelled)\nnode bin/agy-pi.mjs wait <runId...> [--mode all|any] [--no-stall-exit]\n\n# Launch, inspect, or cancel from terminal\nnode bin/agy-pi.mjs run --role review_routine --cwd /path/to/repo --prompt \"Review git diff\"\nnode bin/agy-pi.mjs run --resume-run <runId> --prompt \"Address P1-1 and re-run tests\"\nnode bin/agy-pi.mjs status [runId]\nnode bin/agy-pi.mjs cancel <runId>\n\n# Inspect roles or filter local Pi models\nnode bin/agy-pi.mjs roles list\nnode bin/agy-pi.mjs roles models\nnode bin/agy-pi.mjs roles models --provider openai --query mini\n```\n\n---\n\n## Uninstall\n\n```bash\n./uninstall.sh\n# Optionally also remove saved profiles.json, settings.json, and run history:\n./uninstall.sh --purge-state\n```\n\nWindows PowerShell:\n\n```powershell\n.\\uninstall.ps1\n# Or with state cleanup:\n.\\uninstall.ps1 --purge-state\n```\n\n---\n\n## Testing\n\n```bash\nnpm test\n```\n\n## License\n\nMIT\n",
+  "latestReleaseNotes": "## What's Changed\n\n### Reliability & Cross-Platform Startup\n- **Resilient MCP launcher (`bin/mcp-server.sh`)**: `mcp_config.json` now launches via `/bin/sh \"${PLUGIN_ROOT}/bin/mcp-server.sh\"` to survive host restarts that strip login-shell `PATH`. Strictly validates Node.js >= 22 across `AGY_NODE_BIN`, all `$PATH` entries, Homebrew, Volta, fnm, asdf, nvm, and Antigravity's embedded `agy-node`, prepending a verified `node` runtime (including an atomic private shim when invoked via non-`node` names like `agy-node`) so child `pi` processes inherit the same >= 22 runtime.\n- **Native Windows install config**: `scripts/install.mjs` on Windows writes a native `mcp_config.json` using `process.execPath` + `${PLUGIN_ROOT}/bin/mcp-server.mjs` instead of `/bin/sh`.\n\n### Watchdog, Settling & Recovery\n- **Pi `disposeRuntime()` settling support**: Increased default `settledExitGraceSec` from `15s` to `60s` to cover slow extension/runtime cleanup after `agent_settled` / text-only `message_end(stop)`. Exposes `run.settled` in metadata, CLI/MCP summaries, and Sidecar UI without altering the `health` enum, prevents false `stalled` alerts while settling, and adds a bounded `startAndWait()` settle buffer (shared by MCP, Sidecar, and offline CLI).\n- **Safer dead-owner reconciliation**: Re-reads `meta.json` before reconciling to avoid clobbering concurrent completions, never overwrites existing or unreadable `result.md` (uses `flag: 'wx'` for new files), sanitizes malformed `timeline` entries, and synthesizes a resumable interrupted report when `result.md` is missing/empty.\n- **Better verdict extraction**: Two-tier `extractHighlights()` matcher recognizes titled Chinese/English verdicts while excluding historical/prior-round prefixes (`上一轮`, `Previous`, etc.).\n\n### Session Defaults & Storage Hygiene\n- **`explore_deep` defaults to `persistent`**: Long deep-trace runs can now be resumed via `resumeRunId` if interrupted (override `sessionMode: \"ephemeral\"` if desired).\n- **Safe automatic `events.jsonl` pruning & Settings UI**: Automatically trims old finished `events.jsonl` logs when total size exceeds 250 MB (protecting active runs and runs finished within the last 15 minutes) while **never** auto-deleting run directories or `result.md` reports. Strict canonical-path and `meta.runId === dirId` verification prevents touching active or external files. Added storage usage display and one-click **Prune Events** in Sidecar Settings (`/api/runs/prune-events`), and omits pruned `eventsPath` from run summaries.\n\n### Verification\n- `npm test`: 34/34 passing across MCP launcher PATH/agy-node shim tests, settling grace & startAndWait buffer, dead-owner unreadable/malformed safety, verdict disambiguation, and storage pruning safety boundaries.",
   "securityReport": {
     "riskTier": "elevated",
     "capabilities": [
@@ -106,8 +106,8 @@
     "findingCounts": {
       "critical": 0,
       "high": 2,
-      "medium": 14,
-      "low": 5
+      "medium": 17,
+      "low": 6
     },
     "findings": [
       {
@@ -117,9 +117,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "lib/run-manager.mjs",
-        "line": 24,
+        "line": 32,
         "snippet": "const owner = fork(cli, ['--own-run'], { detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], env });",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L24"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L32"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -128,9 +128,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "lib/run-manager.mjs",
-        "line": 223,
+        "line": 321,
         "snippet": "const child = spawn(this.piBin,args,{ cwd:r.cwd, env:childEnv, detached:true, stdio:['ignore','pipe','pipe'] });",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L223"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L321"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -141,7 +141,7 @@
         "file": "lib/bridge.mjs",
         "line": 14,
         "snippet": "writeFileSync(temp, JSON.stringify(value, null, 2), { mode: 0o600, flag: 'wx' });",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/bridge.mjs#L14"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/bridge.mjs#L14"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -152,7 +152,7 @@
         "file": "lib/bridge.mjs",
         "line": 16,
         "snippet": "} finally { rmSync(temp, { force: true }); }",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/bridge.mjs#L16"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/bridge.mjs#L16"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -163,7 +163,7 @@
         "file": "lib/bridge.mjs",
         "line": 28,
         "snippet": "if (info && info.pid === expectedPid && info.token === expectedToken) rmSync(join(getSharedStateDir(env, explicitDir), 'bridge.json'), { force: true });",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/bridge.mjs#L28"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/bridge.mjs#L28"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -174,7 +174,7 @@
         "file": "lib/bridge.mjs",
         "line": 46,
         "snippet": "const response = await fetch(`http://127.0.0.1:${info.port}${path}`, { method: get ? 'GET' : (method || 'POST'), redirect: 'error', signal: AbortSignal.timeout(timeoutMs), headers:",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/bridge.mjs#L46"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/bridge.mjs#L46"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -183,9 +183,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 96,
-        "snippet": "if (holder?.runId === r.runId) rmSync(lockPath, { force: true });",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L96"
+        "line": 131,
+        "snippet": "if (holder?.runId === (r.runId || id)) rmSync(lockPath, { force: true });",
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L131"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -194,9 +194,20 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 118,
+        "line": 171,
+        "snippet": "writeFileSync(resultPath, resultText, resultState === 'missing' ? { flag: 'wx' } : undefined);",
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L171"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/run-manager.mjs",
+        "line": 209,
         "snippet": "rmSync(path); linkSync(owner,path);",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L118"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L209"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -205,9 +216,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 176,
+        "line": 267,
         "snippet": "this.#reserve(job); writeFileSync(join(dir,'prompt.md'),prompt); writeFileSync(run.eventsPath,'');",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L176"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L267"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -216,9 +227,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 192,
+        "line": 283,
         "snippet": "this.jobs.delete(id); if (job.lock) rmSync(job.lock,{force:true}); rmSync(dir,{recursive:true,force:true}); throw e;",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L192"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L283"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -227,9 +238,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 226,
+        "line": 324,
         "snippet": "appendFileSync(r.eventsPath,line+'\\n'); let event;",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L226"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L324"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -238,9 +249,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 242,
+        "line": 340,
         "snippet": "appendFileSync(r.eventsPath,JSON.stringify({type:'stderr',text:s})+'\\n'); this.#activity(job);",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L242"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L340"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -249,9 +260,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 327,
+        "line": 425,
         "snippet": "appendFileSync(r.eventsPath,JSON.stringify({type:'bridge_fallback',model:r.model,error})+'\\n'); this.#launch(job); this.#publish(job); return;",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L327"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L425"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -260,9 +271,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 362,
+        "line": 460,
         "snippet": "writeFileSync(r.resultPath,result);",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L362"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L460"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -271,9 +282,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 364,
+        "line": 462,
         "snippet": "if (job.lock) rmSync(job.lock,{force:true}); this.#publish(job); this.jobs.delete(r.runId);",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L364"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L462"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -282,9 +293,31 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/run-manager.mjs",
-        "line": 394,
-        "snippet": "let removed = 0; for (const r of this.listRuns({limit:Infinity})) if (!active(r)) { rmSync(this.#path(r.runId),{recursive:true,force:true}); removed++; }",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/lib/run-manager.mjs#L394"
+        "line": 555,
+        "snippet": "try { rmSync(c.dirPath, { recursive: true, force: true }); removedRuns++; } catch {}",
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L555"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/run-manager.mjs",
+        "line": 576,
+        "snippet": "rmSync(item.evPath, { force: true });",
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L576"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/run-manager.mjs",
+        "line": 593,
+        "snippet": "rmSync(join(this.dir, dirId), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/lib/run-manager.mjs#L593"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -294,8 +327,8 @@
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "scripts/install.mjs",
         "line": 21,
-        "snippet": "rmSync(previous,{recursive:true,force:true});",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/scripts/install.mjs#L21"
+        "snippet": "writeFileSync(join(next,'mcp_config.json'),JSON.stringify({mcpServers:{bridge:{command:process.execPath,args:['${PLUGIN_ROOT}/bin/mcp-server.mjs']}}},null,2)+'\\n');",
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/scripts/install.mjs#L21"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -304,9 +337,20 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "scripts/install.mjs",
-        "line": 24,
+        "line": 26,
+        "snippet": "rmSync(previous,{recursive:true,force:true});",
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/scripts/install.mjs#L26"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 29,
         "snippet": "if(!lstatSync(previous,{throwIfNoEntry:false})) rmSync(stage,{recursive:true,force:true});",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/scripts/install.mjs#L24"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/scripts/install.mjs#L29"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -317,7 +361,7 @@
         "file": "scripts/uninstall.mjs",
         "line": 32,
         "snippet": "rmSync(target,{recursive:true,force:true});",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/scripts/uninstall.mjs#L32"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/scripts/uninstall.mjs#L32"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -328,7 +372,7 @@
         "file": "scripts/uninstall.mjs",
         "line": 36,
         "snippet": "if(basename(dir)===plugin && basename(dirname(dir))==='plugin_state') rmSync(dir,{recursive:true,force:true});",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/scripts/uninstall.mjs#L36"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/scripts/uninstall.mjs#L36"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -339,11 +383,24 @@
         "file": "scripts/uninstall.mjs",
         "line": 38,
         "snippet": "if(['bridge.json','profiles.json','runs'].includes(name) || /^device-[a-f0-9]{64}$/.test(name)) rmSync(join(dir,name),{force:true,recursive:true});",
-        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/2044c2419a788221ce8ebb675db3dbd2ee0d8a5e/scripts/uninstall.mjs#L38"
+        "githubBlobUrl": "https://github.com/Ayagikei/agy-pi-bridge/blob/ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20/scripts/uninstall.mjs#L38"
       }
     ]
   },
   "history": [
+    {
+      "version": "0.2.8",
+      "sha": "ed5bb07f9eabcf583e5a8229f22c096ec7e1cd20",
+      "scannedAt": "2026-12-14T18:17:14.068Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "cli_installer_fs",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    },
     {
       "version": "0.2.7",
       "sha": "2044c2419a788221ce8ebb675db3dbd2ee0d8a5e",
