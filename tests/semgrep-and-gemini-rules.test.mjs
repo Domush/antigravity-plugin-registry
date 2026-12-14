@@ -877,4 +877,39 @@ describe("scanner context awareness — process spawn, network loopback, gemini 
       assert.equal(byFile.get("lib/store.js").severity, "medium");
     });
   });
+
+  it("handles dense backslash/slash minified lines in isProcessSpawnFalsePositive without ReDoS", async () => {
+    await withTempDir(async (sandboxDir) => {
+      const bundle = path.join(sandboxDir, "scripts", "capture.mjs");
+      await fs.mkdir(path.dirname(bundle), { recursive: true });
+      const backslashNoise = "\\\\".repeat(120);
+      const longMinifiedLine =
+        `const cp = require("child_process"); const p = "/root/${backslashNoise}/path"; ` +
+        `cp.execFile("node", ["-v"]); // trailing /.exec(x) test: ${backslashNoise}`;
+      await fs.writeFile(bundle, longMinifiedLine, "utf8");
+
+      const t0 = Date.now();
+      const res = await parseSemgrepReport({
+        sandboxDir,
+        repoFullName: "acme/redos",
+        sha: TEST_SHA,
+        report: {
+          results: [
+            {
+              check_id: "scanner.CODE_JS_PROCESS_SPAWN",
+              path: "scripts/capture.mjs",
+              start: { line: 1 },
+              end: { line: 1 },
+              extra: { severity: "ERROR", metadata: { agySeverity: "high", capability: "process_spawn" } },
+            },
+          ],
+        },
+      });
+      const elapsedMs = Date.now() - t0;
+
+      assert.ok(elapsedMs < 200, `Expected linear-time scan under 200ms, took ${elapsedMs}ms`);
+      assert.equal(res.findings.length, 1);
+      assert.ok(res.capabilities.has("process_spawn"));
+    });
+  });
 });

@@ -111,11 +111,12 @@ export function extractCodeOnlyLines(lines, relPosix = "") {
         continue;
       }
       if (ch === "/") {
-        const prevNonSpace = buf.trimEnd().slice(-1);
+        const tail = buf.slice(-32);
+        const prevNonSpace = tail.trimEnd().slice(-1);
         const looksLikeRegex =
           !prevNonSpace ||
           "=(,[!:&|?{};".includes(prevNonSpace) ||
-          /\b(?:return|throw|case|in|of|typeof|void|delete|await)\s*$/.test(buf);
+          /\b(?:return|throw|case|in|of|typeof|void|delete|await)\s*$/.test(tail);
         if (looksLikeRegex) {
           inRegex = true;
           inRegexClass = false;

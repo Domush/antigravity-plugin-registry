@@ -42,7 +42,7 @@ const CONFIG = {
   denylistPath: path.resolve(process.env.DENYLIST_PATH || "./config/denylist.json"),
   clientReleasePath: path.resolve(process.env.CLIENT_RELEASE_PATH || "./config/client-release.json"),
   forceRescan: process.env.FORCE_RESCAN === "true",
-  autoTranslate: process.env.AUTO_TRANSLATE === "true",
+  autoTranslate: process.env.AUTO_TRANSLATE !== "false",
   targetRepo: (process.env.TARGET_REPO || "").trim(),
   summaryPath: (process.env.CRAWL_SUMMARY_PATH || "").trim(),
   topics: ["agy-plugin", "antigravity-plugin"],

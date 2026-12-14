@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.11] - 2026-12-14
+
+### Improved
+- **Linear-Time Context Scanning & Re-Enabled Auto-Translation:** Eliminated catastrophic regex backtracking on dense backslash sequences inside bundled scripts so full-catalog Semgrep AST analysis completes rapidly across large repositories, and restored automatic non-English summary and README translation across the registry pipeline.
+
 ## [2.0.10] - 2026-12-14
 
 ### Improved

@@ -195,7 +195,10 @@ export function isProcessSpawnFalsePositive({ codeLines, lineNum, snippet = "" }
     return false;
   }
 
-  if (/\/(?:\\.|[^/\r\n])+\/[gimsuvy]*\s*\.\s*exec\s*\(/.test(callLine)) {
+  if (
+    /\.\s*exec\s*\(/.test(callLine) &&
+    /\/(?:\\[^\r\n]|[^/\\\r\n])+\/[gimsuvy]*\s*\.\s*exec\s*\(/.test(callLine)
+  ) {
     return true;
   }
 

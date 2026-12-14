@@ -48,7 +48,7 @@ const NON_ENGLISH_LATIN_STOPWORDS = new Set([
 
 const FENCED_CODE_RE = /^([ \t]*(?:`{3,}|~{3,})[^\r\n]*\r?\n[\s\S]*?\r?\n[ \t]*(?:`{3,}|~{3,})[ \t]*)(?:\r?\n|$)/gm;
 const INLINE_CODE_RE = /`+[^`\r\n]+`+/g;
-const MD_LINK_TARGET_RE = /\]\(((?:[^()\s]+|\([^()\s]*\))+(?:\s+"[^"]*")?)\)/g;
+const MD_LINK_TARGET_RE = /\]\(((?:[^()\s]|\([^()\s]*\))+(?:\s+"[^"]*")?)\)/g;
 const URL_RE = /https?:\/\/[^\s<>)\]]+/gi;
 const HTML_TAG_RE = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^>]*)?>/g;
 
