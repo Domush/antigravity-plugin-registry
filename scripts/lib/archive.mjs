@@ -42,16 +42,36 @@ export function resolveInsideSandbox(sandboxDir, relPath) {
 export async function downloadAndExtractTarball(
   tarballUrl,
   sandboxDir,
-  { githubFetchFn, maxArchiveBytes, maxUncompressedBytes, maxFiles }
+  {
+    githubFetchFn,
+    maxArchiveBytes,
+    maxUncompressedBytes,
+    maxFiles,
+    fetchTimeoutMs = 45_000,
+    streamTimeoutMs = 60_000,
+  }
 ) {
   if (!tarballUrl || !sandboxDir || typeof githubFetchFn !== "function") {
     throw new Error("downloadAndExtractTarball requires tarballUrl, sandboxDir, and githubFetchFn.");
   }
 
-  const res = await githubFetchFn(tarballUrl, { accept: "application/vnd.github+json" });
-  if (!res.ok || !res.body) {
-    throw new Error(`Failed to fetch tarball (${res.status}): ${tarballUrl}`);
-  }
+  const streamController = new AbortController();
+  const streamTimer =
+    streamTimeoutMs > 0
+      ? setTimeout(() => {
+          streamController.abort(new Error(`Tarball stream timed out after ${streamTimeoutMs}ms: ${tarballUrl}`));
+        }, streamTimeoutMs)
+      : null;
+
+  try {
+    const res = await githubFetchFn(tarballUrl, {
+      accept: "application/vnd.github+json",
+      timeoutMs: fetchTimeoutMs,
+      signal: streamController.signal,
+    });
+    if (!res.ok || !res.body) {
+      throw new Error(`Failed to fetch tarball (${res.status}): ${tarballUrl}`);
+    }
 
   let archiveBytes = 0;
   let uncompressedBytes = 0;
@@ -125,8 +145,13 @@ export async function downloadAndExtractTarball(
       });
   });
 
-  await pipeline(Readable.fromWeb(res.body), byteLimiter, zlib.createGunzip(), extract);
-  return { archiveBytes, uncompressedBytes, fileCount };
+    await pipeline(Readable.fromWeb(res.body), byteLimiter, zlib.createGunzip(), extract, {
+      signal: streamController.signal,
+    });
+    return { archiveBytes, uncompressedBytes, fileCount };
+  } finally {
+    if (streamTimer) clearTimeout(streamTimer);
+  }
 }
 
 async function collectRelativeFiles(rootDir, currentDir = rootDir, results = []) {

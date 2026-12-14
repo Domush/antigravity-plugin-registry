@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { validateAndParsePlugin } from "../scripts/lib/plugin-parser.mjs";
 import {
   isLikelyNonEnglish,
+  resetTranslationCircuit,
   splitTextIntoChunks,
   translateMarkdown,
   translatePluginContent,
@@ -302,5 +303,36 @@ describe("translateText, translateMarkdown & translatePluginContent", () => {
     assert.equal(out.skills[1].description, "Run unit tests");
     assert.equal(out.agents[0].description, "Auto-fix syntax errors");
     assert.deepEqual(out.translatedFields, ["summary", "readmeMarkdown", "skills", "agents"]);
+  });
+
+  it("opens translation cooldown circuit on 429 rate-limit and fails open immediately", async () => {
+    resetTranslationCircuit();
+    let callCount = 0;
+    const { fetchFn } = makeMockTranslateFetch(async () => {
+      callCount += 1;
+      return { status: 429, body: {} };
+    });
+
+    try {
+      const first = await translateText("智能代码助手", {
+        fetchFn,
+        maxRetries: 0,
+        cooldownMs: 30_000,
+        onWarn: () => {},
+      });
+      assert.equal(first.translated, false);
+      assert.equal(callCount, 1);
+
+      const second = await translateText("另一个中文插件描述", {
+        fetchFn,
+        maxRetries: 0,
+        cooldownMs: 30_000,
+        onWarn: () => {},
+      });
+      assert.equal(second.translated, false);
+      assert.equal(callCount, 1);
+    } finally {
+      resetTranslationCircuit();
+    }
   });
 });

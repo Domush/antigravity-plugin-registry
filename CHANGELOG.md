@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.9] - 2026-12-13
+
+### Improved
+- **Resilient Timeout Guardrails & Graceful Large-Catalog Checkpointing:** Bounded network fetches, archive extraction streams, per-plugin processing watchdogs, translation rate-limit protection, and crawl time budgets so full-catalog security upgrades finish reliably and persist completed progress cleanly without stalled workers.
+
 ## [2.0.8] - 2026-12-13
 
 ### Added

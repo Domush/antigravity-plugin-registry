@@ -1,10 +1,20 @@
 const TRANSLATE_ENDPOINT =
   "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t";
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 6_000;
 const DEFAULT_MAX_CHUNK_CHARS = 3_500;
 const DEFAULT_MAX_RETRIES = 1;
 const DEFAULT_RETRY_DELAY_MS = 400;
+const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60_000;
+
+let rateLimitCooldownUntilMs = 0;
+
+/**
+ * Reset the shared translation rate-limit circuit breaker (primarily for tests).
+ */
+export function resetTranslationCircuit() {
+  rateLimitCooldownUntilMs = 0;
+}
 
 const ENGLISH_STOPWORDS = new Set([
   "the", "and", "for", "with", "this", "that", "from", "your", "you", "are",
@@ -169,11 +179,16 @@ async function requestGoogleTranslate(
     timeoutMs = DEFAULT_TIMEOUT_MS,
     maxRetries = DEFAULT_MAX_RETRIES,
     retryDelayMs = DEFAULT_RETRY_DELAY_MS,
+    cooldownMs = DEFAULT_RATE_LIMIT_COOLDOWN_MS,
+    circuitBreaker = true,
     onWarn = (msg) => console.warn(msg),
   } = {}
 ) {
   if (typeof fetchFn !== "function") {
     throw new Error("requestGoogleTranslate requires a valid fetch implementation");
+  }
+  if (circuitBreaker && Date.now() < rateLimitCooldownUntilMs) {
+    return null;
   }
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
@@ -191,6 +206,9 @@ async function requestGoogleTranslate(
       }
 
       if (!response.ok) {
+        if (circuitBreaker && (response.status === 429 || response.status >= 500) && cooldownMs > 0) {
+          rateLimitCooldownUntilMs = Date.now() + cooldownMs;
+        }
         onWarn(`[translate] HTTP ${response.status} from translation endpoint; keeping original text.`);
         return null;
       }
@@ -375,42 +393,54 @@ async function translateTextChunksRaw(maskedText, options = {}) {
  * Translate non-English plugin metadata fields (`summary`, `readmeMarkdown`,
  * `skills[].description`, and `agents[].description`) to English.
  */
+async function mapBounded(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await fn(items[idx], idx);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
 export async function translatePluginContent(
   { summary = "", readmeMarkdown = "", skills = [], agents = [], maxReadmeBytes = 32 * 1024 },
   options = {}
 ) {
   const translatedFields = [];
 
-  const summaryRes = await translateText(summary, options);
+  const [summaryRes, readmeRes] = await Promise.all([
+    translateText(summary, options),
+    translateMarkdown(readmeMarkdown, options),
+  ]);
   const nextSummary = (summaryRes.translated ? summaryRes.text : summary).slice(0, 240);
   if (summaryRes.translated) translatedFields.push("summary");
-
-  const readmeRes = await translateMarkdown(readmeMarkdown, options);
   const nextReadme = (readmeRes.translated ? readmeRes.text : readmeMarkdown).slice(0, maxReadmeBytes);
   if (readmeRes.translated) translatedFields.push("readmeMarkdown");
 
-  const nextSkills = [];
   let anySkillTranslated = false;
-  for (const skill of Array.isArray(skills) ? skills : []) {
+  const nextSkills = await mapBounded(Array.isArray(skills) ? skills : [], 3, async (skill) => {
     const descRes = await translateText(skill?.description || "", options);
     if (descRes.translated) anySkillTranslated = true;
-    nextSkills.push({
+    return {
       ...skill,
       description: (descRes.translated ? descRes.text : skill?.description || "").slice(0, 240),
-    });
-  }
+    };
+  });
   if (anySkillTranslated) translatedFields.push("skills");
 
-  const nextAgents = [];
   let anyAgentTranslated = false;
-  for (const agent of Array.isArray(agents) ? agents : []) {
+  const nextAgents = await mapBounded(Array.isArray(agents) ? agents : [], 3, async (agent) => {
     const descRes = await translateText(agent?.description || "", options);
     if (descRes.translated) anyAgentTranslated = true;
-    nextAgents.push({
+    return {
       ...agent,
       description: (descRes.translated ? descRes.text : agent?.description || "").slice(0, 240),
-    });
-  }
+    };
+  });
   if (anyAgentTranslated) translatedFields.push("agents");
 
   return {

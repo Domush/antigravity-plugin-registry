@@ -18,12 +18,16 @@ import {
   buildV2IndexEntry,
   pruneStaleDetails,
   runWithConcurrency,
-  upgradeLegacyDetailToV2,
+  withTimeout,
 } from "./lib/index-builders.mjs";
+import {
+  applyCacheHitDetail,
+  loadJsonSafe,
+  preservePreviousCatalogEntry,
+} from "./lib/crawl-cache.mjs";
 import {
   fetchNpmPackageStats,
   readCandidateNpmPackageName,
-  resolveNpmStatsForCacheHit,
 } from "./lib/npm-client.mjs";
 import { fileExists, validateAndParsePlugin } from "./lib/plugin-parser.mjs";
 import { translatePluginContent } from "./lib/translator.mjs";
@@ -50,7 +54,9 @@ const CONFIG = {
   maxFiles: 5000,
   maxReadmeBytes: 32 * 1024,
   maxHistoryEntries: 10,
-  scanConcurrency: Math.max(1, Math.min(8, Number(process.env.SCAN_CONCURRENCY || 4) || 4)),
+  scanConcurrency: Math.max(1, Math.min(12, Number(process.env.SCAN_CONCURRENCY || 6) || 6)),
+  repoTimeoutMs: Math.max(15_000, Number(process.env.REPO_TIMEOUT_MS || 150_000) || 150_000),
+  crawlTimeBudgetMs: Math.max(0, Number(process.env.CRAWL_TIME_BUDGET_MS ?? 90 * 60 * 1000) || 0),
   searchStartDate: "2024-01-01",
   userAgent: "agy-plugin-registry-crawler/2.0.0",
 };
@@ -80,17 +86,6 @@ async function runSecurityScan({ sandboxDir, files = [], parsed, repoFullName, s
 // ---------------------------------------------------------------------------
 // State Persistence, Summary Hook & Stale File Pruning
 // ---------------------------------------------------------------------------
-async function loadJsonSafe(filePath, fallback) {
-  try {
-    return JSON.parse(await fs.readFile(filePath, "utf8"));
-  } catch (err) {
-    if (err.code !== "ENOENT") {
-      console.warn(`[state] Could not read ${filePath}: ${err.message}`);
-    }
-    return fallback;
-  }
-}
-
 async function loadClientReleasePolicy(filePath) {
   let raw;
   try {
@@ -148,10 +143,49 @@ async function main() {
   const prefetchedTargets = await gh.resolveTargetReleasesBatch(nonBlockedRepos);
   console.log(`[discover] Batch-resolved ${prefetchedTargets.size}/${nonBlockedRepos.length} target releases via GraphQL`);
 
+  const crawlStartedAt = Date.now();
+  const counters = { processed: 0, cached: 0, scanned: 0, preserved: 0, errors: 0 };
+  const recordProgress = () => {
+    counters.processed += 1;
+    if (counters.processed % 25 === 0 || counters.processed === discovered.length) {
+      const elapsedSec = Math.round((Date.now() - crawlStartedAt) / 1000);
+      console.log(
+        `[progress] ${counters.processed}/${discovered.length} (${elapsedSec}s: cached=${counters.cached}, scanned=${counters.scanned}, preserved=${counters.preserved}, errors=${counters.errors})`
+      );
+    }
+  };
+
   await runWithConcurrency(discovered, CONFIG.scanConcurrency, async (repo) => {
     const id = repo.full_name;
     const idKey = id.toLowerCase();
+    try {
+      await withTimeout(processRepo(repo, id, idKey), CONFIG.repoTimeoutMs, id);
+    } catch (err) {
+      counters.errors += 1;
+      console.error(`[error] Skipping ${id}: ${err.message}`);
+      const detailAbsPath = path.join(CONFIG.registryDir, "plugins", ...id.split("/")) + ".json";
+      const kept = await preservePreviousCatalogEntry({
+        id,
+        idKey,
+        detailAbsPath,
+        prevV2Map,
+        nextPluginsMap,
+        blockedRepos,
+        blockedShas,
+        schemaVersion: CONFIG.schemaVersion,
+      });
+      if (kept) {
+        console.warn(`[preserve] Retained previous catalog entry for ${id} after transient error`);
+      }
+      if (CONFIG.targetRepo) {
+        await writeTargetSummary({ status: "error", id, reason: err.message });
+      }
+    } finally {
+      recordProgress();
+    }
+  });
 
+  async function processRepo(repo, id, idKey) {
     if (blockedRepos.has(idKey)) {
       console.log(`[skip] ${id} is in denylist.blockedRepos`);
       nextPluginsMap.delete(idKey);
@@ -161,8 +195,7 @@ async function main() {
       return;
     }
 
-    try {
-      const target = prefetchedTargets.get(idKey) || (await gh.resolveTargetRelease(repo));
+    const target = prefetchedTargets.get(idKey) || (await gh.resolveTargetRelease(repo));
 
       if (blockedShas.has(`${idKey}@${target.sha.toLowerCase()}`)) {
         console.log(`[skip] ${id}@${target.sha.slice(0, 8)} is in denylist.blockedShas`);
@@ -187,46 +220,17 @@ async function main() {
         (prevDetail.schemaVersion === CONFIG.schemaVersion || Boolean(prevDetail.release || prevLegacy?.release));
 
       if (isCacheHit) {
+        counters.cached += 1;
         console.log(`[cache-hit] ${id}@${target.sha.slice(0, 8)} (refreshing stats & npm)`);
-        const freshStats = {
-          stars: repo.stargazers_count || 0,
-          forks: repo.forks_count || 0,
-          openIssues: repo.open_issues_count || 0,
-          pushedAt: repo.pushed_at,
-        };
-        const { npm: refreshedNpm, npmCheckedAt } = await resolveNpmStatsForCacheHit({
+        const cachedV2Entry = await applyCacheHitDetail({
+          repo,
+          id,
+          target,
+          detailAbsPath,
           prevDetail,
-          repoFullName: id,
-          sha: target.sha,
+          prevLegacy,
+          schemaVersion: CONFIG.schemaVersion,
         });
-
-        let nextDetailDoc = prevDetail;
-        if (prevDetail.schemaVersion !== CONFIG.schemaVersion) {
-          nextDetailDoc = upgradeLegacyDetailToV2({
-            prevIndexEntry: prevLegacy,
-            prevDetailDoc: prevDetail,
-            statsOverride: freshStats,
-            npmOverride: refreshedNpm,
-            npmCheckedAt,
-          });
-        } else {
-          nextDetailDoc = {
-            ...prevDetail,
-            stats: freshStats,
-            npmCheckedAt,
-            ...(refreshedNpm ? { npm: refreshedNpm } : {}),
-          };
-        }
-
-        const statsChanged = JSON.stringify(prevDetail.stats) !== JSON.stringify(freshStats);
-        const npmChanged =
-          JSON.stringify(prevDetail.npm || null) !== JSON.stringify(refreshedNpm) ||
-          prevDetail.npmCheckedAt !== npmCheckedAt;
-        if (prevDetail.schemaVersion !== CONFIG.schemaVersion || statsChanged || npmChanged) {
-          await fs.writeFile(detailAbsPath, JSON.stringify(nextDetailDoc, null, 2) + "\n", "utf8");
-        }
-
-        const cachedV2Entry = buildV2IndexEntry(nextDetailDoc);
         nextPluginsMap.set(idKey, cachedV2Entry);
         if (CONFIG.targetRepo) {
           await writeTargetSummary({ status: "cached", id, indexEntry: cachedV2Entry });
@@ -234,7 +238,25 @@ async function main() {
         return;
       }
 
+      if (
+        !CONFIG.targetRepo &&
+        CONFIG.crawlTimeBudgetMs > 0 &&
+        Date.now() - crawlStartedAt >= CONFIG.crawlTimeBudgetMs
+      ) {
+        const prevEntry = prevV2Map.get(idKey);
+        if (
+          prevEntry &&
+          prevDetail?.schemaVersion === CONFIG.schemaVersion &&
+          (!prevSha || !blockedShas.has(`${idKey}@${prevSha}`))
+        ) {
+          counters.preserved += 1;
+          nextPluginsMap.set(idKey, prevEntry);
+          return;
+        }
+      }
+
       // Cache miss: download, extract, hash, validate, and scan inside isolated temp dir
+      counters.scanned += 1;
       console.log(`[scan] ${id}@${target.sha.slice(0, 8)} (${target.ref})`);
       const tarballUrl = `${gh.apiBase}/repos/${id}/tarball/${target.sha}`;
       const sandboxDir = await fs.mkdtemp(path.join(os.tmpdir(), "agy-crawl-"));
@@ -402,26 +424,7 @@ async function main() {
       } finally {
         await fs.rm(sandboxDir, { recursive: true, force: true });
       }
-    } catch (err) {
-      console.error(`[error] Skipping ${id}: ${err.message}`);
-      const detailAbsPath = path.join(CONFIG.registryDir, "plugins", ...id.split("/")) + ".json";
-      const prevEntry = prevV2Map.get(idKey);
-      const prevDetail = prevEntry ? await loadJsonSafe(detailAbsPath, null) : null;
-      const prevSha = String(prevDetail?.release?.sha || prevDetail?.sha || "").toLowerCase();
-      if (
-        prevEntry &&
-        prevDetail?.schemaVersion === CONFIG.schemaVersion &&
-        !blockedRepos.has(idKey) &&
-        (!prevSha || !blockedShas.has(`${idKey}@${prevSha}`))
-      ) {
-        nextPluginsMap.set(idKey, prevEntry);
-        console.warn(`[preserve] Retained previous catalog entry for ${id} after transient error`);
-      }
-      if (CONFIG.targetRepo) {
-        await writeTargetSummary({ status: "error", id, reason: err.message });
-      }
-    }
-  });
+  }
 
   // Sort deterministically by ID so registry-data commits produce clean diffs
   const plugins = [...nextPluginsMap.values()].sort((a, b) =>

@@ -375,6 +375,26 @@ export async function runWithConcurrency(items, concurrency, workerFn) {
 }
 
 /**
+ * Race an async operation against an explicit wall-clock deadline with timer cleanup.
+ */
+export async function withTimeout(promise, timeoutMs, label = "operation") {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise;
+  let timer = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`Timed out after ${timeoutMs}ms (${label})`));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
  * Remove stale per-plugin detail JSON files and empty owner directories.
  */
 export async function pruneStaleDetails(pluginsDir, activeIds) {

@@ -32,6 +32,7 @@ export function createGitHubClient({
   searchStartDate = "2024-01-01",
   fetchImpl = globalThis.fetch,
   searchDelayMs = 2200,
+  requestTimeoutMs = 30_000,
 }) {
   const discoveryTopics = normalizeTopics(topics);
   if (typeof fetchImpl !== "function") {
@@ -39,6 +40,16 @@ export function createGitHubClient({
   }
   if (typeof searchDelayMs !== "number" || !Number.isFinite(searchDelayMs) || searchDelayMs < 0) {
     throw new RangeError("createGitHubClient requires searchDelayMs to be a non-negative finite number.");
+  }
+
+  function isTransientNetworkError(err) {
+    if (!err) return false;
+    const code = err.code || err.cause?.code || "";
+    return (
+      err.name === "TimeoutError" ||
+      err.name === "AbortError" ||
+      ["ECONNRESET", "ETIMEDOUT", "EPIPE", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].includes(code)
+    );
   }
 
   async function githubFetch(
@@ -49,6 +60,8 @@ export function createGitHubClient({
       body = undefined,
       headers: extraHeaders = {},
       retries = 3,
+      timeoutMs = requestTimeoutMs,
+      signal: externalSignal = undefined,
     } = {}
   ) {
     const headers = {
@@ -62,12 +75,28 @@ export function createGitHubClient({
     }
 
     for (let attempt = 1; attempt <= retries; attempt++) {
-      const res = await fetchImpl(url, {
-        method,
-        headers,
-        ...(body !== undefined ? { body } : {}),
-        redirect: "follow",
-      });
+      const timeoutSignal = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined;
+      const signal =
+        externalSignal && timeoutSignal && typeof AbortSignal.any === "function"
+          ? AbortSignal.any([externalSignal, timeoutSignal])
+          : timeoutSignal || externalSignal;
+
+      let res;
+      try {
+        res = await fetchImpl(url, {
+          method,
+          headers,
+          ...(body !== undefined ? { body } : {}),
+          ...(signal ? { signal } : {}),
+          redirect: "follow",
+        });
+      } catch (err) {
+        if (attempt < retries && !externalSignal?.aborted && isTransientNetworkError(err)) {
+          await new Promise((r) => setTimeout(r, attempt * 1000));
+          continue;
+        }
+        throw err;
+      }
 
       if (res.status === 403 || res.status === 429) {
         const remaining = Number(res.headers.get("x-ratelimit-remaining") ?? "1");

@@ -188,4 +188,26 @@ describe("scripts/lib/github-client.mjs — multi-topic discovery & release reso
     });
     assert.equal(batch.has("acme/missing"), false);
   });
+
+  it("retries timed-out GitHub API calls up to the retry budget instead of hanging", async () => {
+    let attempts = 0;
+    const client = createGitHubClient({
+      userAgent: "agy-plugin-registry-test/1.0.0",
+      requestTimeoutMs: 25,
+      fetchImpl: async (_url, init) => {
+        attempts += 1;
+        assert.ok(init.signal);
+        if (attempts === 1) {
+          const err = new Error("Request timed out");
+          err.name = "TimeoutError";
+          throw err;
+        }
+        return makeJsonResponse({ full_name: "alice/recovered", default_branch: "main" });
+      },
+    });
+
+    const repo = await client.discoverRepositories("alice/recovered");
+    assert.equal(attempts, 2);
+    assert.equal(repo[0].full_name, "alice/recovered");
+  });
 });
