@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.10] - 2026-12-14
+
+### Improved
+- **Streamlined Catalog Crawling:** Disabled automatic inline translation by default while retaining English README prioritization so full-catalog scans run quickly and reliably across every repository.
+
 ## [2.0.9] - 2026-12-13
 
 ### Improved
