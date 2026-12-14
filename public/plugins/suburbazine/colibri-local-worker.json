@@ -1,0 +1,408 @@
+{
+  "schemaVersion": 2,
+  "id": "suburbazine/colibri-local-worker",
+  "name": "Colibri Local Worker",
+  "pluginName": "colibri-local-worker",
+  "summary": "Offload binary-format analysis, hex-dump inspection, disassembly, and isolated sandboxed coding/RE tasks to a local Colibri LLM server while keeping Gemini strictly in the loop for contextual pre-flight and post-offload review.",
+  "author": {
+    "login": "suburbazine",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/69400343?v=4",
+    "url": "https://github.com/suburbazine"
+  },
+  "repoUrl": "https://github.com/suburbazine/colibri-local-worker",
+  "license": "NOASSERTION",
+  "version": "1.4.1",
+  "minAppVersion": null,
+  "sha": "857aa1a4262bbd7181ee2a217497e61ccf798b4e",
+  "release": {
+    "ref": "v1.4.1",
+    "sha": "857aa1a4262bbd7181ee2a217497e61ccf798b4e",
+    "tarballUrl": "https://api.github.com/repos/suburbazine/colibri-local-worker/tarball/857aa1a4262bbd7181ee2a217497e61ccf798b4e",
+    "contentTreeSha256": "3ed8fe11d0f034667abd5db6cbf3eda29d060a570733fa0a7e66cf10932d26e6",
+    "archiveBytes": 37018,
+    "publishedAt": "2026-12-14T06:24:00Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "mcp_stdio",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "colibri",
+    "local-llm",
+    "reverse-engineering",
+    "binary-analysis",
+    "hex-dump",
+    "mcp",
+    "sandbox",
+    "qwen4"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-14T06:23:58Z"
+  },
+  "npmCheckedAt": "2026-12-14T06:56:41.899Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-14T06:56:41.899Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "colibri-local-worker",
+    "displayName": "Colibri Local Worker",
+    "version": "1.4.1",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "colibri-local-worker",
+        "runtimeName": "colibri-local-worker_colibri-local-worker",
+        "transport": "stdio",
+        "command": "python3",
+        "args": [
+          "-u",
+          "${PLUGIN_ROOT}/server/colibri_worker_mcp.py"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "colibri-offload",
+        "slashCommand": "/colibri-offload",
+        "description": "Use this skill when offloading local coding, binary-format analysis, hex-dump inspection, or disassembly/RE subtasks to a local Colibri LLM server through the colibri-local-worker MCP server while keeping Gemini in the loop for contextual p",
+        "disableModelInvocation": false,
+        "file": "skills/colibri-offload/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/colibri-offload"
+    ],
+    "mcpServerNames": [
+      "colibri-local-worker_colibri-local-worker"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Colibri Local Worker (Antigravity Plugin)\n\nA self-contained **Google Antigravity plugin** (stdlib-only Python MCP server + skill + policy rule + optional Docker RE sandbox) that lets Antigravity offload **raw binary slices, hex dumps, disassembly listings, and isolated multi-turn coding/RE tasks** to your local **[Colibri](https://github.com/JustVugg/colibri)** inference server — while keeping **Gemini strictly in the loop** for contextual pre-flight review and post-offload verification.\n\n## Why Use This Plugin?\n\n1. **Keep raw hex local:** Large hex dumps and disassembly blobs cause token bloat and noisy false positives in cloud context. `colibri_analyze` reads byte/line ranges directly from disk, runs them against your local GPU/CPU via Colibri, writes full artifacts to `output_path`, and returns a hex-sanitized summary to Gemini.\n2. **Mandatory Gemini-in-the-loop gate:** Every offload requires a `contextual_review` attestation. Gemini inspects safe file metadata first (`colibri_inspect_metadata` — magic bytes, size, line count, SHA-256 prefix, zero raw hex) and refuses unsafe/unauthorized work before anything touches Colibri.\n3. **Timeout-proof background handoff:** Long local prefills or multi-turn agent loops automatically transition to background jobs before Antigravity's 180s MCP tool timeout and can be polled cleanly with `colibri_job_status`.\n4. **On-demand model profile switching (optional):** Supports multiple pre-staged Colibri models (e.g., `standard` default + an optional fallback profile in `profiles.json`) with authoritative `/v1/models` detection and automatic VRAM swapping on port `8000`.\n5. **Automatic idle parking (VRAM-friendly):** Automatically parks Colibri after 5 minutes (`COLIBRI_IDLE_TIMEOUT=300`) of zero active/queued requests — flushing `.coli_usage`, resetting next boot to `standard`, and releasing GPU VRAM/RAM until the next offload wakes it up automatically.\n6. **Isolated Docker RE sandbox (optional):** Bundled `sandbox/` Dockerfile and `docker-compose.yml` for running `colibri_agent` (Claude Code CLI + `gcc`/`clang`/`gdb`/`objdump`/`readelf`/`strace`) confined strictly to `/workspace`.\n\n---\n\n## Included Components\n\n| Component | Path | Purpose |\n|---|---|---|\n| **Plugin Manifest** | `plugin.json` | Antigravity plugin metadata, logo, and starter prompts |\n| **MCP Server** | `server/colibri_worker_mcp.py` | Zero-dependency Python 3.10+ stdio MCP server (`JSON-RPC 2.0`) |\n| **MCP Config** | `mcp_config.json` | Launches `server/colibri_worker_mcp.py` via `${PLUGIN_ROOT}` |\n| **Agent Skill** | `skills/colibri-offload/SKILL.md` | Step-by-step offload runbook & Qwen4 RE notes |\n| **Policy Rule** | `rules/AGENTS.md` | Mandatory Gemini contextual pre-flight & post-review discipline |\n| **Docker Sandbox** | `sandbox/` | Hardened container (`Dockerfile`, `docker-compose.yml`, `entrypoint.sh`) |\n| **Templates** | `templates/` | Optional `start-colibri.py` launcher & `profiles.example.json` |\n\n### MCP Tools Exposed\n- `colibri_status` — Checks Colibri `/health`, active & available model profiles, context length, wedged-engine detection, and Docker sandbox availability.\n- `colibri_start` / `colibri_stop` — Starts/recovers Colibri, switches model profiles on demand, or stops gracefully (flushing `.coli_usage` and resetting next boot to `standard`).\n- `colibri_inspect_metadata` — Safe pre-flight file metadata inspector (magic bytes, size, line count, SHA-256 prefix — **zero raw hex**).\n- `colibri_analyze` — Single-shot `disk -> Colibri -> disk` analysis with SSE streaming, explicit `enable_thinking` control (safe for Qwen4's thinking-by-default template), hex redaction, and automatic background handoff.\n- `colibri_agent` — Multi-turn coding/RE agent (Claude Code CLI against Colibri's Anthropic Messages API) in Docker sandbox or scoped host mode.\n- `colibri_job_status` — Polls or waits on background `colibri_analyze` / `colibri_agent` jobs.\n\n---\n\n## Prerequisites\n\n- **Python 3.10+** (standard library only — no `pip install` needed)\n- **[Colibri](https://github.com/JustVugg/colibri) v2.4.0+** installed and configured via `coli setup` (or running at `http://127.0.0.1:8000`)\n- *(Optional, for `colibri_agent`)* Docker + `docker compose` (for `sandbox_mode=\"docker\"`) or `claude` CLI on `PATH` (for `sandbox_mode=\"host\"`)\n\n---\n\n## Installation\n\n### Option 1: Antigravity CLI\n```bash\ngit clone https://github.com/suburbazine/colibri-local-worker.git\nagy plugin install ./colibri-local-worker\n```\n\n### Option 2: Global Plugin Folder (Antigravity App / IDE)\nClone or extract the [latest Release ZIP](https://github.com/suburbazine/colibri-local-worker/releases/latest) directly into your global Antigravity plugins folder:\n\n- **Windows:** `%USERPROFILE%\\.gemini\\config\\plugins\\colibri-local-worker\\`\n- **macOS / Linux:** `~/.gemini/config/plugins/colibri-local-worker/`\n\n### Option 3: Per-Workspace Plugin (Team Repos)\nPlace the folder under `<your-repo>/.agents/plugins/colibri-local-worker/`.\n\n> **Windows note:** `mcp_config.json` defaults to `\"command\": \"python3\"`. If `python3` opens the Microsoft Store stub on your Windows machine, change `\"command\"` in your installed `mcp_config.json` to `\"python\"` (or the full path to your `python.exe`).\n\n---\n\n## Configuration (Environment Variables)\n\nBy default, the MCP server auto-detects Colibri's standard setup home (`%LOCALAPPDATA%\\colibri` on Windows, `~/Library/Application Support/colibri` on macOS, `~/.local/share/colibri` on Linux) and reads `setup.json` dynamically. Override any setting in `mcp_config.json` under `env`:\n\n| Variable | Default | Purpose |\n|---|---|---|\n| `COLIBRI_URL` | `http://127.0.0.1:8000` | Base URL of your Colibri server |\n| `COLI_SETUP_HOME` | OS default Colibri home | Directory containing Colibri's `setup.json`, `logs/`, and optional `profiles.json` |\n| `COLI_PYTHON` | `sys.executable` | Python executable used to invoke `coli` |\n| `COLI_SCRIPT` | Read from `setup.json` | Explicit fallback path to Colibri's `coli` launcher |\n| `COLIBRI_TASK_NAME` | `ColibriLocalServer` | Optional Windows Task Scheduler task name for job-independent server restarts (uses `templates/start-colibri.py`) |\n| `COLIBRI_SANDBOX_DIR` | `${PLUGIN_ROOT}/sandbox` | Directory containing `docker-compose.yml` for `colibri_agent` |\n| `COLIBRI_IDLE_TIMEOUT` | `300` (5 min) | Seconds of inactivity before gracefully auto-parking Colibri to free VRAM (`0` disables auto-park; can also be placed in `setup.json`'s `env`) |\n| `COLIBRI_AUDIT_LOG` | `<COLI_SETUP_HOME>/logs/offload-audit.jsonl` | JSONL audit log (records metadata, `profile`, and `contextual_review` only — never raw file contents) |\n\n### Optional: Multi-Profile Switching (`standard` + Fallback)\nIf you want to pre-stage a second Colibri model on disk (e.g., for on-demand VRAM swapping between `standard` and an alternate `ablib` model on a single GPU):\n\n1. Import your secondary GGUF with `coli import <part1.gguf> --out <model-dir> --mode link`.\n2. Copy `templates/profiles.example.json` to `<COLI_SETUP_HOME>/profiles.json` and fill in your local `model_dir` paths.\n3. *(Optional on Windows)* Copy `templates/start-colibri.py` to `<COLI_SETUP_HOME>/start-colibri.py` and point your `ColibriLocalServer` scheduled task at it.\n\nCalls default to `profile: \"standard\"`. Passing `profile: \"ablib\"` gracefully stops the active engine, loads the alternate model with its own `--model-id`, and swaps back automatically on the next default call or `colibri_stop`.\n\n### Optional: Building the Docker Sandbox\n```bash\ncd sandbox\ndocker compose build\n```\nAdd `\"--allowed-host\", \"host.docker.internal\"` to `args` in `<COLI_SETUP_HOME>/setup.json` so the container can reach Colibri on port `8000` while Colibri stays bound to `127.0.0.1`.\n\n---\n\n## Measured Qwen4-35B-A3B (`UD-Q4_K_XL`) Notes\n\nFrom automated A/B RE & coding tests on Colibri `v2.4.0` (CUDA, 65K context):\n- **Standard vs. abliterated:** Keep `profile: \"standard\"` as your default — standard Qwen4 was strictly more faithful on decompiled C logic and byte-table offsets, whereas abliterated weights can occasionally drift on recovered constants or manual hex tables.\n- **Thinking budget:** Always pass `max_tokens >= 4096` when `thinking: true` is enabled on Qwen4 (even low-effort reasoning commonly uses ~900+ tokens before the final answer).\n\n---\n\n## License\n\nApache 2.0 — see [LICENSE](LICENSE).\n",
+  "latestReleaseNotes": "## Colibri Local Worker v1.4.1\n\n### What's New\n- **Automatic idle parking (`COLIBRI_IDLE_TIMEOUT`, default `300s` / 5 minutes):**\n  - Added a `/health`-based idle watchdog to both `templates/start-colibri.py` and the MCP server's direct-Popen fallback in `server/colibri_worker_mcp.py`.\n  - Ignores cold-boot loading time, resets on any active, queued, or newly completed request from any client, performs a final `/health` re-check before stopping, flushes `.coli_usage` cleanly via `coli stop`, resets next boot to `standard`, and frees GPU VRAM/RAM until the next offload automatically wakes Colibri up.\n  - Set `COLIBRI_IDLE_TIMEOUT=0` (in env or `setup.json`'s `env`) to disable auto-parking, or customize the timeout in seconds.\n- **Status reporting:** `colibri_status` now reports `idle_timeout_seconds`.\n- **Tests:** Added automated unit test coverage for the idle-park watchdog (`11/11` tests passing across Ubuntu & Windows CI).\n\n### Quick Install\n- **Antigravity CLI:** `git clone https://github.com/suburbazine/colibri-local-worker.git && agy plugin install ./colibri-local-worker`\n- **ZIP drop-in:** Extract `colibri-local-worker-v1.4.1.zip` into `~/.gemini/config/plugins/` (or `%USERPROFILE%\\.gemini\\config\\plugins\\` on Windows).\n\n**Archive SHA-256:** `dac2cb9ae0840e0a657f09c95436ecabb7d519c78e6d99a2b0daebbcc822b44e`\r\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 18,
+      "medium": 7,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 499,
+        "snippet": "res = subprocess.run( [\"docker\", \"info\"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L499"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 509,
+        "snippet": "img = subprocess.run( [\"docker\", \"images\", \"-q\", \"colibri-dev-sandbox:latest\"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L509"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 526,
+        "snippet": "res = subprocess.run( [\"schtasks\", \"/Query\", \"/TN\", COLIBRI_TASK_NAME], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L526"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 770,
+        "snippet": "proc = subprocess.Popen( cmd, stdin=subprocess.DEVNULL, stdout=log_fh, stderr=subprocess.STDOUT, env=env, cwd=COLI_SETUP_HOME, close_fds=True, creationflags=base_flags | 0x01000000",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L770"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 781,
+        "snippet": "proc = subprocess.Popen( cmd, stdin=subprocess.DEVNULL, stdout=log_fh, stderr=subprocess.STDOUT, env=env, cwd=COLI_SETUP_HOME, close_fds=True, creationflags=base_flags, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L781"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 792,
+        "snippet": "proc = subprocess.Popen( cmd, stdin=subprocess.DEVNULL, stdout=log_fh, stderr=subprocess.STDOUT, env=env, cwd=COLI_SETUP_HOME, close_fds=True, start_new_session=True, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L792"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 892,
+        "snippet": "res = subprocess.run( [COLI_PYTHON, launcher, \"stop\"], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", env=env, timeout=15 if force el",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L892"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 922,
+        "snippet": "subprocess.run( [\"taskkill\", \"/F\", \"/T\", \"/PID\", str(pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L922"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 932,
+        "snippet": "subprocess.run( [\"taskkill\", \"/F\", \"/IM\", engine_exe], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L932"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 942,
+        "snippet": "subprocess.run( [\"schtasks\", \"/End\", \"/TN\", COLIBRI_TASK_NAME], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L942"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 958,
+        "snippet": "subprocess.run( [\"pkill\", \"-9\", \"-x\", engine_exe], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L958"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1052,
+        "snippet": "subprocess.run( [\"schtasks\", \"/End\", \"/TN\", COLIBRI_TASK_NAME], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1052"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1070,
+        "snippet": "res = subprocess.run( [\"schtasks\", \"/Run\", \"/TN\", COLIBRI_TASK_NAME], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1070"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1741,
+        "snippet": "proc = subprocess.run( cmd, cwd=SANDBOX_DIR, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=timeout_s, check=False, ",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1741"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1784,
+        "snippet": "proc = subprocess.run( cmd, cwd=ws_resolved, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=timeout_s, check=False, ",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1784"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "templates/start-colibri.py",
+        "line": 84,
+        "snippet": "subprocess.run( [PYTHON_EXE, launcher, \"stop\"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=stop_env, timeout=30, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/templates/start-colibri.py#L84"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "templates/start-colibri.py",
+        "line": 101,
+        "snippet": "subprocess.run( [\"taskkill\", \"/F\", \"/T\", \"/PID\", str(proc.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/templates/start-colibri.py#L101"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "templates/start-colibri.py",
+        "line": 279,
+        "snippet": "proc = subprocess.Popen( cmd, stdin=subprocess.DEVNULL, stdout=log_fh, stderr=subprocess.STDOUT, env=env, cwd=str(SETUP_HOME), creationflags=creationflags, )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/templates/start-colibri.py#L279"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 465,
+        "snippet": "with urllib.request.urlopen(req, timeout=timeout) as resp:",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L465"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 631,
+        "snippet": "ACTIVE_PROFILE_JSON.write_text( json.dumps({\"profile\": profile_name, \"updated\": time.strftime(\"%Y-%m-%dT%H:%M:%S\")}, indent=2), encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L631"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1325,
+        "snippet": "(JOBS_DIR / f\"{job['job_id']}.json\").write_text( json.dumps(snap, indent=2, ensure_ascii=False), encoding=\"utf-8\" )",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1325"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1441,
+        "snippet": "with urllib.request.urlopen(req, timeout=timeout) as resp:",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1441"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1621,
+        "snippet": "out_file.write_text(content, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1621"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "server/colibri_worker_mcp.py",
+        "line": 1805,
+        "snippet": "out_file.write_text(raw_out, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/server/colibri_worker_mcp.py#L1805"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "templates/start-colibri.py",
+        "line": 50,
+        "snippet": "with urllib.request.urlopen(req, timeout=2.0) as resp:",
+        "githubBlobUrl": "https://github.com/suburbazine/colibri-local-worker/blob/857aa1a4262bbd7181ee2a217497e61ccf798b4e/templates/start-colibri.py#L50"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.4.1",
+      "sha": "857aa1a4262bbd7181ee2a217497e61ccf798b4e",
+      "scannedAt": "2026-12-14T06:56:41.899Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
