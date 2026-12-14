@@ -21,7 +21,9 @@ rules:
     metadata:
       agySeverity: low
       capability: accesses_gemini_dir
-    pattern-regex: '(?i)(?:~/|\$HOME/|%USERPROFILE%[\\/]|["''`])\.gemini[\\/]'
+    patterns:
+      - pattern-regex: '(?i)(?:~/|\$HOME/|%USERPROFILE%[\\/]|["''`])\.gemini[\\/]'
+      - pattern-not-regex: '^\s*(?://|#|/\*|\*)'
 
   # ---------------------------------------------------------------------------
   # High: Process Spawning & Dynamic Code Execution
@@ -29,20 +31,155 @@ rules:
   - id: CODE_JS_PROCESS_SPAWN
     languages: [javascript, typescript]
     severity: ERROR
-    message: Spawns an external OS process via node:child_process.
+    message: Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.
     metadata:
       agySeverity: high
       capability: process_spawn
     pattern-either:
-      - pattern: $CP.exec(...)
-      - pattern: $CP.execSync(...)
-      - pattern: $CP.spawn(...)
-      - pattern: $CP.spawnSync(...)
-      - pattern: $CP.execFile(...)
-      - pattern: $CP.execFileSync(...)
-      - pattern: $CP.fork(...)
-      - pattern: execSync(...)
-      - pattern: spawnSync(...)
+      # ESM default / namespace imports from child_process or node:child_process
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  import $CP from "child_process";
+                  ...
+              - pattern-inside: |
+                  import $CP from "node:child_process";
+                  ...
+              - pattern-inside: |
+                  import * as $CP from "child_process";
+                  ...
+              - pattern-inside: |
+                  import * as $CP from "node:child_process";
+                  ...
+          - pattern: $CP.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      # ESM named / aliased imports from child_process or node:child_process
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  import { ..., $FN, ... } from "child_process";
+                  ...
+              - pattern-inside: |
+                  import { ..., $FN, ... } from "node:child_process";
+                  ...
+          - pattern: $FN(...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  import { ..., $ORIG as $ALIAS, ... } from "child_process";
+                  ...
+              - pattern-inside: |
+                  import { ..., $ORIG as $ALIAS, ... } from "node:child_process";
+                  ...
+          - pattern: $ALIAS(...)
+          - metavariable-regex:
+              metavariable: $ORIG
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      # CommonJS require("child_process" | "node:child_process")
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  const $CP = require("child_process");
+                  ...
+              - pattern-inside: |
+                  const $CP = require("node:child_process");
+                  ...
+              - pattern-inside: |
+                  let $CP = require("child_process");
+                  ...
+              - pattern-inside: |
+                  let $CP = require("node:child_process");
+                  ...
+              - pattern-inside: |
+                  var $CP = require("child_process");
+                  ...
+              - pattern-inside: |
+                  var $CP = require("node:child_process");
+                  ...
+          - pattern: $CP.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  const { ..., $FN, ... } = require("child_process");
+                  ...
+              - pattern-inside: |
+                  const { ..., $FN, ... } = require("node:child_process");
+                  ...
+              - pattern-inside: |
+                  let { ..., $FN, ... } = require("child_process");
+                  ...
+              - pattern-inside: |
+                  let { ..., $FN, ... } = require("node:child_process");
+                  ...
+              - pattern-inside: |
+                  var { ..., $FN, ... } = require("child_process");
+                  ...
+              - pattern-inside: |
+                  var { ..., $FN, ... } = require("node:child_process");
+                  ...
+          - pattern: $FN(...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  const { ..., $ORIG: $ALIAS, ... } = require("child_process");
+                  ...
+              - pattern-inside: |
+                  const { ..., $ORIG: $ALIAS, ... } = require("node:child_process");
+                  ...
+          - pattern: $ALIAS(...)
+          - metavariable-regex:
+              metavariable: $ORIG
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      # Direct property access & dynamic import("child_process" | "node:child_process")
+      - patterns:
+          - pattern-either:
+              - pattern: require("child_process").$METHOD(...)
+              - pattern: require("node:child_process").$METHOD(...)
+              - pattern: (await import("child_process")).$METHOD(...)
+              - pattern: (await import("node:child_process")).$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  const $CP = await import("child_process");
+                  ...
+              - pattern-inside: |
+                  const $CP = await import("node:child_process");
+                  ...
+          - pattern: $CP.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  const { ..., $FN, ... } = await import("child_process");
+                  ...
+              - pattern-inside: |
+                  const { ..., $FN, ... } = await import("node:child_process");
+                  ...
+          - pattern: $FN(...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: ^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$
+      # Bun and Deno process spawning
+      - pattern: Bun.spawn(...)
+      - pattern: Bun.spawnSync(...)
+      - pattern: new Deno.Command(...)
+      - pattern: Deno.Command(...)
 
   - id: CODE_PY_PROCESS_SPAWN
     languages: [python]
@@ -96,15 +233,18 @@ rules:
     metadata:
       agySeverity: medium
       capability: network_outbound
-    pattern-either:
-      - pattern: fetch(...)
-      - pattern: http.request(...)
-      - pattern: https.request(...)
-      - pattern: http.get(...)
-      - pattern: https.get(...)
-      - pattern: axios.$METHOD(...)
-      - pattern: axios(...)
-      - pattern: new WebSocket(...)
+    patterns:
+      - pattern-either:
+          - pattern: fetch(...)
+          - pattern: http.request(...)
+          - pattern: https.request(...)
+          - pattern: http.get(...)
+          - pattern: https.get(...)
+          - pattern: axios.$METHOD(...)
+          - pattern: axios(...)
+          - pattern: new WebSocket(...)
+      - pattern-not: fetch("=~/^(?:https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|\?|#|$)|\/(?!\/)|\.\.?\/)/", ...)
+      - pattern-not: new WebSocket("=~/^wss?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|\?|#|$)/", ...)
 
   - id: CODE_PY_NETWORK
     languages: [python]

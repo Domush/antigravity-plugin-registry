@@ -124,6 +124,15 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
       id: "acme/alpha-plugin",
       name: "Alpha Plugin",
       score: 40,
+      requiresCredentials: true,
+      npm: { pkg: "alpha-plugin", weeklyDownloads: 88 },
+      security: {
+        riskTier: "elevated",
+        scannerVersion: "1.3.0",
+        scannedAt: "2026-12-05T09:00:00Z",
+        capabilities: ["runs_shell_hooks", "prompt_rules_only"],
+        findingCounts: { critical: 0, high: 1, medium: 2, low: 0 },
+      },
       stats: { stars: 5, forks: 0, openIssues: 0, pushedAt: "2026-12-01T00:00:00Z" },
     });
     const p2 = makePluginFixture({
@@ -146,8 +155,9 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
         credentials: { envVars: [], oauthProviders: [] },
         collisions: { slashCommands: ["/alpha"], mcpServerNames: ["alpha-mcp"] },
         securityReport: {
-          riskTier: "low",
-          capabilities: ["prompt_rules_only"],
+          riskTier: "elevated",
+          capabilities: ["runs_shell_hooks", "prompt_rules_only"],
+          findingCounts: { critical: 0, high: 1, medium: 2, low: 0 },
           findings: [],
         },
         history: [
@@ -168,8 +178,9 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
         credentials: { envVars: [], oauthProviders: [] },
         collisions: { slashCommands: [], mcpServerNames: [] },
         securityReport: {
-          riskTier: "low",
-          capabilities: ["prompt_rules_only"],
+          riskTier: "elevated",
+          capabilities: ["runs_shell_hooks", "prompt_rules_only"],
+          findingCounts: { critical: 0, high: 1, medium: 2, low: 0 },
           findings: [],
         },
         history: [],
@@ -208,6 +219,11 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
         /<link rel="canonical" href="https:\/\/domush\.github\.io\/antigravity-plugin-registry\/plugins\/acme\/alpha-plugin\/" \/>/
       );
       assert.match(alphaHtml, /<h1 class="plugin-hero-title">Alpha Plugin<\/h1>/);
+      assert.match(alphaHtml, />1 High</);
+      assert.match(alphaHtml, />2 Med</);
+      assert.match(alphaHtml, />Shell Lifecycle Hooks</);
+      assert.match(alphaHtml, />npm</);
+      assert.match(alphaHtml, />API Key \/ OAuth</);
       assert.match(alphaHtml, /Complete workflow guide\./);
       assert.match(alphaHtml, /Added SEO test coverage\./);
       assert.match(alphaHtml, /"SoftwareApplication"/);

@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { collectRuntimeEntryFiles, isSevereFileRule } from "./lib/scanner-context.mjs";
 import {
   cleanSnippet,
   DEFAULT_SEMGREP_RULES,
@@ -116,7 +117,7 @@ export async function scanPluginSecurity({
   parsed,
   repoFullName,
   sha,
-  scannerVersion = "1.2.0",
+  scannerVersion = "1.3.0",
   semgrepRulesPath = DEFAULT_SEMGREP_RULES,
   skipSemgrep = false,
 }) {
@@ -258,7 +259,18 @@ export async function scanPluginSecurity({
 
   // --- Pass 4: Semgrep AST Scan ---
   if (!skipSemgrep) {
-    const sg = await runSemgrepScan({ sandboxDir, repoFullName, sha, semgrepRulesPath });
+    const runtimeEntryFiles = collectRuntimeEntryFiles(parsed);
+    const severeFiles = new Set(
+      findings.filter((f) => isSevereFileRule(f.id)).map((f) => f.file)
+    );
+    const sg = await runSemgrepScan({
+      sandboxDir,
+      repoFullName,
+      sha,
+      semgrepRulesPath,
+      runtimeEntryFiles,
+      severeFiles,
+    });
     for (const c of sg.capabilities) capabilities.add(c);
     findings.push(...sg.findings);
   }

@@ -4,22 +4,33 @@ import path from "node:path";
 
 const INDEX_SUMMARY_MAX_LEN = 200;
 const INDEX_MAX_CAPS = 6;
+const PRIORITY_INDEX_CAPS = [
+  "credential_access",
+  "prompt_injection_suspect",
+  "runs_shell_hooks",
+  "unpinned_remote_runtime",
+  "dynamic_code_exec",
+];
 const LEGACY_UPDATE_TITLE = "Antigravity Community Marketplace (Update Required)";
 const LEGACY_UPDATE_SUMMARY =
   "Your marketplace plugin version is outdated for the v2 registry. Update to the latest release to browse all community plugins.";
 
 /**
- * Select up to 6 capabilities for compact index entries while preserving
- * `prompt_rules_only` when present so surface filtering remains accurate.
+ * Select up to 6 capabilities for compact index entries, prioritizing critical
+ * threat capabilities while preserving `prompt_rules_only` for surface filtering.
  */
 export function selectIndexCapabilities(capabilities = [], limit = INDEX_MAX_CAPS) {
   const list = Array.isArray(capabilities)
     ? [...new Set(capabilities.filter((c) => typeof c === "string" && c.trim().length > 0))]
     : [];
-  if (list.length <= limit) return list;
+  const prioritized = [
+    ...PRIORITY_INDEX_CAPS.filter((c) => list.includes(c)),
+    ...list.filter((c) => !PRIORITY_INDEX_CAPS.includes(c)),
+  ];
+  if (prioritized.length <= limit) return prioritized;
 
-  const head = list.slice(0, limit);
-  if (list.includes("prompt_rules_only") && !head.includes("prompt_rules_only")) {
+  const head = prioritized.slice(0, limit);
+  if (prioritized.includes("prompt_rules_only") && !head.includes("prompt_rules_only")) {
     return [...head.slice(0, limit - 1), "prompt_rules_only"];
   }
   return head;
@@ -144,6 +155,20 @@ export function buildV2IndexEntry(detailDoc, { nowMs = Date.now() } = {}) {
     security: {
       riskTier: detailDoc.securityReport?.riskTier || "unverified",
       capabilities: selectIndexCapabilities(detailDoc.securityReport?.capabilities || []),
+      findingCounts: {
+        critical: Number.isInteger(detailDoc.securityReport?.findingCounts?.critical)
+          ? Math.max(0, detailDoc.securityReport.findingCounts.critical)
+          : 0,
+        high: Number.isInteger(detailDoc.securityReport?.findingCounts?.high)
+          ? Math.max(0, detailDoc.securityReport.findingCounts.high)
+          : 0,
+        medium: Number.isInteger(detailDoc.securityReport?.findingCounts?.medium)
+          ? Math.max(0, detailDoc.securityReport.findingCounts.medium)
+          : 0,
+        low: Number.isInteger(detailDoc.securityReport?.findingCounts?.low)
+          ? Math.max(0, detailDoc.securityReport.findingCounts.low)
+          : 0,
+      },
     },
   };
 

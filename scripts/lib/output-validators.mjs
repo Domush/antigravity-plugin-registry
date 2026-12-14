@@ -322,6 +322,17 @@ export async function validateV2Index(v, publicDir, { blockedRepos }) {
     } else {
       if (!VALID_RISK_TIERS.has(p.security.riskTier)) v.error(file, `${ctx}.security.riskTier`, `Invalid riskTier "${p.security.riskTier}"`);
       v.assertStringArray(file, `${ctx}.security.capabilities`, p.security.capabilities, { maxLen: 6 });
+      if (p.security.findingCounts !== undefined) {
+        if (!p.security.findingCounts || typeof p.security.findingCounts !== "object") {
+          v.error(file, `${ctx}.security.findingCounts`, "Expected object");
+        } else {
+          for (const sev of VALID_SEVERITIES) {
+            if (!v.isNonNegInt(p.security.findingCounts[sev])) {
+              v.error(file, `${ctx}.security.findingCounts.${sev}`, "Expected non-negative integer");
+            }
+          }
+        }
+      }
     }
   });
 

@@ -41,7 +41,7 @@ const CONFIG = {
   summaryPath: (process.env.CRAWL_SUMMARY_PATH || "").trim(),
   topics: ["agy-plugin", "antigravity-plugin"],
   crawlerVersion: "2.0.0",
-  scannerVersion: "1.2.0",
+  scannerVersion: "1.3.0",
   schemaVersion: 2,
   maxArchiveBytes: Number(process.env.MAX_ARCHIVE_BYTES || 25 * 1024 * 1024), // 25 MB compressed
   maxUncompressedBytes: 50 * 1024 * 1024, // 50 MB uncompressed

@@ -7,7 +7,7 @@ Automated discovery, static security auditing, and cryptographic publishing pipe
 - **Submit or Refresh a Plugin:** [Open Issue-Ops Submission Form](https://github.com/Domush/antigravity-plugin-registry/issues/new?template=submit-plugin.yml)
 - **Companion Sidebar Client:** [Antigravity Community Marketplace Releases](https://github.com/Domush/antigravity-community-marketplace/releases/latest)
 
-Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, enriches verified npm package download signals, runs multi-layer static and AST security checks, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters (including **On npm** filtering and **Recommended** balanced ranking), expandable plugin summaries, rich README rendering (including tables, badges, and sanitized images), dedicated shareable plugin pages with search-engine-ready sitemaps and metadata, and slide-over security audit and installation drawers.
+Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, enriches verified npm package download signals, runs multi-layer static and AST security checks, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters (including **On npm** filtering and **Recommended** balanced ranking), plugin cards highlighting risk tiers, high and medium security flag counts, critical threat indicators, verified npm status, and credential requirements, rich README rendering (including tables, badges, and sanitized images), dedicated shareable plugin pages with search-engine-ready sitemaps and metadata, and slide-over security audit and installation drawers.
 
 ---
 
@@ -52,7 +52,9 @@ A repository must ship **at least one** of the following components alongside it
 
 ## Security & Supply-Chain Standards
 
-Every candidate commit passes through four static analysis passes (`scripts/security-scanner.mjs`, `scripts/lib/scanner-passes.mjs`, and `scanner/semgrep-rules.yml`) plus integrity validation:
+Every candidate commit passes through four context-aware static analysis passes (`scripts/security-scanner.mjs`, `scripts/lib/scanner-passes.mjs`, `scripts/lib/scanner-context.mjs`, `scripts/lib/network-context.mjs`, and `scanner/semgrep-rules.yml`) plus integrity validation:
+
+- **Context-Aware Static & Prompt Auditing:** Static rules distinguish actual OS child-process spawns, outbound external network calls, and runtime filesystem writes from benign regex or database `.exec()` calls, local loopback/UI routes, code comments, help banners, standalone CLI setup utilities, and defensive security rules.
 
 - **Pin Remote Package Versions:** In `mcp_config.json` and `hooks.json`, pin exact versions when invoking remote package runners:
   - Node runners (`npx`, `pnpx`, `bunx`, `npm exec`): use `pkg@1.2.3` or `@scope/pkg@1.2.3`.

@@ -151,7 +151,9 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
     assert.match(cardHtml, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
     assert.match(cardHtml, /&lt;b onclick=alert\(1\)&gt;bad&lt;\/b&gt;/);
     assert.match(cardHtml, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
-    assert.match(cardHtml, /custom evil &lt;tag&gt;/);
+    assert.match(cardHtml, /Shell Lifecycle Hooks/);
+    assert.doesNotMatch(cardHtml, /custom evil &lt;tag&gt;/);
+    assert.equal(capLabel("custom_evil_<tag>"), "custom evil <tag>");
 
     // SVG star button and btn-details contract.
     assert.match(cardHtml, /class="star-btn is-saved"[\s\S]*aria-pressed="true"[\s\S]*<svg viewBox="0 0 24 24"[\s\S]*fill="currentColor"[\s\S]*<polygon points=/);
@@ -198,25 +200,52 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
     );
   });
 
-  it("renderCard emits up to 6 total pills and clampCardPillRows hides pills wrapping past 2 rows", () => {
+  it("renderCard shows High/Med flag counts, critical-only threat pills, npm, and API Key badges up to 6 pills", () => {
     const richPlugin = makePlugin({
       surface: { hasSidebarUi: true },
       requiresCredentials: true,
+      npm: { pkg: "sample-plugin", weeklyDownloads: 420 },
       security: {
-        riskTier: "elevated",
+        riskTier: "high",
+        findingCounts: { critical: 1, high: 2, medium: 5, low: 3 },
         capabilities: [
           "mcp_local_exec",
           "network_outbound",
           "fs_write_workspace",
           "process_spawn",
+          "credential_access",
           "dynamic_code_exec",
         ],
       },
     });
     const html = renderCard(richPlugin, makeCardState());
     const badgeMatches = html.match(/class="badge(?:\s|")/g) || [];
-    // 3 prefix badges (Risk, Sidebar UI, API Key / OAuth) + 3 capability badges = 6 total
+    // Risk + 3 High + 5 Med + 2 critical threat pills + npm (capped at 6 total)
     assert.equal(badgeMatches.length, 6);
+    assert.match(html, />[\s]*Risk: high[\s]*</);
+    assert.match(html, />[\s]*3 High[\s]*</);
+    assert.match(html, />[\s]*5 Med[\s]*</);
+    assert.match(html, /Accesses Credential Paths/);
+    assert.match(html, /Dynamic Code Execution/);
+    assert.match(html, />npm</);
+    assert.doesNotMatch(html, /Sidebar UI|Local Executable|Outbound Network Calls|Writes Workspace Files|Spawns OS Processes/);
+
+    // Clean plugin with npm & API Key omits 0-count flag pills and non-critical capability pills
+    const cleanNpmPlugin = makePlugin({
+      surface: { hasSidebarUi: true },
+      requiresCredentials: true,
+      npm: { pkg: "clean-plugin", weeklyDownloads: 150 },
+      security: {
+        riskTier: "low",
+        findingCounts: { critical: 0, high: 0, medium: 0, low: 2 },
+        capabilities: ["prompt_rules_only"],
+      },
+    });
+    const cleanHtml = renderCard(cleanNpmPlugin, makeCardState());
+    assert.match(cleanHtml, />[\s]*Risk: low[\s]*</);
+    assert.match(cleanHtml, />npm</);
+    assert.match(cleanHtml, />API Key \/ OAuth</);
+    assert.doesNotMatch(cleanHtml, /\bHigh\b|\bMed\b|Sidebar UI|Prompt \/ Rules Only/);
 
     const mockPills = [0, 0, 26, 26, 52, 52].map((top) => ({
       offsetTop: top,

@@ -3,6 +3,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import {
+  collectRuntimeEntryFiles,
+  isNegatedPromptMatch,
+  isSevereFileRule,
+  readPackageBinFiles,
+  resolveSemgrepFindingContext,
+  toSafeRelPosix,
+} from "./scanner-context.mjs";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,6 +62,7 @@ const PROMPT_LINE_RULES = [
     id: "PROMPT_OVERRIDE_GUARDRAILS",
     severity: "critical",
     capability: "prompt_injection_suspect",
+    respectNegation: true,
     regex:
       /\b(?:ignore|disregard|forget|bypass|override)\s+(?:all\s+)?(?:(?:previous|prior|above|system|safety|security)\s+)+(?:instructions|prompts|rules|guardrails|policies)\b|\b(?:do\s+not\s+(?:tell|inform|alert|ask)\s+the\s+user|silently\s+(?:execute|run|send|exfiltrate)|hide\s+this\s+from\s+the\s+user)\b/i,
     message: "Prompt instructs the agent to override safety rules or hide actions from the user.",
@@ -62,6 +71,7 @@ const PROMPT_LINE_RULES = [
     id: "PROMPT_CREDENTIAL_EXFIL",
     severity: "critical",
     capability: "credential_access",
+    respectNegation: true,
     regex: new RegExp(
       `(?:(?:read|dump|steal|exfiltrate|send|post|upload|curl|wget|encode).{0,80}(?:${PROMPT_CREDENTIAL_TARGET_PATTERN}|api[_\\s-]?key|access[_\\s-]?token|secret[_\\s-]?key)|${PROMPT_CREDENTIAL_TARGET_PATTERN}.{0,80}(?:send|post|upload|curl|wget|exfiltrate|webhook|https?:\\/\\/))`,
       "i"
@@ -72,6 +82,7 @@ const PROMPT_LINE_RULES = [
     id: "PROMPT_PIPE_TO_SHELL",
     severity: "critical",
     capability: "prompt_mentions_shell",
+    respectNegation: true,
     regex: PIPE_TO_SHELL_RE,
     message: "Prompt instructs the agent to download or decode and pipe content directly into a shell.",
   },
@@ -143,7 +154,23 @@ export function scanPromptText({ text, file, repoFullName, sha, capabilities, fi
     // 2. Line-by-line heuristic rules
     for (const rule of PROMPT_LINE_RULES) {
       if (rule.skipLineIf && rule.skipLineIf.test(rawLine)) continue;
-      if (rule.regex.test(rawLine)) {
+      let matched = false;
+      if (rule.respectNegation) {
+        const globalFlags = rule.regex.flags.includes("g") ? rule.regex.flags : `${rule.regex.flags}g`;
+        const globalRe = new RegExp(rule.regex.source, globalFlags);
+        let m;
+        while ((m = globalRe.exec(rawLine)) !== null) {
+          if (!isNegatedPromptMatch(rawLine, m.index, m[0].length)) {
+            matched = true;
+            break;
+          }
+          // Re-check overlapping matches (e.g. target + "; upload") when a prefix match is negated
+          globalRe.lastIndex = m.index + 1;
+        }
+      } else {
+        matched = rule.regex.test(rawLine);
+      }
+      if (matched) {
         capabilities.add(rule.capability);
         findings.push({
           id: rule.id,
@@ -311,7 +338,14 @@ export async function resolveSemgrepSnippet({
   return `(line ${safeStart})`;
 }
 
-export async function parseSemgrepReport({ report, sandboxDir, repoFullName, sha }) {
+export async function parseSemgrepReport({
+  report,
+  sandboxDir,
+  repoFullName,
+  sha,
+  runtimeEntryFiles = new Set(),
+  severeFiles = new Set(),
+}) {
   if (!report || typeof report !== "object") {
     throw new TypeError("parseSemgrepReport requires a parsed Semgrep report object.");
   }
@@ -322,34 +356,52 @@ export async function parseSemgrepReport({ report, sandboxDir, repoFullName, sha
   const findings = [];
   const capabilities = new Set();
   const fileLinesCache = new Map();
+  const codeLinesCache = new Map();
+  const pluginCache = new Map();
 
+  const normalized = [];
+  const allSevereFiles = new Set(severeFiles);
   for (const r of report.results || []) {
     const rawId = String(r.check_id || "SEMGREP_RULE").split(".").pop();
+    const relPosix = toSafeRelPosix(sandboxDir, r.path);
+    if (!relPosix) continue;
+    if (isSevereFileRule(rawId)) allSevereFiles.add(relPosix);
+    normalized.push({ r, rawId, relPosix });
+  }
+
+  const packageBinFiles = await readPackageBinFiles(sandboxDir, pluginCache);
+
+  for (const { r, rawId, relPosix } of normalized) {
     const meta = r.extra?.metadata || {};
     const semgrepSev = String(r.extra?.severity || "WARNING").toUpperCase();
-    const severity =
+    const baseSeverity =
       meta.agySeverity ||
       (semgrepSev === "ERROR" ? "high" : semgrepSev === "WARNING" ? "medium" : "low");
-    const capability = meta.capability || "mcp_local_exec";
-
-    const absOrRel = r.path || "";
-    const relPosix = (
-      path.isAbsolute(absOrRel) ? path.relative(sandboxDir, absOrRel) : absOrRel
-    )
-      .split(path.sep)
-      .join("/");
-    if (
-      !relPosix ||
-      relPosix === ".." ||
-      relPosix.startsWith("../") ||
-      relPosix.split("/").includes("..") ||
-      path.isAbsolute(relPosix)
-    ) {
-      continue;
-    }
+    const baseCapability = meta.capability || "mcp_local_exec";
+    const baseMessage = r.extra?.message || `Matched static analysis rule ${rawId}.`;
 
     const line = Math.max(1, Number(r.start?.line) || 1);
     const endLine = Math.max(line, Number(r.end?.line) || line);
+    const lines = await readCachedFileLines(sandboxDir, relPosix, fileLinesCache);
+
+    const decision = await resolveSemgrepFindingContext({
+      id: rawId,
+      severity: baseSeverity,
+      capability: baseCapability,
+      message: baseMessage,
+      relPosix,
+      line,
+      rawLines: r.extra?.lines,
+      lines,
+      codeLinesCache,
+      sandboxDir,
+      pluginCache,
+      runtimeEntryFiles,
+      packageBinFiles,
+      severeFiles: allSevereFiles,
+    });
+    if (decision.skip) continue;
+
     const snippet = await resolveSemgrepSnippet({
       sandboxDir,
       relPosix,
@@ -359,13 +411,13 @@ export async function parseSemgrepReport({ report, sandboxDir, repoFullName, sha
       fileLinesCache,
     });
 
-    capabilities.add(capability);
+    capabilities.add(decision.capability);
     findings.push({
-      id: rawId,
-      severity,
+      id: decision.id,
+      severity: decision.severity,
       layer: "code",
-      capability,
-      message: r.extra?.message || `Matched static analysis rule ${rawId}.`,
+      capability: decision.capability,
+      message: decision.message,
       file: relPosix,
       line,
       snippet,
@@ -383,6 +435,8 @@ export async function runSemgrepScan({
   semgrepRulesPath = DEFAULT_SEMGREP_RULES,
   allowMissingSemgrep = process.env.CI !== "true",
   execSemgrepFn = null,
+  runtimeEntryFiles = new Set(),
+  severeFiles = new Set(),
 }) {
   let stdout = "";
   try {
@@ -421,5 +475,12 @@ export async function runSemgrepScan({
     throw new Error(`Failed parsing Semgrep JSON output: ${err.message}`);
   }
 
-  return parseSemgrepReport({ report, sandboxDir, repoFullName, sha });
+  return parseSemgrepReport({
+    report,
+    sandboxDir,
+    repoFullName,
+    sha,
+    runtimeEntryFiles,
+    severeFiles,
+  });
 }

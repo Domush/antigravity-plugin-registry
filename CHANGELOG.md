@@ -2,6 +2,16 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.7] - 2026-12-13
+
+### Improved
+- **Clearer Plugin Card Security Signals:** Displays non-zero high and medium security flag counts alongside risk badges, critical threat indicators, verified npm package badges, and credential badges directly on plugin cards and plugin pages so critical security posture stands out at a glance.
+
+## [2.0.6] - 2026-12-13
+
+### Improved
+- **Context-Aware Security Auditing:** Refined static code and prompt scanning to accurately distinguish legitimate plugin patterns—such as local loopback and sidecar UI requests, standalone CLI setup utilities, regex and database operations, code comments, help text, and defensive security rules—from genuine runtime security risks.
+
 ## [2.0.5] - 2026-12-13
 
 ### Added

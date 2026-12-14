@@ -11,9 +11,12 @@ import {
   capTooltip,
   esc,
   formatDate,
+  renderFlagCountBadges,
+  renderPackageAndCredBadges,
   renderPluginIcon,
   riskTooltip,
   safeHttpUrl,
+  selectCriticalCardCapabilities,
 } from "../../site/render.js";
 import {
   CLIENT_PLUGIN_REPO,
@@ -256,9 +259,9 @@ ${serializeJsonLd(jsonLd)}
 
         <div class="pill-row" style="margin-top:12px">
           <a class="badge risk-${esc(risk)}" href="#audit" title="${esc(riskTooltip(risk))}">Risk: ${esc(risk)}</a>
-          ${plugin.surface?.hasSidebarUi ? `<span class="badge badge-accent">Sidebar UI</span>` : ""}
-          ${plugin.requiresCredentials ? `<span class="badge risk-elevated">API Key / OAuth</span>` : ""}
-          ${caps.map((c) => `<span class="badge" title="${esc(capTooltip(c))}">${esc(capLabel(c))}</span>`).join("")}
+          ${renderFlagCountBadges(detail?.securityReport?.findingCounts || plugin.security?.findingCounts, { hashOnly: true }).join("")}
+          ${selectCriticalCardCapabilities(caps).map((c) => `<span class="badge risk-high" title="${esc(capTooltip(c))}">${esc(capLabel(c))}</span>`).join("")}
+          ${renderPackageAndCredBadges({ npm: detail?.npm || plugin.npm, requiresCredentials: plugin.requiresCredentials }).join("")}
         </div>
 
         <nav class="plugin-jump-links" aria-label="Plugin sections">

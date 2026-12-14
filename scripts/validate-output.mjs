@@ -175,6 +175,17 @@ async function validatePluginDetailV2(v, indexEntry, { blockedShas }) {
     if (doc.securityReport.riskTier !== indexEntry.security?.riskTier) {
       v.error(relPath, "securityReport.riskTier", "Mismatch with index-v2.json security.riskTier");
     }
+    if (indexEntry.security?.findingCounts && doc.securityReport.findingCounts) {
+      for (const sev of VALID_SEVERITIES) {
+        if (indexEntry.security.findingCounts[sev] !== doc.securityReport.findingCounts[sev]) {
+          v.error(
+            relPath,
+            `securityReport.findingCounts.${sev}`,
+            "Mismatch with index-v2.json security.findingCounts"
+          );
+        }
+      }
+    }
     const fullCaps = new Set(doc.securityReport.capabilities || []);
     for (const cap of indexEntry.security?.capabilities || []) {
       if (!fullCaps.has(cap)) {

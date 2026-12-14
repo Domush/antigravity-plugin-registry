@@ -15,6 +15,7 @@ export const CAPABILITY_LABELS = {
   network_external_mcp: "Remote External MCP",
   network_outbound: "Outbound Network Calls",
   fs_write_workspace: "Writes Workspace Files",
+  cli_installer_fs: "CLI Installer Setup",
   fs_read_workspace: "Reads Workspace Files",
   fs_outside_workspace: "Reads Outside Workspace",
   accesses_gemini_dir: "Reads ~/.gemini Data",
@@ -35,6 +36,7 @@ export const CAPABILITY_TOOLTIPS = {
   network_external_mcp: "Connects to a remote HTTP/SSE MCP server endpoint.",
   network_outbound: "Makes outbound HTTP/network requests from plugin code.",
   fs_write_workspace: "Writes, modifies, or deletes files on the local filesystem.",
+  cli_installer_fs: "Installs, updates, or removes plugin files via a standalone CLI utility (not runtime MCP/hook code).",
   fs_read_workspace: "Reads files within the active workspace.",
   fs_outside_workspace: "Reads filesystem paths outside the active workspace.",
   accesses_gemini_dir: "Reads or writes Antigravity plugin data, settings, or telemetry under ~/.gemini/.",
@@ -222,6 +224,107 @@ export function buildPluginHref(pluginId, basePrefix = "./") {
 
 const MAX_CARD_PILLS = 6;
 
+export const CRITICAL_CARD_CAPABILITIES = new Set([
+  "credential_access",
+  "prompt_injection_suspect",
+  "runs_shell_hooks",
+  "unpinned_remote_runtime",
+  "dynamic_code_exec",
+]);
+
+function toNonNegInt(val) {
+  return Number.isInteger(val) && val > 0 ? val : 0;
+}
+
+/**
+ * Filter and deduplicate capabilities to critically high-risk threat pills for card display.
+ */
+export function selectCriticalCardCapabilities(capabilities = [], maxCount = MAX_CARD_PILLS) {
+  if (!Array.isArray(capabilities) || maxCount <= 0) return [];
+  const unique = [];
+  for (const c of capabilities) {
+    if (CRITICAL_CARD_CAPABILITIES.has(c) && !unique.includes(c)) {
+      unique.push(c);
+      if (unique.length >= maxCount) break;
+    }
+  }
+  return unique;
+}
+
+function renderAuditBadge({ pluginId, pluginHref, hashOnly = false, cssClass, title, text }) {
+  if (hashOnly || pluginHref) {
+    const href = hashOnly ? "#audit" : `${pluginHref}#audit`;
+    const openAttrs = !hashOnly && pluginId ? ` data-open-plugin="${esc(pluginId)}" data-open-tab="audit"` : "";
+    return `<a class="${esc(cssClass)}" href="${esc(href)}"${openAttrs} title="${esc(title)}">${esc(text)}</a>`;
+  }
+  return `<button type="button" class="${esc(cssClass)}" data-open-plugin="${esc(pluginId)}" data-open-tab="audit" title="${esc(title)}">${esc(text)}</button>`;
+}
+
+/**
+ * Render non-zero High (critical + high) and Medium security flag count badges.
+ */
+export function renderFlagCountBadges(findingCounts, { pluginId = "", pluginHref = "", hashOnly = false } = {}) {
+  const critCount = toNonNegInt(findingCounts?.critical);
+  const highOnlyCount = toNonNegInt(findingCounts?.high);
+  const highTotal = critCount + highOnlyCount;
+  const medCount = toNonNegInt(findingCounts?.medium);
+  const badges = [];
+
+  if (highTotal > 0) {
+    const highTitle =
+      critCount > 0 && highOnlyCount > 0
+        ? `${critCount} critical and ${highOnlyCount} high-severity security flags. Click to inspect audit.`
+        : critCount > 0
+          ? `${critCount} critical-severity security ${critCount === 1 ? "flag" : "flags"}. Click to inspect audit.`
+          : `${highOnlyCount} high-severity security ${highOnlyCount === 1 ? "flag" : "flags"}. Click to inspect audit.`;
+    badges.push(
+      renderAuditBadge({
+        pluginId,
+        pluginHref,
+        hashOnly,
+        cssClass: "badge risk-high badge-flag-count",
+        title: highTitle,
+        text: `${highTotal} High`,
+      })
+    );
+  }
+
+  if (medCount > 0) {
+    badges.push(
+      renderAuditBadge({
+        pluginId,
+        pluginHref,
+        hashOnly,
+        cssClass: "badge risk-elevated badge-flag-count",
+        title: `${medCount} medium-severity security ${medCount === 1 ? "flag" : "flags"}. Click to inspect audit.`,
+        text: `${medCount} Med`,
+      })
+    );
+  }
+
+  return badges;
+}
+
+/**
+ * Render verified npm package and API key/OAuth credential badges when applicable.
+ */
+export function renderPackageAndCredBadges(p) {
+  const badges = [];
+  const npmPkg = typeof p?.npm?.pkg === "string" ? p.npm.pkg.trim() : "";
+  if (npmPkg) {
+    const downloads = Number.isFinite(p?.npm?.weeklyDownloads) ? p.npm.weeklyDownloads : 0;
+    badges.push(
+      `<span class="badge badge-npm" title="${esc(`Published on npm: ${npmPkg} (${downloads} weekly downloads)`)}">npm</span>`
+    );
+  }
+  if (p?.requiresCredentials) {
+    badges.push(
+      `<span class="badge risk-elevated" title="Requires API keys or OAuth credentials">API Key / OAuth</span>`
+    );
+  }
+  return badges;
+}
+
 /**
  * Clamp each card's `.pill-row` to at most 2 wrapped rows so extra pills never
  * spill onto a 3rd row or get half-clipped.
@@ -254,13 +357,19 @@ export function clampCardPillRows(rootEl) {
 export function renderCard(p, state, { basePrefix = "./" } = {}) {
   const risk = p.security?.riskTier || "unverified";
   const isSaved = Boolean(state.bookmarks?.has?.(p.id));
-  const prefixCount =
-    1 + (p.surface?.hasSidebarUi ? 1 : 0) + (p.requiresCredentials ? 1 : 0);
-  const caps = (p.security?.capabilities || []).slice(0, Math.max(0, MAX_CARD_PILLS - prefixCount));
   const rawRepo = p?.repoUrl ?? (isValidPluginId(p?.id) ? `https://github.com/${p.id}` : "");
   const repoHref = safeHttpUrl(rawRepo);
   const cliCmd = repoHref ? `agy plugin install ${repoHref}` : "";
   const pluginHref = buildPluginHref(p?.id, basePrefix);
+  const flagBadges = renderFlagCountBadges(p.security?.findingCounts, {
+    pluginId: p.id,
+    pluginHref,
+  });
+  const criticalCapBadges = selectCriticalCardCapabilities(
+    p.security?.capabilities,
+    Math.max(0, MAX_CARD_PILLS - 1 - flagBadges.length)
+  ).map((c) => `<span class="badge risk-high" title="${esc(capTooltip(c))}">${esc(capLabel(c))}</span>`);
+  const extraMetaBadges = renderPackageAndCredBadges(p);
   const summaryText = p.summary || "No description provided.";
   const authorLogin = typeof p?.author?.login === "string" ? p.author.login.trim() : "";
   const activeAuthor = typeof state.author === "string" ? state.author.trim().toLowerCase() : "";
@@ -289,25 +398,17 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
             <span class="card-name">${esc(p.name)}</span>
           </button>`;
 
-  const riskBadgeEl = pluginHref
-    ? `<a
-          class="badge risk-${esc(risk)}"
-          href="${esc(pluginHref)}#audit"
-          data-open-plugin="${esc(p.id)}"
-          data-open-tab="audit"
-          title="${esc(riskTooltip(risk))}"
-        >
-          Risk: ${esc(risk)}
-        </a>`
-    : `<button
-          type="button"
-          class="badge risk-${esc(risk)}"
-          data-open-plugin="${esc(p.id)}"
-          data-open-tab="audit"
-          title="${esc(riskTooltip(risk))}"
-        >
-          Risk: ${esc(risk)}
-        </button>`;
+  const riskBadgeEl = renderAuditBadge({
+    pluginId: p.id,
+    pluginHref,
+    cssClass: `badge risk-${risk}`,
+    title: riskTooltip(risk),
+    text: `Risk: ${risk}`,
+  });
+  const cardPills = [riskBadgeEl, ...flagBadges, ...criticalCapBadges, ...extraMetaBadges].slice(
+    0,
+    MAX_CARD_PILLS
+  );
 
   const detailsActionEl = pluginHref
     ? `<a
@@ -356,10 +457,7 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
       <p class="card-summary">${esc(summaryText)}</p>
 
       <div class="pill-row">
-        ${riskBadgeEl}
-        ${p.surface?.hasSidebarUi ? `<span class="badge badge-accent" title="Provides a sidebar UI panel inside Antigravity">Sidebar UI</span>` : ""}
-        ${p.requiresCredentials ? `<span class="badge risk-elevated" title="Requires API keys or OAuth credentials">API Key / OAuth</span>` : ""}
-        ${caps.map((c) => `<span class="badge" title="${esc(capTooltip(c))}">${esc(capLabel(c))}</span>`).join("")}
+        ${cardPills.join("")}
       </div>
 
       <div class="card-foot">

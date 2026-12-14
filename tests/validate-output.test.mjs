@@ -15,6 +15,7 @@ import {
   buildDetailDoc,
   buildLegacyUpdateStubEntry,
   buildV2IndexEntry,
+  selectIndexCapabilities,
 } from "../scripts/lib/index-builders.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -366,6 +367,39 @@ describe("scripts/validate-output.mjs — end-to-end v1 stub + v2 catalog pass a
       assert.match(res.stderr, /Secret-leak violation/);
       assert.match(res.stderr, /Mismatch with index-v2\.json security\.riskTier/);
       assert.match(res.stderr, /Orphaned plugin detail file/);
+    });
+  });
+
+  it("prioritizes critical capabilities in index-v2 entries and rejects findingCounts parity drift", async () => {
+    const selected = selectIndexCapabilities([
+      "accesses_gemini_dir",
+      "cli_installer_fs",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "prompt_rules_only",
+      "runs_shell_hooks",
+      "unpinned_remote_runtime",
+    ]);
+    assert.equal(selected.length, 6);
+    assert.ok(selected.includes("runs_shell_hooks"));
+    assert.ok(selected.includes("unpinned_remote_runtime"));
+    assert.ok(selected.includes("prompt_rules_only"));
+
+    await withTempDir(async (tmp) => {
+      const publicDir = path.join(tmp, "public");
+      const { indexV2Doc, detailDoc, detailRelPath } = await buildValidPublicRegistry(publicDir);
+      assert.deepEqual(indexV2Doc.plugins[0].security.findingCounts, detailDoc.securityReport.findingCounts);
+
+      indexV2Doc.plugins[0].security.findingCounts.high = 99;
+      await writeFixtureFiles(publicDir, {
+        "index-v2.json": indexV2Doc,
+        [detailRelPath]: detailDoc,
+      });
+
+      const res = await runValidateOutput(publicDir);
+      assert.equal(res.code, 1);
+      assert.match(res.stderr, /Mismatch with index-v2\.json security\.findingCounts/);
     });
   });
 });
