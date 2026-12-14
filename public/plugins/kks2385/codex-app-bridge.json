@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 2,
+  "id": "kks2385/codex-app-bridge",
+  "name": "Codex App Bridge",
+  "pluginName": "codex-app-bridge",
+  "summary": "Zero-dependency Antigravity plugin bridging local OpenAI Codex via official codex app-server — native background runs, Codex Desktop App thread sync, auto fork-on-lock, and structured usage receipts.",
+  "author": {
+    "login": "kks2385",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/49096063?v=4",
+    "url": "https://github.com/kks2385"
+  },
+  "repoUrl": "https://github.com/kks2385/codex-app-bridge",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "d776a78021f5dabed72d890924eeefd8723634a7",
+  "release": {
+    "ref": "v1.0.0",
+    "sha": "d776a78021f5dabed72d890924eeefd8723634a7",
+    "tarballUrl": "https://api.github.com/repos/kks2385/codex-app-bridge/tarball/d776a78021f5dabed72d890924eeefd8723634a7",
+    "contentTreeSha256": "8892db81fae3e288561c3056fc631f1bb3a531eee66a5f4f1002302e8433d382",
+    "archiveBytes": 57999,
+    "publishedAt": "2026-12-14T09:18:03Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "mcp_stdio",
+      "rules"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity",
+    "codex",
+    "mcp",
+    "mcp-server",
+    "nodejs",
+    "openai-codex"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-14T09:17:08Z"
+  },
+  "npmCheckedAt": "2026-12-14T12:20:41.094Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-14T12:20:41.094Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "codex-app-bridge",
+    "displayName": "Codex App Bridge",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "codex-app",
+        "runtimeName": "codex-app-bridge_codex-app",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/codex-app-mcp.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "codex-app-bridge_codex-app"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Codex App Bridge\n\n**English** | [简体中文](README.zh-CN.md)\n\n[![CI](https://github.com/kks2385/codex-app-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/kks2385/codex-app-bridge/actions/workflows/ci.yml)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n\nA **zero-dependency** Antigravity plugin that bridges your local OpenAI Codex installation through the official `codex app-server --listen stdio://` protocol — with native Antigravity background execution, live Codex Desktop App thread sync, automatic writer-lock forking, configurable first-use onboarding, and structured token/quota receipts.\n\n---\n\n## Why Codex App Bridge?\n\nStandard `codex mcp-server` sessions often hide threads from the Codex Desktop App sidebar, suffer from rigid timeout ceilings, and leave no built-in way to manage speed tiers, writer locks, or rate-limit visibility.\n\n**Codex App Bridge** talks directly to `codex app-server` in a single zero-dependency Node.js ESM file (`scripts/codex-app-mcp.mjs`):\n\n- **Zero npm dependencies, single-file server**: Uses only Node.js built-in modules. Automatically discovers Codex across npm, PATH, Homebrew, `nvm`, `fnm`, `volta`, `mise`, and `asdf` (launches `node + codex.js` directly on Windows to avoid stray `cmd.exe` wrappers).\n- **Codex Desktop App native symbiosis**:\n  - Splits one-off lookups (`ephemeral: true`, keeps sidebar clean) from real persistent engineering threads (`ephemeral: false`, visible in Codex Desktop App with `codex://threads/<thread_id>` deep links).\n  - Handles Codex Desktop App **writer-lock conflicts automatically** via `thread/fork`, preserving full conversation context and safely archiving only bridge-owned superseded threads.\n- **Native Antigravity background execution**:\n  - Configures `codex_app_start` and `codex_app_continue` with `background: \"always\"` (`timeoutSeconds: 43260`) — no polling loops flooding your main chat.\n  - Three-stage timeouts: startup handshake (`120s`), inactivity idle watchdog (`60–7200s`, default `1200s`), and total runtime cap (up to `43200s` / 12 hours), plus clean process-tree teardown on `codex_app_cancel` or host shutdown.\n- **Fine-grained controls & multimodal input**: Choose model, speed (`default` / `priority` / `ultrafast`), reasoning effort, persistent thread `title`, local `images` attachments, and `client_request_key` idempotent recovery.\n- **First-use preference onboarding**: Lets each user pick their preferred workflow once (`interactive`, `default_fast`, or `minimal`) and persists it locally in `${PLUGIN_DATA}/preferences.json`.\n- **One-command diagnostics (`--doctor`)**: Verify Node.js, resolved Codex CLI path, `app-server` handshake, and active configuration before troubleshooting.\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n    U[User in Antigravity] --> AG[Antigravity Host & Primary Agent]\n    AG -->|MCP stdio + native background| MCP[codex-app-mcp.mjs]\n    MCP -->|Local JSON| PREF[preferences.json & bridge-state.json]\n    MCP -->|codex app-server --listen stdio://| CLI[Local OpenAI Codex CLI]\n    CLI -->|Shared local sessions & config| APP[Codex Desktop App]\n    APP -.->|codex://threads/id deep link| U\n```\n\n---\n\n## Prerequisites\n\n- **Google Antigravity** (2.0+ with plugin support and `${PLUGIN_ROOT}` / `${PLUGIN_DATA}` resolution)\n- **Node.js 18+** (Node.js 20+ or 22+ recommended)\n- **OpenAI Codex CLI** (`@openai/codex`) installed and signed in locally (verified via `codex --version` and your Codex account/API configuration)\n\n---\n\n## Installation\n\n### Option 1: Install from a GitHub Release Archive (Recommended)\n\n1. Download `codex-app-bridge-<version>.zip` from [GitHub Releases](https://github.com/kks2385/codex-app-bridge/releases).\n2. Extract it into your Antigravity plugins directory:\n   - **Windows**: `%USERPROFILE%\\.gemini\\config\\plugins\\codex-app-bridge\\`\n   - **macOS / Linux**: `~/.gemini/config/plugins/codex-app-bridge/`\n3. Verify the plugin loads in Antigravity's **Customizations / Plugins** page.\n\n### Option 2: Clone from GitHub\n\n**Windows (PowerShell):**\n```powershell\ngit clone https://github.com/kks2385/codex-app-bridge.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-app-bridge\"\n```\n\n**macOS / Linux:**\n```bash\ngit clone https://github.com/kks2385/codex-app-bridge.git ~/.gemini/config/plugins/codex-app-bridge\n```\n\n### Verify Your Environment (`--doctor`)\n\nRun the built-in self-check to confirm Node.js, Codex CLI resolution, and `app-server` handshake:\n\n```bash\nnode ~/.gemini/config/plugins/codex-app-bridge/scripts/codex-app-mcp.mjs --doctor\n```\n\n*(On Windows PowerShell: `node \"$env:USERPROFILE\\.gemini\\config\\plugins\\codex-app-bridge\\scripts\\codex-app-mcp.mjs\" --doctor`)*\n\nIf Codex is installed in a non-standard path, set either `CODEX_JS_PATH` (pointing to `@openai/codex/bin/codex.js`) or `CODEX_BIN_PATH` (pointing to the `codex` binary) in your environment.\n\n---\n\n## First-Use Onboarding & Preferences\n\nThe first time your Antigravity agent prepares to call Codex, it checks `codex_app_preferences` and presents **one** quick choice (saved locally in `${PLUGIN_DATA}/preferences.json` so you are not asked again):\n\n| Preset | Tier Selection Card | Write Confirmation | Usage & Quota Receipt Card |\n|---|---|---|---|\n| **`interactive`** *(Recommended)* | Once per new task/phase (auto-inherited on follow-ups) | Enabled | Compact blockquote card |\n| **`default_fast`** | Skipped (always inherits `~/.codex/config.toml`) | Enabled | Compact blockquote card |\n| **`minimal`** | Skipped | Enabled | Off (concise text + thread link only) |\n\nYou can change or reset your preferences anytime in chat (e.g., *\"switch Codex App Bridge to default_fast mode\"* or *\"disable tier prompts\"*).\n\n### Example Usage Receipt Card\n\n> **Codex Receipt** · Project `my-app` · [Open in Codex App](codex://threads/01900000-0000-7000-8000-000000000001)\n> - **Tier**: `gpt-6.3-astra` · effort `high` · speed `priority` (42.8s)\n> - **Usage**: This turn **48,920** (in 42,100, cache hit 78.4%, out 3,420, reasoning 3,400) | Last call 16,200 · Thread total 112,450\n> - **Quota**: Weekly remaining **84%** (used 16%, resets Mon 09:00)\n\n---\n\n## MCP Tools Reference\n\n| Tool | Execution Mode | Purpose |\n|---|---|---|\n| `codex_app_start` | Background (`always`) | Create a new persistent or `ephemeral` Codex thread and execute a turn (`prompt`, `cwd`, `model`, `service_tier`, `effort`, `sandbox`, `title`, `images`, `client_request_key`, timeout overrides). |\n| `codex_app_continue` | Background (`always`) | Continue an existing persistent `thread_id`. Automatically forks via `thread/fork` if Codex Desktop App holds the writer lock, and archives only bridge-owned superseded threads. |\n| `codex_app_inspect` | Foreground (read-only) | Inspect local Codex without starting a turn: `models` (CLI, defaults, live models + preferences), `rate_limits`, `threads` (filter by `cwd` / search / pagination), and `thread_read` (recover persisted recent replies). |\n| `codex_app_wait` | Foreground | Inspect job snapshots (`list_jobs: true` / `wait_seconds: 0`), recover after a client timeout/disconnect while the same bridge process is still alive (via `client_request_key`), or retrieve terminal output (in-memory registry retained for 30 min, up to 100 jobs; does not survive a bridge restart). |\n| `codex_app_cancel` | Foreground | Explicitly interrupt an active job via `turn/interrupt` and clean up its child process tree. Idempotent on already-finished jobs. |\n| `codex_app_preferences` | Foreground (local only) | `get`, `set`, or `reset` persisted workflow preferences (`${PLUGIN_DATA}/preferences.json`) in milliseconds without spawning Codex. |\n\n---\n\n## Security & Permission Defaults\n\n- **Read-only by default**: When `sandbox` and `approval_policy` are omitted, the bridge enforces `sandbox: \"read-only\"` and `approval_policy: \"never\"`.\n- **Headless safety**: Interactive approval prompts from `codex app-server` are automatically declined; `danger-full-access` is intentionally not exposed by the MCP tool schema.\n- **Explicit write elevation**: Every write task must explicitly pass `sandbox: \"workspace-write\"` (restricted to the target workspace) after user confirmation.\n- **Safe archiving**: Auto-archiving after a writer-lock fork only touches threads originally created and tracked by the bridge in `bridge-state.json` — never threads you created manually in Codex Desktop App.\n\n---\n\n## Optional Workflow Templates\n\nWant a structured **User — Antigravity (PM & Reviewer) — Local Codex (Execution Engineer)** role split on top of the core bridge rules? See the optional templates in [`examples/`](examples/):\n\n- English: [`examples/pm-codex-workflow.md`](examples/pm-codex-workflow.md)\n- 简体中文: [`examples/pm-codex-workflow.zh-CN.md`](examples/pm-codex-workflow.zh-CN.md)\n\n---\n\n## Development, Testing & Release Packaging\n\nRun the zero-dependency automated test suite (uses a local mock `codex app-server`, requires no OpenAI account):\n\n```bash\nnode --test tests/bridge.test.mjs\n```\n\nBuild a clean release archive in `dist/` (excludes `tests/`, `.git/`, and runtime state files):\n\n```bash\nnode scripts/pack-release.mjs\n```\n\n---\n\n## Troubleshooting\n\n- **Codex CLI not found from GUI Antigravity**: Run `--doctor`. If your Node/Codex installation lives in a custom path not visible to GUI launches, set `CODEX_JS_PATH` or `CODEX_BIN_PATH`.\n- **Model or speed tier rejected**: Run `codex_app_inspect(action=\"models\")` to inspect individual model capabilities and supported speed tiers (e.g., `ultrafast`), or `--doctor` to check your installed `@openai/codex` version, defaults, and model count. Updating `@openai/codex` usually resolves stale model catalogs.\n- **Writer-lock conflict while viewing a thread in Codex Desktop App**: Keep `fork_on_lock: true` (the default). The bridge forks cleanly and returns the new `thread_id` for subsequent turns.\n\n---\n\n## Roadmap\n\n- Optional Antigravity MCP App side-pane monitor UI (kept out of v1.0.0 to preserve zero-dependency single-file simplicity).\n- Additional onboarding presets and per-project default overrides.\n\n---\n\n## License\n\n[MIT](LICENSE) © 2026 kks2385\n",
+  "latestReleaseNotes": "## Codex App Bridge v1.0.0\n\nFirst public release of **Codex App Bridge** — a zero-dependency Antigravity plugin bridging local OpenAI Codex via the official `codex app-server --listen stdio://` protocol.\n\n### Highlights\n- **Zero external npm dependencies**: Single Node.js 18+ ESM script (`scripts/codex-app-mcp.mjs`) with automatic cross-platform Codex CLI discovery (`npm`, `PATH`, `Homebrew`, `nvm`, `fnm`, `volta`, `mise`, `asdf`).\n- **Codex Desktop App native sync**: Separates one-off lookups (`ephemeral: true`) from persistent engineering threads (`codex://threads/<thread_id>` deep links), with automatic `thread/fork` on writer-lock conflicts and safe archiving of bridge-owned threads only.\n- **Native Antigravity background execution**: Configured with `background: \"always\"` (`timeoutSeconds: 43260`), three-stage timeouts (startup handshake, inactivity idle watchdog, total runtime up to 12 hours), and process-tree teardown on cancel/shutdown.\n- **First-use preference onboarding (`codex_app_preferences`)**: Pick `interactive`, `default_fast`, or `minimal` mode once; saved locally in `${PLUGIN_DATA}/preferences.json`.\n- **One-command diagnostics (`--doctor`)**: Run `node scripts/codex-app-mcp.mjs --doctor` to verify Node.js, resolved Codex CLI path, `app-server` handshake, and active defaults.\n- **Bilingual docs & automated tests**: English (`README.md`) + 简体中文 (`README.zh-CN.md`), optional PM—Codex workflow templates (`examples/`), 18-test offline mock regression suite (`tests/`), and GitHub Actions CI across Windows / macOS / Linux.\n\n### Installation\nDownload **`codex-app-bridge-1.0.0.zip`** below and extract it to:\n- **Windows**: `%USERPROFILE%\\.gemini\\config\\plugins\\codex-app-bridge\\`\n- **macOS / Linux**: `~/.gemini/config/plugins/codex-app-bridge/`\n\n---\n\n### 中文摘要\n**Codex App Bridge v1.0.0** 首个公开版本：\n- 零第三方依赖单文件 Node.js MCP 服务，直连官方 `codex app-server --listen stdio://`，自动探测跨平台 Codex CLI（含 `nvm`/`fnm`/`volta`/`mise`/`asdf`）。\n- 支持 Antigravity 原生后台长任务与三段式超时回收、临时/正式线程分流、`codex://threads/<id>` 直达链接与撞锁自动 `thread/fork` 续聊。\n- 新增 `codex_app_preferences` 首次使用引导与本地偏好持久化、`--doctor` 一键本机环境自检、中英双语文档与 18 项离线回归测试。\n- 下载下方 **`codex-app-bridge-1.0.0.zip`** 解压至 `~/.gemini/config/plugins/codex-app-bridge/`（Windows 为 `%USERPROFILE%\\.gemini\\config\\plugins\\codex-app-bridge\\`）即可使用。\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 3,
+      "medium": 7,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 154,
+        "snippet": "return spawn(launch.command, launch.args, { ...launchOptions(launch), // Give the CLI and its descendants a separate POSIX process group. detached: process.platform !== \"win32\", })",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L154"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 996,
+        "snippet": "const killer = spawn(taskkill, [\"/PID\", String(pid), \"/T\", \"/F\"], { stdio: \"ignore\", windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L996"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 1264,
+        "snippet": "execFile(launch.command, [...launch.args.slice(0,index), \"--version\"], { ...launchOptions(launch), timeout: 3500, killSignal: \"SIGKILL\", maxBuffer: 65536 }, (err, stdout) => err ? ",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L1264"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 441,
+        "snippet": "retryBusy(() => fs.unlinkSync(file));",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L441"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 453,
+        "snippet": "fs.writeFileSync(fd, token);",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L453"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 465,
+        "snippet": "if (stale && fs.readFileSync(lock, \"utf8\") === owner) fs.unlinkSync(lock);",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L465"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 494,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + \"\\n\", { flag: \"wx\", mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L494"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/codex-app-mcp.mjs",
+        "line": 507,
+        "snippet": "fs.unlinkSync(lock);",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/codex-app-mcp.mjs#L507"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-release.mjs",
+        "line": 136,
+        "snippet": "fs.writeFileSync(file, zip);",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/pack-release.mjs#L136"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/pack-release.mjs",
+        "line": 140,
+        "snippet": "fs.rmSync(file, { force: true });",
+        "githubBlobUrl": "https://github.com/kks2385/codex-app-bridge/blob/d776a78021f5dabed72d890924eeefd8723634a7/scripts/pack-release.mjs#L140"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "d776a78021f5dabed72d890924eeefd8723634a7",
+      "scannedAt": "2026-12-14T12:20:41.094Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    }
+  ]
+}

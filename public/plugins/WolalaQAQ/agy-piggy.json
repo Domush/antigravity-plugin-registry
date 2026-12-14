@@ -3,7 +3,7 @@
   "id": "WolalaQAQ/agy-piggy",
   "name": "Piggy Work Events",
   "pluginName": "agy-piggy",
-  "summary": "将 Antigravity 的真实对话、工具调用与回合事件静默投递至本机 dsh-piggy 桌宠，零上下文占用。",
+  "summary": "Silently deliver Antigravity's real dialogue, tool calls, and turn events to the local piggy / dsh-piggy desk pet, with zero context usage.",
   "author": {
     "login": "WolalaQAQ",
     "avatarUrl": "https://avatars.githubusercontent.com/u/115404838?v=4",
@@ -11,16 +11,16 @@
   },
   "repoUrl": "https://github.com/WolalaQAQ/agy-piggy",
   "license": "MIT",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "minAppVersion": null,
-  "sha": "663d3141c22fbde456c96a5e66e2fb87e07fe58b",
+  "sha": "9c0268cf548ae343e5514e43e21b5b24acaabe34",
   "release": {
-    "ref": "v0.1.1",
-    "sha": "663d3141c22fbde456c96a5e66e2fb87e07fe58b",
-    "tarballUrl": "https://api.github.com/repos/WolalaQAQ/agy-piggy/tarball/663d3141c22fbde456c96a5e66e2fb87e07fe58b",
-    "contentTreeSha256": "a1584207fc0b3eb23e11622eea4c373e4b4f33bf584d922e2c91de741273d10e",
-    "archiveBytes": 21549,
-    "publishedAt": "2026-11-20T19:42:29Z"
+    "ref": "v0.2.0",
+    "sha": "9c0268cf548ae343e5514e43e21b5b24acaabe34",
+    "tarballUrl": "https://api.github.com/repos/WolalaQAQ/agy-piggy/tarball/9c0268cf548ae343e5514e43e21b5b24acaabe34",
+    "contentTreeSha256": "6d8fdd88263d0f8464c428d55696a12a2ea42a8fa1e18f7915674b743e4adf2c",
+    "archiveBytes": 25703,
+    "publishedAt": "2026-12-14T11:43:30Z"
   },
   "surface": {
     "hasSidebarUi": false,
@@ -42,16 +42,16 @@
     "stars": 0,
     "forks": 0,
     "openIssues": 0,
-    "pushedAt": "2026-12-10T05:02:43Z"
+    "pushedAt": "2026-12-14T11:47:29Z"
   },
-  "npmCheckedAt": "2026-12-14T07:02:57.894Z",
+  "npmCheckedAt": "2026-12-14T12:20:24.615Z",
   "scannerVersion": "1.4.0",
-  "scannedAt": "2026-12-14T07:02:57.893Z",
+  "scannedAt": "2026-12-14T12:20:24.615Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-piggy",
     "displayName": "Piggy Work Events",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -83,8 +83,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# AGY Piggy\n\n[中文](README.md) | English\n\nAGY Piggy is a self-contained Antigravity plugin that lets your [dsh-piggy](https://github.com/CLICGGER-TYPES/dsh-piggy) desktop pet grow as you work in Antigravity.\n\nThe plugin uses Antigravity's native `hooks.json` to observe user prompts, tool calls and turn completions, persists metadata to a local outbox, and delivers work events from a detached background process to the game's official HTTP API (`source: \"antigravity\"`). It registers no rules, skills or MCP tools, consumes zero model context tokens, and neither bundles nor launches the game.\n\n| Component | Requirement |\n|---|---|\n| Node.js | 22.0 or later (available in `PATH`) |\n| dsh-piggy | Supports work-event protocol v1, with external connections enabled or launched with `--work-events` |\n| Plugin version | 0.1.1 |\n\n## Quick start\n\n### 1. Install the plugin\n\nInstall the latest stable release from npm in one command:\n\n```sh\nnpx agy-piggy@latest\n```\n\nThe installer pulls the package and invokes your local `agy plugin install` to register and enable the plugin (falling back to a managed copy at `~/.gemini/config/plugins/agy-piggy` if the `agy` CLI is unavailable). To pin a version, run `npx agy-piggy@0.1.1`.\n\nWithout npm, clone the repository and install with the Antigravity CLI:\n\n```sh\ngit clone https://github.com/WolalaQAQ/agy-piggy.git\nagy plugin install ./agy-piggy\n```\n\nYou can also download `.zip` or `.tgz` archives from [Releases](https://github.com/WolalaQAQ/agy-piggy/releases): extract `.zip` and run `agy plugin install ./agy-piggy`, or extract `.tgz` and run `node ./package/bin/agy-piggy.mjs`.\n\nTo uninstall while preserving your event queue in `PLUGIN_DATA`, run `agy plugin uninstall agy-piggy` or `npx agy-piggy@latest --uninstall`.\n\n### 2. Enable the game's work-event API\n\nEnable external connections in dsh-piggy desktop settings, or launch the game with `--work-events`. Then use Antigravity normally.\n\n## Event mapping and deduplication\n\nThe plugin records only event identifiers, types and timestamps, with no chat text, code or tool output:\n\n| Antigravity Hook | Work event type | Deduplication and filtering |\n|---|---|---|\n| `PreInvocation` | `message` | Counts new `USER_EXPLICIT` prompts per conversation (`conversationId` + `step_index`), skipping subagent sessions without explicit user input |\n| `PostToolUse` | `tool` / `toolError` | Emits `tool` without `error`, or `toolError` when `error` is non-empty; skips `enter_plan_mode` and `exit_plan_mode` |\n| `Stop` | `turn` / `agentError` | Emits `agentError` on `ERROR`, and `turn` on `NO_TOOL_CALL` when `fullyIdle !== false`; ignores `USER_CANCELED` and incomplete steps |\n\nThe synchronous hook only persists the event and spawns a detached `--flush` child process when needed, keeping the agent loop unblocked. If the game responds with HTTP `429`, delivery backs off according to `Retry-After`. Events older than the 7-day acceptance window remain on disk without further automatic retries.\n\n## Endpoint discovery and optional config\n\nThe plugin searches for the game's `endpoint.json` in the following order (read-only metadata inspection; game save files are never read or modified):\n\n1. Explicit `gameDirectory` in `config.json` or environment variable `AGY_PIGGY_GAME_ENDPOINT`\n2. Owner-document runtime config in `PIGGY_OWNER_DOCUMENT_CONFIG`\n3. Custom `PIGGY_USERDATA` directory (checking `<ownerDocumentPath>.work-events` from `owner-archive-selection.json` first, then `work-endpoint`)\n4. Default platform `piggy` data directory (`%APPDATA%/piggy` on Windows, `~/Library/Application Support/piggy` on macOS, `${XDG_DATA_HOME:-~/.local/share}/piggy` on Linux), checking `owner-archive-selection.json` before `work-endpoint`\n5. Desktop marker files (`$DSH_HOME/dsh-piggy/desktop-app.json` and `~/.dsh/dsh-piggy/desktop-app.json`) and legacy `dsh-piggy` / `dsh-piggy-desktop` directories\n\nTo override defaults, create `config.json` inside the installed plugin directory (ignored by Git):\n\n| Field | Type | Description |\n|---|---|---|\n| `enabled` | boolean | Set to `false` to disable reporting (default `true`; also respects `AGY_PIGGY_DISABLED=1`) |\n| `directory` | string | Absolute path for the plugin outbox directory (defaults to `AGY_PIGGY_DATA_DIR`, `PLUGIN_DATA`, or `agy-piggy-plugin` under user config) |\n| `gameDirectory` | string | Absolute path to the game directory containing `endpoint.json` |\n\nDo not share `endpoint.json` when reporting issues, as it holds your local authentication token.\n\n## Development and verification\n\nThe plugin and its checks use Node.js built-in modules only:\n\n```sh\nnpm run check\nnpm run pack:plugin\nagy plugin validate --strict .\n```\n\nSee [CHANGELOG](CHANGELOG.en.md) for release notes.\n\n## License\n\n[MIT](LICENSE)\n",
-  "latestReleaseNotes": "# 中文\n\n## [0.1.1] - 2026-11-21\n\n### Features\n- 新增 npm 包分发与 `npx agy-piggy@latest` 一键安装器（`bin/agy-piggy.mjs`），支持直接安装、更新与 `--uninstall` 卸载。\n- 安装器调用 `agy plugin install` 前先暂存只包含运行时文件的纯净 `agy-piggy/` 目录，避免将 `.git`、`dist`、开发脚本或 npm 元数据写入全局插件目录。\n- 调整 `npm run pack:plugin` 生成的 `.tgz` 为 npm 标准 `package/` 顶层结构（含去除了私有标记与开发脚本的公开 `package.json` 及 LF/0755 `bin` 入口），确保 GitHub Release `.tgz` 与 npm 发布包完全一致；`.zip` 保持纯插件结构。\n\n### Design Rationale\n- Antigravity 原生 `agy plugin install` 目前不直接从 npm 拉取包，通过提供轻量 `bin` 入口封装暂存目录与原生安装命令，让用户可以用一行 `npx agy-piggy@latest` 获得与 OpenCode 插件一致的安装体验。\n\n### Notes & Caveats\n- 从 `0.1.0` 升级时直接运行 `npx agy-piggy@latest` 即可原地替换安装，已保存的事件队列保留不变。\n- `npm publish` 时只发布 `npm run pack:plugin` 生成的 `dist/agy-piggy-0.1.1.tgz`，仓库根目录保留 `\"private\": true`。\n\n### 安装\n\n```sh\nnpx agy-piggy@latest\n```\n\n### 离线归档\n\n- [agy-piggy-0.1.1.zip](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.1.1/agy-piggy-0.1.1.zip)\n- [agy-piggy-0.1.1.tgz](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.1.1/agy-piggy-0.1.1.tgz)\n\n下载 `.zip` 解压后执行 `agy plugin install ./agy-piggy`；下载 `.tgz` 解压后执行 `node ./package/bin/agy-piggy.mjs`（或 `agy plugin install ./package`）。游戏要求与可选配置见 [README](https://github.com/WolalaQAQ/agy-piggy/blob/v0.1.1/README.md)。\n\n---\n\n# English\n\n## [0.1.1] - 2026-11-21\n\n### Features\n- Added npm package distribution with a one-command `npx agy-piggy@latest` installer (`bin/agy-piggy.mjs`), supporting installation, upgrades and `--uninstall`.\n- Updated the installer to stage a clean `agy-piggy/` directory containing only runtime files before invoking `agy plugin install`, keeping `.git`, `dist`, development scripts and npm metadata out of the global plugins directory.\n- Updated `npm run pack:plugin` so the `.tgz` archive uses the standard npm top-level `package/` layout (with a public `package.json` stripped of `\"private\"` and dev scripts, plus an LF/0755 `bin` entry), matching the exact tarball published to npm; `.zip` remains a standalone plugin bundle.\n\n### Design Rationale\n- Because `agy plugin install` does not fetch packages directly from npm, shipping a lightweight `bin` wrapper that stages a clean runtime bundle gives users the same one-line `npx agy-piggy@latest` experience.\n\n### Notes & Caveats\n- Upgrading from `0.1.0` with `npx agy-piggy@latest` replaces the installed plugin in place while preserving your outbox queue.\n- Publish only the generated `dist/agy-piggy-0.1.1.tgz` tarball; the repository root keeps `\"private\": true`.\n\n### Install\n\n```sh\nnpx agy-piggy@latest\n```\n\n### Offline archives\n\n- [agy-piggy-0.1.1.zip](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.1.1/agy-piggy-0.1.1.zip)\n- [agy-piggy-0.1.1.tgz](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.1.1/agy-piggy-0.1.1.tgz)\n\nExtract the `.zip` archive and run `agy plugin install ./agy-piggy`, or extract the `.tgz` archive and run `node ./package/bin/agy-piggy.mjs` (or `agy plugin install ./package`). See the [README](https://github.com/WolalaQAQ/agy-piggy/blob/v0.1.1/README.en.md) for game requirements and optional configuration.\n",
+  "readmeMarkdown": "# AGY Piggy\n\n[中文](README.md) | English\n\nAGY Piggy is a self-contained Antigravity plugin that lets the native Rust [piggy](https://github.com/CLICGGER-TYPES/piggy) desktop pet or legacy [dsh-piggy](https://github.com/CLICGGER-TYPES/dsh-piggy) grow as you work in Antigravity.\n\nThe plugin uses Antigravity's native `hooks.json` to observe user prompts, tool calls and turn completions, persists metadata to a local outbox, and delivers work events (single or batch) from a detached background process to the pet's official HTTP API (`source: \"antigravity\"`). It registers no rules, skills or MCP tools, consumes zero model context tokens, and neither bundles nor launches the game.\n\n| Component | Requirement |\n|---|---|\n| Node.js | 22.0 or later (available in `PATH`) |\n| Desktop pet | Recommended: native Rust [piggy](https://github.com/CLICGGER-TYPES/piggy) (work-event API enabled by default); also compatible with legacy [dsh-piggy](https://github.com/CLICGGER-TYPES/dsh-piggy) with external connections enabled or `--work-events` |\n| Plugin version | 0.2.0 |\n\n## Quick start\n\n### 1. Install the plugin\n\nInstall the latest stable release from npm in one command:\n\n```sh\nnpx agy-piggy@latest\n```\n\nThe installer pulls the package and invokes your local `agy plugin install` to register and enable the plugin (falling back to a managed copy at `~/.gemini/config/plugins/agy-piggy` if the `agy` CLI is unavailable). To pin a version, run `npx agy-piggy@0.2.0`.\n\nWithout npm, clone the repository and install with the Antigravity CLI:\n\n```sh\ngit clone https://github.com/WolalaQAQ/agy-piggy.git\nagy plugin install ./agy-piggy\n```\n\nYou can also download `.zip` or `.tgz` archives from [Releases](https://github.com/WolalaQAQ/agy-piggy/releases): extract `.zip` and run `agy plugin install ./agy-piggy`, or extract `.tgz` and run `node ./package/bin/agy-piggy.mjs`.\n\nTo uninstall while preserving your event queue in `PLUGIN_DATA`, run `agy plugin uninstall agy-piggy` or `npx agy-piggy@latest --uninstall`.\n\n### 2. Enable the game's work-event API\n\n- **Native Rust `piggy` (recommended)**: launch `piggy` directly; its local work-event API is enabled by default and publishes its endpoint path automatically for both portable and installed profiles.\n- **Legacy Electron `dsh-piggy`**: enable external connections in desktop settings, or launch the game with `--work-events`.\n\nThen use Antigravity normally.\n\n## Event mapping and deduplication\n\nThe plugin records only event identifiers, types and timestamps, with no chat text, code or tool output:\n\n| Antigravity Hook | Work event type | Deduplication and filtering |\n|---|---|---|\n| `PreInvocation` | `message` | Counts new `USER_EXPLICIT` prompts per conversation (`conversationId` + `step_index`), skipping subagent sessions without explicit user input |\n| `PostToolUse` | `tool` / `toolError` | Emits `tool` without `error`, or `toolError` when `error` is non-empty; skips `enter_plan_mode` and `exit_plan_mode` |\n| `Stop` | `turn` / `agentError` | Emits `agentError` on `ERROR`, and `turn` on `NO_TOOL_CALL` when `fullyIdle !== false`; ignores `USER_CANCELED` and incomplete steps |\n\nThe synchronous hook only persists the event and spawns a detached `--flush` child process when needed, keeping the agent loop unblocked. Background delivery supports batch submission via `POST /events/batch` (up to 256 events per request, falling back to single-event delivery on older builds). If the game responds with HTTP `429`, delivery backs off according to `Retry-After`. Events older than the 7-day acceptance window are archived into `expired/` without further automatic retries.\n\n## Endpoint discovery and optional config\n\nThe plugin searches for the game's `endpoint.json` in the following order (read-only metadata inspection; game save files are never read or modified):\n\n1. Explicit `gameDirectory` in `config.json` or environment variable `AGY_PIGGY_GAME_ENDPOINT`\n2. Owner-document runtime config in `PIGGY_OWNER_DOCUMENT_CONFIG`\n3. Custom `PIGGY_USERDATA` directory (checking `<ownerDocumentPath>.work-events` from `owner-archive-selection.json` first, then `work-endpoint`)\n4. Desktop marker files (`$DSH_HOME/dsh-piggy/desktop-app.json` and `~/.dsh/dsh-piggy/desktop-app.json`), covering portable `save-data/work-endpoint` and default profiles of native Rust `piggy`\n5. Default platform `piggy` data directories (`%LOCALAPPDATA%/Piggy` and `%APPDATA%/piggy` on Windows, `~/Library/Application Support/piggy` on macOS, `${XDG_DATA_HOME:-~/.local/share}/piggy` on Linux), checking `owner-archive-selection.json` before `work-endpoint`\n6. Legacy `dsh-piggy` / `dsh-piggy-desktop` directories\n\nTo override defaults, create `config.json` inside the installed plugin directory (ignored by Git):\n\n| Field | Type | Description |\n|---|---|---|\n| `enabled` | boolean | Set to `false` to disable reporting (default `true`; also respects `AGY_PIGGY_DISABLED=1`) |\n| `directory` | string | Absolute path for the plugin outbox directory (defaults to `AGY_PIGGY_DATA_DIR`, `PLUGIN_DATA`, or `agy-piggy-plugin` under user config) |\n| `gameDirectory` | string | Absolute path to the game directory containing `endpoint.json` |\n\nDo not share `endpoint.json` when reporting issues, as it holds your local authentication token.\n\n## Development and verification\n\nThe plugin and its checks use Node.js built-in modules only:\n\n```sh\nnpm run check\nnpm run pack:plugin\nagy plugin validate --strict .\n```\n\nSee [CHANGELOG](CHANGELOG.en.md) for release notes.\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "# 中文\n\n## [0.2.0] - 2026-12-14\n\n### Features\n- 完整适配新一代 Rust 原生桌面端 [piggy](https://github.com/CLICGGER-TYPES/piggy)（v0.1.3+）：默认发现优先读取 `$DSH_HOME/dsh-piggy/desktop-app.json`（及 `~/.dsh/dsh-piggy/desktop-app.json`）并新增 Windows `%LOCALAPPDATA%/Piggy` 目录，便携版 `save-data/` 与安装版均可免配置连通。\n- 自动剥离 Windows 下 Rust 规范化路径中的 `\\\\?\\` 与 `\\\\?\\UNC\\` 扩展前缀，避免路径解析错位。\n- 支持批量工作事件投递（`POST /events/batch`，单批最多 256 条，旧版自动回退单条）、兼容新版 Rust `piggy` 单条 `POST /events` 响应（`accepted`/`duplicate`），以及 O(1) 待发探测、后台投递锁续租和超时事件移入 `expired/` 隔离。\n- Windows `endpoint.json` 私有权限校验兼容新版用户目录继承 ACL（仅允许当前用户、`NT AUTHORITY\\SYSTEM` 与 `BUILTIN\\Administrators`）及旧版单用户保护 DACL。\n- 修复 `npx agy-piggy@latest` 原地升级已通过 `agy plugin install` 安装的旧版时的冲突问题，并在升级时自动保留自定义 `config.json`。\n\n### Design Rationale\n- 将 `desktop-app.json` 提升至默认自动发现首位，可以在不改动用户配置的情况下优先连上当前运行的 Rust `piggy` 便携或默认实例，同时保留旧版 `dsh-piggy`（含完整档）回退。\n- 批量提交、锁续租与 `expired/` 隔离降低了离线积压补投时的磁盘写入放大与扫描开销，同时保持同步 Hook 极速退出与零上下文占用。\n\n### Notes & Caveats\n- 从 `0.1.1` 升级可直接运行 `npx agy-piggy@latest` 或 `agy plugin install ./agy-piggy`，本地事件队列与游标保留不变。\n- `npm publish` 时只发布 `npm run pack:plugin` 生成的 `dist/agy-piggy-0.2.0.tgz`，仓库根目录保留 `\"private\": true`。\n\n### 安装\n\n```sh\nnpx agy-piggy@latest\n```\n\n### 离线归档\n\n- [agy-piggy-0.2.0.zip](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.2.0/agy-piggy-0.2.0.zip)\n- [agy-piggy-0.2.0.tgz](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.2.0/agy-piggy-0.2.0.tgz)\n\n下载 `.zip` 解压后执行 `agy plugin install ./agy-piggy`；下载 `.tgz` 解压后执行 `node ./package/bin/agy-piggy.mjs`（或 `agy plugin install ./package`）。游戏要求与可选配置见 [README](https://github.com/WolalaQAQ/agy-piggy/blob/v0.2.0/README.md)。\n\n---\n\n# English\n\n## [0.2.0] - 2026-12-14\n\n### Features\n- Added full support for the native Rust desktop pet [piggy](https://github.com/CLICGGER-TYPES/piggy) (v0.1.3+): prioritized `$DSH_HOME/dsh-piggy/desktop-app.json` (and `~/.dsh/dsh-piggy/desktop-app.json`) in automatic discovery and added Windows `%LOCALAPPDATA%/Piggy`, supporting both portable `save-data/` and standard installs without manual configuration.\n- Stripped Windows verbatim prefixes (`\\\\?\\` and `\\\\?\\UNC\\`) produced by Rust path canonicalization before resolving discovered endpoint paths.\n- Added batch work-event delivery (`POST /events/batch`, up to 256 events per batch with single-event fallback), compatibility with native Rust `piggy` single-event `POST /events` responses (`accepted`/`duplicate`), O(1) pending-event probing, flush lock renewal and archiving expired events into `expired/`.\n- Updated Windows `endpoint.json` private ACL verification to accept both standard per-user inherited ACLs (`SYSTEM`, `Administrators`, and the current user) and legacy single-user protected DACLs while rejecting broader access.\n- Fixed in-place upgrades via `npx agy-piggy@latest` when an older version was installed with `agy plugin install`, preserving any user `config.json` across upgrades.\n\n### Design Rationale\n- Prioritizing `desktop-app.json` connects automatically to the active native Rust `piggy` instance (portable or standard) without manual path edits while preserving fallback for legacy `dsh-piggy` and standalone full saves.\n- Batch submission, lock renewal and `expired/` isolation reduce write amplification and repeated scanning when draining offline backlogs while keeping synchronous hooks fast and context overhead at zero.\n\n### Notes & Caveats\n- Upgrade from `0.1.1` with `npx agy-piggy@latest` or `agy plugin install ./agy-piggy`; your local outbox queue and cursors are preserved.\n- Publish only the generated `dist/agy-piggy-0.2.0.tgz` tarball; the repository root keeps `\"private\": true`.\n\n### Install\n\n```sh\nnpx agy-piggy@latest\n```\n\n### Offline archives\n\n- [agy-piggy-0.2.0.zip](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.2.0/agy-piggy-0.2.0.zip)\n- [agy-piggy-0.2.0.tgz](https://github.com/WolalaQAQ/agy-piggy/releases/download/v0.2.0/agy-piggy-0.2.0.tgz)\n\nExtract the `.zip` archive and run `agy plugin install ./agy-piggy`, or extract the `.tgz` archive and run `node ./package/bin/agy-piggy.mjs` (or `agy plugin install ./package`). See the [README](https://github.com/WolalaQAQ/agy-piggy/blob/v0.2.0/README.en.md) for game requirements and optional configuration.\n",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -95,9 +95,9 @@
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 6,
+      "high": 7,
       "medium": 11,
-      "low": 4
+      "low": 5
     },
     "findings": [
       {
@@ -107,9 +107,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "bin/agy-piggy.mjs",
-        "line": 35,
+        "line": 36,
         "snippet": "const probe = spawnSync('agy', ['plugin', 'list', '--json'], { encoding: 'utf8', windowsHide: true, })",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/bin/agy-piggy.mjs#L35"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L36"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -118,9 +118,20 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "bin/agy-piggy.mjs",
-        "line": 87,
+        "line": 117,
+        "snippet": "spawnSync('agy', ['plugin', 'uninstall', 'agy-piggy'], { encoding: 'utf8', windowsHide: true, })",
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L117"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "bin/agy-piggy.mjs",
+        "line": 122,
         "snippet": "const res = spawnSync('agy', ['plugin', 'install', stagePluginDir], { encoding: 'utf8', windowsHide: true, })",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/bin/agy-piggy.mjs#L87"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L122"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -129,9 +140,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "bin/agy-piggy.mjs",
-        "line": 106,
+        "line": 142,
         "snippet": "const res = spawnSync('agy', ['plugin', 'uninstall', 'agy-piggy'], { encoding: 'utf8', windowsHide: true, })",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/bin/agy-piggy.mjs#L106"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L142"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
@@ -142,7 +153,7 @@
         "file": "hooks.json",
         "line": 7,
         "snippet": "node ./src/hook.mjs",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/hooks.json#L7"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/hooks.json#L7"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -153,7 +164,7 @@
         "file": "src/hook.mjs",
         "line": 69,
         "snippet": "const child = spawn(process.execPath, [SELF_FILE, '--flush'], { detached: true, stdio: 'ignore', windowsHide: true, env: process.env, })",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/hook.mjs#L69"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/hook.mjs#L69"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -162,9 +173,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "src/work-files.mjs",
-        "line": 82,
+        "line": 87,
         "snippet": "execFile( 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, PIGGY_WORK_PATH: targetPath }, windowsHide: true }, error => error ? rej",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/work-files.mjs#L82"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/work-files.mjs#L87"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -173,9 +184,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 65,
+        "line": 70,
         "snippet": "writeFileSync(logPath, nl >= 0 ? half.slice(nl + 1) : half, 'utf8')",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L65"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L70"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -184,9 +195,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 68,
+        "line": 73,
         "snippet": "appendFileSync(logPath, `${new Date().toISOString()} [agy-piggy] ${message}\\n`, 'utf8')",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L68"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L73"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -195,9 +206,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 77,
+        "line": 82,
         "snippet": "writeFileSync(fd, JSON.stringify(value), 'utf8')",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L77"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L82"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -206,9 +217,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 84,
+        "line": 89,
         "snippet": "try { unlinkSync(tmpPath) } catch {}",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L84"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L89"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -217,9 +228,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 150,
+        "line": 155,
         "snippet": "writeFileSync(fd, payload, 'utf8')",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L150"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L155"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -228,9 +239,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 162,
+        "line": 167,
         "snippet": "try { writeFileSync(directFd, payload, 'utf8') } finally { closeSync(directFd) }",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L162"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L167"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -239,9 +250,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 168,
+        "line": 173,
         "snippet": "try { unlinkSync(tmp) } catch {}",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L168"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L173"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -250,9 +261,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 231,
-        "snippet": "try { writeFileSync(fd, body, 'utf8') } finally { closeSync(fd) }",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L231"
+        "line": 242,
+        "snippet": "try { writeFileSync(fd, body(), 'utf8') } finally { closeSync(fd) }",
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L242"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -261,9 +272,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 235,
+        "line": 256,
         "snippet": "if (current?.token === token) unlinkSync(lockPath)",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L235"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L256"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -272,9 +283,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 254,
+        "line": 276,
         "snippet": "try { unlinkSync(lockPath) } catch {}",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L254"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L276"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -283,9 +294,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "src/outbox.mjs",
-        "line": 280,
+        "line": 302,
         "snippet": "await unlink(filePath)",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/src/outbox.mjs#L280"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/src/outbox.mjs#L302"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -294,9 +305,20 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-piggy.mjs",
-        "line": 45,
+        "line": 67,
+        "snippet": "writeFileSync(configPath, backup)",
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "bin/agy-piggy.mjs",
+        "line": 74,
         "snippet": "rmSync(target, { recursive: false, force: true })",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/bin/agy-piggy.mjs#L45"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L74"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -305,9 +327,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-piggy.mjs",
-        "line": 65,
+        "line": 94,
         "snippet": "rmSync(target, { recursive: true, force: true })",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/bin/agy-piggy.mjs#L65"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L94"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -316,9 +338,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-piggy.mjs",
-        "line": 93,
+        "line": 128,
         "snippet": "rmSync(stageBase, { recursive: true, force: true })",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/bin/agy-piggy.mjs#L93"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L128"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -327,13 +349,25 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-piggy.mjs",
-        "line": 125,
+        "line": 164,
         "snippet": "writeFileSync(join(target, MANAGED_MARKER), 'agy-piggy-managed-v1\\n', 'utf8')",
-        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/663d3141c22fbde456c96a5e66e2fb87e07fe58b/bin/agy-piggy.mjs#L125"
+        "githubBlobUrl": "https://github.com/WolalaQAQ/agy-piggy/blob/9c0268cf548ae343e5514e43e21b5b24acaabe34/bin/agy-piggy.mjs#L164"
       }
     ]
   },
   "history": [
+    {
+      "version": "0.2.0",
+      "sha": "9c0268cf548ae343e5514e43e21b5b24acaabe34",
+      "scannedAt": "2026-12-14T12:20:24.615Z",
+      "riskTier": "high",
+      "capabilities": [
+        "cli_installer_fs",
+        "fs_write_workspace",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "0.1.1",
       "sha": "663d3141c22fbde456c96a5e66e2fb87e07fe58b",

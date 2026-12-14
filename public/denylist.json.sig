@@ -3,7 +3,7 @@
   "alg": "Ed25519",
   "keyId": "39619f51b6d74dfa",
   "file": "denylist.json",
-  "signedAt": "2026-12-14T10:07:44.948Z",
+  "signedAt": "2026-12-14T12:21:48.960Z",
   "sha256": "e8abefa16d04f0d7c862631b834c5d7a915ce2352083d4d0337ecf2c86e8fe66",
-  "signature": "FhglFWJHqrF2UAP1E1E3VJjtOpaVvqNxj1ujOdMwpHmYi5ozH4n+KZnNRMoiuvnaB5npHahA9bp4wNXzv4LaAg=="
+  "signature": "yPyGmV+lVtxf1CDf2kJTLF8xbTRROxcde/qqqOt05xE15Qws34tIqtILqIYOVB7jzG87ujR4FPSkb6zD+f38Dw=="
 }
