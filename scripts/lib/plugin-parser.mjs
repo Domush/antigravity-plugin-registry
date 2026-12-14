@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { resolveIconRelPath } from "./icon-resolver.mjs";
+import { selectAndReadReadme } from "./readme-resolver.mjs";
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
@@ -431,15 +432,8 @@ export async function validateAndParsePlugin(
     ]),
   ].slice(0, 10);
 
-  // 7. Read pre-install README (.antigravity-plugin/README.md takes precedence over root README.md)
-  let readmeMarkdown = "";
-  const readmeFile =
-    files.find((f) => /^\.antigravity-plugin\/readme\.md$/i.test(f)) ||
-    files.find((f) => /^readme\.md$/i.test(f));
-  if (readmeFile) {
-    const rawReadme = await fs.readFile(path.join(sandboxDir, ...readmeFile.split("/")), "utf8");
-    readmeMarkdown = rawReadme.slice(0, maxReadmeBytes);
-  }
+  // 7. Read pre-install README, preferring English variants (.antigravity-plugin > root > docs)
+  const { readmeFile, readmeMarkdown } = await selectAndReadReadme(sandboxDir, files, maxReadmeBytes);
 
   const iconPath = resolveIconRelPath(manifest, files, manifestPath);
 
@@ -472,6 +466,7 @@ export async function validateAndParsePlugin(
     },
     categories,
     tags,
+    readmeFile,
     readmeMarkdown,
   };
 }

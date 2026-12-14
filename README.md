@@ -7,7 +7,7 @@ Automated discovery, static security auditing, and cryptographic publishing pipe
 - **Submit or Refresh a Plugin:** [Open Issue-Ops Submission Form](https://github.com/Domush/antigravity-plugin-registry/issues/new?template=submit-plugin.yml)
 - **Companion Sidebar Client:** [Antigravity Community Marketplace Releases](https://github.com/Domush/antigravity-community-marketplace/releases/latest)
 
-Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, enriches verified npm package download signals, runs multi-layer static and AST security checks, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters (including **On npm** filtering and **Recommended** balanced ranking), plugin cards highlighting risk tiers, high and medium security flag counts, critical threat indicators, verified npm status, and credential requirements, rich README rendering (including tables, badges, and sanitized images), dedicated shareable plugin pages with search-engine-ready sitemaps and metadata, and slide-over security audit and installation drawers.
+Every 6 hours (and on every Issue-Ops submission), the registry crawls public GitHub repositories tagged `agy-plugin` or `antigravity-plugin`, pins each release to an immutable commit SHA, computes a deterministic tree hash, enriches verified npm package download signals, runs multi-layer static and AST security checks, resolves English READMEs or translates non-English plugin descriptions and documentation into English, signs the catalog with Ed25519, and publishes the catalog and web portal to GitHub Pages. The web portal adapts smoothly from desktop to mobile with collapsible filters (including **On npm** filtering and **Recommended** balanced ranking), plugin cards highlighting risk tiers, high and medium security flag counts, critical threat indicators, verified npm status, and credential requirements, rich README rendering (including tables, badges, and sanitized images), dedicated shareable plugin pages with search-engine-ready sitemaps and metadata, and slide-over security audit and installation drawers.
 
 ---
 
@@ -36,7 +36,7 @@ Include `.antigravity-plugin/plugin.json` (takes precedence) or a root `plugin.j
 | `category` / `categories` | No | String or array of category slugs |
 | `keywords` | No | Array of search tags |
 
-Include `.antigravity-plugin/README.md` (takes precedence) or root `README.md` (up to 32 KB rendered) for pre-install documentation.
+Include `.antigravity-plugin/README.md` or root `README.md` (up to 32 KB rendered) for pre-install documentation. For multilingual repositories, English variants such as `.antigravity-plugin/README.en.md`, `README.en.md`, `README_en.md`, `README-en.md`, or `docs/README.en.md` are automatically prioritized, and non-English descriptions and documentation are automatically translated to English.
 
 ### 3. Supported Antigravity Components
 

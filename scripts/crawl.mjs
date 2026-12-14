@@ -26,6 +26,7 @@ import {
   resolveNpmStatsForCacheHit,
 } from "./lib/npm-client.mjs";
 import { fileExists, validateAndParsePlugin } from "./lib/plugin-parser.mjs";
+import { translatePluginContent } from "./lib/translator.mjs";
 import { scanPluginSecurity } from "./security-scanner.mjs";
 
 // ---------------------------------------------------------------------------
@@ -37,11 +38,12 @@ const CONFIG = {
   denylistPath: path.resolve(process.env.DENYLIST_PATH || "./config/denylist.json"),
   clientReleasePath: path.resolve(process.env.CLIENT_RELEASE_PATH || "./config/client-release.json"),
   forceRescan: process.env.FORCE_RESCAN === "true",
+  autoTranslate: process.env.AUTO_TRANSLATE !== "false",
   targetRepo: (process.env.TARGET_REPO || "").trim(),
   summaryPath: (process.env.CRAWL_SUMMARY_PATH || "").trim(),
   topics: ["agy-plugin", "antigravity-plugin"],
   crawlerVersion: "2.0.0",
-  scannerVersion: "1.3.0",
+  scannerVersion: "1.4.0",
   schemaVersion: 2,
   maxArchiveBytes: Number(process.env.MAX_ARCHIVE_BYTES || 25 * 1024 * 1024), // 25 MB compressed
   maxUncompressedBytes: 50 * 1024 * 1024, // 50 MB uncompressed
@@ -294,6 +296,25 @@ async function main() {
             : typeof repo.description === "string"
               ? repo.description
               : "";
+        const localized = CONFIG.autoTranslate
+          ? await translatePluginContent({
+              summary: rawSummary,
+              readmeMarkdown: parsed.readmeMarkdown,
+              skills: parsed.skills,
+              agents: parsed.agents,
+              maxReadmeBytes: CONFIG.maxReadmeBytes,
+            })
+          : {
+              summary: rawSummary.slice(0, 240),
+              readmeMarkdown: parsed.readmeMarkdown,
+              skills: parsed.skills,
+              agents: parsed.agents,
+              translatedFields: [],
+            };
+        if (localized.translatedFields.length > 0) {
+          console.log(`[translate] ${id}: translated ${localized.translatedFields.join(", ")} to English`);
+        }
+
         const rawMinApp = parsed.manifest.minAppVersion;
         const minAppVersion =
           typeof rawMinApp === "string" && rawMinApp.length > 0
@@ -312,7 +333,7 @@ async function main() {
           id,
           name: parsed.displayName,
           pluginName: parsed.pluginName,
-          summary: rawSummary.slice(0, 240),
+          summary: localized.summary,
           iconUrl,
           author: {
             login: repo.owner.login,
@@ -353,12 +374,12 @@ async function main() {
             minAppVersion,
             mcpServers: parsed.mcpServers,
             hooks: parsed.hooks.commandHooks,
-            skills: parsed.skills,
-            agents: parsed.agents,
+            skills: localized.skills,
+            agents: localized.agents,
           },
           collisions: parsed.collisions,
           credentials: parsed.credentials,
-          readmeMarkdown: parsed.readmeMarkdown,
+          readmeMarkdown: localized.readmeMarkdown,
           latestReleaseNotes: target.releaseNotes,
           securityReport: {
             riskTier: security.riskTier,

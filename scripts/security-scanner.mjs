@@ -117,7 +117,7 @@ export async function scanPluginSecurity({
   parsed,
   repoFullName,
   sha,
-  scannerVersion = "1.3.0",
+  scannerVersion = "1.4.0",
   semgrepRulesPath = DEFAULT_SEMGREP_RULES,
   skipSemgrep = false,
 }) {

@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.8] - 2026-12-13
+
+### Added
+- **English README Discovery & Automatic Translation:** Prioritizes English README files (`README.en.md`, `README_en.md`, `README-en.md`, `.antigravity-plugin/README.en.md`, and `docs/README.en.md`) in multilingual repositories and automatically translates non-English plugin summaries, documentation, and skill or agent descriptions into English while preserving code blocks and links.
+
 ## [2.0.7] - 2026-12-13
 
 ### Improved
