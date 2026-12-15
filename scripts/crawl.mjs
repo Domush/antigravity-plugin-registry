@@ -105,6 +105,15 @@ async function writeTargetSummary(payload) {
   await fs.writeFile(CONFIG.summaryPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
 }
 
+function buildSummaryDetail(detailDoc) {
+  if (!detailDoc) return undefined;
+  return {
+    repoUrl: detailDoc.repoUrl,
+    release: detailDoc.release,
+    surface: detailDoc.surface,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Main Pipeline
 // ---------------------------------------------------------------------------
@@ -233,7 +242,14 @@ async function main() {
         });
         nextPluginsMap.set(idKey, cachedV2Entry);
         if (CONFIG.targetRepo) {
-          await writeTargetSummary({ status: "cached", id, indexEntry: cachedV2Entry });
+          const cachedDetail = await loadJsonSafe(detailAbsPath, prevDetail);
+          await writeTargetSummary({
+            status: "cached",
+            id,
+            indexEntry: cachedV2Entry,
+            detail: buildSummaryDetail(cachedDetail),
+            findings: cachedDetail?.securityReport?.findings || [],
+          });
         }
         return;
       }
@@ -419,7 +435,13 @@ async function main() {
         nextPluginsMap.set(idKey, v2Entry);
 
         if (CONFIG.targetRepo) {
-          await writeTargetSummary({ status: "indexed", id, indexEntry: v2Entry, findings: security.findings });
+          await writeTargetSummary({
+            status: "indexed",
+            id,
+            indexEntry: v2Entry,
+            detail: buildSummaryDetail(detailDoc),
+            findings: security.findings,
+          });
         }
       } finally {
         await fs.rm(sandboxDir, { recursive: true, force: true });

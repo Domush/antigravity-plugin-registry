@@ -234,101 +234,42 @@ jobs:
         with:
           script: |
             const fs = require("node:fs");
+            const path = require("node:path");
+            const { pathToFileURL } = require("node:url");
+            const { buildIssueOpsAuditResult } = await import(
+              pathToFileURL(path.resolve("./scripts/lib/issue-ops-summary.mjs")).href
+            );
+
             const targetRepo = process.env.TARGET_REPO;
-            let summary = { status: "error", reason: "Crawler exited without writing crawl-summary.json." };
+            let summary = null;
             if (fs.existsSync("./crawl-summary.json")) {
               summary = JSON.parse(fs.readFileSync("./crawl-summary.json", "utf8"));
             }
 
-            const stepFailures = [];
-            if (process.env.VALIDATE_OUTCOME === "failure") {
-              stepFailures.push("Generated output failed `validate-output.mjs` schema/parity checks.");
-            }
-            if (process.env.SIGN_OUTCOME === "failure") {
-              stepFailures.push("Ed25519 registry signing (`sign-registry.mjs`) failed.");
-            }
-            if (process.env.COMMIT_OUTCOME === "failure") {
-              stepFailures.push("Failed to commit and push updated registry state to `registry-data`.");
-            }
-            if (process.env.ASSEMBLE_OUTCOME === "failure") {
-              stepFailures.push("Failed to assemble GitHub Pages bundle (`./pages-dist`).");
-            }
-            if (process.env.UPLOAD_OUTCOME === "failure") {
-              stepFailures.push("Failed to upload combined GitHub Pages artifact.");
+            let detailDoc = null;
+            const entryId = summary?.indexEntry?.id;
+            if (typeof entryId === "string" && entryId.includes("/")) {
+              const detailPath = path.resolve("./registry-data/public/plugins", ...entryId.split("/")) + ".json";
+              if (fs.existsSync(detailPath)) {
+                detailDoc = JSON.parse(fs.readFileSync(detailPath, "utf8"));
+              }
             }
 
-            if (stepFailures.length > 0) {
-              summary = {
-                status: "error",
-                reason: `${stepFailures.join(" ")} Inspect workflow run logs.`,
-              };
-            } else if (process.env.JOB_STATUS === "failure" || process.env.JOB_STATUS === "cancelled") {
-              const baseReason =
-                summary.status !== "indexed" && summary.status !== "cached" && summary.reason
-                  ? `${summary.reason} (job status: \`${process.env.JOB_STATUS}\`)`
-                  : `Workflow job ended with status \`${process.env.JOB_STATUS}\` before publishing could complete.`;
-              summary = {
-                status: "error",
-                reason: `${baseReason} Inspect workflow run logs.`,
-              };
-            }
-
-            let comment = "";
-            let label = "rejected";
-            let stateReason = "not_planned";
-
-            if (summary.status === "indexed" || summary.status === "cached") {
-              const e = summary.indexEntry;
-              const findings = summary.findings || [];
-              const caps = (e.security?.capabilities || []).map((c) => `\`${c}\``).join(", ") || "None";
-              const heading =
-                summary.status === "cached"
-                  ? `### Already Up to Date: \`${e.id}\``
-                  : `### Indexed Successfully: \`${e.id}\``;
-
-              const findingsBlock =
-                findings.length === 0
-                  ? "_No static security or prompt-injection findings flagged._"
-                  : [
-                      "| Severity | Rule | Location | Message |",
-                      "|---|---|---|---|",
-                      ...findings.slice(0, 15).map((f) => {
-                        const msg = String(f.message || "").replaceAll("|", "\\|").slice(0, 120);
-                        return `| **${f.severity}** | \`${f.id}\` | [\`${f.file}:${f.line}\`](${f.githubBlobUrl}) | ${msg} |`;
-                      }),
-                      findings.length > 15 ? `\n_...and ${findings.length - 15} more finding(s) in the published detail JSON._` : "",
-                    ].join("\n");
-
-              comment = [
-                heading,
-                "",
-                `| Field | Value |`,
-                `|---|---|`,
-                `| **Display Name** | ${e.name} |`,
-                `| **Version / Ref** | \`${e.version}\` (\`${e.release.ref}\`) |`,
-                `| **Pinned Commit** | [\`${e.release.sha.slice(0, 12)}\`](${e.repoUrl}/commit/${e.release.sha}) |`,
-                `| **Tree SHA-256** | \`${e.release.contentTreeSha256.slice(0, 16)}...\` |`,
-                `| **Risk Tier** | **${e.security.riskTier}** |`,
-                `| **Capabilities** | ${caps} |`,
-                `| **Sidebar UI** | ${e.surface.hasSidebarUi ? `Yes (${e.surface.uiSlots.join(", ")})` : "No"} |`,
-                `| **Deploy Status** | ${process.env.PUBLISHED_CHANGE === "true" ? "Deploying to GitHub Pages now" : "No index changes required"} |`,
-                "",
-                "#### Audit Findings",
-                findingsBlock,
-              ].join("\n");
-
-              label = "indexed";
-              stateReason = "completed";
-            } else {
-              comment = [
-                `### Could Not Index \`${targetRepo}\``,
-                "",
-                `**Status:** \`${summary.status}\``,
-                `**Reason:** ${summary.reason || "Unknown error"}`,
-                "",
-                `[View workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`,
-              ].join("\n");
-            }
+            const { comment, label, stateReason } = buildIssueOpsAuditResult({
+              summary,
+              detailDoc,
+              targetRepo,
+              publishedChange: process.env.PUBLISHED_CHANGE === "true",
+              stepOutcomes: {
+                validate: process.env.VALIDATE_OUTCOME,
+                sign: process.env.SIGN_OUTCOME,
+                commit: process.env.COMMIT_OUTCOME,
+                assemble: process.env.ASSEMBLE_OUTCOME,
+                upload: process.env.UPLOAD_OUTCOME,
+              },
+              jobStatus: process.env.JOB_STATUS,
+              runUrl: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
 
             await github.rest.issues.createComment({
               owner: context.repo.owner,

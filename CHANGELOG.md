@@ -2,6 +2,11 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.12] - 2026-12-14
+
+### Improved
+- **Reliable Issue-Ops Submission Reports:** Updated the automated plugin submission workflow to read full release provenance, sidebar UI metadata, and security audit findings from per-plugin catalog details so submission issues close cleanly with complete audit summaries and publish automatically.
+
 ## [2.0.11] - 2026-12-14
 
 ### Improved
