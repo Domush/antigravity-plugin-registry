@@ -11,16 +11,16 @@
   },
   "repoUrl": "https://github.com/Yaraill/antigravity-quota-guard",
   "license": "MIT",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minAppVersion": null,
-  "sha": "b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554",
+  "sha": "ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6",
   "release": {
-    "ref": "v0.3.0",
-    "sha": "b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554",
-    "tarballUrl": "https://api.github.com/repos/Yaraill/antigravity-quota-guard/tarball/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554",
-    "contentTreeSha256": "dba5d2d0def4c8ae82fd2f628e64c7f722ef22ce21f1d990887520e7356d1f54",
-    "archiveBytes": 69421,
-    "publishedAt": "2026-12-07T11:19:59Z"
+    "ref": "v0.4.0",
+    "sha": "ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6",
+    "tarballUrl": "https://api.github.com/repos/Yaraill/antigravity-quota-guard/tarball/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6",
+    "contentTreeSha256": "55923ff78b2e1b09c93ec82890b83073f8a6d8e88075eb80db546027eb7843ae",
+    "archiveBytes": 87059,
+    "publishedAt": "2026-12-15T01:26:28Z"
   },
   "surface": {
     "hasSidebarUi": false,
@@ -49,21 +49,21 @@
     "stars": 11,
     "forks": 1,
     "openIssues": 0,
-    "pushedAt": "2026-12-13T12:16:30Z"
+    "pushedAt": "2026-12-15T01:31:19Z"
   },
   "npm": {
     "pkg": "antigravity-quota-guard",
     "weeklyDownloads": 294,
-    "fetchedAt": "2026-12-14T06:58:52.945Z"
+    "fetchedAt": "2026-12-15T06:23:39.902Z"
   },
-  "npmCheckedAt": "2026-12-14T06:58:53.194Z",
+  "npmCheckedAt": "2026-12-15T06:23:40.178Z",
   "scannerVersion": "1.4.0",
-  "scannedAt": "2026-12-14T06:58:52.944Z",
+  "scannedAt": "2026-12-15T06:23:39.902Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "antigravity-quota-guard",
     "displayName": "antigravity-quota-guard",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -71,7 +71,7 @@
         "group": "agy-guard",
         "enabledByDefault": true,
         "event": "PreToolUse",
-        "matcher": "read_file|view_file|run_command|swarm",
+        "matcher": "read_file|view_file|grep_search|find_by_name|run_command|swarm",
         "type": "command",
         "command": "node hooks/dispatcher.mjs PreToolUse",
         "prompt": null,
@@ -81,7 +81,7 @@
         "group": "agy-guard",
         "enabledByDefault": true,
         "event": "PostToolUse",
-        "matcher": "read_file|view_file|run_command|edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file",
+        "matcher": "read_file|view_file|grep_search|find_by_name|run_command|edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file",
         "type": "command",
         "command": "node hooks/dispatcher.mjs PostToolUse",
         "prompt": null,
@@ -123,21 +123,22 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "<img width=\"1280\" height=\"640\" alt=\"Code_Generated_Image\" src=\"https://github.com/user-attachments/assets/356306a5-ad13-46c4-8159-d59d938f3bee\" />\n\n# antigravity-quota-guard (`agy-guard`)\n\n> Local-first **Quota Autopsy**, **Cold-Start Config Auditor**, and **zero-dependency lifecycle hooks** to curb Google Antigravity Orchestrator cache-miss burn.\n\n**Node.js >= 20 · Zero npm dependencies · Zero MCP token overhead · Zero network calls · Fail-open by design.**\n\n---\n\n## Why Orchestrator Mode Drains Quota Faster Than Expected\n\nMeasured across 107 real Antigravity sessions (4,023 modern turns with per-turn model telemetry):\n\n| Pattern | Measured Sample (`n = 4,023` turns) | Why It Hurts Quota |\n| :--- | :--- | :--- |\n| **Model-Swap KV Cache Misses** | Same-model turns (`3,721`): **90.6%** cache hit (18.9K avg uncached) vs. model-swap turns (`195`): **30.4%** cache hit (192.9K avg, **0.0%** median) | Every swap re-processes active context as uncached input (**~10.2x spike**) |\n| **Frontier Return Penalty** | Returning from executor to planner (`hydrogen -> neon`, `flash-worker -> orch-neon`) at 150K–590K context | Higher-tier models absorb the cold-cache hit disproportionately |\n| **High-Context × Ping-Pong** | 78.5% of swaps occurred above 150K context; 34.4% occurred `<= 3` turns apart | Context bloat multiplies every swap penalty by 5–10x |\n| **Serial Turns & Repeated Reads** | 53.0% single-tool turns + repeated identical read requests in the same compaction epoch | Extra turns inflate context and create more swap points |\n| **Hidden Cold-Start Tax** | Legacy `~/.gemini/GEMINI.md` + current `~/.gemini/config/GEMINI.md` both loaded + heavy active MCP & skill indexes | Paid on turn 1 **and** re-paid on every 0%-cache model swap |\n\n---\n\n## What `antigravity-quota-guard` Does (and Does Not Do)\n\n**Honest engineering boundary:** Antigravity hooks cannot directly override server-side Orchestrator model routing. Instead, `agy-guard` gives you hard telemetry and controls the multipliers you *can* fix:\n\n1. **Read-Only First: `agy-guard autopsy` & `agy-guard burn`**\n   - Scans local Antigravity `transcript.jsonl` files (`antigravity`, `antigravity-cli`, `antigravity-ide`).\n   - Separates transitions into **thinking-tier shift** (same family, effort change like `neon-medium -> neon-high`), **frontier return** (lower to higher cost family), and **delegation** (higher to lower family).\n   - Computes **single-model (`<= 1 swap`) vs. multi-swap (`>= 2 swaps`)** session stats and an **empirical idle-gap KV cache TTL** table (`<2m` to `60m+`, compactions excluded — observed from your logs, not an official Google TTL).\n   - Tracks a rolling **5-hour burn-rate** (`agy-guard burn [--hours 5]`) for sessions, turns, raw uncached/hr, and relative weighted tier score/hr.\n   - **Privacy-safe by default:** Anonymizes session IDs (`session-#1`) and workspace names (`project-#1`) for safe screenshot/text sharing (pass `--verbose` for local IDs/names).\n2. **Zero-Token Session Handoff: `agy-guard handoff`**\n   - Extracts a compact (`<= 35` lines) paste-ready Markdown handoff directly from `transcript.jsonl` with **0 LLM tokens spent**: modified files, recent test/build command results, active context size, and secret-redacted (`[REDACTED]`) latest request.\n   - Run `npx antigravity-quota-guard handoff` (or `--session <id> --out handoff.md`) before `/compact` or starting a clean thread.\n3. **Before/After Comparison: `agy-guard compare`**\n   - Compares N-day windows before vs. after plugin install (or `--since YYYY-MM-DD`) in a side-by-side table, including the 3-way swap breakdown.\n4. **Cold-Start & Dead-MCP Auditor: `agy-guard audit` & `agy-guard doctor`**\n   - `audit` detects duplicated legacy (`~/.gemini/GEMINI.md`) vs. current (`~/.gemini/config/GEMINI.md`) global rules (`>= 40%` line overlap), distinguishes active vs. cached MCP schemas, scans 30 days of transcripts to flag **0-call unused active MCP servers**, and ranks top 5 `<skills>` token sources.\n   - `doctor` turns audit + config diagnostics into an actionable checklist. Read-only by default; with `--fix --yes`, safely archives duplicate legacy `~/.gemini/GEMINI.md` to `.bak.<timestamp>` and backs up/repairs invalid `agy-guard.json` (never touches MCP configs).\n5. **Anonymous Guard Telemetry: `agy-guard stats` & `observeOnly` Mode**\n   - Enable `\"observeOnly\": true` (or run `agy-guard mode observe`) to log what *would* trigger (duplicate reads, swarm gates, loop stops, alerts) without blocking or modifying any tool call.\n   - Run `agy-guard stats` to inspect anonymous lifecycle counters, estimated avoided read tokens, and transcript telemetry gaps (`--reset` to clear).\n6. **Zero-Dependency Live Hooks (`hooks.json`)**\n   - **`PreInvocation` (`metadata.user_markdown`):** Uses Antigravity's official `systemMessage: \"\"` + `metadata.user_markdown` contract to surface inline notices when context crosses thresholds, when cumulative session uncached tokens cross `sessionWarnUncachedTokens` (default 500K, persists across compactions), when a heavy model swap fires (labeling thinking-tier shift vs frontier return vs delegation), or when an unprogressed error loop repeats.\n   - **`PreToolUse` + `PostToolUse` Duplicate Read Guard:** Tracks only **confirmed-successful** reads (including `ByteOffset`, `StartLine..EndLine`, `mtime`, `size`, and `payload.cwd` path resolution), never falsely blocks continuation slices after truncated (`> 46 KB` / `> 800` lines) unbounded reads, automatically resets on `CHECKPOINT`/implicit compaction and after 12 turns, and includes an **automatic retry escape hatch**.\n   - **`PreToolUse` Narrow Read-Only Command Allowlist (`overwrite`, opt-in):** Disabled by default (`\"commandOverwrite\": false`); enable manually or via `saver` mode to add `--stat` / `-n 20 --oneline` only to bare `git diff`, `git log`, and `git show <ref>` calls with zero pipes/redirects.\n   - **`PreToolUse` Swarm Gate:** Uses `decision: \"ask\"` before spawning `>= 2` parallel `/swarm` workers (configurable per profile).\n   - **`PostToolUse` Progress-Aware Loop Tracker:** Resets error streaks on file edits, passing commands, and new user prompts—never interrupting normal TDD cycles.\n\n---\n\n## Quick Start\n\n### 1. Run Read-Only Diagnosis First (Zero Changes to Antigravity)\n\n```bash\n# Instant read-only run via npx (no clone or install required)\nnpx antigravity-quota-guard autopsy --days 7\nnpx antigravity-quota-guard audit\nnpx antigravity-quota-guard burn\nnpx antigravity-quota-guard handoff\n\n# Or install the CLI globally (`agy-guard`)\nnpm i -g antigravity-quota-guard\n```\n\nOr run directly from a local clone:\n\n```bash\ngit clone https://github.com/Yaraill/antigravity-quota-guard.git\ncd antigravity-quota-guard\n\n# Last 7 days (anonymized for sharing)\nnode ./bin/agy-guard.mjs autopsy --days 7\n\n# Full history\nnode ./bin/agy-guard.mjs autopsy --all\n\n# Inspect cold-start rule, MCP & top skill-source bloat\nnode ./bin/agy-guard.mjs audit\n\n# Read-only actionable diagnostics (or `--fix --yes` to archive duplicate legacy rule with backup)\nnode ./bin/agy-guard.mjs doctor\n\n# Compare 7 days before vs. after install (or pass `--since YYYY-MM-DD`)\nnode ./bin/agy-guard.mjs compare --days 7\n```\n\n### 2. Install as a Native Antigravity Plugin\n\n```bash\n# Option A: Install directly via Antigravity CLI\nagy plugin install https://github.com/Yaraill/antigravity-quota-guard\n\n# Option B: Curated staged install from a local clone\nnode ./bin/agy-guard.mjs install\n\n# Check install & Antigravity enabled status\nnode ./bin/agy-guard.mjs status\n\n# Cleanly remove anytime (preserves user config if created)\nnode ./bin/agy-guard.mjs uninstall\n```\n\nRestart Antigravity (or reload plugins) to activate hooks, the ultra-lean `rules/AGENTS.md` (< 450 tokens), and the `quota-autopsy` / `quota-diet` skills.\n\n### 3. Profiles, Thresholds & Workspace Overrides (`.agy-guard.json`)\n\n```bash\n# Switch preset profile globally (~/.gemini/config/agy-guard.json)\nnode ./bin/agy-guard.mjs mode observe       # dry-run counters only (never blocks)\nnode ./bin/agy-guard.mjs mode balanced      # default safe warnings + duplicate read guard\nnode ./bin/agy-guard.mjs mode saver         # tighter thresholds + opt-in commandOverwrite + hardLoop=5\nnode ./bin/agy-guard.mjs mode performance   # 200K ctx warning + swarmAsk>=4\n\n# Or write a project-specific override in the current repo (.agy-guard.json)\nnode ./bin/agy-guard.mjs mode saver --workspace\n\n# Inspect anonymous guard counters & estimated avoided read tokens\nnode ./bin/agy-guard.mjs stats\n\n# Or generate default global config for manual tuning\nnode ./bin/agy-guard.mjs config --init\n```\n\nGlobal settings live in `~/.gemini/config/agy-guard.json`; project-level `.agy-guard.json` files (discovered upward from `cwd` to repo root) override them cleanly. Invalid numeric bounds automatically emit a warning and fall back to safe defaults.\n\n---\n\n## Metric Transparency (`lib/pricing.mjs`)\n\nGoogle does not publish official internal quota multipliers per model. Accordingly:\n- **`autopsy` always reports exact raw uncached input tokens first.**\n- **Weighted quota impact** is explicitly labeled as a **relative tier estimate** driven by customizable `modelTierWeights` in `~/.gemini/config/agy-guard.json` (defaults: `carbon/opus: 4.0`, `argon: 2.5`, `orchestrator: 2.2`, `neon/sonnet/pro: 2.0`, `hydrogen: 0.75`, `flash: 0.5`). Adjust these weights anytime to match your plan and observations.\n\n---\n\n## Security & Performance Architecture (2-Minute Audit)\n\n- **Zero dependencies & zero network calls:** Uses only Node.js built-ins (`node:fs`, `node:os`, `node:path`, `node:crypto`).\n- **Private session cache:** Stored in a per-user `0700` directory inside `os.tmpdir()` with `0600` files, auto-expiring after 24h. Stores only **SHA-256 path hashes** and **argument-free executable labels**—never raw file paths, command arguments, or secrets.\n- **Serialized + atomic writes:** Uses a per-session lockfile (`wx` with stale-lock recovery) plus `<file>.<pid>.<rand>.tmp` + `renameSync` (with short Windows `EBUSY` retries).\n- **Bounded incremental parsing:** Tracks file identity + byte offset with a 4 MB cap per delta read so 100 MB+ transcripts stay well within the 5-second hook timeout.\n- **Strict fail-open:** Any error, lock contention, or failed state persistence returns `{\"decision\":\"allow\"}` (`PreToolUse`) or `{}` and exits `0`.\n\n---\n\n## Running Tests\n\n```bash\nnpm test\n# or\nnode --test\n```\n\n## Companion UI\n\n- **Companion UI:** [`agy-studio`](https://github.com/Yaraill/agy-studio) — pixel office & multi-agent live monitor side pane for Antigravity.\n\n## License\n\n[MIT](./LICENSE)\n",
-  "latestReleaseNotes": "Community-driven release shaped directly by real user feedback and transcript breakdowns.\r\n\r\n### What's New\r\n- **Thinking-Tier Shift vs. Cross-Family Swap Breakdown**: `autopsy`, `compare`, `burn`, and live `PreInvocation` alerts now classify every transition into `thinking-tier-shift` (e.g. `neon-medium -> neon-high`), `frontier-return`, or `delegation`.\r\n- **Empirical Idle-Gap KV Cache TTL (`autopsy`)**: Buckets consecutive same-model, same-tier turns by idle gap (`<2m`, `2-5m`, `5-15m`, `15-30m`, `30-60m`, `60m+`) to show where cache hit rates actually drop off in your own logs.\r\n- **Single-Model vs. Multi-Swap Comparison (`autopsy`)**: Compares `<=1 swap` vs. `>=2 swaps` sessions side by side (uncached tokens/turn, average context, and cache hit rate).\r\n- **5-Hour Rolling Burn-Rate (`agy-guard burn`)**: Tracks raw uncached and estimated weighted burn rate across Antigravity's rolling 5-hour window (`--hours N`, `--json`).\r\n- **Zero-Token Handoff (`agy-guard handoff`)**: Extracts modified files, recent test/build commands (`PASS`/`FAIL`), active context size, and a secret-redacted summary of the latest request into a compact (`<=35` line) Markdown handoff ready for a fresh chat — using 0 model tokens.\r\n\r\n### Try It Read-Only\r\n```bash\r\nnpx antigravity-quota-guard@latest autopsy --days 7\r\nnpx antigravity-quota-guard@latest burn\r\nnpx antigravity-quota-guard@latest handoff",
+  "readmeMarkdown": "<img width=\"1280\" height=\"640\" alt=\"Code_Generated_Image\" src=\"https://github.com/user-attachments/assets/356306a5-ad13-46c4-8159-d59d938f3bee\" />\n\n# antigravity-quota-guard (`agy-guard`)\n\n> Local-first **Quota Autopsy**, **Cold-Start Config Auditor**, and **zero-dependency lifecycle hooks** to curb Google Antigravity Orchestrator cache-miss burn.\n\n**Node.js >= 20 · Zero npm dependencies · Zero MCP token overhead · Zero network calls · Fail-open by design.**\n\n---\n\n## Why Orchestrator Mode Drains Quota Faster Than Expected\n\nMeasured across 107 real Antigravity sessions (4,023 modern turns with per-turn model telemetry):\n\n| Pattern | Measured Sample (`n = 4,023` turns) | Why It Hurts Quota |\n| :--- | :--- | :--- |\n| **Model-Swap KV Cache Misses** | Same-model turns (`3,721`): **90.6%** cache hit (18.9K avg uncached) vs. model-swap turns (`195`): **30.4%** cache hit (192.9K avg, **0.0%** median) | Every swap re-processes active context as uncached input (**~10.2x spike**) |\n| **Frontier Return Penalty** | Returning from executor to planner (`hydrogen -> neon`, `flash-worker -> orch-neon`) at 150K–590K context | Higher-tier models absorb the cold-cache hit disproportionately |\n| **High-Context × Ping-Pong** | 78.5% of swaps occurred above 150K context; 34.4% occurred `<= 3` turns apart | Context bloat multiplies every swap penalty by 5–10x |\n| **Serial Turns & Repeated Reads** | 53.0% single-tool turns + repeated identical read requests in the same compaction epoch | Extra turns inflate context and create more swap points |\n| **Hidden Cold-Start Tax** | Legacy `~/.gemini/GEMINI.md` + current `~/.gemini/config/GEMINI.md` both loaded + heavy active MCP & skill indexes | Paid on turn 1 **and** re-paid on every 0%-cache model swap |\n\n---\n\n## What `antigravity-quota-guard` Does (and Does Not Do)\n\n**Honest engineering boundary:** Antigravity hooks cannot directly override server-side Orchestrator model routing. Instead, `agy-guard` gives you hard telemetry and controls the multipliers you *can* fix:\n\n1. **Read-Only First: `agy-guard autopsy`, `usage`, `budget`, `export` & `burn`**\n   - Scans local Antigravity `transcript.jsonl` files (`antigravity`, `antigravity-cli`, `antigravity-ide`), distinguishing **missing token telemetry (`null`) from true `0` tokens** so incomplete rows never skew cache-hit or token averages.\n   - Separates transitions into **thinking-tier shift** (same family, effort change like `neon-medium -> neon-high`), **frontier return** (lower to higher cost family), **delegation** (higher to lower family), and **lateral / unknown swap** (equal-weight or unmapped cross-family moves). Supports exact model name, family, and tier weights in `modelTierWeights`.\n   - Computes **single-model (`<= 1 swap`) vs. multi-swap (`>= 2 swaps`)** session stats and an **empirical idle-gap KV cache TTL** table (`<2m` to `60m+`, compactions excluded — observed from your logs, not an official Google TTL).\n   - Groups usage by canonical Git repository root (deduplicating `git worktree` checkouts with an in-memory directory cache) via `agy-guard usage --project`, tracks opt-in local daily/weekly uncached token budgets with 1h/5h pace ETAs via `agy-guard budget status`, and exports anonymized CSV/JSON/Markdown reports via `agy-guard export`.\n   - Tracks a rolling **5-hour burn-rate** (`agy-guard burn [--hours 5]`) for sessions, turns, raw uncached/hr, and relative weighted tier score/hr.\n   - **Privacy-safe by default:** Anonymizes session IDs (`session-#1`) and workspace names (`project-#1`) for safe screenshot/text sharing (pass `--verbose` for local IDs/names).\n2. **Zero-Token Session Handoff: `agy-guard handoff`**\n   - Extracts a compact (`<= 35` lines) paste-ready Markdown handoff directly from `transcript.jsonl` with **0 LLM tokens spent**: modified files, recent test/build command results, active context size, optional read-only Git branch/HEAD/dirty status, timestamp/stale check (`> 24h`), and secret-redacted (`[REDACTED]`) latest request.\n   - Run `npx antigravity-quota-guard handoff` (or `--session <id> --out handoff.md`) before `/compact` or starting a clean thread.\n3. **Before/After Comparison: `agy-guard compare`**\n   - Compares N-day windows before vs. after plugin install (or `--since YYYY-MM-DD`) in a side-by-side table, including swap breakdown and data-quality notes.\n4. **Cold-Start & Dead-MCP Auditor: `agy-guard audit` & `agy-guard doctor`**\n   - `audit` detects duplicated legacy (`~/.gemini/GEMINI.md`) vs. current (`~/.gemini/config/GEMINI.md`) global rules (`>= 40%` line overlap), distinguishes active vs. cached MCP schemas, scans 30 days of transcripts to flag **0-call unused active MCP servers**, and ranks top 5 `<skills>` token sources.\n   - `doctor` turns audit + config diagnostics into an actionable checklist. Read-only by default; with `--fix --yes`, safely archives duplicate legacy `~/.gemini/GEMINI.md` to `.bak.<timestamp>` and backs up/repairs invalid `agy-guard.json` (never touches MCP configs).\n5. **Anonymous Guard Telemetry: `agy-guard stats` & `observeOnly` Mode**\n   - Enable `\"observeOnly\": true` (or run `agy-guard mode observe`) to log what *would* trigger (duplicate reads, duplicate searches, swarm gates, loop stops, alerts) without blocking or modifying any tool call.\n   - Run `agy-guard stats` to inspect anonymous lifecycle counters, estimated avoided read tokens, and transcript telemetry gaps (`--reset` to clear).\n6. **Zero-Dependency Live Hooks (`hooks.json`)**\n   - **`PreInvocation` (`metadata.user_markdown`):** Uses Antigravity's official `systemMessage: \"\"` + `metadata.user_markdown` contract to surface a consolidated inline notice when context crosses thresholds, when cumulative session uncached tokens cross `sessionWarnUncachedTokens` (default 500K, persists across compactions), when returning after a long idle gap (`idleColdCacheWarnMinutes`, default 20m at `>= 80K` context, once per break), when a heavy model swap fires, or when an unprogressed error loop repeats.\n   - **`PreToolUse` + `PostToolUse` Duplicate Read Guard:** Tracks only **confirmed-successful** reads (including `ByteOffset`, `StartLine..EndLine`, `mtime`, `size`, and `payload.cwd` path resolution), never falsely blocks continuation slices after truncated (`> 46 KB` / `> 800` lines) unbounded reads, automatically resets on `CHECKPOINT`/implicit compaction and after 12 turns, and includes an **automatic retry escape hatch**.\n   - **`PreToolUse` + `PostToolUse` Observe-First Duplicate Search Guard (`grep_search` / `find_by_name`):** Enabled in `observeOnly` mode by default—records repeated identical searches within the same epoch when no file edits occurred in between, using SHA-256 query hashes only (opt-in blocking with escape hatch via `searchGuard.observeOnly: false`).\n   - **`PreToolUse` Narrow Read-Only Command Allowlist (`overwrite`, opt-in):** Disabled by default (`\"commandOverwrite\": false`); enable manually or via `saver` mode to add `--stat` / `-n 20 --oneline` only to bare `git diff`, `git log`, and `git show <ref>` calls with zero pipes/redirects.\n   - **`PreToolUse` Swarm Gate:** Uses `decision: \"ask\"` before spawning `>= 2` parallel `/swarm` workers (configurable per profile).\n   - **`PostToolUse` Progress-Aware Loop Tracker:** Resets error streaks on file edits, passing commands, and new user prompts—never interrupting normal TDD cycles.\n\n---\n\n## Quick Start\n\n### 1. Run Read-Only Diagnosis First (Zero Changes to Antigravity)\n\n```bash\n# Instant read-only run via npx (no clone or install required)\nnpx antigravity-quota-guard autopsy --days 7\nnpx antigravity-quota-guard usage --project --days 7\nnpx antigravity-quota-guard budget status\nnpx antigravity-quota-guard audit\nnpx antigravity-quota-guard burn\nnpx antigravity-quota-guard handoff\nnpx antigravity-quota-guard export --format csv --days 30 --out usage.csv\n\n# Or install the CLI globally (`agy-guard`)\nnpm i -g antigravity-quota-guard\n```\n\nOr run directly from a local clone:\n\n```bash\ngit clone https://github.com/Yaraill/antigravity-quota-guard.git\ncd antigravity-quota-guard\n\n# Last 7 days (anonymized for sharing)\nnode ./bin/agy-guard.mjs autopsy --days 7\n\n# Full history\nnode ./bin/agy-guard.mjs autopsy --all\n\n# Inspect cold-start rule, MCP & top skill-source bloat\nnode ./bin/agy-guard.mjs audit\n\n# Read-only actionable diagnostics (or `--fix --yes` to archive duplicate legacy rule with backup)\nnode ./bin/agy-guard.mjs doctor\n\n# Compare 7 days before vs. after install (or pass `--since YYYY-MM-DD`)\nnode ./bin/agy-guard.mjs compare --days 7\n```\n\n### 2. Install as a Native Antigravity Plugin\n\n```bash\n# Option A: Install directly via Antigravity CLI\nagy plugin install https://github.com/Yaraill/antigravity-quota-guard\n\n# Option B: Curated staged install from a local clone\nnode ./bin/agy-guard.mjs install\n\n# Check install & Antigravity enabled status\nnode ./bin/agy-guard.mjs status\n\n# Cleanly remove anytime (preserves user config if created)\nnode ./bin/agy-guard.mjs uninstall\n```\n\nRestart Antigravity (or reload plugins) to activate hooks, the ultra-lean `rules/AGENTS.md` (< 450 tokens), and the `quota-autopsy` / `quota-diet` skills.\n\n### 3. Profiles, Thresholds & Workspace Overrides (`.agy-guard.json`)\n\n```bash\n# Switch preset profile globally (~/.gemini/config/agy-guard.json)\nnode ./bin/agy-guard.mjs mode observe       # dry-run counters only (never blocks)\nnode ./bin/agy-guard.mjs mode balanced      # default safe warnings + duplicate read guard\nnode ./bin/agy-guard.mjs mode saver         # tighter thresholds + opt-in commandOverwrite + hardLoop=5\nnode ./bin/agy-guard.mjs mode performance   # 200K ctx warning + swarmAsk>=4\n\n# Or write a project-specific override in the current repo (.agy-guard.json)\nnode ./bin/agy-guard.mjs mode saver --workspace\n\n# Inspect anonymous guard counters & estimated avoided read tokens\nnode ./bin/agy-guard.mjs stats\n\n# Or generate default global config for manual tuning\nnode ./bin/agy-guard.mjs config --init\n```\n\nGlobal settings live in `~/.gemini/config/agy-guard.json`; project-level `.agy-guard.json` files (discovered upward from `cwd` to repo root) can tune thresholds safely. **Untrusted workspace safety boundary:** a repository `.agy-guard.json` cannot silently disable `enabled` / `swarmGuard` or force active `commandOverwrite` / `hardLoopLimit` / search blocking unless that directory is explicitly listed in global `trustedWorkspaces`. Invalid numeric bounds automatically emit a warning and fall back to safe defaults.\n\n---\n\n## Metric Transparency (`lib/pricing.mjs`)\n\nGoogle does not publish official internal quota multipliers per model. Accordingly:\n- **`autopsy` always reports exact raw uncached input tokens first.**\n- **Weighted quota impact** is explicitly labeled as a **relative tier estimate** driven by customizable `modelTierWeights` in `~/.gemini/config/agy-guard.json` (defaults: `carbon/opus: 4.0`, `argon: 2.5`, `orchestrator: 2.2`, `neon/sonnet/pro: 2.0`, `hydrogen: 0.75`, `flash: 0.5`). Adjust these weights anytime to match your plan and observations.\n\n---\n\n## Security & Performance Architecture (2-Minute Audit)\n\n- **Zero dependencies & zero network calls:** Uses only Node.js built-ins (`node:fs`, `node:os`, `node:path`, `node:crypto`).\n- **Private session cache:** Stored in a per-user `0700` directory inside `os.tmpdir()` with `0600` files, auto-expiring after 24h. Stores only **SHA-256 path hashes** and **argument-free executable labels**—never raw file paths, command arguments, or secrets.\n- **Serialized + atomic writes:** Uses a per-session lockfile (`wx` with stale-lock recovery) plus `<file>.<pid>.<rand>.tmp` + `renameSync` (with short Windows `EBUSY` retries).\n- **Bounded incremental parsing:** Tracks file identity + byte offset with a 4 MB cap per delta read so 100 MB+ transcripts stay well within the 5-second hook timeout.\n- **Strict fail-open:** Any error, lock contention, or failed state persistence returns `{\"decision\":\"allow\"}` (`PreToolUse`) or `{}` and exits `0`.\n\n---\n\n## Running Tests\n\n```bash\nnpm test\n# or\nnode --test\n```\n\n## Companion UI\n\n- **Companion UI:** [`agy-studio`](https://github.com/Yaraill/agy-studio) — pixel office & multi-agent live monitor side pane for Antigravity.\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## What's New in v0.4.0\r\n\r\nZero external dependencies, zero MCP token overhead, and zero network calls.\r\n\r\n### Telemetry Accuracy & Model Classification\r\n- Distinguished missing token telemetry (`null`) from real `0` token turns (`hasTokenTelemetry`, `missingTelemetryTurns`, `dataQuality`), preventing incomplete log rows from skewing averages and cache hit rates.\r\n- Added exact model name and family weight lookup in `agy-guard.json` (`resolveModelWeightInfo`).\r\n- Added the `lateral-swap` category for equal-weight or unknown cross-family model transitions instead of mislabeling them as `delegation`.\r\n\r\n### Workspace Config Security\r\n- Added `configVersion: 1` schema support and `trustedWorkspaces`.\r\n- Untrusted repository `.agy-guard.json` files can only tighten guardrails and can no longer silently disable `enabled`, `swarmGuard`, `commandOverwrite`, `hardLoopLimit`, `searchGuard.observeOnly`, or self-trust the workspace.\r\n\r\n### Project Usage, Local Budgets & Export\r\n- Added Git root and worktree deduplication (`resolveProjectRoot` with an in-memory cache) so sessions map to real projects instead of subfolders.\r\n- `agy-guard usage --project`: per-project token breakdown and heaviest user-prompt tasks (no prompt text stored).\r\n- `agy-guard budget status`: rolling 1h/5h/24h/7d pace, `>1.5x` spike notice, and opt-in daily/weekly local uncached token budgets (local transcript estimate, not an official subscription quota percentage).\r\n- `agy-guard export --format csv|json|md`: anonymized session exports by default (RFC-4180 CSV with formula-injection protection).\r\n\r\n### Live Guards & Handoff\r\n- Added observe-first duplicate search tracking (`grep_search` / `find_by_name`, auto-reset after edits).\r\n- Added a non-spammy, once-per-gap live cold-cache notice in `PreInvocation` when returning after a long idle gap (`>= 20m` at `>= 80K` context), merged cleanly into a single notice block.\r\n- Enriched `agy-guard handoff` with read-only Git branch/HEAD/dirty counts and timestamp/stale indicators while keeping the `<= 35` line budget.\r\n\r\n### Bug Fixes & Contributors\r\n- Fixed `compare` showing `n/a` instead of `0.0%` for swap share of raw uncached tokens when `After` had zero swaps (#1 by @Miruku-H).\r\n\r\n### Install / Upgrade\r\n```bash\r\nnpx -y antigravity-quota-guard@0.4.0 usage --project\r\n```",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
       "accesses_gemini_dir",
       "cli_installer_fs",
       "fs_write_workspace",
+      "process_spawn",
       "runs_shell_hooks"
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 2,
-      "medium": 10,
-      "low": 15
+      "high": 3,
+      "medium": 11,
+      "low": 17
     },
     "findings": [
       {
@@ -145,22 +146,33 @@
         "severity": "high",
         "layer": "manifest",
         "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"agy-guard\" executes a shell command on PreToolUse (matcher: read_file|view_file|run_command|swarm).",
+        "message": "Lifecycle hook \"agy-guard\" executes a shell command on PreToolUse (matcher: read_file|view_file|grep_search|find_by_name|run_command|swarm).",
         "file": "hooks.json",
         "line": 16,
         "snippet": "node hooks/dispatcher.mjs PreToolUse",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/hooks.json#L16"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/hooks.json#L16"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
         "severity": "high",
         "layer": "manifest",
         "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"agy-guard\" executes a shell command on PostToolUse (matcher: read_file|view_file|run_command|edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file).",
+        "message": "Lifecycle hook \"agy-guard\" executes a shell command on PostToolUse (matcher: read_file|view_file|grep_search|find_by_name|run_command|edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file).",
         "file": "hooks.json",
         "line": 28,
         "snippet": "node hooks/dispatcher.mjs PostToolUse",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/hooks.json#L28"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/hooks.json#L28"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "lib/handoff.mjs",
+        "line": 163,
+        "snippet": "execFileSync('git', ['-C', targetDir, ...args], { encoding: 'utf8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'], }).trim();",
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/handoff.mjs#L163"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -169,9 +181,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/config.mjs",
-        "line": 331,
+        "line": 540,
         "snippet": "fs.writeFileSync(targetPath, JSON.stringify(nextConfig, null, 2) + '\\n', 'utf8');",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/config.mjs#L331"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/config.mjs#L540"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -182,7 +194,7 @@
         "file": "lib/doctor.mjs",
         "line": 27,
         "snippet": "fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\\n', 'utf8');",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/doctor.mjs#L27"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/doctor.mjs#L27"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -193,7 +205,18 @@
         "file": "lib/doctor.mjs",
         "line": 32,
         "snippet": "fs.unlinkSync(tmpPath);",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/doctor.mjs#L32"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/doctor.mjs#L32"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/export.mjs",
+        "line": 159,
+        "snippet": "fs.writeFileSync(resolvedOut, content, 'utf8');",
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/export.mjs#L159"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -202,9 +225,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/handoff.mjs",
-        "line": 339,
+        "line": 436,
         "snippet": "fs.writeFileSync(resolvedOut, markdown + '\\n', 'utf8');",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/handoff.mjs#L339"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/handoff.mjs#L436"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -213,9 +236,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/state.mjs",
-        "line": 117,
+        "line": 121,
         "snippet": "fs.unlinkSync(lockPath);",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/state.mjs#L117"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/state.mjs#L121"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -224,9 +247,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/state.mjs",
-        "line": 135,
+        "line": 139,
         "snippet": "fs.unlinkSync(lockPath);",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/state.mjs#L135"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/state.mjs#L139"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -235,9 +258,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/state.mjs",
-        "line": 150,
+        "line": 154,
         "snippet": "if (nowMs - st.mtimeMs > ttl) fs.unlinkSync(p);",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/state.mjs#L150"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/state.mjs#L154"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -246,9 +269,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/state.mjs",
-        "line": 195,
+        "line": 202,
         "snippet": "fs.writeFileSync(tmpPath, JSON.stringify(data), { encoding: 'utf8', mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/state.mjs#L195"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/state.mjs#L202"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -257,9 +280,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/state.mjs",
-        "line": 198,
+        "line": 205,
         "snippet": "fs.unlinkSync(tmpPath);",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/state.mjs#L198"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/state.mjs#L205"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -268,9 +291,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "lib/state.mjs",
-        "line": 214,
+        "line": 221,
         "snippet": "fs.unlinkSync(tmpPath);",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/state.mjs#L214"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/state.mjs#L221"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -279,9 +302,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-guard.mjs",
-        "line": 267,
+        "line": 320,
         "snippet": "fs.writeFileSync(cfgPath, JSON.stringify(DEFAULT_CONFIG, null, 2) + '\\n', 'utf8');",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/bin/agy-guard.mjs#L267"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/bin/agy-guard.mjs#L320"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -290,9 +313,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-guard.mjs",
-        "line": 440,
+        "line": 537,
         "snippet": "fs.rmSync(path.join(dst, entry.name), { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/bin/agy-guard.mjs#L440"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/bin/agy-guard.mjs#L537"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -301,9 +324,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-guard.mjs",
-        "line": 453,
+        "line": 550,
         "snippet": "fs.rmSync(stageDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/bin/agy-guard.mjs#L453"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/bin/agy-guard.mjs#L550"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -312,9 +335,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-guard.mjs",
-        "line": 478,
+        "line": 575,
         "snippet": "fs.rmSync(backupDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/bin/agy-guard.mjs#L478"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/bin/agy-guard.mjs#L575"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -323,9 +346,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-guard.mjs",
-        "line": 492,
+        "line": 589,
         "snippet": "fs.rmSync(backupDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/bin/agy-guard.mjs#L492"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/bin/agy-guard.mjs#L589"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -334,9 +357,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-guard.mjs",
-        "line": 501,
+        "line": 598,
         "snippet": "fs.rmSync(stageDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/bin/agy-guard.mjs#L501"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/bin/agy-guard.mjs#L598"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -345,9 +368,9 @@
         "capability": "cli_installer_fs",
         "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
         "file": "bin/agy-guard.mjs",
-        "line": 521,
+        "line": 618,
         "snippet": "fs.rmSync(dst, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/bin/agy-guard.mjs#L521"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/bin/agy-guard.mjs#L618"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -358,7 +381,7 @@
         "file": "lib/audit.mjs",
         "line": 273,
         "snippet": "{ label: '~/.gemini/GEMINI.md', role: 'legacy', path: path.join(geminiRoot, 'GEMINI.md') },",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L273"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L273"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -369,7 +392,7 @@
         "file": "lib/audit.mjs",
         "line": 274,
         "snippet": "{ label: '~/.gemini/config/GEMINI.md', role: 'current', path: path.join(configDir, 'GEMINI.md') },",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L274"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L274"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -380,7 +403,7 @@
         "file": "lib/audit.mjs",
         "line": 275,
         "snippet": "{ label: '~/.gemini/config/AGENTS.md', role: 'current', path: path.join(configDir, 'AGENTS.md') },",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L275"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L275"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -391,7 +414,7 @@
         "file": "lib/audit.mjs",
         "line": 301,
         "snippet": "const legacyRule = globalRules.find((r) => r.label === '~/.gemini/GEMINI.md');",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L301"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L301"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -402,7 +425,7 @@
         "file": "lib/audit.mjs",
         "line": 302,
         "snippet": "const currentRule = globalRules.find((r) => r.label === '~/.gemini/config/GEMINI.md');",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L302"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L302"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -413,7 +436,7 @@
         "file": "lib/audit.mjs",
         "line": 305,
         "snippet": "globalContents.get('legacy:~/.gemini/GEMINI.md'),",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L305"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L305"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -424,7 +447,7 @@
         "file": "lib/audit.mjs",
         "line": 306,
         "snippet": "globalContents.get('current:~/.gemini/config/GEMINI.md')",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L306"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L306"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -435,11 +458,46 @@
         "file": "lib/audit.mjs",
         "line": 440,
         "snippet": "source: 'user (~/.gemini/config/skills)',",
-        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554/lib/audit.mjs#L440"
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/audit.mjs#L440"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "lib/budget.mjs",
+        "line": 134,
+        "snippet": "' Set \"dailyUncachedBudgetTokens\" in ~/.gemini/config/agy-guard.json (e.g. 500000) to enable tracking.'",
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/budget.mjs#L134"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "lib/budget.mjs",
+        "line": 152,
+        "snippet": "' Set \"weeklyUncachedBudgetTokens\" in ~/.gemini/config/agy-guard.json (e.g. 3000000) to enable tracking.'",
+        "githubBlobUrl": "https://github.com/Yaraill/antigravity-quota-guard/blob/ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6/lib/budget.mjs#L152"
       }
     ]
   },
   "history": [
+    {
+      "version": "0.4.0",
+      "sha": "ec163121bbdc8a07dd034d31ceebb4a70cf3c4e6",
+      "scannedAt": "2026-12-15T06:23:39.902Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "cli_installer_fs",
+        "fs_write_workspace",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "0.3.0",
       "sha": "b24f0ec37ed75f70dc1e24caa8c1af4db3e7c554",
