@@ -11,16 +11,16 @@
   },
   "repoUrl": "https://github.com/hweishenh/antigravity-disk-shield",
   "license": "MIT",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "minAppVersion": null,
-  "sha": "89fd5e8e15036ba3aa48c28d3a9e016ae018c018",
+  "sha": "57246379b5ee23fa4a9f48d52511e302b5c21273",
   "release": {
-    "ref": "v1.1.0",
-    "sha": "89fd5e8e15036ba3aa48c28d3a9e016ae018c018",
-    "tarballUrl": "https://api.github.com/repos/hweishenh/antigravity-disk-shield/tarball/89fd5e8e15036ba3aa48c28d3a9e016ae018c018",
-    "contentTreeSha256": "c62d08d5dc93705b48a2ae5816bfe6a5848d08cb506d2468abb613435f638dc2",
-    "archiveBytes": 37597,
-    "publishedAt": "2026-12-14T08:49:42Z"
+    "ref": "v1.3.0",
+    "sha": "57246379b5ee23fa4a9f48d52511e302b5c21273",
+    "tarballUrl": "https://api.github.com/repos/hweishenh/antigravity-disk-shield/tarball/57246379b5ee23fa4a9f48d52511e302b5c21273",
+    "contentTreeSha256": "7cf59372eaa55c340d8e80c86f98c2f5d8b1728f624cabe546dc76a7bfcfc113",
+    "archiveBytes": 45403,
+    "publishedAt": "2026-12-15T12:13:11Z"
   },
   "surface": {
     "hasSidebarUi": false,
@@ -45,16 +45,16 @@
     "stars": 0,
     "forks": 0,
     "openIssues": 0,
-    "pushedAt": "2026-12-14T09:17:39Z"
+    "pushedAt": "2026-12-15T12:13:09Z"
   },
-  "npmCheckedAt": "2026-12-14T12:20:39.852Z",
+  "npmCheckedAt": "2026-12-15T12:19:53.268Z",
   "scannerVersion": "1.4.0",
-  "scannedAt": "2026-12-14T12:20:39.852Z",
+  "scannedAt": "2026-12-15T12:19:53.268Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "antigravity-disk-shield",
     "displayName": "Disk Shield",
-    "version": "1.1.0",
+    "version": "1.3.0",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -96,8 +96,8 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# Antigravity Disk Shield\n\n[![CI](https://github.com/hweishenh/antigravity-disk-shield/actions/workflows/ci.yml/badge.svg)](https://github.com/hweishenh/antigravity-disk-shield/actions/workflows/ci.yml)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n\n[中文文档](./README.zh-CN.md)\n\n**Universal, zero-dependency SSD write-amplification protection and diagnostics for the entire Google Antigravity family** — **Antigravity 2.0 Desktop**, **Antigravity IDE**, and **Antigravity CLI (`agy`)** across **Windows, macOS, and Linux**.\n\n---\n\n## Why This Exists\n\nRecent Antigravity builds (up to and including `v2.40.0` / CLI `1.5.30`, tracked in `google-antigravity/antigravity-cli` Issue #1641) suffer from several real-world SSD wear amplifiers:\n\n1. **Quadratic Task-Log Write Amplification ($O(T^2)$)**: When background shell tasks emit output, `language_server` persists `.system_generated/tasks/task-*.log` using full-file `O_TRUNC` rewrites instead of incremental `O_APPEND`. A 5 MB log updating once per second can write **~17.6 GB/hour** to your NVMe drive.\n2. **SQLite WAL Churn (`conversations/*.db-wal`)**: Long sessions with streaming responses repeatedly dirty B-tree pages and flush `.db-wal`.\n3. **Windows Notification WAL Amplification (`wpndatabase.db-wal`)**: Frequent toast notifications hammer Windows' `WpnUserService` SQLite WAL database.\n4. **Orphaned Storage & Pagefile Pressure**: Browser downloads, scratch staging directories inside `brain/`, and tight host RAM (e.g., 16 GB laptops where RAM-disk workarounds actually *increase* SSD pagefile writes).\n\n**Antigravity Disk Shield** addresses all four layers with a clean, original, zero-dependency Node.js (>= 18) plugin that works identically under `cmd /c` (Windows) and `sh -c` (macOS/Linux) — avoiding broken `python3` Windows Store stubs and platform-specific shell scripts.\n\n---\n\n## Universal Compatibility\n\n| Antigravity Product | Auto-Discovered Data Root | Hooks | Always-On Rules | Interactive Skill & CLI |\n| :--- | :--- | :---: | :---: | :---: |\n| **Antigravity 2.0 (Desktop)** | `~/.gemini/antigravity/` | Yes | Yes | Yes |\n| **Antigravity CLI (`agy`)** | `~/.gemini/antigravity-cli/` | Yes | Yes | Yes |\n| **Antigravity IDE** | `~/.gemini/antigravity-ide/` | Yes | Yes | Yes |\n| **Custom / Workspace** | `ANTIGRAVITY_DATA_DIR` / `.agents/` | Yes | Yes | Yes |\n\nSupported OSes: **Windows 10/11**, **macOS**, **Linux** (requires Node.js 18+ for hooks/CLI; rules and skill still load even without Node.js).\n\n---\n\n## Defense-in-Depth Architecture\n\n1. **`PreToolUse` Guard & Smart Auto-Bounding (`scripts/hook-pre-tool.mjs`)**\n   - Intercepts `run_command` before execution across PowerShell, `cmd`, and POSIX shells.\n   - Detects unredirected background daemons (`IsDaemon=true`), streaming watchers (`npm run dev`, `vite`, `tail -f`, `docker logs -f`, `Get-Content -Wait`, `ping -t`, etc.), and unbounded recursive searches/dumps.\n   - **Smart Auto-Bounding**: Automatically adds `--max-columns 300 --max-columns-preview --max-filesize 2M` to simple standalone `rg` calls via Antigravity's native `overwrite` hook contract — zero friction, zero false positives on already-bounded pipelines.\n   - **Instant Escape Hatch**: Append `# disk-shield: allow` to any command to bypass cleanly.\n2. **Zero-Write Debounced Watchdog (`scripts/hook-watchdog.mjs`)**\n   - Runs on `SessionStart` and debounced `PreInvocation` turns.\n   - **Zero SSD writes when healthy**: Never writes state files unless an alert threshold is actually crossed.\n   - Projects live hourly `O_TRUNC` write rates (`GB/hr`) when a `task-*.log` exceeds 2 MB, and monitors `.db-wal` and Windows `wpndatabase.db-wal`.\n3. **Always-On Lightweight Rules (`rules/AGENTS.md`)**\n   - Concise (< 2 KB) behavioral guardrails loaded automatically while the plugin is enabled.\n4. **Interactive Skill & Zero-Dep CLI (`skills/disk-shield/SKILL.md`, `scripts/disk-shield.mjs`)**\n   - `doctor` — Cross-product audit + media & orphan `.tmp` breakdown + host disk topology (warns on single-SSD partitions), RAM/pagefile pressure (warns against RAM disks on ≤16 GB hosts), TRIM, and Windows notification toggle check.\n   - `io` — Disambiguates Chromium Renderer↔GPU Mojo IPC (in RAM) from real physical SSD writes on Windows so Task Manager I/O counters don't cause false alarms.\n   - `watch` — Real-time write-amplification monitor with live `O_TRUNC` `GB/hr` projection.\n   - `clean` — Dry-run-by-default cleanup of stale task logs, orphan `.tmp` files (`--include-tmp`), and optional large inactive staging/download folders (`--include-staging`), with **hardcoded protection refusing to touch `conversations/*.db*`**.\n   - `check-bug` — Honest 3-state Issue #1641 version check (`affected` / `unverified` / `unknown`).\n   - `harden` — OS-specific SSD hardening checklist + one-click Windows notification toggle (`--disable-win-notifications`).\n   - `config` — Switch policy modes (`guard` | `strict` | `audit` | `off`) or thresholds.\n\n---\n\n## Installation\n\n### Option 1: Antigravity CLI (`agy`)\n```bash\nagy plugin install https://github.com/hweishenh/antigravity-disk-shield\n```\n\n### Option 2: Universal One-Command Install (Works for Desktop 2.0, IDE, and CLI — even without `agy` in PATH)\n\n**Windows (PowerShell):**\n```powershell\nirm https://raw.githubusercontent.com/hweishenh/antigravity-disk-shield/main/install.ps1 | iex\n```\n\n**macOS / Linux:**\n```bash\ncurl -fsSL https://raw.githubusercontent.com/hweishenh/antigravity-disk-shield/main/install.sh | bash\n```\n\n### Option 3: Manual `git clone` (Global or Team Workspace)\n```bash\n# Global (all Antigravity apps on this machine)\ngit clone https://github.com/hweishenh/antigravity-disk-shield ~/.gemini/config/plugins/antigravity-disk-shield\n\n# Or workspace-only (checked into your project)\ngit clone https://github.com/hweishenh/antigravity-disk-shield .agents/plugins/antigravity-disk-shield\n```\n\nAntigravity automatically discovers plugins in `~/.gemini/config/plugins/` — no manual edits to `config.json` required.\n\n---\n\n## Quick Usage\n\nAsk Antigravity directly (activates the `disk-shield` skill), or run from any terminal:\n\n```bash\n# Full cross-product & host SSD audit\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs doctor\n\n# Live write-amplification monitor (20s)\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs watch --interval 2 --duration 20\n\n# Preview safe cleanup (dry-run by default)\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs clean --include-staging\n\n# Apply cleanup after reviewing the preview\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs clean --include-staging --apply\n\n# Switch policy mode (guard | strict | audit | off)\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs config --mode strict\n```\n\n---\n\n## Running Tests\n\n```bash\nnode --test tests/*.test.mjs\n```\n\n---\n\n## License\n\n[MIT](./LICENSE)\n",
-  "latestReleaseNotes": "## What's New in v1.1.0\n\nBattle-tested live on Windows 11 + Antigravity 2.40.0 with 8 engineering upgrades:\n\n- **Per-Statement Multiline Guard**: Fixes multiline bypass where redirection on line 1 masked an unredirected daemon/watcher on line 2.\n- **Expanded PowerShell, Unix & Data-Science Coverage**: Detects unbounded PowerShell `Select-String`, `Get-ChildItem -Recurse`, `dir /s`, Unix infinite `ping` (without `-c`), `vitest` / `jest --watch`, `streamlit` / `jupyter`, and infinite shell loops — while keeping bounded pipelines and modeling scripts (`python`, `pytest`, `vitest run`, `Measure-Object`, `-Depth`) zero-false-positive.\n- **Instant `PreInvocation` Detection**: Scans the active conversation's `task-*.log` and `.db-wal` on every invocation (~0.5ms, 0 bytes written when healthy) with escalation-bucket debouncing.\n- **New `disk-shield io` Command**: Disambiguates Chromium Renderer↔GPU Mojo IPC in RAM (which can show 20+ GB in Task Manager) from actual `\\PhysicalDisk` SSD writes.\n- **Richer `doctor` & `clean`**: Adds `brain/` media footprint (screenshots/videos), orphaned `~/.gemini/*.tmp` cleanup (`--include-tmp`), cleaner byte-delta formatting (`+230 B`), and lowered default `walWarnMB` to `16 MB`.\n- **One-Click Windows Notification Hardening**: `harden --disable-win-notifications` toggles user-level HKCU Antigravity notifications without admin rights.\n- **Honest 3-State `check-bug`**: Distinguishes `affected` (<= 2.40.0), `unverified` (> 2.40.0), and `unknown`.\n- **Zero-`git` Installer Fallback & Modern CI**: `install.ps1` / `install.sh` fall back to ZIP/tarball when `git` is missing; CI upgraded to `actions/checkout@v5` & `actions/setup-node@v5` (Node 22 & 24).",
+  "readmeMarkdown": "# Antigravity Disk Shield\n\n[![CI](https://github.com/hweishenh/antigravity-disk-shield/actions/workflows/ci.yml/badge.svg)](https://github.com/hweishenh/antigravity-disk-shield/actions/workflows/ci.yml)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)\n\n[中文文档](./README.zh-CN.md)\n\n**Universal, zero-dependency SSD write-amplification protection and diagnostics for the entire Google Antigravity family** — **Antigravity 2.0 Desktop**, **Antigravity IDE**, and **Antigravity CLI (`agy`)** across **Windows, macOS, and Linux**.\n\n---\n\n## Why This Exists\n\nRecent Antigravity builds (up to and including `v2.40.0` / CLI `1.5.30`, tracked in `google-antigravity/antigravity-cli` Issue #1641) suffer from several real-world SSD wear amplifiers:\n\n1. **Quadratic Task-Log Write Amplification ($O(T^2)$)**: When background shell tasks emit output, `language_server` persists `.system_generated/tasks/task-*.log` using full-file `O_TRUNC` rewrites instead of incremental `O_APPEND`. A 5 MB log updating once per second can write **~17.6 GB/hour** to your NVMe drive.\n2. **SQLite WAL Churn (`conversations/*.db-wal`)**: Long sessions with streaming responses repeatedly dirty B-tree pages and flush `.db-wal`.\n3. **Windows Notification WAL Amplification (`wpndatabase.db-wal`)**: Frequent toast notifications hammer Windows' `WpnUserService` SQLite WAL database.\n4. **Orphaned Storage & Pagefile Pressure**: Browser downloads, scratch staging directories inside `brain/`, and tight host RAM (e.g., 16 GB laptops where RAM-disk workarounds actually *increase* SSD pagefile writes).\n\n**Antigravity Disk Shield** addresses all four layers with a clean, original, zero-dependency Node.js (>= 18) plugin that works identically under `cmd /c` (Windows) and `sh -c` (macOS/Linux) — avoiding broken `python3` Windows Store stubs and platform-specific shell scripts.\n\n---\n\n## Universal Compatibility & Supported Versions\n\n| Antigravity Product | Tested / Supported Versions | Auto-Discovered Data Root | Hooks | Always-On Rules | Interactive Skill & CLI |\n| :--- | :--- | :--- | :---: | :---: | :---: |\n| **Antigravity 2.0 (Desktop)** | Verified on **`v2.40.0` & `v2.41.1`** (compatible with `v2.x` supporting native `plugin.json` / `hooks.json`) | `~/.gemini/antigravity/` | Yes | Yes | Yes |\n| **Antigravity CLI (`agy`)** | Compatible with **`v1.5.x`** (`1.5.11`–`1.5.31+`) and newer builds using `~/.gemini/config/plugins/` | `~/.gemini/antigravity-cli/` | Yes | Yes | Yes |\n| **Antigravity IDE** | Compatible with builds using `~/.gemini/antigravity-ide/` & standard customization roots | `~/.gemini/antigravity-ide/` | Yes | Yes | Yes |\n| **Custom / Workspace** | Any version supporting `.agents/plugins/` or `ANTIGRAVITY_DATA_DIR` | `ANTIGRAVITY_DATA_DIR` / `.agents/` | Yes | Yes | Yes |\n\n* **Supported OSes**: **Windows 10/11**, **macOS**, **Linux** (CI verified across all 3 platforms on Node.js `22` & `24`).\n* **Runtime**: **Node.js `>= 18`** for hooks & CLI (always-on rules and the skill still load even without Node.js).\n\n### Upstream Issue #1641 Tracking & Future Antigravity Updates\n\n| Antigravity Version | Issue #1641 (`LogProgress` `O_TRUNC`) Status | Recommendation |\n| :--- | :--- | :--- |\n| **Desktop / `language_server` `<= 2.40.0`**<br>**CLI `<= 1.5.30`** | **Affected (`O_TRUNC` full rewrite)** | Upgrade Antigravity immediately and keep Disk Shield enabled (`guard` or `strict` mode). |\n| **Desktop `>= 2.40.1`** *(empirically verified on **`v2.41.1`**)*<br>**CLI `>= 1.5.31`** | **Fixed upstream (`O_APPEND` / `FILE_APPEND_DATA`)** | Quadratic `task-*.log` rewrite bug is resolved. Keep Disk Shield enabled for SQLite `.db-wal` monitoring, Windows `wpndatabase.db-wal` hardening, noisy-command hygiene, `disk-shield io` diagnostics, and safe `brain/` cleanup. |\n\n> **Note on Future Antigravity Updates**:\n> - Because Antigravity evolves rapidly, future releases may change `LogProgress` behavior, plugin manifest/hook schemas, or local directory layouts. This repository will track new Antigravity releases and update compatibility rules accordingly (version thresholds live in `scripts/lib/scanner.mjs` -> `classifyIssue1641Version`).\n> - Even after Google officially patches Issue #1641, Disk Shield's SQLite `.db-wal` watchdog, Windows `wpndatabase.db-wal` hardening, `brain/` storage auditing/cleanup, and `disk-shield io` diagnostics remain useful.\n> - **Updating the plugin**: Re-run the one-line installer (or `git -C ~/.gemini/config/plugins/antigravity-disk-shield pull --ff-only`). If a future Antigravity update introduces a new path or breaking hook change, please open an Issue or PR!\n\n---\n\n## Defense-in-Depth Architecture\n\n1. **`PreToolUse` Guard & Smart Auto-Bounding (`scripts/hook-pre-tool.mjs`)**\n   - Quote-aware, per-statement shell analyzer across PowerShell, `cmd`, and POSIX shells: strips quoted string literals before matching so `git commit -m \"fix npm run dev\"`, `echo \"tail -f\"`, and finite `timeout 10 tail -f` trigger **zero false positives**.\n   - Detects unredirected background daemons (`IsDaemon=true`), streaming watchers (`npm run dev`, `vite`, `tail -f`, `docker logs -f`, `Get-Content -Wait`, `ping -t`, etc.), and unbounded recursive searches/dumps.\n   - **Smart Auto-Bounding**: Automatically adds `--max-columns 300 --max-columns-preview --max-filesize 2M` to simple standalone `rg` calls via Antigravity's native `overwrite` hook contract — zero friction, zero false positives on already-bounded pipelines.\n   - **Fail-Open Reliability**: Caps stdin at 2 MB, strips UTF-8 BOM, and always exits `0` with strict protojson so hooks can never lock up tool execution.\n   - **Instant Escape Hatch**: Append `# disk-shield: allow` to any command to bypass cleanly.\n2. **Zero-Write Debounced Watchdog (`scripts/hook-watchdog.mjs`)**\n   - Ultra-lean `PreInvocation` fast path (lazy-loads cross-product modules on `SessionStart` only) with **zero SSD writes when healthy**.\n   - Ignores already-finished moderate task logs (`> 120s` idle) to eliminate stale alert fatigue while immediately flagging active growth, huge logs (`>= 10 MB`), SQLite `.db-wal` (`>= 16 MB`), and Windows `wpndatabase.db-wal`.\n3. **Always-On Lightweight Rules (`rules/AGENTS.md`)**\n   - Concise (< 2 KB) behavioral guardrails loaded automatically while the plugin is enabled.\n4. **Interactive Skill & Zero-Dep CLI (`skills/disk-shield/SKILL.md`, `scripts/disk-shield.mjs`)**\n   - `doctor [--fast]` — **3×–6× faster** single-pass cross-product audit (zero-PowerShell Windows telemetry via pure Node `app.asar` + `reg.exe` + `fsutil.exe` + `tasklist.exe`) with cycle-safe directory traversal, `language_server` RAM bloat detection, SQLite WAL-to-DB checkpoint starvation check, media & orphan `.tmp` breakdown, single-SSD & ≤16 GB RAM-disk warnings.\n   - `io` — Disambiguates Chromium Renderer↔GPU Mojo IPC (in RAM) from real physical SSD writes on Windows so Task Manager I/O counters don't cause false alarms.\n   - `watch` — Real-time write-amplification monitor with live `O_TRUNC` `GB/hr` projection.\n   - `clean` — Dry-run-by-default cleanup of stale task logs, orphan `.tmp` files (`--include-tmp`), and optional large inactive staging/download folders (`--include-staging`), with **hardcoded protection refusing to touch `conversations/*.db*`**.\n   - `check-bug` — 3-state Issue #1641 version check (`affected` / `fixed` / `unknown`) covering both Desktop (`>= 2.40.1`) and CLI (`>= 1.5.31`) tracks.\n   - `harden` — OS-specific SSD hardening checklist + one-click Windows notification toggle (`--disable-win-notifications`).\n   - `config` — Switch policy modes (`guard` | `strict` | `audit` | `off`) or thresholds.\n\n---\n\n## Installation\n\n### Option 1: Antigravity CLI (`agy`)\n```bash\nagy plugin install https://github.com/hweishenh/antigravity-disk-shield\n```\n\n### Option 2: Universal One-Command Install (Works for Desktop 2.0, IDE, and CLI — even without `agy` in PATH)\n\n**Windows (PowerShell):**\n```powershell\nirm https://raw.githubusercontent.com/hweishenh/antigravity-disk-shield/main/install.ps1 | iex\n```\n\n**macOS / Linux:**\n```bash\ncurl -fsSL https://raw.githubusercontent.com/hweishenh/antigravity-disk-shield/main/install.sh | bash\n```\n\n### Option 3: Manual `git clone` (Global or Team Workspace)\n```bash\n# Global (all Antigravity apps on this machine)\ngit clone https://github.com/hweishenh/antigravity-disk-shield ~/.gemini/config/plugins/antigravity-disk-shield\n\n# Or workspace-only (checked into your project)\ngit clone https://github.com/hweishenh/antigravity-disk-shield .agents/plugins/antigravity-disk-shield\n```\n\nAntigravity automatically discovers plugins in `~/.gemini/config/plugins/` — no manual edits to `config.json` required.\n\n---\n\n## Quick Usage\n\nAsk Antigravity directly (activates the `disk-shield` skill), or run from any terminal:\n\n```bash\n# Full cross-product & host SSD audit\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs doctor\n\n# Live write-amplification monitor (20s)\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs watch --interval 2 --duration 20\n\n# Preview safe cleanup (dry-run by default)\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs clean --include-staging\n\n# Apply cleanup after reviewing the preview\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs clean --include-staging --apply\n\n# Switch policy mode (guard | strict | audit | off)\nnode ~/.gemini/config/plugins/antigravity-disk-shield/scripts/disk-shield.mjs config --mode strict\n```\n\n---\n\n## Running Tests\n\n```bash\nnode --test tests/*.test.mjs\n```\n\n---\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## What's New in v1.3.0 — Performance & Reliability Overhaul\n\nBenchmarked live on Windows 11 + Antigravity `v2.41.1`:\n\n### Performance (3x–6x Faster)\n- **Zero-PowerShell Windows Telemetry**: Replaced two ~600ms `powershell.exe` cold starts in `doctor` with pure Node.js `app.asar` binary header parsing (< 2 ms), native `reg.exe` (~20 ms), `fsutil.exe` (~15 ms), and `tasklist.exe`.\n  - `doctor --json`: **1,994 ms -> 629 ms** (**3.17x faster**)\n  - `doctor --fast --json`: **345 ms** (**5.79x faster**)\n- **Single-Pass `brain/` Scanner**: Collects `task-*.log`, conversation sizes, media footprint, and heavy `downloads/` & `scratch/` folders in one traversal instead of three, with cycle/junction loop protection (`maxDepth` + `dev:ino` visited guard).\n- **Ultra-Lean `PreInvocation` Watchdog**: Lazy-loads cross-product scanner modules on `SessionStart` only; single-syscall config loader.\n\n### False-Positive & Negative-Impact Reduction (>50% Lower Friction)\n- **Quote-Aware Command Classifier**: Strips single/double-quoted literals (while preserving Windows backslash paths) and respects finite wrappers (`timeout 10 ...`), `echo`/`git commit -m`/`gh release` message commands, and bounded `rg --stats` / `rg -q` — eliminating false positives on commit messages and inline strings.\n- **Version-Aware Diagnostics**: On fixed Antigravity builds (Desktop `>= 2.40.1` / CLI `>= 1.5.31`), finished moderate task logs are reported as informational storage notes rather than alarming O_TRUNC warnings.\n\n### Reliability Hardening\n- **Live In-Place Windows Upgrades (`install.ps1`)**: Copies plugin files in-place without deleting directories watched by `language_server.exe`, preventing Windows file-lock errors during upgrades while Antigravity is running.\n- **Fail-Open Hook Safety**: Bounded 2 MB stdin cap, UTF-8 BOM stripping, and guaranteed exit-0 valid protojson fallback on malformed payloads.\n- **New Community-Reported Health Checks**: Detects `language_server` RAM bloat (threshold 2 GB) and SQLite WAL-to-DB checkpoint starvation (WAL >= 4 MB and >= 2x parent `.db`).",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
@@ -109,7 +109,7 @@
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 5,
+      "high": 11,
       "medium": 5,
       "low": 2
     },
@@ -123,7 +123,7 @@
         "file": "hooks.json",
         "line": 16,
         "snippet": "node scripts/hook-pre-tool.mjs",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/hooks.json#L16"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/hooks.json#L16"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -132,9 +132,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "scripts/lib/scanner.mjs",
-        "line": 309,
-        "snippet": "const out = execFileSync( 'powershell.exe', [ '-NoProfile', '-NonInteractive', '-Command', `Get-ChildItem 'HKCU:\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Notifications\\\\Setti",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/scanner.mjs#L309"
+        "line": 421,
+        "snippet": "const out = execFileSync( 'reg.exe', ['query', 'HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Notifications\\\\Settings', '/s', '/f', 'antigravity', '/k'], { encoding: 'utf8', ",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L421"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -143,9 +143,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "scripts/lib/scanner.mjs",
-        "line": 355,
-        "snippet": "const raw = execFileSync( 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'] }, ).trim();",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/scanner.mjs#L355"
+        "line": 432,
+        "snippet": "const valOut = execFileSync( 'reg.exe', ['query', keyLine, '/v', 'Enabled'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }, );",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L432"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -154,9 +154,31 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "scripts/lib/scanner.mjs",
-        "line": 402,
+        "line": 485,
+        "snippet": "const out = execFileSync( 'reg.exe', ['query', baseKey, '/s', '/f', 'antigravity', '/k'], { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] }, );",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L485"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/lib/scanner.mjs",
+        "line": 503,
+        "snippet": "execFileSync( 'reg.exe', ['add', key, '/v', 'Enabled', '/t', 'REG_DWORD', '/d', val, '/f'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'pipe'] }, );",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L503"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/lib/scanner.mjs",
+        "line": 550,
         "snippet": "const raw = execFileSync( 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }, ).tri",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/scanner.mjs#L402"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L550"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -165,9 +187,53 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
         "file": "scripts/lib/scanner.mjs",
-        "line": 459,
-        "snippet": "const raw = execFileSync( 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], { encoding: 'utf8', timeout: 6000, stdio: ['ignore', 'pipe', 'ignore'] }, ).tri",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/scanner.mjs#L459"
+        "line": 670,
+        "snippet": "const out = execFileSync( 'reg.exe', ['query', 'HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall', '/s', '/f', 'Antigravity', '/d'], { encoding: 'utf8', timeout: 2500,",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L670"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/lib/scanner.mjs",
+        "line": 690,
+        "snippet": "const out = execFileSync( 'reg.exe', ['query', 'HKLM\\\\SYSTEM\\\\CurrentControlSet\\\\Services\\\\disk\\\\Enum'], { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] }, )",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L690"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/lib/scanner.mjs",
+        "line": 726,
+        "snippet": "const out = execFileSync( 'tasklist.exe', ['/FI', 'IMAGENAME eq language_server.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L726"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/lib/scanner.mjs",
+        "line": 770,
+        "snippet": "const trimOut = execFileSync('fsutil.exe', ['behavior', 'query', 'DisableDeleteNotify'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], });",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L770"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/lib/scanner.mjs",
+        "line": 786,
+        "snippet": "const out = execFileSync('ps', ['-eo', 'rss,comm'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], });",
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L786"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -176,9 +242,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/config.mjs",
-        "line": 75,
+        "line": 77,
         "snippet": "fs.writeFileSync(configPath, `${JSON.stringify(next, null, 2)}\\n`, 'utf8');",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/config.mjs#L75"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/config.mjs#L77"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -187,9 +253,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/scanner.mjs",
-        "line": 804,
+        "line": 1168,
         "snippet": "fs.rmSync(normalized, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/scanner.mjs#L804"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L1168"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -198,9 +264,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
         "file": "scripts/lib/scanner.mjs",
-        "line": 806,
+        "line": 1170,
         "snippet": "fs.unlinkSync(normalized);",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/scanner.mjs#L806"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/scanner.mjs#L1170"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -211,7 +277,7 @@
         "file": "scripts/lib/state.mjs",
         "line": 48,
         "snippet": "fs.unlinkSync(stateFilePath);",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/state.mjs#L48"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/state.mjs#L48"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -222,7 +288,7 @@
         "file": "scripts/lib/state.mjs",
         "line": 64,
         "snippet": "fs.writeFileSync( stateFilePath, JSON.stringify({ signature, updatedAt: new Date().toISOString() }), 'utf8', );",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/lib/state.mjs#L64"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/lib/state.mjs#L64"
       },
       {
         "id": "PROMPT_SHELL_TOOL_HINT",
@@ -233,7 +299,7 @@
         "file": "rules/AGENTS.md",
         "line": 6,
         "snippet": "- Do **not** start long-running or streaming commands (`npm run dev`, `vite`, `next dev`, `webpack --watch`, `tsc --watch`, `tail -f`, `docker logs -f`, `Get-Content -Wait`, `ping ",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/rules/AGENTS.md#L6"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/rules/AGENTS.md#L6"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -242,13 +308,26 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/disk-shield.mjs",
-        "line": 235,
+        "line": 237,
         "snippet": "`Criteria: stale task-*.log > ${staleDays}d${includeHeavyStaging ? ` + inactive staging/downloads >= ${minStagingMB} MB` : ''}${includeOrphanTmp ? ' + orphaned ~/.gemini/*.tmp' : '",
-        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/89fd5e8e15036ba3aa48c28d3a9e016ae018c018/scripts/disk-shield.mjs#L235"
+        "githubBlobUrl": "https://github.com/hweishenh/antigravity-disk-shield/blob/57246379b5ee23fa4a9f48d52511e302b5c21273/scripts/disk-shield.mjs#L237"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.3.0",
+      "sha": "57246379b5ee23fa4a9f48d52511e302b5c21273",
+      "scannedAt": "2026-12-15T12:19:53.268Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "1.1.0",
       "sha": "89fd5e8e15036ba3aa48c28d3a9e016ae018c018",
