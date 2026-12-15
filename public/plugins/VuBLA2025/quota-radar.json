@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 2,
+  "id": "VuBLA2025/quota-radar",
+  "name": "Quota Radar",
+  "pluginName": "quota-radar",
+  "summary": "Monitor live model quotas, reset countdowns, burn rates, and per-session token and cache usage with an interactive dashboard.",
+  "author": {
+    "login": "VuBLA2025",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/216509374?v=4",
+    "url": "https://github.com/VuBLA2025"
+  },
+  "repoUrl": "https://github.com/VuBLA2025/quota-radar",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": "2.34.0",
+  "sha": "f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5",
+  "release": {
+    "ref": "main",
+    "sha": "f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5",
+    "tarballUrl": "https://api.github.com/repos/VuBLA2025/quota-radar/tarball/f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5",
+    "contentTreeSha256": "fb5ba82934f08aaa1b6026198ebf6c009fd107a6ace2aaf76eb84a7a89d00feb",
+    "archiveBytes": 432855,
+    "publishedAt": "2026-12-15T17:03:35Z"
+  },
+  "surface": {
+    "hasSidebarUi": true,
+    "uiSlots": [
+      "aux_pane",
+      "file",
+      "global"
+    ],
+    "components": [
+      "mcp_stdio",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "quota",
+    "tokens",
+    "usage",
+    "telemetry",
+    "sessions",
+    "dashboard",
+    "antigravity",
+    "gemini",
+    "mcp",
+    "mcp-apps"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-15T17:03:34Z"
+  },
+  "npmCheckedAt": "2026-12-15T18:17:20.476Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-15T18:17:20.291Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "quota-radar",
+    "displayName": "Quota Radar",
+    "version": "1.0.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "server",
+        "runtimeName": "quota-radar_server",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "--no-warnings",
+          "${PLUGIN_ROOT}/scripts/mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "quota-radar",
+        "slashCommand": "/quota-radar",
+        "description": "Check live Antigravity model quotas (5-hour and weekly limits, reset countdowns, burn rates, AI credits) and inspect exact token consumption (uncached input, cache read, output, context window %, subagents, and turn-by-turn breakdown) for t",
+        "disableModelInvocation": false,
+        "file": "skills/quota-radar/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/quota-radar"
+    ],
+    "mcpServerNames": [
+      "quota-radar_server"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Quota Radar\n\nPlugin cho **Google Antigravity** giúp theo dõi **quota live (giới hạn 5 giờ / tuần, giờ reset, tốc độ đốt, AI credits)** và **chi tiết token tiêu thụ cho từng phiên chat** (gồm input mới, cache read, output, context window, subagent rollup và bảng chi tiết từng lượt prompt).\n\nChạy hoàn toàn trên các API chính thức của Antigravity (`agy usage --json`, MCP Apps `ui://`, và đọc read-only `conversation_summaries.db` + `transcript.jsonl`), không can thiệp binary và không cần cài đặt thêm `node_modules` khi dùng.\n\n## Cài đặt nhanh\n\n### Cách 1: Cài trực tiếp từ GitHub qua Antigravity CLI\n\n```bash\nagy plugin install https://github.com/VuBLA2025/quota-radar\n```\n\nKiểm tra nhanh trước khi cài (tuỳ chọn):\n\n```bash\nagy plugin validate --strict https://github.com/VuBLA2025/quota-radar\n```\n\n### Cách 2: Nhờ Agent cài hộ\n\nGửi prompt sau trong Antigravity App hoặc CLI:\n\n> Cài đặt plugin Quota Radar từ https://github.com/VuBLA2025/quota-radar bằng lệnh `agy plugin install https://github.com/VuBLA2025/quota-radar`.\n\n## Tính năng chính\n\n- **Quota Live & Dự báo đốt quota**:\n  - Đọc trực tiếp giới hạn **5 giờ** và **theo tuần** cho từng nhóm model (`Gemini Models`, `Claude and GPT models`, hoặc gói Workspace/Team) qua `agy usage --json` và AI Credits qua `agy -p \"/credits\" --output-format json`.\n  - Hiển thị phần trăm còn lại, phần trăm đã dùng, đếm ngược tới giờ reset (giờ địa phương + UTC), sparkline lịch sử, tốc độ tiêu thụ (`%/giờ`) và cảnh báo nếu có nguy cơ cạn trước reset.\n  - Lưu cache offline tại `${PLUGIN_DATA}/last-quota.json` và lịch sử tại `${PLUGIN_DATA}/quota-history.json`.\n- **Kiểm tra Token từng Phiên Chat**:\n  - Đọc read-only `conversation_summaries.db` (`node:sqlite`), `annotations/*.pbtxt` và `transcript.jsonl` cho từng phiên chat:\n    - **Input mới (`input_tokens`)**, **Cache Read (`cache_read_tokens` + tỷ lệ Cache Hit %)**, **Output (`output_tokens`, gồm thinking)**.\n    - Tách rõ **Token mới (Input mới + Output)** và **Tổng token đã xử lý (Prompt + Output)**.\n    - **Context hiện tại / Đỉnh** trên cửa sổ 1M.\n    - **Chi phí API quy đổi (USD)** và **Tiền tiết kiệm nhờ Cache**.\n    - **Phân bổ theo Model**, **Subagents đi kèm** (tự động gộp rollup), và **Chi tiết từng lượt chat**.\n  - Thống kê tổng hợp theo mốc thời gian `24h`, `7 ngày`, `30 ngày`, `Tất cả` kèm biểu đồ 14 ngày gần nhất.\n- **3 bề mặt UI MCP App (không tốn token LLM khi bấm Làm mới / chọn phiên)**:\n  - **Full Page**: Mở **Plugins > Quota Radar** ở thanh trái Antigravity App.\n  - **Side Panel**: Mở từ menu `+` của side panel hoặc **Overview > Plugins > Quota Radar**.\n  - **Inline Chat Card**: Gõ `/quota-radar` hoặc hỏi agent kiểm tra quota / token phiên chat.\n  - Hỗ trợ nút **Đính kèm vào prompt** (`updateModelContext`) và tự đồng bộ giao diện Light / Dark.\n  - Trên **Antigravity CLI / IDE**, toàn bộ tool trả về bảng Markdown sạch sẽ.\n\n## Yêu cầu\n\n- **Node.js `>= 22.13`** (hoặc runtime Node đi kèm Antigravity).\n- **Antigravity CLI (`agy`)** để truy vấn quota live (`agy usage --json`):\n  - Windows: `irm https://antigravity.google/cli/install.ps1 | iex`\n  - macOS / Linux: `curl -fsSL https://antigravity.google/cli/install.sh | bash`\n\n## Phát triển từ mã nguồn\n\n```bash\nnpm install\nnpm run build\nnpm test\nagy plugin validate --strict .\n```\n\n## Giấy phép\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "contains_minified",
+      "fs_write_workspace",
+      "mcp_local_exec"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 1,
+      "medium": 5,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_OBFUSCATED_ESCAPES",
+        "severity": "high",
+        "layer": "code",
+        "capability": "contains_minified",
+        "message": "Contains dense hex/Unicode escape sequences typical of obfuscated payloads.",
+        "file": "scripts/mcp-server.mjs",
+        "line": 16659,
+        "snippet": "\\u041D\\u0435\\u0440\\u0430\\u0441\\u043F\\u0430\\u0437\\u043D\\u0430\\u043D\\u044B",
+        "githubBlobUrl": "https://github.com/VuBLA2025/quota-radar/blob/f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5/scripts/mcp-server.mjs#L16659"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "build.mjs",
+        "line": 12,
+        "snippet": "writeFileSync(filePath, content, { encoding: 'utf8' });",
+        "githubBlobUrl": "https://github.com/VuBLA2025/quota-radar/blob/f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5/build.mjs#L12"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "build.mjs",
+        "line": 162,
+        "snippet": "rmSync(resolve(pluginRoot, 'dist'), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/VuBLA2025/quota-radar/blob/f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5/build.mjs#L162"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/quota.mjs",
+        "line": 72,
+        "snippet": "writeFileSync(join(dir, 'settings.json'), JSON.stringify(next, null, 2), 'utf8');",
+        "githubBlobUrl": "https://github.com/VuBLA2025/quota-radar/blob/f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5/src/quota.mjs#L72"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/quota.mjs",
+        "line": 339,
+        "snippet": "writeFileSync(join(dataDir, 'quota-history.json'), JSON.stringify(trimmed), 'utf8');",
+        "githubBlobUrl": "https://github.com/VuBLA2025/quota-radar/blob/f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5/src/quota.mjs#L339"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/quota.mjs",
+        "line": 463,
+        "snippet": "writeFileSync(join(dataDir, 'last-quota.json'), JSON.stringify(report, null, 2), 'utf8');",
+        "githubBlobUrl": "https://github.com/VuBLA2025/quota-radar/blob/f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5/src/quota.mjs#L463"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "f1884bcb1f6fa59ae06dc9cec41dc19365b46aa5",
+      "scannedAt": "2026-12-15T18:17:20.291Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "contains_minified",
+        "fs_write_workspace",
+        "mcp_local_exec"
+      ]
+    }
+  ]
+}
