@@ -13,14 +13,14 @@
   "license": "NOASSERTION",
   "version": "0.6.0",
   "minAppVersion": null,
-  "sha": "c9d4069daa7e0b85fda70d597c45b906654d8a12",
+  "sha": "273573d1a576e4347b466d38fda7056e10b580d8",
   "release": {
     "ref": "main",
-    "sha": "c9d4069daa7e0b85fda70d597c45b906654d8a12",
-    "tarballUrl": "https://api.github.com/repos/crispvane-labs/spoolvane/tarball/c9d4069daa7e0b85fda70d597c45b906654d8a12",
-    "contentTreeSha256": "58840bc1180c9116e436900b31eaf11a614b9d51e860590e387601311ddcfa39",
-    "archiveBytes": 62641,
-    "publishedAt": "2026-12-14T00:39:36Z"
+    "sha": "273573d1a576e4347b466d38fda7056e10b580d8",
+    "tarballUrl": "https://api.github.com/repos/crispvane-labs/spoolvane/tarball/273573d1a576e4347b466d38fda7056e10b580d8",
+    "contentTreeSha256": "ccfdfe3901492fd0d0500312b25ece9c1c23a806f09c6cd5a3fd7deba9297827",
+    "archiveBytes": 62678,
+    "publishedAt": "2026-12-16T17:50:30Z"
   },
   "surface": {
     "hasSidebarUi": false,
@@ -45,11 +45,11 @@
     "stars": 0,
     "forks": 0,
     "openIssues": 0,
-    "pushedAt": "2026-12-14T02:14:02Z"
+    "pushedAt": "2026-12-16T17:50:32Z"
   },
-  "npmCheckedAt": "2026-12-14T18:16:45.912Z",
+  "npmCheckedAt": "2026-12-16T18:13:38.842Z",
   "scannerVersion": "1.4.0",
-  "scannedAt": "2026-12-14T18:16:45.912Z",
+  "scannedAt": "2026-12-16T18:13:38.842Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "spoolvane",
@@ -112,7 +112,7 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# SpoolVane — Cloud Video Relay\n\n**SpoolVane** is a zero-PII, zero-local-disk Antigravity plugin, MCP server, and stateless Google Cloud Run streaming relay that transfers user-picked Google Photos videos directly into YouTube Studio as **Private** drafts—complete with validated metadata, `0:00` video chapters, category IDs, tags, `1280×720` zero-EXIF custom PNG thumbnails, and YouTube Studio edit links.\n\n## Architecture\n\n1. **Local Stdio MCP Server & CLI (`server/`):** Zero-dependency Python `>=3.9` standard-library MCP server (`dependencies = []`) exposing 8 tools and an interactive setup CLI (`spoolvane-cli`).\n2. **Stateless Google Cloud Run Relay (`cloud_relay/` + `Dockerfile`):** Rootless (`UID 65532`) container deployed strictly with `--no-allow-unauthenticated`, separating Cloud Run IAM (`Authorization: Bearer <OIDC_ID_TOKEN>`) from Google Photos/YouTube OAuth (`X-SpoolVane-Google-Access-Token`). Streams `4 MiB` (`16 × 256 KiB`) RAM buffers from `*.googleusercontent.com/...=dv` into YouTube Data API v3 (`videos.insert` `uploadType=resumable`), wiping buffers in memory immediately after each chunk.\n3. **Optional `local_ram` Mode:** Streams the exact same bounded `4 MiB` chunks in local RAM with zero local disk video writes when no Cloud Run service is deployed.\n\n## MCP Tools (8)\n\n| Tool | Purpose |\n| :--- | :--- |\n| `doctor_check` | Non-destructive readiness check for Python, `gcloud`, `0700`/`0600` secret file permissions, OAuth scopes, and relay configuration. |\n| `create_picker_session` | Creates a Google Photos Picker API v1 session (`picker_uri` + `/autoclose`, 30-minute interactive selection timeout). |\n| `list_picked_videos` | Inspects `media_items_set`, `VIDEO` items, and `videoMetadata.processingStatus == READY` without exposing raw download tokens. |\n| `delete_picker_session` | Invalidates and deletes a completed Google Photos Picker session. |\n| `preview_youtube_metadata` | Offline validator for titles (`<=100` chars), descriptions (`<=5000` UTF-8 bytes), `0:00` video chapters, tags, and `private` lock. |\n| `transfer_videos_to_youtube` | Streams 1–50 picked videos cloud-to-cloud (or `local_ram`) as `private` YouTube drafts, optionally generating `1280×720` thumbnails, and returns each `https://studio.youtube.com/video/<video_id>/edit` URL. |\n| `preview_thumbnail_png` | Offline renderer checking `1280×720` 24-bit RGB zero-EXIF PNG dimensions, wrapped lines, and byte size in RAM. |\n| `set_youtube_thumbnail` | Cloud-renders a `1280×720` zero-EXIF PNG (or strips EXIF/PNG-text chunks from a custom PNG/JPEG `<=2 MiB`) and uploads via YouTube Data API v3 `thumbnails.set`. |\n\n## Quick Start\n\n### 1. Enable Required Google Cloud APIs\n\nEnable the following APIs on your Google Cloud project:\n- `photospicker.googleapis.com` (Google Photos Picker API)\n- `youtube.googleapis.com` (YouTube Data API v3)\n- `run.googleapis.com`, `cloudbuild.googleapis.com`, `artifactregistry.googleapis.com` (for optional Cloud Run deployment)\n\n### 2. Deploy Your Private IAM-Authenticated Cloud Run Relay (Optional)\n\n```bash\ngcloud run deploy spoolvane-relay \\\n  --source=. \\\n  --project=<your-gcp-project-id> \\\n  --region=australia-southeast1 \\\n  --no-allow-unauthenticated \\\n  --min-instances=0 \\\n  --max-instances=2 \\\n  --memory=512Mi \\\n  --timeout=900\n```\n\nRegister the deployed Cloud Run URL (or `local_ram`) locally at `0600`:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m spoolvane_mcp.cli configure-relay \\\n  --relay-url https://<your-cloud-run-service>.run.app \\\n  --gcp-project <your-gcp-project-id> \\\n  --gcp-region australia-southeast1\n```\n\n### 3. Authorize Desktop OAuth 2.0 PKCE Credentials Locally\n\nCreate a **Desktop app** OAuth 2.0 Client ID in Google Cloud Console, download the JSON outside any Git repository, and run:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m spoolvane_mcp.cli setup-oauth \\\n  --client-secret /path/to/client_secret.json\n```\n\nVerify readiness:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m spoolvane_mcp.cli doctor\n```\n\n## Running Automated Tests\n\nAll 24 unit and stdio MCP integration tests run 100% offline with zero external dependencies:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m unittest discover -s \"./server/tests\" -v\n```\n\n## Security, Privacy & Legal Governance\n\n- **Strictly Private Uploads:** All uploads enforce `privacyStatus=\"private\"` and return YouTube Studio edit links for human review before publishing.\n- **Zero-PII & Supply Chain:** Pure Python standard library runtime (`sbom.cdx.json`), strict `*.googleusercontent.com` SSRF & CDN redirect allowlists, and `0700`/`0600` local credential storage outside Git.\n- License: [MIT License with ACL Notice](./LICENSE)\n- Privacy: [PRIVACY.md](./PRIVACY.md)\n- Security: [SECURITY.md](./SECURITY.md)\n- Trademarks: [TRADEMARK_NOTICE.md](./TRADEMARK_NOTICE.md)\n- Third-Party Notices: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)\n",
+  "readmeMarkdown": "# SpoolVane — Cloud Video Relay\n\n**SpoolVane** is a zero-PII, zero-local-disk Antigravity plugin, MCP server, and stateless Google Cloud Run streaming relay that transfers user-picked Google Photos videos directly into YouTube Studio as **Private** drafts—complete with validated metadata, `0:00` video chapters, category IDs, tags, `1280×720` zero-EXIF custom PNG thumbnails, and YouTube Studio edit links.\n\n## Architecture\n\n1. **Local Stdio MCP Server & CLI (`server/`):** Zero-dependency Python `>=3.9` standard-library MCP server (`dependencies = []`) exposing 8 tools and an interactive setup CLI (`spoolvane-cli`).\n2. **Stateless Google Cloud Run Relay (`cloud_relay/` + `Dockerfile`):** Rootless (`UID 65532`) container deployed strictly with `--no-allow-unauthenticated`, separating Cloud Run IAM (`Authorization: Bearer <OIDC_ID_TOKEN>`) from Google Photos/YouTube OAuth (`X-SpoolVane-Google-Access-Token`). Streams `4 MiB` (`16 × 256 KiB`) RAM buffers from `*.googleusercontent.com/...=dv` into YouTube Data API v3 (`videos.insert` `uploadType=resumable`), wiping buffers in memory immediately after each chunk.\n3. **Optional `local_ram` Mode:** Streams the exact same bounded `4 MiB` chunks in local RAM with zero local disk video writes when no Cloud Run service is deployed.\n\n## MCP Tools (8)\n\n| Tool | Purpose |\n| :--- | :--- |\n| `doctor_check` | Non-destructive readiness check for Python, `gcloud`, `0700`/`0600` secret file permissions, OAuth scopes, and relay configuration. |\n| `create_picker_session` | Creates a Google Photos Picker API v1 session (`picker_uri` + `/autoclose`, 30-minute interactive selection timeout). |\n| `list_picked_videos` | Inspects `media_items_set`, `VIDEO` items, and `videoMetadata.processingStatus == READY` without exposing raw download tokens. |\n| `delete_picker_session` | Invalidates and deletes a completed Google Photos Picker session. |\n| `preview_youtube_metadata` | Offline validator for titles (`<=100` chars), descriptions (`<=5000` UTF-8 bytes), `0:00` video chapters, tags, and `private` lock. |\n| `transfer_videos_to_youtube` | Streams 1–50 picked videos cloud-to-cloud (or `local_ram`) as `private` YouTube drafts, optionally generating `1280×720` thumbnails, and returns each `https://studio.youtube.com/video/<video_id>/edit` URL. |\n| `preview_thumbnail_png` | Offline renderer checking `1280×720` 24-bit RGB zero-EXIF PNG dimensions, wrapped lines, and byte size in RAM. |\n| `set_youtube_thumbnail` | Cloud-renders a `1280×720` zero-EXIF PNG (or strips EXIF/PNG-text chunks from a custom PNG/JPEG `<=2 MiB`) and uploads via YouTube Data API v3 `thumbnails.set`. |\n\n## Quick Start\n\n### 1. Enable Required Google Cloud APIs\n\nEnable the following APIs on your Google Cloud project:\n- `photospicker.googleapis.com` (Google Photos Picker API)\n- `youtube.googleapis.com` (YouTube Data API v3)\n- `run.googleapis.com`, `cloudbuild.googleapis.com`, `artifactregistry.googleapis.com` (for optional Cloud Run deployment)\n\n### 2. Deploy Your Private IAM-Authenticated Cloud Run Relay (Optional)\n\n```bash\ngcloud run deploy spoolvane-relay \\\n  --source=. \\\n  --project=<your-gcp-project-id> \\\n  --region=australia-southeast1 \\\n  --no-allow-unauthenticated \\\n  --min-instances=0 \\\n  --max-instances=2 \\\n  --memory=512Mi \\\n  --timeout=900\n```\n\nRegister the deployed Cloud Run URL (or `local_ram`) locally at `0600`:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m spoolvane_mcp.cli configure-relay \\\n  --relay-url https://<your-cloud-run-service>.run.app \\\n  --gcp-project <your-gcp-project-id> \\\n  --gcp-region australia-southeast1\n```\n\n### 3. Authorize Desktop OAuth 2.0 PKCE Credentials Locally\n\nCreate a **Desktop app** OAuth 2.0 Client ID in Google Cloud Console, download the JSON outside any Git repository, and run:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m spoolvane_mcp.cli setup-oauth \\\n  --client-secret /path/to/client_secret.json\n```\n\nVerify readiness:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m spoolvane_mcp.cli doctor\n```\n\n## Running Automated Tests\n\nAll 24 unit and stdio MCP integration tests run 100% offline with zero external dependencies:\n\n```bash\nPYTHONPATH=\"./server/src\" python3 -B -m unittest discover -s \"./server/tests\" -v\n```\n\n## Security, Privacy & Legal Governance\n\n- **Strictly Private Uploads:** All uploads enforce `privacyStatus=\"private\"` and return YouTube Studio edit links for human review before publishing.\n- **Zero-PII & Supply Chain:** Pure Python standard library runtime (`sbom.cdx.json`), strict `*.googleusercontent.com` SSRF & CDN redirect allowlists, and `0700`/`0600` local credential storage outside Git.\n- License: [MIT License with ACL Notice](./LICENSE)\n- Privacy: [PRIVACY.md](./PRIVACY.md)\n- Security: [SECURITY.md](./SECURITY.md)\n- Trademarks: [TRADEMARK_NOTICE.md](./TRADEMARK_NOTICE.md)\n- Third-Party Notices: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)\n\n## Official Website & Legal Documentation\n\n- **Official Website:** [https://www.crispvanelabs.com/](https://www.crispvanelabs.com/)\n",
   "latestReleaseNotes": "",
   "securityReport": {
     "riskTier": "high",
@@ -138,7 +138,7 @@
         "file": "skills/setup-spoolvane/SKILL.md",
         "line": 27,
         "snippet": "- This copies the client configuration into `${PLUGIN_DATA}/client_secret.json` with strict `0600` permissions, runs a local loopback PKCE (`S256`) browser consent flow for `photos",
-        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/c9d4069daa7e0b85fda70d597c45b906654d8a12/skills/setup-spoolvane/SKILL.md#L27"
+        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/273573d1a576e4347b466d38fda7056e10b580d8/skills/setup-spoolvane/SKILL.md#L27"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -149,7 +149,7 @@
         "file": "server/src/spoolvane_mcp/relay_client.py",
         "line": 36,
         "snippet": "proc = subprocess.run( cmd, capture_output=True, text=True, timeout=timeout, check=False, )",
-        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/c9d4069daa7e0b85fda70d597c45b906654d8a12/server/src/spoolvane_mcp/relay_client.py#L36"
+        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/273573d1a576e4347b466d38fda7056e10b580d8/server/src/spoolvane_mcp/relay_client.py#L36"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -160,7 +160,7 @@
         "file": "server/src/spoolvane_mcp/oauth_setup.py",
         "line": 100,
         "snippet": "with urlopen(req, timeout=timeout) as resp:",
-        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/c9d4069daa7e0b85fda70d597c45b906654d8a12/server/src/spoolvane_mcp/oauth_setup.py#L100"
+        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/273573d1a576e4347b466d38fda7056e10b580d8/server/src/spoolvane_mcp/oauth_setup.py#L100"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -171,7 +171,7 @@
         "file": "server/src/spoolvane_mcp/photos_picker.py",
         "line": 191,
         "snippet": "with urlopen(req, timeout=timeout) as resp:",
-        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/c9d4069daa7e0b85fda70d597c45b906654d8a12/server/src/spoolvane_mcp/photos_picker.py#L191"
+        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/273573d1a576e4347b466d38fda7056e10b580d8/server/src/spoolvane_mcp/photos_picker.py#L191"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -182,11 +182,23 @@
         "file": "server/src/spoolvane_mcp/relay_client.py",
         "line": 82,
         "snippet": "with urlopen(req, timeout=timeout) as resp:",
-        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/c9d4069daa7e0b85fda70d597c45b906654d8a12/server/src/spoolvane_mcp/relay_client.py#L82"
+        "githubBlobUrl": "https://github.com/crispvane-labs/spoolvane/blob/273573d1a576e4347b466d38fda7056e10b580d8/server/src/spoolvane_mcp/relay_client.py#L82"
       }
     ]
   },
   "history": [
+    {
+      "version": "0.6.0",
+      "sha": "273573d1a576e4347b466d38fda7056e10b580d8",
+      "scannedAt": "2026-12-16T18:13:38.842Z",
+      "riskTier": "high",
+      "capabilities": [
+        "credential_access",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    },
     {
       "version": "0.6.0",
       "sha": "c9d4069daa7e0b85fda70d597c45b906654d8a12",
