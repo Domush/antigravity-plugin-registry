@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 2,
+  "id": "henriqueclaranhan/shuntgravity",
+  "name": "shuntgravity",
+  "pluginName": "shuntgravity",
+  "summary": "Shunts I/O-heavy bulk file reading and boilerplate code generation from Antigravity to OpenCode using free fast models (DeepSeek V4.1 Flash Free / Hy4 Flash Free).",
+  "author": {
+    "login": "henriqueclaranhan",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/58452863?v=4",
+    "url": "https://github.com/henriqueclaranhan"
+  },
+  "repoUrl": "https://github.com/henriqueclaranhan/shuntgravity",
+  "license": "UNKNOWN",
+  "version": "0.1.0",
+  "minAppVersion": null,
+  "sha": "24c81a4dc6d4a923671319247af71019f35a1ee8",
+  "release": {
+    "ref": "main",
+    "sha": "24c81a4dc6d4a923671319247af71019f35a1ee8",
+    "tarballUrl": "https://api.github.com/repos/henriqueclaranhan/shuntgravity/tarball/24c81a4dc6d4a923671319247af71019f35a1ee8",
+    "contentTreeSha256": "4f2c5044f2a75751f1ba1b043b8f8e7aa091a88385e9d85d7af7f338129cf89c",
+    "archiveBytes": 10663,
+    "publishedAt": "2026-12-15T18:27:14Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-15T18:27:33Z"
+  },
+  "npmCheckedAt": "2026-12-17T06:18:05.243Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-17T06:18:05.243Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "shuntgravity",
+    "displayName": "shuntgravity",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "shuntgravity",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "read_file|view_file",
+        "type": "command",
+        "command": "./hooks/check-file-size",
+        "prompt": null,
+        "timeout": 10
+      },
+      {
+        "group": "shuntgravity",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "run_command",
+        "type": "command",
+        "command": "./hooks/check-bash-read",
+        "prompt": null,
+        "timeout": 10
+      }
+    ],
+    "skills": [
+      {
+        "name": "bulk-reader",
+        "slashCommand": "/bulk-reader",
+        "description": "Delegate bulk file reading and analysis to OpenCode (DeepSeek V4.1 Flash Free with Hy4 Flash Free fallback). Use when you need to read files over 350 lines, answer questions across 3+ files, or summarize large diffs/logs without bloating th",
+        "disableModelInvocation": false,
+        "file": "skills/bulk-reader/SKILL.md"
+      },
+      {
+        "name": "code-writer",
+        "slashCommand": "/code-writer",
+        "description": "Delegate boilerplate code generation to OpenCode (DeepSeek V4.1 Flash Free with Hy4 Flash Free fallback). Use for unit tests, configs, schemas, docstrings, type stubs, or any file where >80% of the structure is predictable from existing ref",
+        "disableModelInvocation": false,
+        "file": "skills/code-writer/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/bulk-reader",
+      "/code-writer"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# shuntgravity\n\nA native **Antigravity** plugin inspired by [Spotify's `shunt`](https://github.com/spotify/portal-ai-plugins/tree/main/plugins/shunt) that offloads I/O-heavy work (large file reads and boilerplate generation) to **OpenCode** using fast, free models:\n\n- **Default model:** `opencode/deepseek-v4.1-flash-free` (DeepSeek V4.1 Flash 1214 Free)\n- **Automatic fallback:** `opencode/hy4-flash-free` (Hy4 Flash Free)\n\nThis keeps Antigravity's main context window lean so the primary model can focus on reasoning, architecture, debugging, and surgical edits.\n\n## How it works\n\nThe plugin combines four native Antigravity customization layers:\n\n1. **Hooks (`hooks.json` + `hooks/`)** — `PreToolUse` hooks intercept full `read_file`/`view_file` calls on files over `350` lines (without `StartLine`/`EndLine`) and `run_command` calls using `cat`/`head`/`tail`/`less`/`more` on large files, redirecting the agent to the `bulk-reader` skill.\n2. **Scripts (`scripts/`)** — `bulk-read` and `code-write` invoke `opencode run --archived --format json --agent plan` over `stdin` (avoiding `ARG_MAX` limits), extract clean text output via `jq`, report token usage to `stderr`, and automatically fall back to `hy4-flash-free` if the primary model fails.\n3. **Skills (`skills/`)** — `bulk-reader` and `code-writer` tell Antigravity when and how to invoke the delegation scripts.\n4. **Rules (`rules/AGENTS.md`)** — concise guidelines on what to delegate vs. keep in Antigravity.\n\n## Prerequisites\n\n- [`opencode`](https://opencode.ai) installed and configured with access to `opencode/deepseek-v4.1-flash-free` and `opencode/hy4-flash-free`\n- [`jq`](https://jqlang.org) installed in `PATH`\n\n## Plugin structure\n\n```text\nshuntgravity/\n├── plugin.json                 # Antigravity plugin manifest\n├── hooks.json                  # PreToolUse hook registration (at plugin root)\n├── rules/\n│   └── AGENTS.md               # Delegation guidelines\n├── hooks/\n│   ├── check-file-size         # Blocks full read_file/view_file on files > 350 lines\n│   └── check-bash-read         # Blocks cat/head/tail/less/more on large files\n├── scripts/\n│   ├── lib/\n│   │   └── opencode.sh         # OpenCode transport + automatic fallback\n│   ├── bulk-read               # Large file analysis via OpenCode\n│   └── code-write              # Boilerplate generation via OpenCode\n├── skills/\n│   ├── bulk-reader/SKILL.md    # Delegated reading skill\n│   └── code-writer/SKILL.md    # Delegated boilerplate generation skill\n└── evals/\n    └── run.sh                  # Automated test suite (offline and --live)\n```\n\n## Installation in Antigravity\n\n### Global (all projects)\n\nCopy or symlink the plugin into `~/.gemini/config/plugins/shuntgravity`:\n\n```bash\nmkdir -p ~/.gemini/config/plugins\nln -s /home/henrique/Desenvolvimento/shuntgravity ~/.gemini/config/plugins/shuntgravity\n```\n\n### Per-project (workspace)\n\nCopy or symlink the plugin into `.agents/plugins/shuntgravity` at the root of your repository.\n\n### Validate the plugin\n\n```bash\nagy plugin validate /home/henrique/Desenvolvimento/shuntgravity --strict\n```\n\n## Direct script usage\n\n```bash\n# Bulk file reading and analysis\n./scripts/bulk-read \\\n  --question \"Which HTTP endpoints exist and which services do they call?\" \\\n  --paths src/server.ts src/routes.ts\n\n# Explicitly select Hy4 Flash Free (or deepseek)\n./scripts/bulk-read \\\n  --model hy4 \\\n  --question \"Summarize the schema validations\" \\\n  --paths src/validators.ts\n\n# Boilerplate generation from a reference file\n./scripts/code-write \\\n  --spec \"Write unit tests for UserService matching the same style\" \\\n  --reference tests/order.test.ts \\\n  --target tests/user.test.ts\n```\n\n## Configuration (environment variables)\n\n| Variable | Default | Purpose |\n| --- | --- | --- |\n| `SHUNT_MIN_LINES` | `350` | Line count above which hooks block full-file reads |\n| `SHUNT_MODEL` | `opencode/deepseek-v4.1-flash-free` | Default OpenCode model (supports `deepseek` and `hy4` aliases) |\n| `SHUNT_FALLBACK_MODEL` | `opencode/hy4-flash-free` | Automatic fallback model (set to `none` to disable) |\n| `SHUNT_BULK_READER_MODEL` | `SHUNT_MODEL` | Model override for `bulk-read` only |\n| `SHUNT_CODE_WRITER_MODEL` | `SHUNT_MODEL` | Model override for `code-write` only |\n| `SHUNT_OPENCODE_AGENT` | `plan` | OpenCode agent to run (`plan` is read-only to avoid accidental edits) |\n| `SHUNT_OPENCODE_BIN` | auto (`PATH` or `~/.opencode/bin/opencode`) | Explicit path to the `opencode` binary |\n| `SHUNT_TIMEOUT_SECONDS` | `180` | Maximum timeout per OpenCode invocation |\n\n## What doesn't get delegated\n\n- **Debugging** — requires the primary model's full reasoning, not a summary\n- **Surgical edits** — use `read_file` with `StartLine`/`EndLine` to inspect exact lines\n- **Small files** — delegation overhead outweighs savings under 350 lines\n- **Architectural decisions** — judgment calls stay on Antigravity\n\n## Tests\n\n```bash\n# Offline tests (hooks + stubbed transport + fallback)\nbash evals/run.sh\n\n# Include live smoke tests against both OpenCode models\nbash evals/run.sh --live\n```\n\n## Benchmarks\n\nTested against a real ~127K-line TypeScript/React codebase (`opencode/deepseek-v4.1-flash-free` as primary, `opencode/hy4-flash-free` as fallback):\n\n| Scenario | Lines | Without shunt | With shunt (DeepSeek) | With shunt (Hy4) | Savings |\n| --- | ---: | ---: | --- | --- | ---: |\n| Single large file | 981 | ~7,615 tokens | ~1,671 tokens (`13.8s`) | ~1,695 tokens (`20.1s`) | **78%** |\n| Source + test pair | 1,501 | ~12,131 tokens | ~2,081 tokens (`22.8s`) | ~2,078 tokens (`34.4s`) | **83%** |\n| Multi-file cross-module | 2,491 | ~19,325 tokens | ~1,430 tokens (`58.9s`) | ~1,495 tokens (`34.5s`) | **92%** |\n| Code-write (from reference) | 868 | ~7,441 tokens + generation | 229 lines to disk (`65.7s`) | 197 lines to disk (`55.7s`) | — |\n\nMean `bulk-read` context savings: **~84.5%** (up to **92.6%** on multi-file reads), at **$0** worker cost via OpenCode free models.\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 2,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"shuntgravity\" executes a shell command on PreToolUse (matcher: read_file|view_file).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "./hooks/check-file-size",
+        "githubBlobUrl": "https://github.com/henriqueclaranhan/shuntgravity/blob/24c81a4dc6d4a923671319247af71019f35a1ee8/hooks.json#L9"
+      },
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"shuntgravity\" executes a shell command on PreToolUse (matcher: run_command).",
+        "file": "hooks.json",
+        "line": 19,
+        "snippet": "./hooks/check-bash-read",
+        "githubBlobUrl": "https://github.com/henriqueclaranhan/shuntgravity/blob/24c81a4dc6d4a923671319247af71019f35a1ee8/hooks.json#L19"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "24c81a4dc6d4a923671319247af71019f35a1ee8",
+      "scannedAt": "2026-12-17T06:18:05.243Z",
+      "riskTier": "high",
+      "capabilities": [
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
