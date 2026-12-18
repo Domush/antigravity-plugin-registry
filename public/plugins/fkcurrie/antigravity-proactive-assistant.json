@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 2,
+  "id": "fkcurrie/antigravity-proactive-assistant",
+  "name": "Proactive Assistant",
+  "pluginName": "proactive-assistant",
+  "summary": "Local-first background sidecar and read/draft MCP toolkit scanning Gmail (INBOX, PDF attachments with OCR, stale waiting-on-reply threads, and multi-year obligation audits), Google Drive/Docs/PDFs, multi-calendar Google Calendar, and opt-in",
+  "author": {
+    "login": "fkcurrie",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/72585240?v=4",
+    "url": "https://github.com/fkcurrie"
+  },
+  "repoUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant",
+  "license": "NOASSERTION",
+  "version": "1.3.0",
+  "minAppVersion": null,
+  "sha": "d04990a4afc7b12f7683ea6a18293d92e9b854bd",
+  "release": {
+    "ref": "v1.3.0",
+    "sha": "d04990a4afc7b12f7683ea6a18293d92e9b854bd",
+    "tarballUrl": "https://api.github.com/repos/fkcurrie/antigravity-proactive-assistant/tarball/d04990a4afc7b12f7683ea6a18293d92e9b854bd",
+    "contentTreeSha256": "b4df1d5f44dd8c8b15e779745c2ce82c733a527b7aae351cf7c432176f5e2ff8",
+    "archiveBytes": 100603,
+    "publishedAt": "2026-12-18T04:12:45Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "mcp_stdio",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity",
+    "gemini",
+    "gmail",
+    "google-workspace",
+    "mcp"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-18T04:21:27Z"
+  },
+  "npmCheckedAt": "2026-12-18T06:17:38.646Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-18T06:17:38.646Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "proactive-assistant",
+    "displayName": "Proactive Assistant",
+    "version": "1.3.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "hub",
+        "runtimeName": "proactive-assistant_hub",
+        "transport": "stdio",
+        "command": "/bin/bash",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/run_mcp.sh"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "proactive-safety-guard",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "run_command",
+        "type": "command",
+        "command": "python3 ./scripts/safety_guard.py",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "proactive-assistant",
+        "slashCommand": "/proactive-assistant",
+        "description": "Review and execute proactive background action items discovered across Gmail (including stale waiting-on-reply sent threads), Google Drive/Docs/Sheets/PDFs (including meeting notes and Proactive Inbox drop folders), multi-calendar Google Ca",
+        "disableModelInvocation": false,
+        "file": "skills/proactive-assistant/SKILL.md"
+      },
+      {
+        "name": "proactive-setup",
+        "slashCommand": "/proactive-setup",
+        "description": "Interactive setup wizard for the Proactive Assistant plugin. Use when a user first installs the plugin or asks to configure Gmail IMAP accounts, Google Drive/Docs/Calendar read-only OAuth, the optional Gemini 4 pre-classifier, backlog seedi",
+        "disableModelInvocation": false,
+        "file": "skills/proactive-setup/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/proactive-assistant",
+      "/proactive-setup"
+    ],
+    "mcpServerNames": [
+      "proactive-assistant_hub"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Proactive Assistant — Antigravity Plugin\n\nA local-first **Google Antigravity** plugin, background sidecar scanner, and strictly read-and-draft MCP server that monitors your **Gmail** (INBOX + stale \"waiting-on-reply\" sent threads), **Google Drive / Docs / Sheets / PDFs** (including meeting notes, OCR fallback, and a `Proactive Inbox` drop folder), **Google Calendar** (primary + shared/subscribed calendars), and optional **local drop folders** in the background, performs bounded deep research, and prepares **threaded Gmail reply drafts** and **prep briefs** inside topic-grouped Antigravity conversations — **never sending email or mutating external files automatically**.\n\n```mermaid\nflowchart LR\n    G[\"Gmail IMAP (Multi-Account)<br/>INBOX + Waiting-on-Reply Sent\"] --> S[\"Proactive Scanner Sidecar<br/>(SQLite WAL + Rate Limits)\"]\n    D[\"Google Drive / Docs / PDFs<br/>Comments, Meeting Notes & Drop Folder\"] --> S\n    C[\"Google Calendar (Multi-Calendar)<br/>Primary + Subscribed Prep Window\"] --> S\n    L[\"Local Drop Folder (Opt-In)<br/>PDFs / Scanned Docs (OCR)\"] --> S\n    S --> F1[\"Stage 1: Deterministic Filters<br/>(Draft Guard, Noise, OTP, Quiet Hours)\"]\n    F1 --> F2[\"Stage 2: Zero-Tool Gemini 4<br/>Structured-JSON Pre-Classifier\"]\n    F2 -->|\"Actionable only\"| AGY[\"Topic-Grouped Antigravity Conversation<br/>(proactive-assistant_hub MCP + search_web)\"]\n    AGY --> DR[\"Staged Threaded Gmail Draft<br/>+ Research / Prep Briefing\"]\n    H[\"PreToolUse Safety Hook<br/>(safety_guard.py)\"] -.->|\"Hard-blocks sends/deletes/shares\"| AGY\n```\n\n## Why This Exists\n\nOfficial Google Workspace plugins (`gmail`, `gdrive`, `gdocs`, `gsheets`, `gcalendar`) are great interactive tools when you ask in chat, and built-in `/automation` cron jobs wake an LLM on every tick even when nothing changed. **Proactive Assistant** bridges the gap:\n\n- **Exception-driven background scanning**: A lightweight local Python sidecar polls on a schedule (default 15 min), fingerprints threads/files/events in SQLite, and only wakes an Antigravity agent when something genuinely new and actionable arrives.\n- **Two-stage noise elimination**:\n  1. **Deterministic Stage 1**: Skips self-replied threads, threads where you already started a draft (`[Gmail]/Drafts` collision guard), `List-Unsubscribe`/auto-submitted mail, OTPs, configurable subject/sender regexes, self-only Drive edits, and all-day/declined/solo Calendar blocks.\n  2. **Zero-Tool Gemini 4 Stage 2** (optional): Structured-JSON batch triage (`gemini-4-argon` with `gemini-4-neon` fallback, wrapped in per-run random-nonce XML delimiters) filters out routine FYIs, acknowledgements, and cold outreach before spawning a full conversation.\n- **Intelligent self-maintenance & deep email workflows**:\n  - **Email PDF attachment OCR**: Automatically extracts text (with `tesseract` OCR fallback) from incoming PDF attachments (invoices, quotes, contracts, permits) for both Stage 2 pre-classification and `get_email_thread`.\n  - **External-reply auto-resolution**: Detects when you reply to a tracked thread from your phone or Gmail web, marks the SQLite item and linked deadlines `done`, records positive sender feedback, and auto-archives the Antigravity sidebar chat (never deleting Gmail drafts).\n  - **Commitment & deadline tracker**: Extracts hard due dates/expiries into SQLite and appends concise 48h and 24h reminders into the existing thread conversation — staying strictly read-only on Google Calendar.\n  - **Self-tuning feedback loop**: Feeds recent dismiss/acted-on sender signals into Stage 2 Gemini 4 immediately, and reversibly mutes a sender in Stage 1 after 3+ consecutive dismissals with zero replies (`proactive-assistant feedback`).\n  - **Resumable multi-year obligations audit** (`proactive-assistant audit-history --years 5 --focus obligations`): Sweeps `[Gmail]/All Mail` across accounts for both *You Owe a Reply* and *Waiting on Them*, cross-checked against 5 years of `Sent` headers, writing a single ranked Markdown report so you can cherry-pick specific items to draft (`audit-draft <id>`) with zero sidebar flood.\n- **Four zero-extra-account proactive workflows**:\n  - **Stale \"Waiting-on-Reply\" follow-ups**: Scans sent threads (default 3–14 days old) where the counterparty hasn't replied, skips Calendar RSVPs and polite closings via Stage 1 + Stage 2 Gemini 4, and stages concise nudge drafts.\n  - **Post-meeting notes & action extraction**: Automatically detects Google Meet / Gemini notes Docs in Drive (even when self-owned) and extracts decisions, action items, owners, and follow-up drafts.\n  - **Multi-calendar discovery**: Auto-discovers visible subscribed/shared Google Calendars (filtering out holidays, birthdays/contacts, and week numbers).\n  - **Native PDF + scanned OCR & Drop Folders**: Reads PDFs inside `get_drive_file_content` via `pdftotext`/`pypdf` with automatic `tesseract` OCR fallback for scanned documents, watches a Drive **`Proactive Inbox`** folder, and supports an opt-in local drop folder (`~/Documents/Proactive-Inbox`).\n- **Topic-grouped & thread-continuous sidebar**:\n  - Conversations are automatically sorted into collapsible Antigravity sidebar topic groups (`conversationGroupId`: `work-projects`, `finance-bills`, `home-personal`, `meetings-prep`, `general` — fully customisable via `scanner.topics` in `config.yaml`).\n  - **One living conversation per email thread or Drive document**: when a follow-up reply or new comment arrives on a tracked thread, the scanner continues the existing unarchived conversation via `agentapi send-message` instead of creating duplicate chats.\n- **Bounded deep research**: Each dispatched conversation correlates related emails, Drive docs, and web search within a crisp ~8–12 tool-call budget and lands cleanly in its own Antigravity project with tags (`proactive`, `assistant`, source, `topic:<slug>`, priority).\n- **Defence-in-depth safety**:\n  - **By construction**: The bundled `proactive-assistant_hub` MCP server exposes **11 read/draft/queue tools and zero send, delete, share, or calendar-write tools**.\n  - **Least-privilege sidecar grants**: `sidecars/proactive-scanner/sidecar.json` grants access strictly to those 11 MCP tools — zero unattended shell execution.\n  - **Lifecycle hook (`hooks.json`)**: `PreToolUse` (`scripts/safety_guard.py`) hard-denies outbound email sends (`gmail mutate send*`, `smtplib`) and destructive/sharing Workspace CLI commands during unattended runs, and enforces explicit confirmation (`force_ask`) interactively.\n  - **Prompt-injection fencing**: Untrusted external payloads are always wrapped in cryptographic random-nonce XML tags (`<untrusted_source_data_*>`).\n\n## Platform Support\n\n| Surface | Support |\n| --- | --- |\n| **Antigravity App (Desktop — Linux / macOS)** | Full support: background Sidecar + MCP server + Skills + Rules + Hooks |\n| **Antigravity CLI (`agy`)** | Full interactive support: MCP server + Skills + Rules + Hooks + CLI scanner (`scan`, `queue`, `doctor`) |\n| **Remote Agents (Cloud)** | Not supported (uses a local `stdio` MCP server and local desktop Sidecar) |\n\nRequires **Python 3.11+** (or `uv`). The bundled launcher (`scripts/bootstrap_venv.sh`) automatically creates an isolated virtual environment under `~/.local/share/agy-proactive-assistant/venv` on first run — no manual `pip install` needed.\n\n---\n\n## Installation\n\n### 1. Install the plugin from GitHub\n\n```bash\nagy plugin install https://github.com/fkcurrie/antigravity-proactive-assistant\n```\n\n*(Optional but recommended)* Install Google's official Workspace plugins so you can interactively send approved drafts or edit Docs/Sheets/Slides from the same conversation:\n\n```bash\nagy plugin install gmail gdrive gdocs gsheets gslides gcalendar\n```\n\n### 2. Run Guided Setup (`/proactive-setup` or CLI)\n\nIn Antigravity chat, run `/proactive-setup`, or configure directly in your terminal:\n\n```bash\nCLI=\"$HOME/.gemini/config/plugins/proactive-assistant/scripts/run_cli.sh\"\n\n# 1. Initialise ~/.config/agy-proactive-assistant/config.yaml (0600) & SQLite WAL DB\n\"$CLI\" init\n\n# 2. Add one or more Gmail / Google Workspace accounts\n\"$CLI\" add-account \\\n  --email you@example.com \\\n  --name primary \\\n  --user-name \"Your Name\" \\\n  --timezone \"America/New_York\" \\\n  --draft-account\n\n# 3. Store Google App Password (from https://myaccount.google.com/apppasswords)\n\"$CLI\" set-imap-password --account you@example.com\n\n# 4. (Optional) Store GEMINI_API_KEY for the Stage 2 Gemini 4 pre-classifier\n#    (Or configure Vertex AI / set classifier.enabled: false in config.yaml)\n\"$CLI\" set-api-key\n\n# 5. (Optional) Authorise read-only Google Drive, Docs, Sheets & Calendar OAuth\n\"$CLI\" auth-google \\\n  --account you@example.com \\\n  --client-secret /path/to/client_secret.json \\\n  --copy-client-secret\n```\n\n> **Headless / SSH OAuth**: Pass `--print-url` to generate a PKCE consent URL you can open on any device, then complete with `--complete-url \"<redirect_url>\"`.\n\n### 3. Verify, Calibrate & Enable the Sidecar\n\n```bash\n# Check every configured connection (read-only)\n\"$CLI\" doctor\n\n# Preview what would be dispatched without touching SQLite or opening conversations\n\"$CLI\" scan --dry-run\n\n# Mark existing 48-hour backlog as seen so only newly arriving items open conversations\n\"$CLI\" scan --seed\n```\n\nTo test a single item end-to-end before turning on continuous scanning:\n\n```bash\n\"$CLI\" queue\n\"$CLI\" dispatch-one <item_id> --force\n```\n\nFinally, enable the **Proactive Scanner** sidecar in **Antigravity App** (or set `\"enabled\": true` under `\"sidecars\".\"proactive-assistant/proactive-scanner\"` in `~/.gemini/config/config.json`).\n\n---\n\n## Configuration Reference\n\nUser configuration lives at `~/.config/agy-proactive-assistant/config.yaml` (`0600`, reloaded automatically every scan cycle) and secrets at `~/.config/agy-proactive-assistant/.env` (`0600`). See [config.example.yaml](config.example.yaml) for every option, including:\n\n- `scanner.poll_interval_seconds` (default `900` = 15 min)\n- `scanner.max_dispatches_per_cycle` (default `3`) & `max_dispatches_per_day` (default `15`)\n- `scanner.quiet_hours_start` / `quiet_hours_end` (default `23`–`7` local time)\n- `scanner.continue_existing_thread` (default `true`), `scanner.assign_topic_group` (default `true`), `scanner.auto_resolve_external_replies` (default `true`), & `scanner.auto_archive_resolved_conversations` (default `true`)\n- `scanner.topics` (custom topic slugs with keyword, sender-domain, or source rules; also passed to the Gemini 4 pre-classifier)\n- `email.extract_pdf_attachments` (default `true`, `max_pdf_attachment_bytes: 10000000`, `max_pdfs_per_message: 2`)\n- `deadlines.enabled` (default `true`, `nudge_hours: [48, 24]`) & `feedback.enabled` (default `true`, `auto_mute_threshold: 3`)\n- `email.skip_if_draft_exists` (default `true`), `email.deduplicate_across_accounts` (default `true`), & `email.scan_waiting_sent` (default `true`, `waiting_min_days: 3`, `waiting_max_days: 14`)\n- `email.ignore_subject_patterns` & `email.ignore_sender_patterns` (custom regex ignore lists)\n- `google_workspace.drive.scan_meeting_notes` (default `true`) & `drop_folder_names` (default `[\"Proactive Inbox\"]`)\n- `google_workspace.calendar.include_subscribed_calendars` (default `true`) & `calendar_ids`\n- `local_drop.enabled` (default `false` — opt-in local folder watcher for `~/Documents/Proactive-Inbox`, supports PDF + optional `pdftotext`/`pdftoppm`/`tesseract` OCR)\n- `classifier.backend`: `\"gemini_api\"` (default), `\"vertex\"`, or `classifier.enabled: false`\n\n## Development & Testing\n\n```bash\npython3 -m venv .venv\n.venv/bin/pip install -e \".[dev]\"\n.venv/bin/pytest -v\n.venv/bin/ruff check src tests scripts\nagy plugin validate --strict .\n```\n\n## Licence\n\nLicensed under the [Apache License 2.0](LICENSE).\n",
+  "latestReleaseNotes": "## What's New in v1.3.0\n\n1. **Email PDF Attachment Extraction & OCR** (`email.extract_pdf_attachments`):\n   - Automatically extracts text (with scanned `tesseract` OCR fallback) from incoming PDF attachments (invoices, quotes, permits, contracts) using `BODYSTRUCTURE` size-gating, surfacing extracted text in both Stage 2 pre-classification and `get_email_thread`.\n\n2. **Auto-Resolution Sync & Sidebar Cleanup** (`scanner.auto_resolve_external_replies`, `auto_archive_resolved_conversations`):\n   - Detects when you reply externally (from your phone or Gmail web) to a tracked thread, automatically marks SQLite queue items and linked deadlines `done`, records positive sender feedback, and archives the Antigravity sidebar conversation — never deleting Gmail drafts.\n\n3. **Commitment & Deadline Tracker** (`deadlines.enabled`, `proactive-assistant deadlines`):\n   - Extracts concrete upcoming due dates/expiries (expiring quotes, invoice due dates, filings) during Stage 2 classification and appends concise **48h** and **24h** reminders onto the existing Antigravity conversation (strictly read-only on Google Calendar).\n\n4. **Self-Tuning Sender Feedback Loop** (`feedback.enabled`, `proactive-assistant feedback`):\n   - Tracks dismissals vs. acted-on replies per sender in SQLite, injects preference signals into Stage 2 Gemini 4 immediately, and reversibly mutes a sender in Stage 1 after 3+ consecutive dismissals with zero replies.\n\n5. **Resumable Multi-Year Email Archaeology Audit** (`proactive-assistant audit-history`, `audit-draft <id>`):\n   - Sweeps `[Gmail]/All Mail` across accounts for both **You Owe a Reply** and **Waiting on Them**, cross-checks multi-year `Sent` headers per contact, checkpoints every batch into SQLite, and generates a single ranked Markdown report with configurable focus profiles (`--focus obligations|relationships|all`) — zero sidebar or Drafts flood.",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell",
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 6,
+      "medium": 3,
+      "low": 1
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"proactive-safety-guard\" executes a shell command on PreToolUse (matcher: run_command).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "python3 ./scripts/safety_guard.py",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/hooks.json#L9"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/proactive_assistant/dispatcher.py",
+        "line": 404,
+        "snippet": "proc = subprocess.run( cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=timeout, check=False, )",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/dispatcher.py#L404"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/proactive_assistant/dispatcher.py",
+        "line": 463,
+        "snippet": "proc = subprocess.run( cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=timeout, check=False, )",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/dispatcher.py#L463"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/proactive_assistant/pdf_extract.py",
+        "line": 22,
+        "snippet": "proc = subprocess.run( [bin_path, \"-f\", \"1\", \"-l\", str(max_pages), \"-layout\", str(pdf_path), \"-\"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20, check=False",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/pdf_extract.py#L22"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/proactive_assistant/pdf_extract.py",
+        "line": 66,
+        "snippet": "proc = subprocess.run( [pdftoppm, \"-png\", \"-r\", \"150\", \"-f\", \"1\", \"-l\", str(max_pages), str(pdf_path), str(prefix)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, chec",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/pdf_extract.py#L66"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/proactive_assistant/pdf_extract.py",
+        "line": 81,
+        "snippet": "t_proc = subprocess.run( [tesseract, str(png), \"stdout\", \"--psm\", \"6\"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20, check=False, )",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/pdf_extract.py#L81"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/proactive_assistant/dispatcher.py",
+        "line": 157,
+        "snippet": "with urllib.request.urlopen(req, timeout=timeout) as resp:",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/dispatcher.py#L157"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/proactive_assistant/history_audit.py",
+        "line": 844,
+        "snippet": "output_path.write_text(report_md, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/history_audit.py#L844"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/proactive_assistant/pdf_extract.py",
+        "line": 116,
+        "snippet": "pdf_path.write_bytes(pdf_bytes)",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/src/proactive_assistant/pdf_extract.py#L116"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "rules/AGENTS.md",
+        "line": 6,
+        "snippet": "- During unattended background runs, use **only** the `proactive-assistant_hub` MCP tools (`get_email_thread`, `search_mail`, `stage_gmail_draft`, `search_drive_files`, `get_drive_",
+        "githubBlobUrl": "https://github.com/fkcurrie/antigravity-proactive-assistant/blob/d04990a4afc7b12f7683ea6a18293d92e9b854bd/rules/AGENTS.md#L6"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.3.0",
+      "sha": "d04990a4afc7b12f7683ea6a18293d92e9b854bd",
+      "scannedAt": "2026-12-18T06:17:38.646Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
