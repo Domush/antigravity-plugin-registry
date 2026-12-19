@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 2,
+  "id": "richuff/agy-ssh",
+  "name": "SSH Manager",
+  "pluginName": "agy-ssh",
+  "summary": "SSH server manager with long-lived persistent shell sessions and MCP tools for Antigravity. Preserves working directory and environment variables across commands until Antigravity restart. Supports interactive sidebar terminal and chat MCP ",
+  "author": {
+    "login": "richuff",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/162144087?v=4",
+    "url": "https://github.com/richuff"
+  },
+  "repoUrl": "https://github.com/richuff/agy-ssh",
+  "license": "UNKNOWN",
+  "version": "2.1.0",
+  "minAppVersion": null,
+  "sha": "f26ee853bb38df7854eb0250dd7018df0b94c16b",
+  "release": {
+    "ref": "main",
+    "sha": "f26ee853bb38df7854eb0250dd7018df0b94c16b",
+    "tarballUrl": "https://api.github.com/repos/richuff/agy-ssh/tarball/f26ee853bb38df7854eb0250dd7018df0b94c16b",
+    "contentTreeSha256": "1fc4094a4052d2a817f1bf48d8bef068a9524acb7c0631c926ed9a56d8345c6b",
+    "archiveBytes": 210266,
+    "publishedAt": "2026-12-18T07:46:16Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "mcp_stdio",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ssh",
+    "mcp",
+    "remote",
+    "server",
+    "terminal",
+    "session",
+    "devops",
+    "local",
+    "antigravity",
+    "mcp-server"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-18T07:46:19Z"
+  },
+  "npmCheckedAt": "2026-12-19T12:15:21.165Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-19T12:15:20.971Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-ssh",
+    "displayName": "SSH Manager",
+    "version": "2.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "ssh-manager",
+        "runtimeName": "agy-ssh_ssh-manager",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "mcp-server.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "agy-ssh",
+        "slashCommand": "/agy-ssh",
+        "description": "Manage and execute commands on remote SSH servers using persistent sessions and MCP tools. Connect to servers, run commands with context and environment retention, monitor system health, and manage sessions across Antigravity chat and sideb",
+        "disableModelInvocation": false,
+        "file": "skills/agy-ssh/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/agy-ssh"
+    ],
+    "mcpServerNames": [
+      "agy-ssh_ssh-manager"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-ssh\n\n> **🌐 [中文版 / Chinese Documentation](./README.zh-CN.md)**\n\nAn embedded SSH server manager and persistent shell session environment for Google Antigravity. Provides a dedicated **SSH Manager** sidebar panel, an interactive Linux-style terminal, and a comprehensive **Model Context Protocol (MCP)** toolset for AI agents.\n\nAll data is processed strictly locally; the internal API listens exclusively on `127.0.0.1`.\n\n---\n\n## Key Features\n\n- **Long-lived Persistent Shell Sessions**:\n  - Sessions stay active in-memory **until Antigravity restarts**.\n  - **Full state retention**: continuous commands retain working directory (`cd /path`), exported environment variables (`export KEY=val`), activated Python virtual environments (`source venv/bin/activate`), and custom shell aliases.\n  - Built-in 15-second SSH2 keepalive ping prevents idle dropouts from firewalls or remote hosts.\n  - Automatic reconnection ensures sessions are available on-demand.\n  - Shell file descriptors **8 and 9 are reserved** for command completion markers. Redirecting stdout/stderr is supported; closing or reassigning the reserved descriptors can cause a command timeout and connection reset. Output from background jobs is not isolated between commands.\n\n- **Unified Session Pool & Realtime Execution Mirroring**:\n  - The sidebar Web UI terminal and AI chat agents (via MCP) **share the same connection and session pool**.\n  - Central in-memory log buffer records all command executions and outputs.\n  - MCP tool executions from the chat window stream into the corresponding server terminal in real-time with zero extraneous blank lines, matching standard Linux console output format:\n    ```bash\n    user@remote-host:/var/www$ git status\n    On branch main\n    nothing to commit, working tree clean\n    ```\n\n- **Deep Model Context Protocol (MCP) Integration**:\n  - Automatically registers the `ssh-manager` MCP server with eager and lazy-loaded tools for chat and background agents:\n    - `ssh_list_servers`: List configured SSH servers.\n    - `ssh_session_start`: Spawn an interactive persistent shell on a target server.\n    - `ssh_session_send`: Execute commands in a persistent session while preserving `cwd` and environment.\n    - `ssh_session_list`: Inspect active sessions, including working directories, uptime, and idle duration.\n    - `ssh_session_close`: Terminate specific or all active sessions.\n    - `ssh_execute`: One-shot remote execution (transparently reuses active persistent sessions).\n    - `ssh_health_check`: Retrieve CPU, memory, disk usage, and system load.\n    - `ssh_connection_status`: Check and manage the underlying SSH pool.\n    - `ssh_upload` / `ssh_download`: High-speed SFTP file transfers.\n    - `ssh_history`: View audited command execution logs.\n\n- **Server & Credential Management**:\n  - Automatically parses and imports host definitions from `~/.ssh/config`.\n  - Supports private keys (with passphrase) and password credentials.\n  - Sensitive credentials are encrypted locally using AES-256-GCM.\n  - Clean search bar with instant autocomplete and focus ring optimization.\n\n- **Safety Guardrails & Local Audit**:\n  - Intercepts destructive patterns (e.g., `rm -rf /`, `mkfs`, `dd of=/dev/*`, fork bombs, accidental `shutdown`/`reboot`).\n  - Full audit trail recorded in `~/.agy-ssh/audit.log`.\n\n---\n\n## Installation\n\n### From Antigravity Plugin Manager or CLI\n\nInstall directly from the GitHub repository:\n\n```bash\nagy plugin install https://github.com/richuff/agy-ssh\n```\n\nOr clone into your local Antigravity plugin directory:\n\n```bash\n# Windows\ngit clone https://github.com/richuff/agy-ssh.git %USERPROFILE%\\.gemini\\config\\plugins\\agy-ssh\n\n# Linux / macOS\ngit clone https://github.com/richuff/agy-ssh.git ~/.gemini/config/plugins/agy-ssh\n```\n\nRestart Antigravity or reload plugins. The **SSH Manager** item will appear in your Antigravity navigation menu.\n\n---\n\n## Architecture\n\n```\nagy-ssh/\n├── mcp-server.mjs          # MCP Server (Stdio JSON-RPC 2.0 for Chat & Agent tools)\n├── mcp_config.json         # MCP service registration descriptor\n├── plugin.json             # Antigravity plugin manifest\n├── skills/\n│   └── agy-ssh/\n│       └── SKILL.md        # Agent workflow guide and instruction rules\n└── sidecars/ssh-panel/\n    ├── bootstrap.mjs       # Process supervisor: launches HTTP backend & CDP injector\n    ├── server.mjs          # Persistent local HTTP API daemon (127.0.0.1:18761)\n    ├── main.mjs            # CDP injector injecting UI into Antigravity\n    ├── panel.js            # Frontend terminal, server manager & session viewer\n    └── sidecar.json        # Sidecar process configuration\n```\n\n---\n\n## MCP Tools Reference\n\nWhen chatting with Antigravity models or delegating to agents, the following tools are available out-of-the-box:\n\n| Tool | Parameters | Description |\n|---|---|---|\n| `ssh_list_servers` | None | Lists all saved and imported SSH servers |\n| `ssh_session_start` | `server`, `name` (optional), `alias` (optional) | Starts a persistent shell session and returns ID + short alias |\n| `ssh_session_send` | `session`, `command`, `timeout`, `verbose`, `maxOutputChars` | Sends a command to a persistent session (ID or alias) |\n| `ssh_session_list` | `server` (optional) | Lists active persistent sessions with alias, cwd, and status |\n| `ssh_session_close` | `session` | Closes a specific session (ID or alias) or `'all'` |\n| `ssh_execute` | `server`, `command`, `cwd`, `timeout`, `verbose`, `maxOutputChars` | Executes command on remote server (reuses session by default) |\n| `ssh_exec_batch` | `server`, `commands[]`, `timeout`, `stopOnError`, `maxOutputChars` | Executes up to 20 commands sequentially with per-command exit codes |\n| `ssh_health_check` | `server`, `detailed` | Inspects remote CPU, memory, disk, and load |\n| `ssh_upload` | `server`, `localPath`, `remotePath` | SFTP upload local file to remote host |\n| `ssh_download` | `server`, `remotePath`, `localPath` | SFTP download remote file to local machine |\n| `ssh_history` | `limit`, `server`, `search`, `success` | Views command execution and audit log |\n\n---\n\n## Local HTTP API Endpoints\n\nThe internal daemon runs locally on `127.0.0.1:18761`:\n\n| Endpoint | Method | Purpose |\n|---|---|---|\n| `/api/status` | GET | Service status, server count, and active session count |\n| `/api/servers` | GET, POST, PUT, DELETE | Server configuration management |\n| `/api/servers/import-ssh` | POST | Incrementally import hosts from `~/.ssh/config` |\n| `/api/credentials` | GET, POST, DELETE | Credential and auth profile management |\n| `/api/exec/batch` | POST | Execute multiple commands sequentially in one session |\n| `/api/terminal/logs` | GET, DELETE | Query or clear in-memory terminal logs |\n| `/api/files/*` | GET, POST | Remote file explorer (`list`, `upload`, `mkdir`, `delete`, `read`) |\n| `/api/known-hosts/remove` | POST | Reset a host fingerprint in both trust stores; requires `host` and explicit `port` (1–65535) |\n| `/api/exec` | POST | Execute command via persistent session pool |\n| `/api/sessions/start` | POST | Explicitly spawn interactive persistent session |\n| `/api/sessions/send` | POST | Send command to persistent session `{ session, command }` |\n| `/api/sessions/list` | GET, POST | Query active sessions, CWD, and idle time |\n| `/api/sessions/close` | POST | Close persistent session |\n| `/api/connection/status`| POST | Inspect or reconnect connection pool |\n| `/api/health-check` | POST | Retrieve CPU, memory, disk & system load |\n| `/api/sftp/upload` | POST | SFTP file upload `{ server, localPath, remotePath }` |\n| `/api/sftp/download` | POST | SFTP file download `{ server, remotePath, localPath }` |\n| `/api/history` | GET | Full command history by default; `?view=commands` returns `{ ok: true, commands: [...] }` with the first 20 unique nonempty commands in existing newest-first order, without output/metadata |\n| `/api/test` | POST | Test connectivity and credentials `{ server }` |\n\nSafety and lifecycle notes:\n- Online `/api/files/read` and `/api/files/download` accept regular files only, enforce a 10 MiB limit while reading, and stop stalled downloads after 30 seconds. These limits do not apply to the local-path `/api/sftp/download` tool.\n- Changing authentication fields or deleting a credential role closes affected active and in-flight sessions. Reconnect to use the current credentials; a display-name-only role edit does not interrupt sessions.\n- Creating a credential without an explicit ID uses a random `cred-<UUID>` identity, not a timestamp. Same-millisecond requests and clock rollback cannot silently overwrite a previous credential; an accidental generated-ID collision returns HTTP 409 without saving or disconnecting sessions. Existing IDs (including timestamp IDs) and explicit-ID edit/upsert/delete behavior remain supported; no migration is required. This prevents future collision overwrites, not recovery of data already overwritten by older versions. Run `node --test tests/credential-id-regressions.test.mjs` for the deterministic and local-HTTP regressions.\n- Renaming a server preserves established sessions but cancels in-flight connections under the old name; retry with the new name.\n- One-shot ssh2 execution contains stdout/stderr channel errors and synchronous exec setup exceptions, retains already-decoded output on failures, and settles immediately if the connection closes before command completion. A late ready event after timeout cannot dispatch the command; an exec channel returned after expiry is closed and late errors are absorbed. No command replay is added. A command already dispatched before the deadline may still run remotely; this is not a remote-cancellation guarantee or a redesign of persistent sessions. Regression: `node --test tests/oneshot-lifecycle.test.mjs`.\n- Persistent-shell channel/connection failures are handled during initialization, idle periods and running commands. Failed initialization clears its deadline, fallback timer and data listener; late ready/shell callbacks cannot resurrect the failed connection. A dispatched command returns failure with captured output immediately instead of waiting for its full timeout, and is not replayed or sent through one-shot fallback. Only queued, not-yet-run commands reconnect on a fresh transport; stale events are ignored. Reconnection can lose shell cwd/environment state, and transport closure does not guarantee remote process cancellation. Regression: `node --test tests/persistent-transport.test.mjs`.\n- File-list, Base64-upload, and mkdir operations release acquired SFTP subsystems when they succeed or fail, including path-resolution errors and synchronous transport exceptions. Listing releases its subsystem before Shell fallback. SFTP-open failures clear acquisition timers, and handles delivered after an open timeout are closed. Cleanup does not close the shared persistent SSH session; this does not add operation deadlines for unresponsive list/upload/mkdir callbacks.\n- When SFTP directory listing falls back to a shell, browsing runs in a subshell so it does not change the persistent terminal working directory. Failure to enter the requested directory is an error; `ls` option compatibility retries stay inside the requested directory and cannot silently list the original directory instead.\n- File-manager paths and new directory names are literal: leading/trailing spaces and tabs are preserved instead of trimmed. This prevents operations from silently targeting a whitespace-stripped neighbor. Empty deletion paths remain invalid; remove accidental whitespace explicitly when typing paths. This does not add support for arbitrary non-UTF-8 filesystem names.\n- File deletion resolves the parent directory on the remote filesystem, preserving symlink/`..` semantics without following the final symlink. Paths ending in `.` or `..` are rejected. Host-key resets preserve other aliases sharing the same known_hosts row and do not remove revocation policy records.\n\n### Identity isolation and response handling\n\n- Loading malformed, unreadable, or structurally invalid server/credential JSON fails explicitly without first-run import or overwriting the file. Only missing files use defaults; dangling config symlinks are errors. Invalid private host-pin JSON rejects host verification instead of restarting TOFU. New/reset pins update their cache only after successful persistence. Corrupt history is reported on explicit reads; post-command history logging skips the damaged file without triggering command fallback. After repairing an initially unreadable/invalid file, retry the operation. These checks do not hot-reload already cached valid files.\n- Delayed history writes contain filesystem failures instead of terminating the daemon. A failed flush logs an error and keeps the bounded in-memory history dirty; the next recorded command or normal shutdown retries it, without a background retry loop. Shutdown still closes SSH/HTTP resources if the final write fails. This is best-effort persistence: history remaining unwritten at process exit is lost, and this does not add crash durability. Regression: `node --test tests/history-write-regressions.test.mjs`.\n- Server and credential configuration is read as detached snapshots and published to the in-memory cache only after the file replacement succeeds. Failed saves leave the last committed cache unchanged and do not trigger session invalidation. Saving a new credential and binding it to a server spans two files, not a crash-atomic transaction: a binding failure attempts credential rollback; if rollback also fails, the API reports it explicitly and an unbound credential may remain.\n- Session IDs are generated by the backend; passing an `id` to session creation is rejected with HTTP 400. Use `alias` for a client-selected label. Disconnect cancels both connected and connecting sessions; its `closed` count includes cancelled in-flight connections.\n- Default-session reuse requires the same authentication identity (credential role, username, key path, and decrypted password). Conflicting identities receive HTTP 409 without fallback: disconnect the old session or explicitly create a separate session. Explicit session IDs retain their identity; conflicting authentication overrides are rejected.\n- The sidecar supervisor waits for its direct API/injector children to exit before normal shutdown completes. It requests termination, force-kills remaining children after 2 seconds, and reports failure with a nonzero exit if they still have not exited after another second. Child launch errors are handled explicitly. This does not guarantee cleanup if the supervisor itself is force-killed or of arbitrary descendant processes.\n- The panel injector bounds DevTools discovery responses to 4 MiB and a 4-second total HTTP deadline, including trickling responses. CDP close/error immediately rejects pending requests; failed injection closes the old socket before retrying. These recovery limits are separate from SSH command timeouts.\n- Malformed request URLs return HTTP 400. Unexpected request-handler rejections are contained at the HTTP boundary; failures after headers have been sent terminate only the affected response.\n- JSON request bodies must be objects (an empty body is treated as `{}`). Ordinary routes accept up to 1 MiB; Base64 file uploads retain their explicit 80 MiB limit. Body reception has a 30-second total deadline, including trickling uploads. Invalid bodies, receive timeouts, and oversized bodies return HTTP 400, 408, and 413 respectively.\n- MCP backend HTTP responses are UTF-8 decoded across chunk boundaries, capped at 32 MiB, and use a total request deadline (including time receiving the response). Truncated responses fail rather than leaving calls pending.\n- Terminal log responses include an opaque `cursor` and a `reset` flag. Send the returned cursor in the next GET `/api/terminal/logs?server=...&cursor=...`, including after empty pages. New panel versions use monotonic sequence numbers instead of wall-clock timestamps, so same-millisecond entries and clock rollback do not skip retained logs. Restarting the backend or clearing a server rotates its stream epoch; `reset: true` means replace the displayed history. The legacy `since` timestamp filter remains available with its existing semantics, but new clients should use cursors. History remains bounded by the configured in-memory log limit; cursors do not recover evicted entries.\n- Terminal polls are single-flight per current selection; stale terminal/directory responses cannot replace newer results. Empty online downloads are supported.\n\n### Panel responsiveness\n\n- Delayed upload/mkdir/delete completions refresh the directory only if their originating server is still selected; the remote operation itself is not cancelled on selection changes. Log polls that finish while the panel is closed discard the response before changing the DOM/prompt/cursor, so an unopened view does no late rendering and retained logs can be retried on reopening. Regression reproduction: `node tests/browser/panel-async-boundaries.mjs`.\n\n**Current optimization round: closed after the consolidated review.** See [PERFORMANCE.md](PERFORMANCE.md) for the reviewed paths, measured results, reproduction commands and known boundaries. Further changes should be driven by a reproducible bottleneck/profile, not an indefinite list of speculative micro-optimizations.\n\n- The closing pass reuses one natural-sort collator per remote directory listing, skips unchanged full-control/pagination property writes, and short-circuits server name/group search matches before formatting addresses. Sort order, control behavior and rendered snapshots match the baseline. Run all optional browser checks together with `npm run test:browser` after the documented runtime setup.\n\n- Sidebar/file-pane drag updates are coalesced into one write per animation frame; releasing the pointer flushes and saves the final pending size. Unchanged clamped sizes do not write styles again.\n- Terminal log entries are built off-DOM and inserted as one batch. The panel deduplicates and applies its retention limit before ANSI conversion/DOM construction, avoiding work for entries that would immediately be trimmed. The cursor still advances across the full response; backend history retention is unchanged. Empty/duplicate-only polls avoid scroll-layout reads, and unchanged prompts avoid rebuilding HTML. Log polling pauses while the document is hidden and resumes immediately when visible; this does not disconnect SSH sessions.\n- Identical directory loads for the current selection share their latest in-flight request. Completed requests are not cached, so an explicit refresh still fetches fresh contents.\n- Directories larger than 200 entries use local previous/next pages of at most 200 entries plus the parent row. Counts cover the entire listing, ordering is unchanged, and page turns reuse the loaded snapshot without API calls. Fresh listings (including refreshes after file operations) start at the first page. Paging is hidden while loading or after an error. This bounds row DOM/formatting work, not network payload or in-memory listing size; browser Find searches only the mounted page.\n- Command typing updates only command availability instead of refreshing all panel controls. Server search coalesces input events to the next animation frame using the latest query. Unchanged server-list markup preserves existing rows/focus, and unchanged connection indicators avoid attribute writes. This does not cache API responses or change connection-test behavior; filtering/markup generation and state scans still scale with the number of servers.\n- Download Base64 conversion processes at most 1 MiB of encoded characters per chunk, yielding between chunks with `scheduler.yield()` or a timer fallback. Supported browsers use `Uint8Array.fromBase64`; older browsers use bounded `atob`/copy loops. This avoids one full-file JS byte-copy task, but still receives/parses the complete JSON response and allocates the full output array/Blob. It is not streaming; legacy timer yielding can increase total conversion latency.\n- Log entries with at least 4,096 combined cleaned stdout/stderr characters use text nodes for their bodies when neither stream contains ESC, CR or NUL. This avoids HTML escaping/parsing for long plain text while keeping literal markup inert. Small messages and control/ANSI-containing entries retain the original HTML conversion path; output is not truncated beyond existing edge-newline trimming. This does not bound layout/paint cost or virtualize long output.\n- Once the host sidebar is available, menu recovery observes child-list changes only on the navigation element and its ancestor chain, not the whole document subtree. Missing sidebars temporarily use broad discovery, narrowing again after remount; structural ancestor changes refresh the scope. Startup retries, periodic missing-menu checks and visibility recovery remain. This avoids unrelated deep editor/log mutation records in steady state, not all observer activity.\n- The recent-command menu requests the compact `/api/history?view=commands` view rather than full history output/metadata. It accepts legacy full-history responses from older backends, preserves unchanged buttons/focus, and ignores stale responses. Every load still requests fresh data; this does not cache API results or change the default full-history/MCP response, history retention, or initial disk read/parse.\n- Hidden documents cancel log polling, menu keepalive/startup-retry intervals and pending menu repairs instead of merely skipping work inside timer callbacks. Visibility restore mounts/checks the menu immediately and syncs an open terminal, then re-arms one interval per task. Visible log cadence stays at 1.2 seconds; closing the panel stops log polling. Cleanup prevents stale open/resume callbacks from re-arming maintenance. This does not stop SSH commands/transfers, disconnect sessions, or cancel every API/deadline/one-shot timer.\n- Backend cursor-based terminal log queries locate the unread tail from the end of the retained, sequence-ordered list, stopping at the first already-read entry. Idle queries inspect at most one entry; a small delta inspects the new entries plus one boundary rather than the entire history. API responses, ordering, retention, stream-reset handling and legacy timestamp queries remain unchanged. This reduces selector scans, not poll frequency, response payload or JSON serialization; full/reset responses still return all retained logs.\n- Server-list rendering lazily builds a credential-ID index scoped to that one render, sharing it between username/address search and row markup. This replaces repeated linear credential searches in large lists while preserving session-username priority, the first duplicate-ID match and fallback users. Each render sees fresh snapshots and in-place edits; standalone current-server formatting remains a direct lookup. The temporary Map costs O(credential count) space/build work when used, so small lists or early matches do not imply a speedup. No cross-render/API cache is added.\n- Run `npm test` for deterministic regressions. An optional Linux x64 Chromium comparison with a mocked API is documented in [tests/browser/README.md](tests/browser/README.md). Its operation counts are not a production FPS guarantee.\n\n---\n\n## Session tabs and file previews\n\n- Terminal tabs select independent persistent sessions. Commands explicitly target the selected session and retain credential checks; a failed session start does not retry through another execution mode. Persistent MCP exec/batch logs carry session identity so they appear in the matching tab.\n- File operations use the selected session (including its relative-path context). Switching tabs does not cancel an already-issued operation; late directory/log/preview responses cannot replace another tab's view.\n- Click a file to preview text/code or supported images. Preview reads are capped at **512 KiB**, including when directory metadata is missing or stale. Text views mount at most **3,000 lines** with an explicit notice; copy/download preserves the complete accepted file. Larger or binary files can be downloaded using the title-bar icon; normal downloads retain the existing 10 MiB limit. Highlighting is heuristic, not a language parser or terminal emulator.\n- Preview image object URLs are released on replacement, close and cleanup. The injected panel version is `20261201-v24` so an older same-port panel is replaced during reinjection.\n\n## Release readiness\n\nSee [RELEASE_GATE.md](RELEASE_GATE.md) for the scope freeze and required Linux/Windows Node 22/24 checks, explicit skip coverage, browser comparisons and real Antigravity/SSH acceptance checklist. Passing Linux/mock tests alone is not release approval; this repository version is not automatically tagged or declared stable by a test count.\n\n## License\n\n[MIT License](LICENSE) © [richuff](https://github.com/richuff)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "credential_access",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 4,
+      "high": 2,
+      "medium": 11,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_CREDENTIAL_PATH",
+        "severity": "critical",
+        "layer": "code",
+        "capability": "credential_access",
+        "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
+        "file": "sidecars/ssh-panel/panel.js",
+        "line": 2647,
+        "snippet": "<input class=\"no-focus-ring\" name=\"identityFile\" value=\"${esc(credential.identityFile)}\" placeholder=\"~/.ssh/id_ed25519\">",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/panel.js#L2647"
+      },
+      {
+        "id": "CODE_CREDENTIAL_PATH",
+        "severity": "critical",
+        "layer": "code",
+        "capability": "credential_access",
+        "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 165,
+        "snippet": "/* ---------------- 首次/增量从 ~/.ssh/config 导入 (支持 Include 与 ProxyJump) ---------------- */",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L165"
+      },
+      {
+        "id": "CODE_CREDENTIAL_PATH",
+        "severity": "critical",
+        "layer": "code",
+        "capability": "credential_access",
+        "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 437,
+        "snippet": "console.warn(`[agy-ssh] 主机密钥与 ~/.ssh/known_hosts 不匹配 (${hostId})，已拒绝连接！`);",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L437"
+      },
+      {
+        "id": "CODE_CREDENTIAL_PATH",
+        "severity": "critical",
+        "layer": "code",
+        "capability": "credential_access",
+        "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 2675,
+        "snippet": "// 同步清理系统 ~/.ssh/known_hosts",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L2675"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "sidecars/ssh-panel/bootstrap.mjs",
+        "line": 32,
+        "snippet": "p = spawn(process.execPath, [path.join(__dirname, file)], { stdio: \"inherit\", windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/bootstrap.mjs#L32"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 531,
+        "snippet": "const p = spawn(\"ssh\", args, { windowsHide: true });",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L531"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/ssh-panel/main.mjs",
+        "line": 67,
+        "snippet": "const req = http.get(url, (res) => { response = res; let body = \"\"; let bytes = 0; res.setEncoding(\"utf8\"); res.on(\"error\", finish); res.on(\"aborted\", () => finish(new Error(\"DevTo",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/main.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/ssh-panel/main.mjs",
+        "line": 123,
+        "snippet": "const ws = new WebSocket(this.wsUrl);",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/main.mjs#L123"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/ssh-panel/panel.js",
+        "line": 1074,
+        "snippet": "const response = await fetch(API + path, { method: opts.method || \"GET\", headers: { \"Content-Type\": \"application/json\", ...(API_TOKEN ? { \"X-Agy-Ssh-Token\": API_TOKEN } : {}), }, b",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/panel.js#L1074"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 137,
+        "snippet": "writeFileSync(temp, JSON.stringify(obj, null, 2), { encoding: \"utf8\", flag: \"wx\" });",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L137"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 140,
+        "snippet": "rmSync(temp, { force: true });",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L140"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 254,
+        "snippet": "try { appendFileSync(AUDIT_LOG, JSON.stringify({ at: Date.now(), ...entry }) + \"\\n\"); }",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L254"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 1288,
+        "snippet": "fs.writeFile(file, JSON.stringify(payload), () => {});",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L1288"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 2462,
+        "snippet": "sftp.writeFile(fullRemotePath, buf, (err) => { if (err) reject(err); else resolve(); });",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L2462"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 2687,
+        "snippet": "writeFileSync(kh + \".agy-ssh.bak\", lines.join(\"\\n\"));",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L2687"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 2688,
+        "snippet": "writeFileSync(kh, kept.join(\"\\n\"));",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L2688"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/ssh-panel/server.mjs",
+        "line": 2722,
+        "snippet": "try { writeFileSync(PORT_FILE, JSON.stringify({ port: PORT, pid: process.pid, token: API_TOKEN })); } catch (e) {}",
+        "githubBlobUrl": "https://github.com/richuff/agy-ssh/blob/f26ee853bb38df7854eb0250dd7018df0b94c16b/sidecars/ssh-panel/server.mjs#L2722"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "2.1.0",
+      "sha": "f26ee853bb38df7854eb0250dd7018df0b94c16b",
+      "scannedAt": "2026-12-19T12:15:20.971Z",
+      "riskTier": "high",
+      "capabilities": [
+        "credential_access",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
