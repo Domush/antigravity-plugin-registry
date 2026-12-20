@@ -3,7 +3,7 @@
   "alg": "Ed25519",
   "keyId": "39619f51b6d74dfa",
   "file": "index-v2.json",
-  "signedAt": "2026-12-19T18:13:15.668Z",
-  "sha256": "11e7c63cefd3431637d5b352743557c6ddf32b3f658bd919e19c5053ca82b66d",
-  "signature": "d56zh/YS8vT0Lbsmg4/FxZzPrCRGNxNTrePYF/pCdBAnw/gtO5L7sPsOKWQG1SLc7ayo2tZ560ao9tmj1suyBw=="
+  "signedAt": "2026-12-20T00:26:30.582Z",
+  "sha256": "010f49f0b2ccfeaedb3166849044588ba5fc609625d6a95ac46622e3ad666d22",
+  "signature": "lgIW9eKViEyQMScZ3nu5zuhbnWc7oejdARHo5P+Cl3+HX1DVN9DJa52vbm/F1pZOZahu9HuyJ4mKIcEBBJ+hDQ=="
 }
