@@ -1,0 +1,383 @@
+{
+  "schemaVersion": 2,
+  "id": "mvisosky/copilot-squad-antigravity-model-router",
+  "name": "Copilot Squad Antigravity Model Router",
+  "pluginName": "squad-model-router",
+  "summary": "Routes Copilot Squad specialists on Google Antigravity (App and CLI) to hard-pinned Gemini models and thinking levels via Google AI subscription (agy --print) or the Antigravity Python SDK.",
+  "author": {
+    "login": "mvisosky",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/1458741?v=4",
+    "url": "https://github.com/mvisosky"
+  },
+  "repoUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router",
+  "license": "UNKNOWN",
+  "version": "0.1.0",
+  "minAppVersion": null,
+  "sha": "3126e07b5614be3b4df06726e4603a51fd88bf96",
+  "release": {
+    "ref": "main",
+    "sha": "3126e07b5614be3b4df06726e4603a51fd88bf96",
+    "tarballUrl": "https://api.github.com/repos/mvisosky/copilot-squad-antigravity-model-router/tarball/3126e07b5614be3b4df06726e4603a51fd88bf96",
+    "contentTreeSha256": "32f64c86d765288e5494d138a41004f70e044a01c66577895c09da6626cc6e22",
+    "archiveBytes": 182114,
+    "publishedAt": "2026-12-20T06:50:00Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "mcp_stdio",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agent",
+    "ai-agents",
+    "antigravity",
+    "copilot-squad",
+    "gemini",
+    "google-antigravity",
+    "mcp",
+    "mcp-server",
+    "multi-agent",
+    "python"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-20T06:50:02Z"
+  },
+  "npmCheckedAt": "2026-12-20T12:15:05.524Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-20T12:15:05.524Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "squad-model-router",
+    "displayName": "Copilot Squad Antigravity Model Router",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "router",
+        "runtimeName": "squad-model-router_router",
+        "transport": "stdio",
+        "command": "uvx",
+        "args": [
+          "--from",
+          "${PLUGIN_ROOT}/router",
+          "squad-model-router"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "squad-adapter-persistence",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "run_command",
+        "type": "command",
+        "command": "node ./scripts/patch-squad-adapter.mjs --from-hook",
+        "prompt": null,
+        "timeout": 15
+      }
+    ],
+    "skills": [
+      {
+        "name": "squad-routing-setup",
+        "slashCommand": "/squad-routing-setup",
+        "description": "Bootstraps and verifies squad-model-router for any Copilot Squad repository on Google Antigravity, including universal .squad/routing.json, automatic .squad/team.md member discovery, global squad_state MCP registration, and patching .agents",
+        "disableModelInvocation": false,
+        "file": "skills/squad-routing-setup/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/squad-routing-setup"
+    ],
+    "mcpServerNames": [
+      "squad-model-router_router"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PostToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Copilot Squad Antigravity Model Router\n\nA **Google Antigravity Native Plugin** that replaces Copilot Squad's default `invoke_subagent` (`self`) dispatch with a `uvx`-installable Python MCP server (`squad-model-router`). Every Squad specialist runs in a clean context on a hard-pinned Gemini model and thinking/effort level defined in `.squad/routing.json`.\n\nWorks **out of the box with a Google AI subscription** (`agy --print`, zero API key required), with optional support for the `google-antigravity` Python SDK (`GEMINI_API_KEY` or Vertex AI ADC).\n\n> **Compatibility — Antigravity App & CLI:** This plugin works with **both Google Antigravity App (Desktop / IDE) and Google Antigravity CLI (`agy`)**. Both share the same plugin directories (`~/.gemini/config/plugins/` and `.agents/plugins/`), rules, skills, hooks, and MCP config.\n>\n> **Note for Antigravity App users:** Under the default `\"backend\": \"cli\"`, dispatched specialists are executed via headless `agy --print` subprocesses, so the `agy` CLI must still be installed on `PATH`, signed in (`agy login`), and have `squad_state` registered globally (`scripts/register-squad-mcp.mjs`). If you prefer not to install the `agy` CLI, switch `.squad/routing.json` to `\"backend\": \"sdk\"` with `GEMINI_API_KEY` or Vertex AI ADC.\n\n## Why Is This Useful?\n\nOut of the box, Copilot Squad on Google Antigravity dispatches specialists through Antigravity's built-in `invoke_subagent` (`self`) tool — which forces **every** team member to inherit the coordinator's single session model and effort level.\n\nThat creates a trade-off you shouldn't have to make: running everything on a flagship model burns quota and latency on lightweight bookkeeping (like Scribe or quick test checks), while running everything on a fast model under-powers architecture reviews and complex implementation.\n\nThis plugin solves that by giving each Squad specialist its own pinned Gemini model and thinking level:\n\n- **Per-member model & thinking-level pinning:** Every cast member in `.squad/routing.json` runs on its own explicit Gemini model and effort tier (`LOW`, `MEDIUM`, `HIGH`, `XHIGH`), with per-call overrides when a specific task warrants escalation and automatic `HIGH` clamping for `gemini-4-carbon`.\n- **Right-sized quality, speed, and quota:** Reserve deep reasoning models (`gemini-4-carbon`) for architecture and review, high-accuracy coding models (`gemini-4-neon`) for core implementation, reliable execution models (`gemini-4-hydrogen`) for ops/infra, and fast low-latency models (`gemini-helium`) for QA loops and Scribe bookkeeping.\n- **Uses your Google AI subscription out of the box:** Dispatches via headless `agy --print` with zero `GEMINI_API_KEY` required, while still supporting an optional `google-antigravity` SDK backend for API key or Vertex AI ADC setups.\n- **Clean context, concurrency, and guardrails:** Gives every specialist a fresh context (charter + `.squad/decisions.md` + task), supports safe concurrent dispatch, blocks nested subagent recursion (`SQUAD_SUBAGENT_ACTIVE=1`), records live two-phase JSONL audit logs (`.squad/logs/routing-audit.jsonl`), auto-discovers cast members from `.squad/team.md`, and preserves patches across `squad upgrade` via a `PostToolUse` hook.\n\n```mermaid\nflowchart LR\n    subgraph Before[\"Default Squad on Antigravity (invoke_subagent)\"]\n        C1[\"Squad Coordinator\"] --> I1[\"invoke_subagent (self)\"]\n        I1 --> S1[\"All Specialists - Single Inherited Model & Effort\"]\n    end\n\n    subgraph After[\"With squad-model-router (MCP)\"]\n        C2[\"Squad Coordinator\"] --> R[\"run_squad_agent (.squad/routing.json)\"]\n        R --> A[\"Lead / Architect - gemini-4-carbon (HIGH)\"]\n        R --> B[\"Backend / Frontend - gemini-4-neon (HIGH / XHIGH)\"]\n        R --> D[\"DevOps / Infra - gemini-4-hydrogen (HIGH)\"]\n        R --> Q[\"QA / Scribe - gemini-helium (MEDIUM / LOW)\"]\n    end\n```\n\n### Why Not Just Charter Model Notes + `ModelTierConfig`?\n\nYou *can* approximate per-member routing natively using `.squad/agents/<member>/charter.md` model notes and Antigravity's `ModelTierConfig` aliases, but with real trade-offs:\n\n- **Coarse, server-managed tiers:** `ModelTierConfig` exposes broad aliases (`inherit`, `flash_lite`, `flash`, `pro`) rather than letting you pin exact model families (`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-helium`) and effort tiers (`LOW`, `MEDIUM`, `HIGH`, `XHIGH`) independently — and the underlying mappings behind `flash` / `pro` can change across Antigravity releases.\n- **Soft vs. hard enforcement:** Squad's Antigravity client generates only a single `.agents/agents/squad.md` coordinator (not per-member `.agents/agents/<member>.md` files), so charter `## Model` sections are only soft prompt guidance. Even where `invoke_subagent` exposes explicit model display names, its built-in instructions default to `\"inherit\"` unless the user explicitly asks otherwise.\n- **No routing guardrails or audit trail:** Native `invoke_subagent` / `ModelTierConfig` offers no deterministic `.squad/routing.json`, no automatic `gemini-4-carbon` `HIGH` clamping, no `.squad/logs/routing-audit.jsonl` or live per-run `stream-json` logs, and no optional SDK / Vertex AI backend.\n\n## How It Works\n\n```mermaid\nsequenceDiagram\n    participant Coord as Squad Coordinator\n    participant Router as squad-model-router (MCP)\n    participant Logs as .squad/logs/\n    participant Worker as Specialist (agy --print / SDK)\n    participant State as squad_state MCP\n\n    Coord->>Coord: Announce pinned model & thinking level\n    Coord->>Router: run_squad_agent(member, task, decisions)\n    Router->>Router: Resolve routing.json + Carbon HIGH cap\n    Router->>Router: Assemble prompt (charter.md + decisions)\n    Router->>Logs: Append \"started\" event (routing-audit.jsonl)\n    Router->>Worker: Spawn with SQUAD_SUBAGENT_ACTIVE=1\n\n    loop stream-json mode (default)\n        Worker-->>Router: NDJSON event (init / step_update / result)\n        Router-->>Logs: Flush raw event (runs/<run_id>-<member>.jsonl)\n        Router-->>Coord: Live milestone via ctx.info / stderr\n    end\n\n    Worker->>State: squad_state_* / squad_decide\n    State-->>Worker: Persisted to configured StorageProvider\n    Worker-->>Router: Final response + usage + conversation_id\n    Router->>Logs: Append \"completed\" event (routing-audit.jsonl)\n    Router-->>Coord: Routing header + specialist response\n```\n\n---\n\n## Prerequisites\n\n- **Google Antigravity CLI (`agy`)** — signed in via `agy login` (verify with `agy login --status`).\n- **`uv` / `uvx`** — used to launch the Python MCP server without polluting your system Python.\n- **Node.js 20+** — runs the setup, patching, and portable launcher scripts.\n- **Copilot Squad** initialized with Antigravity support (`npx squad init --client antigravity`).\n\n---\n\n## Quick Start\n\n### 1. Install the Plugin\n\nFrom GitHub:\n\n```bash\nagy plugin install https://github.com/mvisosky/copilot-squad-antigravity-model-router\n```\n\nOr from a local clone:\n\n```bash\ngit clone https://github.com/mvisosky/copilot-squad-antigravity-model-router\nagy plugin validate --strict ./copilot-squad-antigravity-model-router\nagy plugin install ./copilot-squad-antigravity-model-router\n```\n\nVerify installation:\n\n```bash\nagy plugin list\n```\n\n### 2. Bootstrap Your Squad Repository\n\nFrom the root of any Copilot Squad repository:\n\n```bash\n# macOS / Linux / Dev Container\nnode ~/.gemini/config/plugins/squad-model-router/scripts/bootstrap-squad-repo.mjs\n```\n\n```powershell\n# Windows PowerShell\nnode \"$env:USERPROFILE\\.gemini\\config\\plugins\\squad-model-router\\scripts\\bootstrap-squad-repo.mjs\"\n```\n\nThat single script:\n1. Verifies `.squad/` and `.agents/agents/squad.md` exist.\n2. Creates `.squad/routing.json` from the universal `templates/routing.default.json` (if absent) and appends role-based starting routes for every cast member discovered in `.squad/team.md` (never overwriting existing entries).\n3. Adds `.squad/logs/` and `.squad/.scratch/` to `.gitignore` if missing.\n4. Patches `.agents/agents/squad.md` (both YAML frontmatter **and** `## Dispatch adapter: Google Antigravity`).\n5. Registers `squad_state` globally via `agy mcp add` so headless `agy --print` workers have full access to `squad_state_*` and `squad_decide`.\n\n*(Optional flags: `--sync-members`, `--dry-run`, `--if-agy-present`, `--skip-mcp`, `--repo <dir>`.)*\n\n---\n\n## Usage in Antigravity App (Desktop / IDE)\n\n> Under the default `\"backend\": \"cli\"`, specialists still execute via headless `agy --print`, so make sure `agy` is installed on `PATH`, authenticated (`agy login --status`), and has `squad_state` registered globally (`agy mcp list`). To avoid requiring the `agy` CLI, use `\"backend\": \"sdk\"` instead.\n\n1. Open **Customizations / Plugins** (or click `[squad-model-router](customization://squad-model-router)`) and confirm it is **enabled** with `1 skill`, `1 rule`, `1 hook`, and `1 MCP server`.\n   *(If you just installed it, reload the window or restart the app so the UI picks up the MCP server.)*\n2. Open **Additional Options (`...`) > MCP Servers** and confirm `router` is connected and exposes `run_squad_agent`.\n3. Open a Squad repository that has been bootstrapped (see Quick Start above).\n4. Start a conversation with the **Squad** coordinator agent (selecting `squad` in the agent selector).\n5. When the coordinator dispatches specialists, you will see:\n   - A pre-spawn acknowledgment in chat naming each specialist's pinned model and thinking level (e.g., `Launching Backend (gemini-4-neon / HIGH) to ...`).\n   - Live MCP `ctx.info` / progress updates during execution.\n   - Completed header lines on every returned specialist result: `[squad-model-router | member=backend | backend=cli | model=gemini-4-neon | thinking=HIGH]`.\n\n---\n\n## Usage in Antigravity CLI (`agy`)\n\n### Verify Environment\n\n```bash\nagy login --status   # Confirm active Google OAuth / subscription session\nagy models           # Confirm available Gemini model slugs & effort tiers\nagy plugin list      # Confirm squad-model-router is enabled\nagy mcp list         # Confirm squad_state is registered globally\n```\n\n> **Note:** `agy mcp list` only shows standalone MCP servers added via `agy mcp add` (like `squad_state`). Plugin-bundled MCP servers appear under `agy plugin list`.\n\n### Run Squad\n\n```bash\ncd /path/to/your-squad-repo\nagy --agent squad\n```\n\n### Monitor Live Model Routing\n\nTail `.squad/logs/routing-audit.jsonl` in a second terminal:\n\n```bash\n# macOS / Linux / Dev Container\ntail -f .squad/logs/routing-audit.jsonl\n```\n\n```powershell\n# Windows PowerShell\nGet-Content .squad\\logs\\routing-audit.jsonl -Wait\n```\n\nEach invocation emits **two** JSONL records sharing the same `run_id` (plus `blocked` records if nested dispatch is attempted):\n\n```json\n{\"timestamp\":\"...\",\"event\":\"started\",\"run_id\":\"a1b2c3d4e5f6\",\"backend\":\"cli\",\"cli_output_format\":\"stream-json\",\"stream_log\":\".squad/logs/runs/a1b2c3d4e5f6-backend.jsonl\",\"member\":\"backend\",\"model\":\"gemini-4-neon\",\"thinking\":\"HIGH\",\"clamped_from\":null,\"used_fallback\":false,\"status\":\"running\"}\n{\"timestamp\":\"...\",\"event\":\"completed\",\"run_id\":\"a1b2c3d4e5f6\",\"backend\":\"cli\",\"cli_output_format\":\"stream-json\",\"stream_log\":\".squad/logs/runs/a1b2c3d4e5f6-backend.jsonl\",\"member\":\"backend\",\"model\":\"gemini-4-neon\",\"thinking\":\"HIGH\",\"clamped_from\":null,\"used_fallback\":false,\"status\":\"ok\",\"duration_ms\":14210,\"conversation_id\":\"...\",\"usage\":{\"input_tokens\":1200,\"output_tokens\":450}}\n```\n\n### Live Subagent Streaming (`cli_output_format`)\n\nThe `\"cli\"` backend defaults to **`\"stream-json\"`** so you can watch each specialist's live step/tool transitions while it runs:\n\n- **Per-run raw NDJSON stream log:** `.squad/logs/runs/<run_id>-<member>.jsonl` (referenced by `\"stream_log\"` in `routing-audit.jsonl`). Tail it live while a specialist is working:\n  ```bash\n  tail -f .squad/logs/runs/<run_id>-<member>.jsonl\n  ```\n- **Live MCP & stderr milestones:** Deduplicated `init`, `step <idx> [<step_type>] <state>`, and `result` summaries are emitted via FastMCP `ctx.info` and MCP `stderr`.\n- **Switch back to quiet single-envelope `\"json\"` mode** either in `.squad/routing.json`:\n  ```json\n  \"cli_output_format\": \"json\"\n  ```\n  or via the environment variable `SQUAD_CLI_OUTPUT_FORMAT=json` (takes precedence over `routing.json`).\n\n---\n\n## Required & Recommended Modifications to Copilot Squad Repositories\n\n| File | Required? | Managed By | What Changes |\n|---|---|---|---|\n| `.squad/routing.json` | **Required** | `bootstrap-squad-repo.mjs` (or copy from `templates/routing.default.json`) | Defines `\"backend\"` (`\"cli\"` or `\"sdk\"`), `timeout_seconds`, `model_caps`, `default`, and per-member pinned model + thinking level. |\n| `.agents/agents/squad.md` | **Required** | `scripts/patch-squad-adapter.mjs` (auto-reapplied by `PostToolUse` hook after `squad upgrade` / `squad client sync`) | Patches **YAML frontmatter** (adds `inheritMcp: true`, `inheritCustomizations: true`, strips `invoke_subagent` and `call_mcp_tool` from `tools:`, attaches portable `squad_model_router` under `mcpServers:`) and replaces **`## Dispatch adapter: Google Antigravity`**. |\n| Global `squad_state` MCP | **Required** (for `\"cli\"` backend) | `scripts/register-squad-mcp.mjs` | Runs `agy mcp add squad_state -- node -e ... .squad/squad.mjs state-mcp` so headless `agy --print` workers retain `squad_state_*` and `squad_decide`. |\n| `.gitignore` | **Recommended** | `bootstrap-squad-repo.mjs` | Adds `.squad/logs/` and `.squad/.scratch/`. |\n| `.squad/agents/<member>/charter.md` | Optional | Manual (see `templates/charter-model-section.md`) | Updates `## Model` notes to reference `.squad/routing.json` so humans and agents see a single source of truth. |\n| `.squad/casting/*` | **Do NOT edit** | Squad CLI | Checksummed pair (`registry.json`, `history.json`, `registry-history.commit.json`); manual edits break `squad upgrade`. |\n\n### Exact `.agents/agents/squad.md` Frontmatter Changes\n\n`scripts/patch-squad-adapter.mjs` updates the frontmatter to look like:\n\n```yaml\n---\nname: squad\ndescription: \"Squad coordinator: routes work to a team of specialist agents and keeps shared team state consistent via the squad_state MCP backend.\"\nmainAgent: true\nsubagent: true\ninheritMcp: true\ninheritCustomizations: true\ntools: [view_file, write_to_file, replace_file_content, grep_search, list_dir, run_command]\nmcpServers:\n  - name: squad_state\n    command: \"node\"\n    args: [\"-e\", \"...\", \".squad/squad.mjs\", \"state-mcp\"]\n  - name: squad_model_router\n    command: \"node\"\n    args: [\"-e\", \"...\"]\n---\n```\n\nThe `squad_model_router` launcher uses a **cross-platform portable `node -e` script** that finds the plugin's `router/` directory in either `.agents/plugins/` or `~/.gemini/config/plugins/` and spawns `uvx --from <routerDir> squad-model-router`. No machine-specific or OS-specific absolute paths are committed to git.\n\n### State Backends, Storage Providers & Linked Teams\n\n`squad-model-router` is compatible with Squad's pluggable `StorageProvider` and `stateBackend` options (`local`, `orphan`, `two-layer`, `sqlite`, or custom cloud providers) as well as linked team repositories (`teamRoot` in `.squad/config.json`):\n\n- **Runtime state & decisions:** Because `squad_state` is registered globally, all specialist reads/writes (`squad_state_*`, `squad_decide`, Scribe merges, Rai/Fact-Checker audit trails) flow through Squad's configured backend automatically.\n- **Non-local state backends (`orphan`, `two-layer`, `sqlite`, custom):** When `.squad/config.json` sets `stateBackend` to anything other than `\"local\"` (or `SQUAD_STATE_BACKEND` is set), the router does **not** assume `.squad/decisions.md` exists in the working tree — it explicitly instructs each specialist to call `squad_state_read(\"decisions.md\")` before starting work.\n- **Linked teams (`teamRoot`):** When `.squad/config.json` sets `teamRoot` (e.g., `\"../shared-team\"`), both prompt assembly (`charter.md`) and `sync-routing-members.mjs` (`team.md`) resolve static team files from the linked team's `.squad/` directory while keeping project-local `.squad/routing.json` and `.squad/logs/routing-audit.jsonl` in the app repo.\n\n### Upgrade & Lifecycle Persistence\n\nThis plugin's `hooks.json` registers a `PostToolUse` hook matching `run_command`. It automatically handles all Squad lifecycle stages (so there is no chicken-and-egg problem on blank-slate repos):\n\n1. **Blank-slate container boot:** `postCreateCommand` skips repo bootstrapping cleanly if `.agents/agents/squad.md` does not exist yet.\n2. **`squad init`:** Creates universal `.squad/routing.json` (`default` + built-ins) and patches `.agents/agents/squad.md`.\n3. **`squad cast` / `squad client sync`:** Reads `.squad/team.md` and appends only newly cast members with role-based starting routes into `.squad/routing.json` without overwriting existing entries.\n4. **`squad upgrade`:** Re-applies the `.agents/agents/squad.md` frontmatter and dispatch adapter patch.\n\n```mermaid\nflowchart TD\n    Boot[\"Dev Container / Machine Setup\"] --> Install[\"Install squad-model-router plugin\"]\n    Install --> Check{\"Is .agents/agents/squad.md present?\"}\n    Check -- \"No (blank slate)\" --> Skip[\"Skip repo bootstrap cleanly\"]\n    Check -- \"Yes (existing Squad)\" --> Bootstrap[\"Run bootstrap-squad-repo.mjs\"]\n\n    Skip --> Init[\"User runs squad init --client antigravity\"]\n    Init --> Hook1[\"PostToolUse hook fires\"]\n    Hook1 --> Defaults[\"Create universal routing.json (default + 4 built-ins) & patch squad.md\"]\n\n    Defaults --> Cast[\"User / Init Mode runs squad cast + client sync\"]\n    Bootstrap --> Cast\n    Cast --> Hook2[\"PostToolUse hook syncs team.md\"]\n    Hook2 --> Sync[\"Append new cast members by role (preserve customizations)\"]\n\n    Sync --> Upgrade[\"Later: squad upgrade\"]\n    Upgrade --> Hook3[\"PostToolUse hook re-patches squad.md\"]\n```\n\nIf you run `squad init` or `squad cast` manually in a terminal (outside agent hooks), catch up anytime with:\n\n```bash\nnode ~/.gemini/config/plugins/squad-model-router/scripts/bootstrap-squad-repo.mjs --sync-members\n# or just sync newly cast members:\nnode ~/.gemini/config/plugins/squad-model-router/scripts/sync-routing-members.mjs\n```\n\nAnd verify the `squad.md` patch at any time:\n\n```bash\nnode ~/.gemini/config/plugins/squad-model-router/scripts/patch-squad-adapter.mjs --check\n```\n\n---\n\n## Universal Defaults & Automatic Team Discovery\n\nBecause every Squad repository casts its own team names and roles, `templates/routing.default.json` stays completely **team-agnostic** — it ships only `\"default\"` and the 4 universal built-in Squad support agents:\n\n| Entry | Model Slug | Default Thinking | Cap | Purpose |\n|---|---|---|---|---|\n| `scribe` | `gemini-helium` | `LOW` | `XHIGH` | Built-in durable decision merger & bookkeeping |\n| `ralph` | `gemini-4-hydrogen` | `MEDIUM` | `XHIGH` | Built-in work monitor |\n| `rai` | `gemini-4-carbon` | `HIGH` | `HIGH` *(clamped if `XHIGH` requested)* | Built-in Responsible AI reviewer |\n| `fact-checker` | `gemini-4-carbon` | `HIGH` | `HIGH` *(clamped if `XHIGH` requested)* | Built-in devil's advocate & verification agent |\n| `default` | `gemini-4-hydrogen` | `MEDIUM` | `XHIGH` | Graceful fallback for any unlisted/newly cast member |\n\n### Automatic Role-Based Mapping (`.squad/team.md` → `.squad/routing.json`)\n\nWhen `scripts/sync-routing-members.mjs` (or `bootstrap-squad-repo.mjs`, or the `PostToolUse` hook on `squad cast` / `squad client sync`) reads your repo's `.squad/team.md` `## Members` table, it skips `@copilot` and human-only rows and assigns starting routes by role (never overwriting existing entries you've customized):\n\n| Role Keywords in `team.md` | Starting Model | Starting Thinking |\n|---|---|---|\n| `architect`, `lead`, `principal`, `staff`, `security`, `reviewer` | `gemini-4-carbon` | `HIGH` *(clamped to `HIGH` max)* |\n| `backend`, `frontend`, `full-stack`, `engineer`, `developer`, `mobile`, `api`, `data`, `ml` | `gemini-4-neon` | `HIGH` *(supports `XHIGH` override)* |\n| `devops`, `sre`, `infrastructure`, `platform`, `cloud`, `release`, `ci`, `ops` | `gemini-4-hydrogen` | `HIGH` |\n| `qa`, `tester`, `testing`, `sdet`, `quality`, `verification` | `gemini-helium` | `MEDIUM` |\n| `docs`, `documentation`, `writer`, `devrel`, `scribe`, `changelog` | `gemini-helium` | `LOW` |\n| Anything else | `default.model` (`gemini-4-hydrogen`) | `default.thinking` (`MEDIUM`) |\n\nSee [`examples/routing/routing.example.json`](./examples/routing/routing.example.json) for a full custom-cast example (`ripley`, `dallas`, `parker`, `lambert` + built-ins).\n\n### Per-Call Overrides & Carbon Clamping\n\nThe coordinator can pass `model_override` and/or `thinking_override` (`LOW`, `MEDIUM`, `HIGH`, `XHIGH`) to `run_squad_agent` for temporary escalation or downgrading. Because `gemini-4-carbon` only supports up to `HIGH`, requesting `XHIGH` on Carbon is automatically clamped to `HIGH` and logged (`\"clamped_from\": \"XHIGH\"`).\n\n---\n\n## Dev Container Integration\n\nReady-to-use templates live in [`examples/devcontainer/`](./examples/devcontainer/):\n\n- `devcontainer.json` — **Option 1 (default):** disables `agy`'s nested Linux terminal sandbox inside Docker (`enableTerminalSandbox: false`), keeping Docker's default seccomp boundary intact.\n- `devcontainer.sandbox-enabled.json` — **Option 2:** grants `SYS_ADMIN` and relaxes seccomp/AppArmor so `agy`'s inner sandbox can run inside the container.\n\nSee [`examples/devcontainer/README.md`](./examples/devcontainer/README.md) for security trade-offs and customization notes.\n\n---\n\n## Choosing a Backend (`\"cli\"` vs. `\"sdk\"`)\n\nThe top-level `\"backend\"` field in `.squad/routing.json` is the **sole deterministic switch** between backends (defaults to `\"cli\"` if omitted). The router **never** auto-detects or silently falls back between `\"cli\"` and `\"sdk\"` — if `agy` is missing in `\"cli\"` mode or `google-antigravity` is missing in `\"sdk\"` mode, it raises an explicit error so you never accidentally switch auth or billing paths.\n\n| | `\"cli\"` *(default)* | `\"sdk\"` *(optional)* |\n|---|---|---|\n| **Auth / Billing** | Google AI subscription (`agy login`) | `GEMINI_API_KEY` or Vertex AI ADC |\n| **Requires `agy` CLI?** | Yes (on `PATH`) | No |\n| **Live `stream-json` logs** | Yes (`.squad/logs/runs/<run_id>-<member>.jsonl`) | No (returns final output + audit summary) |\n| **How `squad_state` attaches** | Globally registered (`agy mcp add squad_state ...`) | Discovered & attached directly from workspace configs |\n| **Best for** | Local dev, Dev Containers, subscription usage | CI/CD, API-key / Vertex AI, or App-only setups without `agy` CLI |\n\n### Switching to `\"sdk\"`\n\n1. Set `\"backend\": \"sdk\"` in `.squad/routing.json`.\n2. Add `\"--with\", \"google-antigravity\"` before `\"squad-model-router\"` in `mcp_config.json` (and update the portable launcher in `scripts/patch-squad-adapter.mjs` if using `.agents/agents/squad.md`).\n3. Configure SDK authentication (precedence):\n   - **`GEMINI_API_KEY` set** (and `GOOGLE_GENAI_USE_VERTEXAI` ≠ `\"1\"`) → Gemini Developer API (`vertex=False`).\n   - **`GEMINI_API_KEY` unset** or **`GOOGLE_GENAI_USE_VERTEXAI=1`** → Google Cloud Vertex AI Application Default Credentials (`vertex=True`, e.g., `gcloud auth application-default login`).\n\nThe SDK backend automatically attaches discovered MCP servers (`squad_state`, etc.) while excluding all `squad_*_router` variants to prevent recursion.\n\n---\n\n## Uninstall & Revert\n\n> **Order matters:** Uninstall or disable the `squad-model-router` plugin **before** restoring `.agents/agents/squad.md` (or running `npx squad upgrade --client antigravity` / `squad client sync`). Otherwise the plugin's `PostToolUse` hook will automatically re-patch `squad.md`.\n\n### One-Command Revert (Recommended)\n\nFrom the root of the target Squad repository:\n\n```bash\n# macOS / Linux / Dev Container (uninstalled plugin first, then reverts repo)\nnode ~/.gemini/config/plugins/squad-model-router/scripts/uninstall-squad-repo.mjs --uninstall-plugin\n```\n\n```powershell\n# Windows PowerShell\nnode \"$env:USERPROFILE\\.gemini\\config\\plugins\\squad-model-router\\scripts\\uninstall-squad-repo.mjs\" --uninstall-plugin\n```\n\nOptional flags:\n\n| Flag | Behavior |\n|---|---|\n| `--dry-run` | Print planned actions without modifying files or running destructive `agy` commands. |\n| `--uninstall-plugin` | Run `agy plugin uninstall <name>` first, before reverting `.agents/agents/squad.md`. |\n| `--keep-routing` | Preserve `.squad/routing.json`. |\n| `--keep-logs` | Preserve `.squad/logs/` and `.squad/.scratch/`. |\n| `--keep-gitignore` | Leave `.gitignore` untouched. |\n| `--remove-mcp` | Also run `agy mcp remove squad_state` if registered globally (kept by default since it is harmless and may be shared across Squad repos). |\n| `--if-agy-present` | Skip `agy` CLI steps cleanly (exit `0`) when `agy` is not on `PATH`. |\n| `--repo <dir>` | Explicit target repository root override (default: cwd). |\n\n### Manual Step-by-Step Revert\n\n1. **Uninstall the plugin first** (stops the MCP server, rules, and `PostToolUse` hook):\n   ```bash\n   agy plugin uninstall squad-model-router\n   ```\n   *(If installed workspace-locally, delete `.agents/plugins/squad-model-router/`.)*\n2. **Restore stock `.agents/agents/squad.md`:**\n   ```bash\n   npx squad upgrade --client antigravity\n   # or if Squad was already committed before bootstrapping:\n   git checkout -- .agents/agents/squad.md\n   ```\n3. **Remove repo-local router artifacts:**\n   - Delete `.squad/routing.json`, `.squad/logs/`, and `.squad/.scratch/`.\n   - Remove the `# Squad model router runtime artifacts`, `.squad/logs/`, and `.squad/.scratch/` lines from `.gitignore`.\n4. **Optional cleanup:**\n   - Run `agy mcp remove squad_state` if you no longer need `squad_state` registered globally.\n   - If you updated `## Model` notes in any `.squad/agents/*/charter.md`, revert those manually if desired.\n   - Leave `\"enableTerminalSandbox\": false` in `~/.gemini/antigravity-cli/settings.json` if you still run `agy` inside Docker Dev Containers without `SYS_ADMIN`.\n\n---\n\n## Repository Structure\n\n```text\ncopilot-squad-antigravity-model-router/\n├── plugin.json                              # Strict Antigravity Native Plugin manifest\n├── mcp_config.json                          # Bundled stdio MCP server (\"router\")\n├── hooks.json                               # PostToolUse persistence hook\n├── CONTRIBUTING.md                          # Contributor / coding agent guide\n├── README.md\n├── rules/\n│   └── AGENTS.md                            # Always-on coordinator routing rules\n├── skills/\n│   └── squad-routing-setup/\n│       └── SKILL.md                         # On-demand setup runbook skill\n├── scripts/\n│   ├── bootstrap-squad-repo.mjs             # All-in-one target repo bootstrapper\n│   ├── sync-routing-members.mjs             # Discovers .squad/team.md members → routing.json\n│   ├── patch-squad-adapter.mjs              # Idempotent squad.md frontmatter + adapter patcher\n│   ├── register-squad-mcp.mjs               # Global squad_state registration via agy mcp add\n│   ├── configure-agy-settings.mjs           # Sets enableTerminalSandbox=false safely\n│   ├── install-router-plugin.mjs            # Idempotent plugin installer / updater (--force)\n│   └── uninstall-squad-repo.mjs             # Cleanly uninstalls plugin & reverts repo\n├── templates/\n│   ├── routing.default.json                 # Universal starter (default + 4 built-ins)\n│   ├── antigravity-dispatch-adapter.md      # Dispatch adapter block for squad.md\n│   └── charter-model-section.md             # Snippet for charter ## Model sections\n├── examples/\n│   ├── routing/\n│   │   └── routing.example.json             # Full custom-cast routing example\n│   └── devcontainer/\n│       ├── devcontainer.json                # Option 1 (recommended)\n│       ├── devcontainer.sandbox-enabled.json# Option 2 (nested sandbox enabled)\n│       └── README.md\n└── router/\n    ├── pyproject.toml                       # uvx-installable Python package\n    ├── src/squad_model_router/\n    │   ├── __init__.py\n    │   ├── audit.py                         # Async-safe JSONL audit logger\n    │   ├── backends.py                      # cli (agy --print) & optional sdk backends\n    │   ├── config.py                        # Routing loader, validator, Carbon cap clamp\n    │   ├── mcp_discovery.py                 # MCP discovery for SDK backend (excludes routers)\n    │   ├── prompt.py                        # Clean-context prompt assembler\n    │   └── server.py                        # FastMCP stdio server (run_squad_agent)\n    └── tests/\n        ├── test_config.py\n        ├── test_mcp_discovery.py\n        └── test_server.py\n```\n\n---\n\n## Development & Verification\n\n```bash\n# Run Python unit tests\nuv run --directory router --extra dev pytest -v\n\n# Syntax-check Node helper scripts\nnode --check scripts/patch-squad-adapter.mjs\nnode --check scripts/sync-routing-members.mjs\nnode --check scripts/register-squad-mcp.mjs\nnode --check scripts/configure-agy-settings.mjs\nnode --check scripts/install-router-plugin.mjs\nnode --check scripts/bootstrap-squad-repo.mjs\nnode --check scripts/uninstall-squad-repo.mjs\n\n# Strict Antigravity plugin validation\nagy plugin validate --strict .\n```\n\n---\n\n## Troubleshooting\n\n| Error | Cause | Fix |\n|---|---|---|\n| `fork/exec /usr/local/bin/agy: operation not permitted` | Docker's default seccomp profile blocks `agy`'s nested Linux terminal sandbox. | Run `node scripts/configure-agy-settings.mjs` (Option 1) or use `examples/devcontainer/devcontainer.sandbox-enabled.json` (Option 2). |\n| `tool run_squad_agent is not enabled for server ...` | `.agents/agents/squad.md` frontmatter is missing `inheritMcp: true` or `squad_model_router` under `mcpServers:`. | Run `node scripts/patch-squad-adapter.mjs` and restart `agy --agent squad`. |\n| `unknown component: tool \"call_mcp_tool\" not found in registry` | `call_mcp_tool` was manually added to `tools:` in `squad.md`. | Re-run `node scripts/patch-squad-adapter.mjs` (strips `call_mcp_tool`; Antigravity auto-wires MCP tools from `mcpServers:`). |\n| Dispatched specialist reports receiving only a placeholder prompt | Older plugin copy still using `agy -p` + `stdin`. | Update plugin (`node scripts/install-router-plugin.mjs --force`) and start a fresh `agy --agent squad` session. |\n| `Nested subagent dispatch blocked (SQUAD_SUBAGENT_ACTIVE=1)` | A spawned specialist tried to delegate to another specialist. | Expected behavior — specialists must complete their assigned work directly. |\n| `squad_state` tools missing in headless worker | `squad_state` is only in `squad.md` frontmatter, not registered globally. | Run `node scripts/register-squad-mcp.mjs` and confirm with `agy mcp list`. |\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 12,
+      "medium": 8,
+      "low": 1
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"squad-adapter-persistence\" executes a shell command on PostToolUse (matcher: run_command).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "node ./scripts/patch-squad-adapter.mjs --from-hook",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/hooks.json#L9"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/bootstrap-squad-repo.mjs",
+        "line": 96,
+        "snippet": "const res = spawnSync(process.execPath, [scriptPath, ...args], { encoding: \"utf8\", stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/bootstrap-squad-repo.mjs#L96"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/install-router-plugin.mjs",
+        "line": 102,
+        "snippet": "const res = spawnSync(\"agy\", [\"--version\"], { encoding: \"utf8\", stdio: \"pipe\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/install-router-plugin.mjs#L102"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/install-router-plugin.mjs",
+        "line": 150,
+        "snippet": "const uninstallRes = spawnSync(\"agy\", [\"plugin\", \"uninstall\", existing.dirName], { encoding: \"utf8\", stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/install-router-plugin.mjs#L150"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/install-router-plugin.mjs",
+        "line": 165,
+        "snippet": "const installRes = spawnSync(\"agy\", installArgs, { encoding: \"utf8\", stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/install-router-plugin.mjs#L165"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/register-squad-mcp.mjs",
+        "line": 157,
+        "snippet": "const res = spawnSync(\"agy\", [\"--version\"], { encoding: \"utf8\", stdio: \"pipe\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/register-squad-mcp.mjs#L157"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/register-squad-mcp.mjs",
+        "line": 165,
+        "snippet": "const res = spawnSync(\"agy\", [\"mcp\", \"list\"], { encoding: \"utf8\", stdio: \"pipe\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/register-squad-mcp.mjs#L165"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/register-squad-mcp.mjs",
+        "line": 223,
+        "snippet": "const res = spawnSync(\"agy\", agyArgs, { encoding: \"utf8\", stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/register-squad-mcp.mjs#L223"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 118,
+        "snippet": "const res = spawnSync(\"agy\", [\"--version\"], { encoding: \"utf8\", stdio: \"pipe\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L118"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 126,
+        "snippet": "const res = spawnSync(\"agy\", [\"mcp\", \"list\"], { encoding: \"utf8\", stdio: \"pipe\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L126"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 200,
+        "snippet": "const res = spawnSync(\"agy\", [\"plugin\", \"uninstall\", install.dirName], { encoding: \"utf8\", stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L200"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 477,
+        "snippet": "const res = spawnSync(\"agy\", [\"mcp\", \"remove\", \"squad_state\"], { encoding: \"utf8\", stdio: \"inherit\", });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L477"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "router/src/squad_model_router/backends.py",
+        "line": 203,
+        "snippet": "scratch_prompt_file.write_text(prompt, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/router/src/squad_model_router/backends.py#L203"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/bootstrap-squad-repo.mjs",
+        "line": 89,
+        "snippet": "fs.appendFileSync(gitignorePath, block, \"utf8\");",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/bootstrap-squad-repo.mjs#L89"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/configure-agy-settings.mjs",
+        "line": 59,
+        "snippet": "fs.writeFileSync(target, `${JSON.stringify(data, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/configure-agy-settings.mjs#L59"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/patch-squad-adapter.mjs",
+        "line": 241,
+        "snippet": "fs.writeFileSync(squadPath, updated, \"utf8\");",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/patch-squad-adapter.mjs#L241"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/sync-routing-members.mjs",
+        "line": 277,
+        "snippet": "fs.writeFileSync(routingPath, `${JSON.stringify(config, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/sync-routing-members.mjs#L277"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 364,
+        "snippet": "fs.writeFileSync(squadPath, updated, \"utf8\");",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L364"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 386,
+        "snippet": "fs.rmSync(targetPath, { recursive, force: true });",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L386"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 443,
+        "snippet": "fs.writeFileSync(gitignorePath, nextContent, \"utf8\");",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L443"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/uninstall-squad-repo.mjs",
+        "line": 596,
+        "snippet": "\"uninstall-squad-repo: note: ~/.gemini/antigravity-cli/settings.json (enableTerminalSandbox: false) was left untouched because agy inside Docker Dev Containers still requires it.\\n",
+        "githubBlobUrl": "https://github.com/mvisosky/copilot-squad-antigravity-model-router/blob/3126e07b5614be3b4df06726e4603a51fd88bf96/scripts/uninstall-squad-repo.mjs#L596"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "3126e07b5614be3b4df06726e4603a51fd88bf96",
+      "scannedAt": "2026-12-20T12:15:05.524Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}

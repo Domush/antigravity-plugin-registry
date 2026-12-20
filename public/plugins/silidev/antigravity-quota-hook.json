@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 2,
+  "id": "silidev/antigravity-quota-hook",
+  "name": "Antigravity Quota Hook",
+  "pluginName": "antigravity-quota-hook",
+  "summary": "Measures and logs weekly quota at the start and end of each agent turn, displaying remaining quota, percentage-point delta, elapsed duration, and reset countdown inline in chat (configurable model skip list in config.json).",
+  "author": {
+    "login": "silidev",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/16080894?v=4",
+    "url": "https://github.com/silidev"
+  },
+  "repoUrl": "https://github.com/silidev/antigravity-quota-hook",
+  "license": "NOASSERTION",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "b8bd5dc0da14f5507720512ae3d87c40942490da",
+  "release": {
+    "ref": "main",
+    "sha": "b8bd5dc0da14f5507720512ae3d87c40942490da",
+    "tarballUrl": "https://api.github.com/repos/silidev/antigravity-quota-hook/tarball/b8bd5dc0da14f5507720512ae3d87c40942490da",
+    "contentTreeSha256": "cdde744262ca62297a7d9d15c876838259d4ec493386a4ae24017ee546271dd4",
+    "archiveBytes": 25572,
+    "publishedAt": "2026-12-20T12:10:19Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "cli",
+    "google-antigravity",
+    "hooks",
+    "metrics",
+    "quota"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-20T12:10:24Z"
+  },
+  "npmCheckedAt": "2026-12-20T12:14:15.775Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-20T12:14:15.775Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "antigravity-quota-hook",
+    "displayName": "Antigravity Quota Hook",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PostInvocation",
+      "PreInvocation"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Antigravity Quota Hook\n\nA lightweight Google Antigravity plugin that measures your weekly quota when you send a chat message and shows your remaining weekly quota and exact turn consumption right in the chat whenever the agent finishes a reply.\n\n## What You See in Chat\n\nAfter each finished reply, a single line appears below the agent's message:\n\n```text\nQuota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Model: Neon High\n```\n\nWhen multiple models run in one turn (e.g. Plan + Execute), all models are shown in order:\n\n```text\nQuota: 88.9%, -1.1pp [5.0 min] Resets in 4 days. | Models: Neon Medium → Helium Medium\n```\n\nFor fast turns that run only a model listed in `skippedModels` (`config.json`), quota polling is skipped and the model is still shown:\n\n```text\nQuota: skipped | Model: Helium Low\n```\n\nEach part means:\n\n- **`Quota:`** — Label for Gemini models. When using Claude or GPT models, the model group is shown in parentheses (e.g. `Quota (Claude and GPT models):`).\n- **`88.9%`** — Your remaining weekly quota for that model group.\n- **`-1.1pp`** — The change in remaining weekly quota (in percentage points) since the previous measurement (normally the silent baseline taken when you sent your message).\n  - Because this compares your current account quota against the previous check, it also reflects any quota used by other concurrent chats or skipped fast-model turns in the meantime.\n  - A positive value (e.g. `+10.0pp`) appears if your quota refilled or reset since the last check.\n  - Omitted on the very first measurement.\n- **`[5.0 min]`** — The time in minutes that has passed since the previous quota measurement—in other words, the time span over which the `-1.1pp` change occurred. Omitted on the very first measurement.\n- **`Resets in 4 days.`** — Number of days until your weekly quota resets (shown with one decimal place when under 3 days, e.g. `1.5 days`, or `<0.1 days` when under ~1.2 hours; omitted when no reset timer is active).\n- **`Model:` / `Models:`** — Compact short name(s) of the model(s) that ran in the turn, deduplicated in execution order.\n\n> **Note on appearance:** Antigravity displays this line with an `Error` label in the chat UI. This is expected—nothing went wrong and your conversation is unaffected.\n\n## When It Measures & Appears\n\n- **When you send a new message:** Quietly records a baseline measurement (`turn_start`) in the log and updates the last-known quota without cluttering the chat.\n- **When the agent finishes a reply:** Measures again (`turn_end`), appends to the log, and displays the single-line summary right below the reply. Intermediate tool calls are never delayed.\n- **Skipped models:** Quota polling (`agy usage`) is skipped only when every model used in the turn is listed in `skippedModels` inside `config.json` (e.g. `gemini-helium-low`), so quick low-cost replies remain instant (displaying `Quota: skipped | Model: ...`). You can add or remove model IDs, display names, or short names in `config.json` anytime without restarting. If any step in the turn used a non-skipped model (such as Plan+Execute), quota is measured normally and all turn models are listed.\n- Adds roughly 3 seconds at turn start and again right before your next input prompt appears.\n\n## Where Data & Logs Are Stored\n\n- **Latest measurement:** Stored in `.state/quota-state.json` inside the plugin folder (or inside Antigravity's plugin data directory if `PLUGIN_DATA` is set).\n- **Measurement log:** Each check appends a row to `.state/logs/quota-log-YYYY-MM-DD.csv` with the following columns:\n  - `timestamp`, `event` (`turn_start` / `turn_end`), `conversation_name`, `conversation_id`, `group`, `model`, `orchestrator` (`true`/`false`), `swarm` (`true`/`false`), `weekly_remaining_pct`, `delta_pp`, `elapsed_min`, `reset_time`.\n- **Automatic rotation:** Whenever your weekly quota resets, a new log file is started automatically so individual log files stay small.\n\n## Installation\n\n**Requirements:** Google Antigravity CLI (`agy`) and Node.js available on your `PATH`.\n\n1. Clone this repository to a local folder.\n2. Place the folder in `~/.gemini/config/plugins/`, or register its path in `~/.gemini/config/plugins.json`.\n3. The plugin loads automatically and takes effect on your next turn. You can enable or disable it anytime under **Customizations** in Antigravity.\n\n## In Testing\n\n- **24h Weekly Reset Reminder (Windows):** Checks `agy usage --json` every 2 hours via Windows Task Scheduler (`scripts/Register-QuotaResetReminderTask.ps1`) and sends a notification 24 hours before any model group's weekly quota resets (`scripts/Check-QuotaResetReminder.ps1`).\n\n## More Antigravity Tools\n\nThis project is part of [agyTools](https://github.com/silidev/agyTools) — a collection of tools and plugins for Google Antigravity. Check out the full list there for more utilities.\n- Searchable web catalog: [silidev.github.io](https://silidev.github.io/#antigravity)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 1,
+      "medium": 4,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/quota-hook.mjs",
+        "line": 77,
+        "snippet": "return execFileSync('agy', ['usage', '--json'], { encoding: 'utf8', timeout: USAGE_TIMEOUT_MS, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/silidev/antigravity-quota-hook/blob/b8bd5dc0da14f5507720512ae3d87c40942490da/scripts/quota-hook.mjs#L77"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/quota-hook.mjs",
+        "line": 69,
+        "snippet": "appendFileSync(path.join(stateDir, 'last-error.log'), line, 'utf8');",
+        "githubBlobUrl": "https://github.com/silidev/antigravity-quota-hook/blob/b8bd5dc0da14f5507720512ae3d87c40942490da/scripts/quota-hook.mjs#L69"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/quota-log.mjs",
+        "line": 120,
+        "snippet": "appendFileSync(logFilePath, payload, 'utf8');",
+        "githubBlobUrl": "https://github.com/silidev/antigravity-quota-hook/blob/b8bd5dc0da14f5507720512ae3d87c40942490da/scripts/quota-log.mjs#L120"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/quota-log.mjs",
+        "line": 138,
+        "snippet": "const response = await fetch( `http://${lsAddress}/product.v1.ConversationService/GetConversation`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Connect-Protoc",
+        "githubBlobUrl": "https://github.com/silidev/antigravity-quota-hook/blob/b8bd5dc0da14f5507720512ae3d87c40942490da/scripts/quota-log.mjs#L138"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/state.mjs",
+        "line": 39,
+        "snippet": "writeFileSync(stateFilePath, JSON.stringify(state, null, 2), 'utf8');",
+        "githubBlobUrl": "https://github.com/silidev/antigravity-quota-hook/blob/b8bd5dc0da14f5507720512ae3d87c40942490da/scripts/state.mjs#L39"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "b8bd5dc0da14f5507720512ae3d87c40942490da",
+      "scannedAt": "2026-12-20T12:14:15.775Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
