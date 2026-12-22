@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 2,
+  "id": "aimmendorf/hermes-bridge",
+  "name": "Hermes Agent",
+  "pluginName": "hermes",
+  "summary": "Cross-platform Antigravity bridge for Hermes Agent (live install or imported backup on Windows/macOS/Linux): SOUL/MEMORY/USER sync, profile switching, state.db FTS5 session recall, skills curation, secret-safe backup import/export, interact",
+  "author": {
+    "login": "aimmendorf",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/170474572?v=4",
+    "url": "https://github.com/aimmendorf"
+  },
+  "repoUrl": "https://github.com/aimmendorf/hermes-bridge",
+  "license": "MIT",
+  "version": "1.2.0",
+  "minAppVersion": null,
+  "sha": "e8e3f02e816bf0cb9f1260f826ad75e8855568ba",
+  "release": {
+    "ref": "main",
+    "sha": "e8e3f02e816bf0cb9f1260f826ad75e8855568ba",
+    "tarballUrl": "https://api.github.com/repos/aimmendorf/hermes-bridge/tarball/e8e3f02e816bf0cb9f1260f826ad75e8855568ba",
+    "contentTreeSha256": "05ab9dcbe66852805c4928805dcc5764f4929f9400467e2cb1a9121b1e8ebec3",
+    "archiveBytes": 205667,
+    "publishedAt": "2026-12-22T00:32:12Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity",
+    "codex",
+    "hermes-agent",
+    "mcp",
+    "mcp-server"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-22T00:35:49Z"
+  },
+  "npmCheckedAt": "2026-12-22T06:19:29.737Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-22T06:19:29.737Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "hermes",
+    "displayName": "Hermes Agent",
+    "version": "1.2.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "hermes-memory",
+        "slashCommand": "/hermes-memory",
+        "description": "Reads, searches, updates, exports, and imports Hermes Agent memories (MEMORY.md, USER.md, SOUL.md), reusable skills, profile state, and SQLite FTS5 session logs from a live Hermes install or an imported backup store (Windows/macOS/Linux), a",
+        "disableModelInvocation": false,
+        "file": "skills/hermes-memory/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/hermes-memory"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Hermes Bridge\n\nA cross-platform MCP bridge for **Hermes Agent** — packaged as a native **Google Antigravity** plugin (MCP server, MCP App side-pane GUI, SessionStart hook, and skill) with built-in **OpenAI Codex Desktop / CLI** support, working with both a live local Hermes installation (Windows, macOS, Linux) **and** standalone imported Hermes backups.\n\n## Features\n\n- **Live Gateway Bridge (`scripts/hermes_gateway_pipe.py`, `scripts/hermes_gateway_ws.py`, `scripts/hermes_jobs.py`)**\n  - Dispatches turns, polls status, relays explicit user `clarify` / `approval` responses, and cancels active runs directly through your running local Hermes Desktop Gateway (`ws://127.0.0.1:9120/api/ws`)—without spawning competing `hermes chat -q` subprocesses.\n  - Authenticates via OS-ACL local control pipe/socket single-use tickets (`\\\\.\\pipe\\hermes-gateway-<hash>` with same-user SID + elevation check on Windows; `AF_UNIX` on POSIX)—**zero secrets or tokens read from disk**.\n  - Hard-enforces `yolo=False` (never auto-approves proposals), per-session busy guards, `idempotency_key` deduplication, secret redaction, loopback `proxy=None`, anti-recursion worker blocking, and Desktop/Mobile live sync (`session.detach` without closing sessions).\n  - Tracks dispatch receipts in a gitignored plugin-local SQLite WAL store (`data/jobs.db`), keeping Hermes's own `state.db`, `kanban.db`, `projects.db`, and `hermes-teammates/data.db` strictly read-only (`?mode=ro`).\n- **Always-On Persona & Memory Sync (`rules/AGENTS.md` + `hooks.json`)**\n  - Automatically syncs the active profile's `SOUL.md`, `USER.md`, and `MEMORY.md` into `rules/AGENTS.md` on `SessionStart` and whenever you switch profiles, edit memory, or import a backup.\n- **Interactive Side-Pane GUI (`ui/app.html`)**\n  - Five tabs rendered natively inside Antigravity via `@modelcontextprotocol/ext-apps`:\n    - **Memory & Soul** — View/edit `MEMORY.md` (2,200-char cap), `USER.md` (1,375-char cap), and `SOUL.md` with live character-budget meters, duplicate-entry hints, and one-click *Attach to Chat*.\n    - **Sessions** — Read-only SQLite FTS5 full-text search across `state.db` transcripts.\n    - **Skills** — Browse, filter (custom/bundled/category), inspect, and attach Hermes `SKILL.md` playbooks.\n    - **Kanban & Cron** — Read-only view of `kanban.db`, `projects.db`, and `cron/jobs.json`.\n    - **Backup / Import** — Inspect and import `.zip`, `.tar.gz`, or copied Hermes folders, upload smaller archives directly (up to 25 MiB), export sanitized `.zip` backups, and switch data directories.\n- **Secret-Safe Portable Backups (`scripts/hermes_backup.py`)**\n  - Uses a strict **allowlist + secret blocklist** on both export and import.\n  - **Never** exports or extracts `.env`, `.env.*`, `auth*`, `credentials/`, `vault/`, `pairing/`, `*.key`, `*.pem`, `*.lock`, `*-wal`, `*-shm`, `*.pid`, caches, or path-traversal (`../`) entries.\n  - Uses SQLite's online `backup()` API during export so WAL-mode databases (`state.db`, `kanban.db`, `projects.db`) copy cleanly without corruption.\n- **Cross-Platform Core (`scripts/hermes_core.py`)**\n  - Native file locking on Windows (`msvcrt`) and macOS/Linux (`fcntl.flock`).\n  - Graceful onboarding mode when no Hermes store exists yet—opens directly to the **Backup / Import** tab instead of erroring.\n\n## Repository Layout\n\n```text\n.\n├── plugin.json                      # Antigravity plugin manifest (v1.2.0)\n├── LICENSE                          # MIT License\n├── requirements.txt                 # mcp>=2.0.0,<3.0.0 and websockets>=15.0,<17.0\n├── install.sh                       # macOS / Linux installer (creates .venv, mcp_config.json, hooks.json)\n├── install.ps1                      # Windows PowerShell installer\n├── assets/logo.svg                  # Plugin icon\n├── server/hermes_mcp.py             # MCP server & MCP App host (hermes_hub, 19 tools)\n├── scripts/\n│   ├── hermes_core.py               # Profile, memory, FTS5 session, skills, boards & AGENTS.md sync\n│   ├── hermes_backup.py             # Secret-safe export, inspect, and import engine\n│   ├── hermes_gateway_pipe.py       # OS-ACL Windows Named Pipe / POSIX socket ticket client\n│   ├── hermes_gateway_ws.py         # Async canonical hermes-gateway-v1 WebSocket bridge\n│   ├── hermes_jobs.py               # Plugin-local SQLite WAL job store & idempotency/busy guards\n│   ├── hermes_runtime.py            # Read-only gateway, teammates ledger, work/ hygiene & quota inspector\n│   ├── hermes_web.py                # Loopback token-authenticated web GUI (for Codex)\n│   ├── codex_setup.py               # Idempotent Codex Desktop/CLI configurator\n│   ├── package_plugin.py            # Builds clean distributable plugin .zip (and optional backup .zip)\n│   └── session_start_hook.py        # Antigravity SessionStart hook\n├── skills/hermes-memory/SKILL.md    # Agent guidance for all hermes_hub tools\n├── ui/app.html                      # Single-file MCP App dashboard\n└── tests/\n    ├── test_backup_and_core.py\n    ├── test_codex_and_web.py\n    └── test_gateway_bridge.py\n```\n\nMachine-specific runtime files (`.venv/`, `backups/`, `data/`, `bridge_state.json`, `mcp_config.json`, `hooks.json`, generated `rules/AGENTS.md`, `dist/`, `imported_data/`) are `.gitignore`d and excluded from portable packages.\n\n## Quick Start\n\n### Windows (PowerShell)\n\n```powershell\ngit clone https://github.com/aimmendorf/hermes-bridge.git \"$HOME\\.gemini\\config\\plugins\\hermes\"\ncd \"$HOME\\.gemini\\config\\plugins\\hermes\"\n.\\install.ps1\n```\n\n### macOS / Linux\n\n```bash\ngit clone https://github.com/aimmendorf/hermes-bridge.git ~/.gemini/config/plugins/hermes\ncd ~/.gemini/config/plugins/hermes\n./install.sh\n```\n\nEnable **Hermes Agent** under **Customizations → Plugins** in Antigravity (restart if Antigravity hadn't discovered the new directory yet; subsequent reloads only require toggling the plugin off and back on).\n\n### Moving a Sanitized Hermes Backup to Another Machine\n\n1. **On your source machine**, build the portable plugin `.zip` and export a sanitized backup:\n\n   ```powershell\n   # Windows (or use .venv/bin/python on macOS/Linux)\n   .venv\\Scripts\\python.exe scripts\\package_plugin.py --export-backup \"$HOME\\Downloads\\hermes-backup.zip\"\n   ```\n\n   - Plugin archive: `dist/hermes-bridge-v1.2.0.zip`\n   - Backup archive: `~/Downloads/hermes-backup.zip` (add `--no-sessions` to omit `state.db`, or `--profiles <name>` to export specific profiles).\n\n2. **On the target machine**, unzip and install (with optional immediate import):\n\n   ```bash\n   unzip hermes-bridge-v1.2.0.zip\n   cd hermes-bridge-v1.2.0\n   ./install.sh --import ~/Downloads/hermes-backup.zip\n   ```\n\n   Optional flags for `install.sh`: `--dest <DIR>`, `--import <PATH>`, `--no-sessions`, `--merge`, `--codex`, `--both`.\n\n## MCP Tools Reference (`hermes_hub` — 19 Tools)\n\n| Tool | Purpose |\n| :--- | :--- |\n| `hermes_dashboard` | Open/refresh the interactive side-pane GUI (`memory`, `sessions`, `skills`, `boards`, `backup`) |\n| `hermes_get_context` | Read `SOUL.md`, `USER.md`, `MEMORY.md`, char budgets, and duplicate hints |\n| `hermes_switch_profile` | Switch active profile and immediately resync `rules/AGENTS.md` |\n| `hermes_update_memory` | Add/replace/remove/set entries in `memory`, `user`, or `soul` with cap, lock, and backup enforcement |\n| `hermes_search_sessions` | Query `state.db` via FTS5 (or list recent sessions) |\n| `hermes_get_session` | Read active messages for a specific session ID |\n| `hermes_list_skills` / `hermes_read_skill` / `hermes_save_skill` | Browse, inspect, and curate `SKILL.md` files |\n| `hermes_inspect_boards` | Read-only view of `kanban.db`, `projects.db`, and `cron/jobs.json` |\n| `hermes_inspect_backup` | Preview a `.zip`, `.tar.gz`, or folder backup (profiles, sizes, blocked secrets) |\n| `hermes_import_backup` | Import a backup from a local path (any size) into `~/.hermes-bridge/data` (or custom target) |\n| `hermes_import_backup_upload` | Import a base64-uploaded archive from the GUI (up to 25 MiB) |\n| `hermes_export_backup` | Export a sanitized, WAL-safe `.zip` backup |\n| `hermes_set_source` | Switch `hermes_home` between a live Hermes directory and an imported backup store |\n| `hermes_runtime_status` | Read-only local gateway health, `hermes-teammates/data.db` runs & scorecard, `work/` hygiene, optional quota snapshot, and bridge jobs |\n| `hermes_dispatch` | Send a prompt to a new or existing live Hermes Gateway session (`yolo=False`, busy guard, `idempotency_key` deduplication) |\n| `hermes_job_status` | Poll or wait (0..60s) on a dispatched job; surfaces `awaiting_input` (`clarify`/`approval`), terminal receipts, and bounded output tail |\n| `hermes_reply` | Relay an explicit user approval, clarify response, or follow-up turn to a job's session (never auto-approves) |\n| `hermes_job_cancel` | Cleanly interrupt an active turn via gateway RPC without killing the gateway PID |\n\n*(Note: Live Gateway Bridge dispatch/status/reply/cancel is verified on Windows against Hermes Agent `1.0.7` via overlapped Named Pipes; POSIX `AF_UNIX` control socket support is implemented for macOS/Linux and should be treated as experimental until verified on your target host.)*\n\n## Using with Codex Desktop on macOS\n\n```bash\nunzip hermes-bridge-v1.2.0.zip\ncd hermes-bridge-v1.2.0\n./install.sh --codex --import ~/Downloads/hermes-backup.zip\n```\n\n`--codex` idempotently registers `[mcp_servers.hermes_hub]` in `~/.codex/config.toml`, merges `SessionStart` sync into `~/.codex/hooks.json`, installs `SKILL.md`, syncs a fenced `<!-- HERMES-SYNC:START --> ... <!-- HERMES-SYNC:END -->` block into `~/.codex/AGENTS.md`, and creates `start-hermes-ui.sh` for the loopback-only token-authenticated web GUI.\n\n## Running Tests\n\n```powershell\n# Windows\n.venv\\Scripts\\python.exe -m unittest discover -s tests -v\n\n# macOS / Linux\n.venv/bin/python -m unittest discover -s tests -v\n```\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 5,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/hermes_backup.py",
+        "line": 598,
+        "snippet": "shutil.rmtree(pdest / \"skills\", ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/aimmendorf/hermes-bridge/blob/e8e3f02e816bf0cb9f1260f826ad75e8855568ba/scripts/hermes_backup.py#L598"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/hermes_backup.py",
+        "line": 658,
+        "snippet": "out_path.write_bytes(data)",
+        "githubBlobUrl": "https://github.com/aimmendorf/hermes-bridge/blob/e8e3f02e816bf0cb9f1260f826ad75e8855568ba/scripts/hermes_backup.py#L658"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/hermes_backup.py",
+        "line": 723,
+        "snippet": "tmp_file.write_bytes(raw)",
+        "githubBlobUrl": "https://github.com/aimmendorf/hermes-bridge/blob/e8e3f02e816bf0cb9f1260f826ad75e8855568ba/scripts/hermes_backup.py#L723"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/hermes_core.py",
+        "line": 133,
+        "snippet": "os.unlink(tmp_name)",
+        "githubBlobUrl": "https://github.com/aimmendorf/hermes-bridge/blob/e8e3f02e816bf0cb9f1260f826ad75e8855568ba/scripts/hermes_core.py#L133"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/hermes_core.py",
+        "line": 142,
+        "snippet": "handle = open(lock_path, \"a+\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/aimmendorf/hermes-bridge/blob/e8e3f02e816bf0cb9f1260f826ad75e8855568ba/scripts/hermes_core.py#L142"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.2.0",
+      "sha": "e8e3f02e816bf0cb9f1260f826ad75e8855568ba",
+      "scannedAt": "2026-12-22T06:19:29.737Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace"
+      ]
+    }
+  ]
+}
