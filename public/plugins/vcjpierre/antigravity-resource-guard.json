@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 2,
+  "id": "vcjpierre/antigravity-resource-guard",
+  "name": "Resource Guard",
+  "pluginName": "resource-guard",
+  "summary": "Supervisa temperatura, CPU, GPU, memoria y tareas pesadas desde el panel lateral derecho; pausa y encola nuevas tareas hasta recuperar un margen saludable.",
+  "author": {
+    "login": "vcjpierre",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/16790189?v=4",
+    "url": "https://github.com/vcjpierre"
+  },
+  "repoUrl": "https://github.com/vcjpierre/antigravity-resource-guard",
+  "license": "MIT",
+  "version": "1.1.1",
+  "minAppVersion": null,
+  "sha": "2fceff37779ebd17a1e0b9fa1b7da37d275062e5",
+  "release": {
+    "ref": "v1.1.1",
+    "sha": "2fceff37779ebd17a1e0b9fa1b7da37d275062e5",
+    "tarballUrl": "https://api.github.com/repos/vcjpierre/antigravity-resource-guard/tarball/2fceff37779ebd17a1e0b9fa1b7da37d275062e5",
+    "contentTreeSha256": "47672b8eb49806224157bdfa7c44dd01cd37b469fab900e6043913627000d47d",
+    "archiveBytes": 293639,
+    "publishedAt": "2026-12-22T18:20:15Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "mcp_stdio",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity",
+    "antigravity-ai",
+    "antigravity-tools",
+    "plugin"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-22T20:01:53Z"
+  },
+  "npmCheckedAt": "2026-12-23T00:25:12.107Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-23T00:25:12.107Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "resource-guard",
+    "displayName": "Resource Guard",
+    "version": "1.1.1",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "monitor",
+        "runtimeName": "resource-guard_monitor",
+        "transport": "stdio",
+        "command": "python",
+        "args": [
+          "-u",
+          "${PLUGIN_ROOT}/server/mcp_server.py",
+          "--data-dir",
+          "${PLUGIN_DATA}"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [
+      {
+        "group": "resource-guard-gate",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "run_command|run_workflow|invoke_subagent",
+        "type": "command",
+        "command": "python ./hooks/pre_tool_guard.py",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [
+      {
+        "name": "resource-guard",
+        "slashCommand": "/resource-guard",
+        "description": "Supervisa temperatura, CPU, GPU, memoria y procesos pesados desde el panel lateral derecho; pausa tareas que superan umbrales seguros y encola nuevas tareas hasta recuperar un margen saludable.",
+        "disableModelInvocation": false,
+        "file": "skills/resource-guard/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/resource-guard"
+    ],
+    "mcpServerNames": [
+      "resource-guard_monitor"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "#ResourceGuard\n\nOpen source plugin for **Google Antigravity** that is integrated into the right side panel (`aux_pane`) to monitor **CPU, RAM, GPU, temperature and heavy processes** in real time, avoiding overloads by automatically pausing processes and a task queue with healthy margin hysteresis.\n\n## Main Features\n\n- **Right side panel (`Monitor de recursos`)**: Compact interface integrated into Antigravity's `aux_pane` with live cards, sparkline graphics and visual markings of maximum threshold and healthy margin.\n- **Hardware monitoring on Windows without external dependencies**: Uses the Python standard library (`ctypes` + PDH / Win32 API) to read CPU, processor performance, physical RAM, GPU utilization per engine/PID, VRAM and heavier processes.\n- **Multi-temperature source detection**: consults in order of availability the `Thermal Zone Information` counters of PDH, the HTTP/WMI server of LibreHardwareMonitor or OpenHardwareMonitor, `nvidia-smi` and `MSAcpi_ThermalZoneTemperature`.\n- **Automatic pause and queue with hysteresis**:\n  - When any metric exceeds its **maximum safe threshold**, Resource Guard suspends the process tree of managed tasks (`NtSuspendProcess`) and retains new queued tasks (`queued`).\n  - Only resume (`NtResumeProcess`) and dispatch the next task when all active metrics consistently return below the **healthy margin**.\n- **Preventive agent protection (`PreToolUse`)**: includes a hook in [hooks.json](hooks.json) that intercepts `run_command`, `run_workflow` and `invoke_subagent` when the system exceeds safe thresholds, inviting the agent to queue the command with `enqueue_task` and displaying the stopped attempts in the panel for queuing with a click.\n- **Manual process control**: allows you to pause and resume heavy external processes from the panel, keeping critical Windows and Antigravity processes protected.\n\n## Visual demonstration\n\n| Monitor and task queue | Heavy processes and protection | Thresholds and healthy margin |\n| :---: | :---: | :---: |\n| ![Resource Monitor and Task Queue](docs/demo-monitor.png) | ![List of heavy and protected processes](docs/demo-processes.png) | ![Thresholds and Healthy Margin Settings](docs/demo-thresholds.png) |\n| Live metrics with sparklines, tight margin warning and monitored queue. | Protected system/IDE processes and manual pause/resume control. | Maximum limits, recovery margins with hysteresis and hook blocking. |\n\n## Requirements\n\n- **Operating system**: Windows 10 / Windows 11.\n- **Python**: 3.10 or higher available on the `PATH` (`python`). Does not require external `pip` packages to run.\n- **Node.js**: only necessary if you want to modify and recompile the interface in `ui-src/`.\n- **Temperature (optional)**: On desktops where Windows does not expose ACPI thermal zones in user mode, you can run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (with your local web server or WMI provider active) to display the exact temperature.\n\n## Prompt installation\n\nIf you already use **Antigravity**, copy and paste this prompt into a new conversation to have the agent install, verify, and ready the plugin automatically:```text\nInstala el plugin Resource Guard para Antigravity siguiendo estos pasos:\n1. Comprueba que `git` y `python` (3.10+) estén disponibles en el sistema.\n2. Clona el repositorio `https://github.com/vcjpierre/antigravity-resource-guard.git` en `$env:USERPROFILE\\.gemini\\config\\plugins\\resource-guard` (si la carpeta ya existe, haz `git pull` o pregúntame antes de sobrescribirla).\n3. Verifica que existan `plugin.json`, `mcp_config.json`, `hooks.json` y `dist/panel.html` (si faltara `dist/panel.html`, compílalo desde `ui-src` con `npm install` y `npm run build`).\n4. Ejecuta `python tests/test_resource_guard.py` dentro del directorio del plugin para comprobar que la telemetría, la cola de tareas y el hook `PreToolUse` funcionan correctamente.\n5. Verifica en el inventario de plugins (`GetAllPlugins`) que `resource-guard` aparezca habilitado (`disabled: false`), recarga el servidor MCP `resource-guard_monitor` si el servidor de lenguaje está activo y muéstrame el enlace `[Resource Guard](customization://resource-guard)` junto con las instrucciones para abrir **Monitor de recursos** desde el botón `+` del panel lateral derecho.\n```\n\n## Instalación manual\n\nClona el repositorio directamente en el directorio global de plugins de Antigravity:\n\n```powershell\ngit clone https://github.com/vcjpierre/antigravity-resource-guard.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\resource-guard\"\n```\n> The `dist/panel.html` compiled file is already included in the repository, so you don't need to run `npm install` or compile anything to start using it.\n\nAfter cloning:\n\n1. Open Antigravity (or reload the interface / restart the application if the visual cache still does not detect the new folder).\n2. Check in **Customizations / Plugins** that **Resource Guard** appears enabled.\n3. Click the **`+`** button on the right side panel and select **Resource Monitor**, or ask the agent:\n   > *\"Open the resource monitor in the right panel\"*\n\n## Updates\n\nThe plugin automatically checks once every 24 hours to see if there is a new version published in GitHub Releases (and you can also check this manually from the **Thresholds** tab). When there is a new version, the panel displays a notice with the link to the release and the command to update.\n\nTo manually update without losing your thresholds or queue (they are saved in `${PLUGIN_DATA}`):```powershell\ngit -C \"$env:USERPROFILE\\.gemini\\config\\plugins\\resource-guard\" pull\n```\n- If only the interface (`dist/panel.html`) changed, close and reopen the **Resource Monitor** tab.\n- If you changed the Python server (`server/`), reload the MCP `resource-guard_monitor` server or restart Antigravity.\n\nYou can also ask Antigravity to update it with this prompt:```text\nActualiza mi plugin Resource Guard en `$env:USERPROFILE\\.gemini\\config\\plugins\\resource-guard` ejecutando `git pull`, verificando las pruebas con `python tests/test_resource_guard.py` y recargando el servidor MCP `resource-guard_monitor`.\n```\nSee the full history at [CHANGELOG.md](CHANGELOG.md).\n\n## Use from the right panel\n\n- **Header**: Shows the current state (`Margen saludable`, `Margen ajustado` or `Umbral superado · Pausando`), the `Guardia activa` / `Solo observar` switch and the global resume button when processes are paused.\n- **Queue**: Quick form to queue PowerShell commands with priority (`high`, `normal`, `low`), real-time status, accumulated pauses, recent output and actions (`Pausar`, `Reanudar`, `Priorizar`, `Cancelar`, `Quitar`).\n- **Heavy**: list of processes ordered by load composed of CPU, GPU and RAM, with optional switch to auto-pause unprotected external processes.\n- **Thresholds**: hot adjustment of the maximum limits and healthy margins of CPU, memory, GPU and temperature, maximum concurrency and activation of the `PreToolUse` hook.\n- **Events**: chronological history of crashes, pauses, recoveries and executions.\n\n## MCP tools included\n\nThe MCP server `monitor` (registered by Antigravity as `resource-guard_monitor`) exposes the agent:\n\n| Tool | Purpose |\n| --- | --- |\n| `open_monitor` | Open the interactive interface in the right side panel (`aux_pane`) or global view. |\n| `get_resource_status` | Returns current metrics, thresholds, heavy processes, and queue status. |\n| `enqueue_task` | Adds a command to the monitored queue or executes it if there is healthy margin. |\n| `manage_task` | Allows you to pause, resume, prioritize, cancel or remove a managed task. |\n| `configure_thresholds` | Update thresholds, healthy margins, concurrency, and pause policies. |\n\n## How resource hysteresis works\n\nBy default, the following values are applied (editable from the **Thresholds** tab):\n\n| Metric | Maximum threshold (pause/queue) | Healthy Margin (Resume) |\n| --- | --- | --- |\n| CPU | `80%` | `62%` |\n| RAM memory | `85%` | `72%` |\n| GPU | `85%` | `68%` |\n| Temperature | `82 °C` | `72 °C` |\n\n1. If a metric exceeds its maximum threshold during `2 s` (or reaches an extreme peak ≥ `95%`), the status moves to `throttled`.\n2. Running tasks are suspended and new requests are queued.\n3. When **all** active metrics drop to the healthy range and stay there for `4 s`, the state returns to `healthy`, resuming paused tasks and dispatching the queue by priority.\n\n## Interface development and compilation\n\nIf you modify TypeScript/CSS files in `ui-src/`:```powershell\ncd ui-src\nnpm install\nnpm run build\n```\nThis regenerates `dist/panel.html` with `@modelcontextprotocol/ext-apps` and `esbuild` into a single self-contained document compatible with the MCP Apps CSP.\n\nTo run the local test suite:```powershell\npython tests/test_resource_guard.py\n```\n\n## Estructura del proyecto\n\n```text\nantigravity-resource-guard/\n├── plugin.json                 # Manifiesto del plugin de Antigravity\n├── mcp_config.json             # Configuración stdio del servidor MCP\n├── hooks.json                  # Hook PreToolUse para proteger el sistema\n├── assets/logo.svg             # Icono del plugin\n├── dist/panel.html             # Interfaz única compilada para aux_pane\n├── hooks/pre_tool_guard.py     # Guardia síncrona para run_command / subagentes\n├── rules/AGENTS.md             # Regla de comportamiento para el agente\n├── skills/resource-guard/      # Skill con el flujo de uso\n├── server/\n│   ├── telemetry.py            # Recolector de métricas Windows (PDH + Win32)\n│   ├── governor.py             # Máquina de estados, cola y NtSuspendProcess\n│   └── mcp_server.py           # Servidor MCP JSON-RPC 2.0 sin dependencias\n├── ui-src/                     # Código fuente TypeScript/CSS del panel\n└── tests/                      # Pruebas automáticas de extremo a extremo\n```\n## Known limitations\n\n- Implemented specifically for Windows (`pdh.dll`, `kernel32.dll`, `ntdll.dll`).\n- On computers where the BIOS/ACPI does not expose thermal sensors in user mode, the temperature card will indicate `Sin sensor` unless running a provider such as LibreHardwareMonitor.\n\n##License\n\nDistributed under MIT license. See [LICENSE](LICENSE) for details.",
+  "latestReleaseNotes": "Correcciones de auditoría de seguridad y fiabilidad: validación de procesos protegidos en el backend, validación estricta de release_url, endurecimiento del hook PreToolUse, validación de rangos en configure, escrituras atómicas con temporales únicos, visualización completa de comandos bloqueados y sincronización de versión 1.1.1.",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 6,
+      "medium": 4,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"resource-guard-gate\" executes a shell command on PreToolUse (matcher: run_command|run_workflow|invoke_subagent).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "python ./hooks/pre_tool_guard.py",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/hooks.json#L9"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/governor.py",
+        "line": 458,
+        "snippet": "proc = subprocess.Popen( [\"powershell\", \"-NoProfile\", \"-Command\", task[\"command\"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding=\"utf-8\", errors=\"",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/server/governor.py#L458"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/telemetry.py",
+        "line": 222,
+        "snippet": "res = subprocess.run( [self._nvidia_smi, \"--query-gpu=name\", \"--format=csv,noheader\"], capture_output=True, text=True, timeout=2, creationflags=getattr(subprocess, \"CREATE_NO_WINDO",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/server/telemetry.py#L222"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/telemetry.py",
+        "line": 235,
+        "snippet": "res = subprocess.run( [ \"powershell\", \"-NoProfile\", \"-Command\", \"(Get-CimInstance Win32_VideoController | Select-Object -First 1 -ExpandProperty Name)\", ], capture_output=True, tex",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/server/telemetry.py#L235"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/telemetry.py",
+        "line": 291,
+        "snippet": "res = subprocess.run( [ self._nvidia_smi, \"--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu\", \"--format=csv,noheader,nounits\", ], capture_output=True, text",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/server/telemetry.py#L291"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "server/telemetry.py",
+        "line": 426,
+        "snippet": "res = subprocess.run( [\"powershell\", \"-NoProfile\", \"-Command\", script], capture_output=True, text=True, timeout=3, creationflags=getattr(subprocess, \"CREATE_NO_WINDOW\", 0), )",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/server/telemetry.py#L426"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "hooks/pre_tool_guard.py",
+        "line": 110,
+        "snippet": "tmp.write_text(json.dumps(existing[-20:], ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/hooks/pre_tool_guard.py#L110"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "server/governor.py",
+        "line": 218,
+        "snippet": "tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/server/governor.py#L218"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/update_checker.py",
+        "line": 113,
+        "snippet": "with urllib.request.urlopen(req, timeout=3.0) as resp:",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/server/update_checker.py#L113"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "ui-src/build.mjs",
+        "line": 29,
+        "snippet": "writeFileSync(outFile, html, \"utf8\");",
+        "githubBlobUrl": "https://github.com/vcjpierre/antigravity-resource-guard/blob/2fceff37779ebd17a1e0b9fa1b7da37d275062e5/ui-src/build.mjs#L29"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.1.1",
+      "sha": "2fceff37779ebd17a1e0b9fa1b7da37d275062e5",
+      "scannedAt": "2026-12-23T00:25:12.107Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
