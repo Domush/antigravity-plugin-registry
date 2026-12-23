@@ -1,0 +1,335 @@
+{
+  "schemaVersion": 2,
+  "id": "kimmandoo/doljabi",
+  "name": "doljabi",
+  "pluginName": "doljabi",
+  "summary": "Delegate work to other vendors' coding agents (Codex, Claude Code, Kimi, GLM, DeepSeek, Qwen, Grok and more) in isolated git worktrees, with checks and cross-vendor review before merge.",
+  "author": {
+    "login": "kimmandoo",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/46841652?v=4",
+    "url": "https://github.com/kimmandoo"
+  },
+  "repoUrl": "https://github.com/kimmandoo/doljabi",
+  "license": "Apache-2.0",
+  "version": "0.1.0",
+  "minAppVersion": null,
+  "sha": "7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42",
+  "release": {
+    "ref": "main",
+    "sha": "7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42",
+    "tarballUrl": "https://api.github.com/repos/kimmandoo/doljabi/tarball/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42",
+    "contentTreeSha256": "457fbd27ec802fe834ebc7f52e44322dd8944084fa81a255c1eea77c496ffbc0",
+    "archiveBytes": 36441,
+    "publishedAt": "2026-12-23T08:03:09Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "agents",
+    "orchestration",
+    "code-review",
+    "git-worktree",
+    "acp",
+    "agent",
+    "agent-orchestration",
+    "agent-skill",
+    "agent-skills",
+    "agentic"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 1,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-23T09:39:10Z"
+  },
+  "npmCheckedAt": "2026-12-23T12:16:28.572Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-23T12:16:28.572Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "doljabi",
+    "displayName": "doljabi",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "doljabi",
+        "slashCommand": "/doljabi",
+        "description": "Delegates work to other vendors' coding agents (Codex, Claude Code, Kimi, GLM, DeepSeek, Qwen, Grok, Gemini, OpenCode, Cursor, Copilot and more) as supervised workers in isolated git worktrees, then checks, cross-reviews and merges it. Use ",
+        "disableModelInvocation": false,
+        "file": "skills/doljabi/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/doljabi"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/wordmark-dark.svg\">\n  <img src=\"assets/wordmark-light.svg\" alt=\"doljabi\" width=\"380\">\n</picture>\n\n**Let your coding agent hire other coding agents, and check their work.**\n\n[![License](https://img.shields.io/badge/license-Apache--2.0-1B2440)](LICENSE)\n![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-1B2440)\n![Dependencies: none](https://img.shields.io/badge/dependencies-none-F0533F)\n\n**English** · [한국어](README.ko.md)\n\n</div>\n\n---\n\ndoljabi is a plugin for [Antigravity CLI](https://antigravity.google) (`agy`) and other agents that support skills. Your agent becomes the lead: it hands tasks to Codex, Claude Code, Kimi, GLM, DeepSeek and others, runs your checks on the result, has a different vendor's agent review it, and merges only what passes.\n\n> **돌잡이** (*doljabi*) is the Korean first-birthday custom where a baby picks one object from a table. Here, your agent picks who does the job.\n\n## Features\n\n- **26 agents built in.** Any other agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) takes one line of config.\n- **Isolated by default.** Every task gets its own git worktree and branch.\n- **Evidence over claims.** Your check command decides whether the work passed, not the worker's report.\n- **Cross-vendor review.** Approval is tied to the exact commit. Any later change needs a new review.\n- **Nothing to install but the plugin.** Standard-library Python, no daemon.\n\n## Quick start\n\nYou need Linux or WSL, Python 3.9+, git, and at least one supported agent that is signed in. [bubblewrap](https://github.com/containers/bubblewrap) is optional and recommended.\n\n```bash\nagy plugin install https://github.com/kimmandoo/doljabi\n```\n\nThen ask your agent:\n\n> Use doljabi. Have Kimi fix the failing parser test, then have Codex review it.\n\nManifests for Claude Code, Codex and Kimi Code are included. For other agents, link `skills/doljabi` into their skills folder.\n\n## How it works\n\n```mermaid\nflowchart LR\n    L([Lead agent]) -->|start| W[Worker<br/>own worktree]\n    W --> V{Your checks}\n    V -->|fail| L\n    V -->|pass| R{Review by<br/>another vendor}\n    R -->|needs fix| L\n    R -->|pass| M([Merge])\n    L -->|send| W\n```\n\nThe lead drives everything through one script, which prints JSON:\n\n| Command | What it does |\n|---|---|\n| `doctor` / `probe AGENT` | Show which agents are ready / list an agent's models |\n| `start SPEC --agent A --title T --verify CMD` | Start a worker in a new worktree |\n| `start SPEC --agent A --title T --read-only` | Ask a question without changing code |\n| `wait` | Sleep until a task ends |\n| `show ID` / `diff ID` / `status` | Inspect results |\n| `review ID` | Get a verdict from another vendor's agent |\n| `send ID MESSAGE` | Continue the worker's session with feedback |\n| `merge ID` / `clean ID` / `stop ID` | Finish, tidy up, or cancel |\n\n## Supported agents\n\n| Agent | Connection | Needs |\n|---|---|---|\n| `codex` `claude` | Native | CLI login |\n| `glm` | Claude Code with the [Z.ai API](https://docs.z.ai/devpack/tool/claude) | `ZAI_API_KEY` |\n| `deepseek` | Claude Code with the [DeepSeek API](https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code) | `DEEPSEEK_API_KEY` |\n| `kimi` `qwen` `dsh` `minimax` `grok` `gemini` `agy` `vibe` | ACP | CLI login |\n| `opencode` `cursor` `copilot` `cline` `kilo` `goose` `droid` `auggie` `qoder` `codebuddy` `kiro` `junie` `omp` | ACP | CLI login |\n| `zcode` | Command | CLI setup |\n\n<details>\n<summary><b>What has been tested</b> (2026-12-23)</summary>\n\n- **Completed real tasks:** `codex`, `claude`, `agy`, `opencode` (with DeepSeek V4.1 Flash)\n- **Connection only:** `kimi`, `qwen`, `dsh`, `grok`, `gemini`, `copilot`, `omp`, `glm`, `deepseek`\n- **Configured from documentation, never run:** the rest\n\nReports for the last two groups are very welcome.\n\n</details>\n\n## Configuration\n\nOptional, in `~/.config/doljabi/config.json`:\n\n```json\n{\n  \"max_workers\": 5,\n  \"reviewers\": [\"codex\", \"kimi\"],\n  \"codex\": { \"model\": \"gpt-5.6-luna\" },\n  \"my-acp-agent\": { \"type\": \"acp\", \"command\": [\"my-agent\", \"acp\"], \"vendor\": \"me\" },\n  \"my-cli\": { \"type\": \"exec\", \"command\": [\"my-cli\", \"--prompt\", \"{prompt}\"], \"model_flag\": \"--model\" }\n}\n```\n\n| Key | Meaning | Default |\n|---|---|---|\n| `max_workers` | Agents running at once | `3` |\n| `reviewers` | Who may review when none is named, so code never goes to an unexpected vendor | `codex`, `claude` |\n| `<agent>.model` | Default model | the CLI's own |\n| `<agent>.bin` | Path to the CLI | found on `PATH` |\n| `<agent>.env` | Extra variables; `\"$NAME\"` copies one from your environment | none |\n\nOn WSL, Windows builds under `/mnt/` are skipped because they cannot edit Linux files reliably.\n\n## Security\n\nRead this before you point doljabi at private code.\n\n- **Your code leaves your machine.** Each task goes to that agent's vendor and uses your account's quota.\n- **Check commands are not sandboxed.** `--verify` runs with your permissions.\n- **Shell access varies.** Codex uses its own sandbox. `claude`, `glm` and `deepseek` get no shell. Other agents are refused when they ask, but some, such as OpenCode, run commands without asking.\n- **bubblewrap has limits.** It keeps ACP and command agents from writing to your checkout and git data. It does not protect the rest of your home folder or the network.\n- **Workers inherit your environment variables.** Stored logins are never read, and `glm` and `deepseek` never see your Anthropic login.\n\nTask records and worktrees live in `~/.local/state/doljabi/`.\n\n## Terms of service\n\nUse your own accounts for your own work. We read these on 2026-12-23; this is not legal advice.\n\n- [Antigravity](https://antigravity.google/terms) allows plugins and calling an unmodified `agy` from other tools. It forbids using its OAuth tokens elsewhere, bypassing the runtime, acting as a raw model proxy, and sharing accounts.\n- [Claude Code](https://code.claude.com/docs/en/legal-and-compliance) forbids routing requests through a subscription on behalf of other users.\n- [Codex](https://learn.chatgpt.com/docs/non-interactive-mode) recommends API keys for automation.\n- [GLM Coding Plan](https://docs.z.ai/devpack/usage-policy) works only in [listed tools](https://docs.z.ai/devpack/tool/others). That is why `glm` runs through Claude Code.\n\nWe have not reviewed the terms of the other services.\n\n## Performance\n\nMeasured on WSL2 with Python 3.12: about 60 ms to start a worker, about 105 ms from start to result for a task that ends instantly, and no polling while waiting. Real tasks took 10 to 70 seconds, so the model sets the pace.\n\n## Contributing\n\nBug reports, agent test results and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).\n\n## Acknowledgements\n\nThe design borrows ideas, not code, from [Orca's orchestration](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/cli/orchestration.mdx) and Cursor's [work on scaling agents](https://cursor.com/blog/scaling-agents).\n\n## License\n\n[Apache-2.0](LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 7,
+      "medium": 13,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/doljabi/scripts/core/acp.py",
+        "line": 35,
+        "snippet": "self.p = subprocess.Popen( job[\"command\"], cwd=self.cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors=\"replace\", bufsize=1, )",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/acp.py#L35"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/doljabi/scripts/core/adapters.py",
+        "line": 33,
+        "snippet": "return subprocess.run([\"bwrap\", \"--dev-bind\", \"/\", \"/\", \"true\"], capture_output=True).returncode == 0",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/adapters.py#L33"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/doljabi/scripts/core/commands.py",
+        "line": 110,
+        "snippet": "p = subprocess.Popen( [sys.executable, ACP_CLIENT], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=child_env(t, st.root), start_new_sessio",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/commands.py#L110"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/doljabi/scripts/core/commands.py",
+        "line": 139,
+        "snippet": "r = subprocess.run( [b, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, env=child_env(t, st.root) )",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/commands.py#L139"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/doljabi/scripts/core/common.py",
+        "line": 13,
+        "snippet": "r = subprocess.run([\"git\", *args], cwd=cwd, capture_output=True, text=True, errors=\"replace\")",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/common.py#L13"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 61,
+        "snippet": "p = subprocess.Popen( argv, shell=shell, cwd=t[\"cwd\"], stdin=stdin, stdout=out, stderr=err, env=env or child_env(), start_new_session=True, preexec_fn=die_with_parent, )",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L61"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 168,
+        "snippet": "subprocess.Popen( [sys.executable, ENTRY, \"_supervise\", str(d)], stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd=\"/\", start_new_session=True, pass_fds=(lk.fileno(),), )",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L168"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/adapters.py",
+        "line": 93,
+        "snippet": "full.write_text(prompt)",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/adapters.py#L93"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/adapters.py",
+        "line": 111,
+        "snippet": "(d / \"schema.json\").write_text(json.dumps(VERDICT_SCHEMA))",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/adapters.py#L111"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/commands.py",
+        "line": 182,
+        "snippet": "shutil.rmtree(d)",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/commands.py#L182"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/commands.py",
+        "line": 257,
+        "snippet": "shutil.rmtree(d)",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/commands.py#L257"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/store.py",
+        "line": 28,
+        "snippet": "with open(self.root / \"lock\", \"w\") as f:",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/store.py#L28"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/store.py",
+        "line": 59,
+        "snippet": "tmp.write_text(json.dumps(t, ensure_ascii=False, indent=1))",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/store.py#L59"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/store.py",
+        "line": 65,
+        "snippet": "with open(d / \"run.lock\", \"a\") as f:",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/store.py#L65"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 87,
+        "snippet": "(d / f\"stdin-{n}.txt\").write_text(text)",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L87"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 90,
+        "snippet": "open(d / f\"events-{n}.jsonl\", \"w\") as o,",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L90"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 91,
+        "snippet": "open(d / f\"stderr-{n}.log\", \"w\") as e,",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L91"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 121,
+        "snippet": "with open(d / f\"verify-{n}.log\", \"w\") as o:",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L121"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 164,
+        "snippet": "(d / f\"prompt-{t['attempt']}.txt\").write_text(prompt)",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L164"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "skills/doljabi/scripts/core/supervisor.py",
+        "line": 165,
+        "snippet": "with open(d / \"run.lock\", \"a\") as lk, open(d / \"supervisor.log\", \"a\") as log:",
+        "githubBlobUrl": "https://github.com/kimmandoo/doljabi/blob/7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42/skills/doljabi/scripts/core/supervisor.py#L165"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "7dd54255e9cab1fa9fbd2a9dd645b56c88fe6e42",
+      "scannedAt": "2026-12-23T12:16:28.572Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn"
+      ]
+    }
+  ]
+}
