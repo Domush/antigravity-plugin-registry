@@ -11,16 +11,16 @@
   },
   "repoUrl": "https://github.com/Fandry96/antigravity-governance",
   "license": "EPL-2.0",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": null,
-  "sha": "c5e4673dc3c1af96e371d223d2f5b2749c8f43ae",
+  "sha": "4cd93d7d4601dd1ac4344622c0f6319148b09a51",
   "release": {
     "ref": "main",
-    "sha": "c5e4673dc3c1af96e371d223d2f5b2749c8f43ae",
-    "tarballUrl": "https://api.github.com/repos/Fandry96/antigravity-governance/tarball/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae",
-    "contentTreeSha256": "19b6e5eb06f13c2c181d4d25171ef2ab87b815a6b34026e9a8559991ed0a5185",
-    "archiveBytes": 82137,
-    "publishedAt": "2026-12-20T18:17:08Z"
+    "sha": "4cd93d7d4601dd1ac4344622c0f6319148b09a51",
+    "tarballUrl": "https://api.github.com/repos/Fandry96/antigravity-governance/tarball/4cd93d7d4601dd1ac4344622c0f6319148b09a51",
+    "contentTreeSha256": "4511ab01fd5c0120b3188a3526962063b0705730d35392fb5bb70287fea7b408",
+    "archiveBytes": 87183,
+    "publishedAt": "2026-12-23T22:29:18Z"
   },
   "surface": {
     "hasSidebarUi": false,
@@ -45,16 +45,16 @@
     "stars": 2,
     "forks": 1,
     "openIssues": 0,
-    "pushedAt": "2026-12-20T18:30:08Z"
+    "pushedAt": "2026-12-23T22:29:22Z"
   },
-  "npmCheckedAt": "2026-12-21T00:34:51.335Z",
+  "npmCheckedAt": "2026-12-24T00:25:39.248Z",
   "scannerVersion": "1.4.0",
-  "scannedAt": "2026-12-21T00:34:51.335Z",
+  "scannedAt": "2026-12-24T00:25:39.248Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "antigravity-governance",
     "displayName": "Antigravity Governance",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -92,7 +92,7 @@
         "group": "secret-output-guard",
         "enabledByDefault": true,
         "event": "PostToolUse",
-        "matcher": "run_command|read_file|view_file",
+        "matcher": "run_command|read_file|view_file|grep_search|read_resource|read_url_content|call_mcp_tool|mcp_.*",
         "type": "command",
         "command": "python scripts/secret_output_guard.py",
         "prompt": null,
@@ -103,7 +103,7 @@
       {
         "name": "pitfall-log",
         "slashCommand": "/pitfall-log",
-        "description": "Self-accumulating failure log. When an operation fails 2+ times with the same error signature, auto-append the lesson to the project's pitfalls.md. On session start, inject pitfalls as context to prevent repeat failures. Use when: repeated ",
+        "description": "Self-accumulating failure log appending repeat (2+) error lessons to .agents/pitfalls.md for session-start injection. Use for repeat errors, API blocks, or debug loops.",
         "disableModelInvocation": false,
         "file": "skills/pitfall-log/SKILL.md"
       }
@@ -128,7 +128,7 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# Antigravity Governance (`antigravity-governance`)\n\n**9 deterministic lifecycle hooks, secret gating & redaction, self-accumulating pitfall memory, and a cross-platform offline contract test suite packaged as an Antigravity Plugin 1.1.0.**\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)\n[![Antigravity Plugin 1.1.0](https://img.shields.io/badge/Antigravity-Plugin%201.1.0-blue.svg)]()\n\n---\n\n## Why This Exists (Real Agent Failure Modes Prevented)\n\n1. **Secrets entering the prompt (`secret_gate.py`)**: Terminates Turn-0 prompts before model egress when API keys, private PEM headers, unquoted `.env` secrets, or DB URIs are pasted (even past spoofed `</USER_REQUEST>` tags).\n2. **Secrets leaking via tool output (`secret_output_guard.py`)**: Uses `PostToolUse` `overwriteResult` to redact credentials from file reads or command stdout **before the LLM sees them**.\n3. **Edit-to-test hallucination (`session_log.py` + `post_invocation_gate.py`)**: Blocks conversation Stop when source files were edited without a passing verification command—preferring structured `exit_code` fields and positional tool-call attribution so even `agy v1.6.1+` unprefixed `read_file` outputs quoting `\"Command exited with code 0.\"` cannot spoof a passing test run.\n4. **Silently failing hooks (`test_hooks.py`)**: Under Antigravity `agy v1.5.25+` / App `v2.39.0`, crashing or returning `{}` from `PreToolUse` fails open. Every gate enforces strict protojson schemas (`allow` / `deny` / `ask` / `force_ask`) verified on Ubuntu & Windows CI.\n5. **Amnesia across sessions (`inject_context.py` + `pitfall-log`)**: Injects recent `.agents/pitfalls.md` entries into Turn 0 plus hook health/staleness/tool-drift alerts.\n6. **Tool router latency & overfitting (`tool_router.py`)**: Combines local GPU EmbeddingGemma 2 (`127.0.0.1:8082`, ~150ms/turn, zero cloud API key needed) + dense-gated Okapi BM25 + O(1) subagent short-circuiting.\n\n---\n\n## Architecture\n\n| Hook Event | Hook Name | Script | Role |\n|---|---|---|---|\n| `PreToolUse` | `sgl-safety-gate` | [`scripts/sgl_gate.py`](scripts/sgl_gate.py) | Denies lock-file & unverified AST God Node edits; prompts on shallow `rm -rf`, git resets, and credential reads |\n| `PreToolUse` | `mcp-redirect` | [`scripts/mcp_redirect.py`](scripts/mcp_redirect.py) | Soft-nudges raw shell port/zombie/worktree/PDF commands toward structured MCP tools |\n| `PreToolUse` | `skill-open-logger` | [`scripts/skill_open_logger.py`](scripts/skill_open_logger.py) | Logs `SKILL.md` opens to `.agents/logs/skill_opens.jsonl` |\n| `PreInvocation` | `secret-prompt-gate` | [`scripts/secret_gate.py`](scripts/secret_gate.py) | Terminates prompts carrying credentials prior to model egress |\n| `PreInvocation` | `defensive-memory` | [`scripts/inject_context.py`](scripts/inject_context.py) | Injects `.agents/pitfalls.md` + hook health notices on Turn 0 |\n| `PreInvocation` | `tool-router` | [`scripts/tool_router.py`](scripts/tool_router.py) | Hybrid EmbeddingGemma 2 + Okapi BM25 tool/skill recommender |\n| `PostToolUse` | `secret-output-guard` | [`scripts/secret_output_guard.py`](scripts/secret_output_guard.py) | Redacts secrets in tool results via `overwriteResult` |\n| `PostInvocation` | `task-completion-gate` | [`scripts/post_invocation_gate.py`](scripts/post_invocation_gate.py) | Enforces pending checklist completion (loop-capped & `continuationActive`-aware) |\n| `Stop` | `session-logger` | [`scripts/session_log.py`](scripts/session_log.py) | Enforces edit-to-test verification, checks tool-name drift, writes daily log |\n\nAlso included in `scripts/`:\n- [`verify_claims.py`](scripts/verify_claims.py) — Zero-dependency source-grounded documentation & rule drift CI verifier (`examples/sample.claims.json`).\n- [`mcp_usage_report.py`](scripts/mcp_usage_report.py) — Telemetry analyzer across transcripts for MCP & skill ROI.\n\n---\n\n## Install & Verify\n\n### Install as an Antigravity Plugin\n```bash\nagy plugin install https://github.com/Fandry96/antigravity-governance.git\n# Or validate locally:\nagy plugin validate ./antigravity-governance\n```\n\n### Run Offline Test Suites\n```bash\npip install numpy\npython tests/test_hooks.py\npython tests/test_hooks.py --canary\npython scripts/verify_claims.py examples/sample.claims.json\n```\n\n### Environment Variables\n| Variable | Default | Purpose |\n|---|---|---|\n| `AGY_WORKSPACE_ROOT` | Auto-detected (`.agents` / `cwd`) | Override target workspace root |\n| `K3_TOOL_ROUTER` | `active` (`off` \\| `probe` \\| `active`) | Control Turn-0 tool router injection |\n| `K3_EMBED_URL` | `http://127.0.0.1:8082/v1/embeddings` | Local EmbeddingGemma 2 endpoint |\n\n---\n\n## License\n\nMIT License — see [LICENSE](LICENSE).\n",
+  "readmeMarkdown": "# Antigravity Governance (`antigravity-governance`)\n\n**9 deterministic lifecycle hooks, secret gating & redaction, self-accumulating pitfall memory, and a cross-platform offline contract test suite (`v1.0.3`, native Antigravity `hooks.json` named-map schema).**\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)\n[![Antigravity Plugin 1.1.0](https://img.shields.io/badge/Antigravity-Plugin%201.1.0-blue.svg)]()\n\n---\n\n## Why This Exists (Real Agent Failure Modes Prevented)\n\n1. **Secrets entering the prompt (`secret_gate.py`)**: Terminates Turn-0 prompts before model egress when API keys, private PEM headers, unquoted `.env` secrets, or DB URIs are pasted (even past spoofed `</USER_REQUEST>` tags).\n2. **Secrets leaking via tool output (`secret_output_guard.py`)**: Uses `PostToolUse` `overwriteResult` to redact credentials from file reads or command stdout **before the LLM sees them**.\n3. **Edit-to-test hallucination (`session_log.py` + `post_invocation_gate.py`)**: Blocks conversation Stop when source files were edited without a passing verification command—preferring structured `exit_code` fields and positional tool-call attribution so even `agy v1.6.1+` unprefixed `read_file` outputs quoting `\"Command exited with code 0.\"` cannot spoof a passing test run.\n4. **Silently failing hooks (`test_hooks.py`)**: Under Antigravity `agy v1.5.25+` / App `v2.39.0`, crashing or returning `{}` from `PreToolUse` fails open. Every gate enforces strict protojson schemas (`allow` / `deny` / `ask` / `force_ask`) verified on Ubuntu & Windows CI.\n5. **Amnesia across sessions (`inject_context.py` + `pitfall-log`)**: Injects recent `.agents/pitfalls.md` entries into Turn 0 plus hook health/staleness/tool-drift alerts.\n6. **Tool router latency & overfitting (`tool_router.py`)**: Combines local GPU EmbeddingGemma 2 (`127.0.0.1:8082`, ~150ms/turn, zero cloud API key needed) + dense-gated Okapi BM25 + O(1) subagent short-circuiting.\n\n---\n\n## Architecture\n\n| Hook Event | Hook Name | Script | Role |\n|---|---|---|---|\n| `PreToolUse` | `sgl-safety-gate` | [`scripts/sgl_gate.py`](scripts/sgl_gate.py) | Denies lock-file & unverified AST God Node edits; prompts on shallow `rm -rf`, git resets, and credential reads |\n| `PreToolUse` | `mcp-redirect` | [`scripts/mcp_redirect.py`](scripts/mcp_redirect.py) | Soft-nudges raw shell port/zombie/worktree/PDF commands toward structured MCP tools |\n| `PreToolUse` | `skill-open-logger` | [`scripts/skill_open_logger.py`](scripts/skill_open_logger.py) | Logs `SKILL.md` opens to `.agents/logs/skill_opens.jsonl` |\n| `PreInvocation` | `secret-prompt-gate` | [`scripts/secret_gate.py`](scripts/secret_gate.py) | Terminates prompts carrying credentials prior to model egress |\n| `PreInvocation` | `defensive-memory` | [`scripts/inject_context.py`](scripts/inject_context.py) | Injects `.agents/pitfalls.md` + hook health notices on Turn 0 |\n| `PreInvocation` | `tool-router` | [`scripts/tool_router.py`](scripts/tool_router.py) | Hybrid EmbeddingGemma 2 + Okapi BM25 tool/skill recommender |\n| `PostToolUse` | `secret-output-guard` | [`scripts/secret_output_guard.py`](scripts/secret_output_guard.py) | Redacts secrets in tool results via `overwriteResult` |\n| `PostInvocation` | `task-completion-gate` | [`scripts/post_invocation_gate.py`](scripts/post_invocation_gate.py) | Enforces pending checklist completion (loop-capped & `continuationActive`-aware) |\n| `Stop` | `session-logger` | [`scripts/session_log.py`](scripts/session_log.py) | Enforces edit-to-test verification, checks tool-name drift, writes daily log |\n\nAlso included in `scripts/` (`12` total Python modules):\n- [`_hook_io.py`](scripts/_hook_io.py) — Shared per-path `RLock` + cross-process locking, fsync'd atomic writes, bounded JSONL appender, strict exit-code parser, and parallel-order canary.\n- [`verify_claims.py`](scripts/verify_claims.py) — Zero-dependency source-grounded documentation & rule drift CI verifier (`claims`, `forbid`, `derive`, `coverage`; see `examples/sample.claims.json`).\n- [`mcp_usage_report.py`](scripts/mcp_usage_report.py) — Telemetry analyzer across transcripts for MCP & skill ROI.\n\n> **Schema note**: `hooks.json` uses the native Antigravity named-map hook schema (validated by `agy plugin validate --strict` and CI). CI runs `detect-secrets-hook` (chunked), manifest/hooks validation, and positive+negative `verify_claims.py` checks on Ubuntu & Windows.\n\n---\n\n## Install & Verify\n\n### Install as an Antigravity Plugin\n```bash\nagy plugin install https://github.com/Fandry96/antigravity-governance.git\n# Or validate locally:\nagy plugin validate ./antigravity-governance\n```\n\n### Run Offline Test Suites\n```bash\npip install numpy==2.5.5 detect-secrets==1.5.0\npython tests/test_hooks.py\npython tests/test_hooks.py --canary\npython scripts/verify_claims.py examples/sample.claims.json\n```\n\n### Environment Variables\n| Variable | Default | Purpose |\n|---|---|---|\n| `AGY_WORKSPACE_ROOT` | Auto-detected (`.agents` / `cwd`) | Override target workspace root |\n| `K3_TOOL_ROUTER` | `active` (`off` \\| `probe` \\| `active`) | Control Turn-0 tool router injection |\n| `K3_EMBED_URL` | `http://127.0.0.1:8082/v1/embeddings` | Local EmbeddingGemma 2 endpoint |\n\n---\n\n## License\n\nMIT License — see [LICENSE](LICENSE).\n",
   "latestReleaseNotes": "",
   "securityReport": {
     "riskTier": "high",
@@ -142,7 +142,7 @@
     "findingCounts": {
       "critical": 0,
       "high": 5,
-      "medium": 30,
+      "medium": 25,
       "low": 1
     },
     "findings": [
@@ -155,7 +155,7 @@
         "file": "hooks.json",
         "line": 9,
         "snippet": "python scripts/sgl_gate.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/hooks.json#L9"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L9"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
@@ -166,7 +166,7 @@
         "file": "hooks.json",
         "line": 23,
         "snippet": "python scripts/mcp_redirect.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/hooks.json#L23"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L23"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
@@ -177,18 +177,18 @@
         "file": "hooks.json",
         "line": 37,
         "snippet": "python scripts/skill_open_logger.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/hooks.json#L37"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L37"
       },
       {
         "id": "HOOK_SHELL_COMMAND",
         "severity": "high",
         "layer": "manifest",
         "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"secret-output-guard\" executes a shell command on PostToolUse (matcher: run_command|read_file|view_file).",
+        "message": "Lifecycle hook \"secret-output-guard\" executes a shell command on PostToolUse (matcher: run_command|read_file|view_file|grep_search|read_resource|read_url_content|call_mcp_tool|mcp_.*).",
         "file": "hooks.json",
         "line": 78,
         "snippet": "python scripts/secret_output_guard.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/hooks.json#L78"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L78"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -197,9 +197,9 @@
         "capability": "process_spawn",
         "message": "Spawns an external OS process via subprocess or os.system.",
         "file": "scripts/inject_context.py",
-        "line": 537,
-        "snippet": "proc = subprocess.run( [sys.executable, str(canary_script), \"--canary\"], capture_output=True, text=True, timeout=3.5, env=canary_env, )",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/inject_context.py#L537"
+        "line": 559,
+        "snippet": "proc = subprocess.run( [sys.executable, str(canary_script), \"--canary\", \"--update-heartbeat\"], capture_output=True, text=True, timeout=3.5, env=canary_env, )",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/inject_context.py#L559"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -208,9 +208,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/_hook_io.py",
-        "line": 159,
-        "snippet": "with open(p, \"a\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/_hook_io.py#L159"
+        "line": 207,
+        "snippet": "with open(lock_path, \"xb\") as init_fh:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L207"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -219,20 +219,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/_hook_io.py",
-        "line": 195,
-        "snippet": "lock_path.write_bytes(b\"0\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/_hook_io.py#L195"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/_hook_io.py",
-        "line": 198,
+        "line": 214,
         "snippet": "fh = open(lock_path, \"r+b\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/_hook_io.py#L198"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L214"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -241,9 +230,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/_hook_io.py",
-        "line": 240,
-        "snippet": "tmp.write_text(payload, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/_hook_io.py#L240"
+        "line": 258,
+        "snippet": "with open(tmp, \"w\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L258"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -252,9 +241,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/_hook_io.py",
-        "line": 251,
-        "snippet": "path.write_text(payload, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/_hook_io.py#L251"
+        "line": 300,
+        "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L300"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -263,20 +252,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/inject_context.py",
-        "line": 60,
+        "line": 66,
         "snippet": "path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/inject_context.py#L60"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/inject_context.py",
-        "line": 392,
-        "snippet": "with open(log_path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/inject_context.py#L392"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/inject_context.py#L66"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -285,9 +263,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/mcp_redirect.py",
-        "line": 158,
-        "snippet": "with open(log_file, \"a\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/mcp_redirect.py#L158"
+        "line": 34,
+        "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/mcp_redirect.py#L34"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -296,119 +274,97 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/post_invocation_gate.py",
-        "line": 47,
-        "snippet": "path.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/post_invocation_gate.py#L47"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/post_invocation_gate.py",
-        "line": 241,
-        "snippet": "with open(err_log, \"a\", encoding=\"utf-8\") as out_f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/post_invocation_gate.py#L241"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/post_invocation_gate.py",
-        "line": 247,
-        "snippet": "tmp.write_text(payload_text, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/post_invocation_gate.py#L247"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/post_invocation_gate.py",
-        "line": 251,
-        "snippet": "err_log.write_text(payload_text, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/post_invocation_gate.py#L251"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/secret_gate.py",
-        "line": 533,
-        "snippet": "probe_file.write_text(json.dumps({**cfg, \"remaining\": rem - 1}), encoding=\"utf-8\") if rem > 1 else probe_file.unlink(missing_ok=True)",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/secret_gate.py#L533"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/secret_gate.py",
-        "line": 539,
-        "snippet": "receipt.write_text( json.dumps({\"conversationId\": conv_id, \"payload_keys\": sorted(payload.keys()), \"returned\": resp}, indent=2), encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/secret_gate.py#L539"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/session_log.py",
-        "line": 127,
-        "snippet": "tmp.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/session_log.py#L127"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/session_log.py",
-        "line": 131,
-        "snippet": "path.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/session_log.py#L131"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/session_log.py",
-        "line": 508,
-        "snippet": "log_file.write_text(f\"# Daily Log — {date_str}\\n\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/session_log.py#L508"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/session_log.py",
-        "line": 514,
-        "snippet": "with open(log_file, \"a\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/session_log.py#L514"
-      },
-      {
-        "id": "CODE_PY_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
-        "file": "scripts/sgl_gate.py",
         "line": 45,
+        "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/post_invocation_gate.py#L45"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/post_invocation_gate.py",
+        "line": 58,
+        "snippet": "path.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/post_invocation_gate.py#L58"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/secret_gate.py",
+        "line": 572,
+        "snippet": "probe_file.write_text(json.dumps({**cfg, \"remaining\": rem - 1}), encoding=\"utf-8\") if rem > 1 else probe_file.unlink(missing_ok=True)",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/secret_gate.py#L572"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/secret_gate.py",
+        "line": 578,
+        "snippet": "receipt.write_text( json.dumps({\"conversationId\": conv_id, \"payload_keys\": sorted(payload.keys()), \"returned\": resp}, indent=2), encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/secret_gate.py#L578"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/session_log.py",
+        "line": 142,
+        "snippet": "tmp.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L142"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/session_log.py",
+        "line": 146,
+        "snippet": "path.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L146"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/session_log.py",
+        "line": 533,
+        "snippet": "log_file.write_text(f\"# Daily Log — {date_str}\\n\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L533"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/session_log.py",
+        "line": 539,
+        "snippet": "with open(log_file, \"a\", encoding=\"utf-8\", newline=\"\\n\") as f:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L539"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/sgl_gate.py",
+        "line": 51,
         "snippet": "tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/sgl_gate.py#L45"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L51"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -417,9 +373,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/sgl_gate.py",
-        "line": 49,
+        "line": 55,
         "snippet": "path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/sgl_gate.py#L49"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L55"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -428,9 +384,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/sgl_gate.py",
-        "line": 138,
+        "line": 144,
         "snippet": "with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/sgl_gate.py#L138"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L144"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -439,9 +395,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/sgl_gate.py",
-        "line": 191,
+        "line": 197,
         "snippet": "with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/sgl_gate.py#L191"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L197"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -450,9 +406,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/sgl_gate.py",
-        "line": 223,
-        "snippet": "with open(tp, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/sgl_gate.py#L223"
+        "line": 230,
+        "snippet": "with open(tp, \"rb\") as f:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L230"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -461,31 +417,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/skill_open_logger.py",
-        "line": 105,
-        "snippet": "with open(log_file, \"a\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/skill_open_logger.py#L105"
-      },
-      {
-        "id": "CODE_PY_NETWORK",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "network_outbound",
-        "message": "Performs an outbound network request.",
-        "file": "scripts/tool_router.py",
-        "line": 290,
-        "snippet": "with urllib.request.urlopen(req, timeout=t) as resp:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/tool_router.py#L290"
-      },
-      {
-        "id": "CODE_PY_NETWORK",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "network_outbound",
-        "message": "Performs an outbound network request.",
-        "file": "scripts/tool_router.py",
-        "line": 311,
-        "snippet": "with urllib.request.urlopen(req, timeout=t) as resp:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/tool_router.py#L311"
+        "line": 30,
+        "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/skill_open_logger.py#L30"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -494,20 +428,31 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "scripts/tool_router.py",
-        "line": 508,
-        "snippet": "with open(log_path, \"a\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/tool_router.py#L508"
+        "line": 59,
+        "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/tool_router.py#L59"
       },
       {
-        "id": "CODE_PY_FS_WRITE",
+        "id": "CODE_PY_NETWORK",
         "severity": "medium",
         "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes or deletes files on the local filesystem.",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
         "file": "scripts/tool_router.py",
-        "line": 565,
-        "snippet": "with open(ROUTER_FILE, \"rb\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/tool_router.py#L565"
+        "line": 306,
+        "snippet": "with urllib.request.urlopen(req, timeout=t) as resp:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/tool_router.py#L306"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/tool_router.py",
+        "line": 327,
+        "snippet": "with urllib.request.urlopen(req, timeout=t) as resp:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/tool_router.py#L327"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -516,9 +461,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "skills/pitfall-log/scripts/inject_pitfalls.py",
-        "line": 96,
+        "line": 106,
         "snippet": "path.write_text(HEADER, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/skills/pitfall-log/scripts/inject_pitfalls.py#L96"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/skills/pitfall-log/scripts/inject_pitfalls.py#L106"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -527,9 +472,9 @@
         "capability": "fs_write_workspace",
         "message": "Writes or deletes files on the local filesystem.",
         "file": "skills/pitfall-log/scripts/inject_pitfalls.py",
-        "line": 119,
-        "snippet": "with open(path, \"a\", encoding=\"utf-8\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/skills/pitfall-log/scripts/inject_pitfalls.py#L119"
+        "line": 128,
+        "snippet": "with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as f:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/skills/pitfall-log/scripts/inject_pitfalls.py#L128"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -538,13 +483,26 @@
         "capability": "accesses_gemini_dir",
         "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
         "file": "scripts/session_log.py",
-        "line": 150,
-        "snippet": "if \".gemini/antigravity/artifacts\" in norm_target:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/c5e4673dc3c1af96e371d223d2f5b2749c8f43ae/scripts/session_log.py#L150"
+        "line": 162,
+        "snippet": "if \".gemini/antigravity/artifacts\" in norm_target and \"/../\" not in norm_target:",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L162"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.0.3",
+      "sha": "4cd93d7d4601dd1ac4344622c0f6319148b09a51",
+      "scannedAt": "2026-12-24T00:25:39.248Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    },
     {
       "version": "1.0.2",
       "sha": "c5e4673dc3c1af96e371d223d2f5b2749c8f43ae",
