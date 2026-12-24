@@ -1,0 +1,364 @@
+{
+  "schemaVersion": 2,
+  "id": "liangsiweiethan-wq/agy-auto-compact",
+  "name": "AGY Auto Compact",
+  "pluginName": "agy-auto-compact",
+  "summary": "Zero-dependency Antigravity v2 companion plugin combining idle-safepoint and pre-send auto /compact, transactional WAL outbox for zero-loss cross-tab resend, Aux Pane dashboard, and lean post-compaction PreInvocation rehydration.",
+  "author": {
+    "login": "liangsiweiethan-wq",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/277657358?v=4",
+    "url": "https://github.com/liangsiweiethan-wq"
+  },
+  "repoUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact",
+  "license": "MIT",
+  "version": "2.0.1",
+  "minAppVersion": null,
+  "sha": "fcce497a2976703cc895a2d8e8ce0ee87cc1985e",
+  "release": {
+    "ref": "v2.0.1",
+    "sha": "fcce497a2976703cc895a2d8e8ce0ee87cc1985e",
+    "tarballUrl": "https://api.github.com/repos/liangsiweiethan-wq/agy-auto-compact/tarball/fcce497a2976703cc895a2d8e8ce0ee87cc1985e",
+    "contentTreeSha256": "9726ec60a64f1d1de43abc33fbaf88e15adff4d83873655b173f570c11c200ba",
+    "archiveBytes": 215209,
+    "publishedAt": "2026-12-23T07:46:19Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity",
+    "auto-compact",
+    "context-management",
+    "local-first",
+    "nodejs",
+    "sqlite",
+    "zero-dependencies"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-24T08:19:46Z"
+  },
+  "npmCheckedAt": "2026-12-24T12:17:01.257Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-24T12:17:01.148Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-auto-compact",
+    "displayName": "AGY Auto Compact",
+    "version": "2.0.1",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# AGY Auto Compact (`agy-auto-compact`)\n\n[简体中文](./README.md) | [Architecture](./docs/ARCHITECTURE.md) | [Security & Privacy](./SECURITY.md) | [Changelog](./CHANGELOG.md)\n\nA zero-dependency, full-stack Antigravity v2 (`>= 2.38.0`) companion plugin that runs standalone (or alongside `agy-powertools` and `agy-context`), uniting **SSOT telemetry**, **idle-safepoint & pre-send auto `/compact`**, a **transactional WAL outbox for zero-loss cross-tab resend**, an **official Aux Pane dashboard**, and a **lightweight `PreInvocation` delegate (disabled by default in favor of `agy-context`)**.\n\n---\n\n## Core Capabilities\n\n### 1. Four Operating Modes (`mode`)\n\n| Mode | Behavior | Best For |\n|---|---|---|\n| **`idle-auto`** (default) | Triggers when an active conversation cleanly transitions `RUNNING -> IDLE` above `percentThreshold` or `tokenThreshold`, showing a visible `15s` (`idleGraceMs`) countdown before running `/compact` at a quiet safepoint. Typing automatically snoozes the timer, and reaching `maxAutoCompactions` (`2`) auto-demotes to a one-click Handoff prompt | Default daily workflow: compacts before hitting silent limits without interrupting your typing |\n| **`pre-send-auto`** | Intercepts outgoing non-slash composer submissions when above threshold: writes the full draft, `@file`/`@folder` items, and attachments into the durable WAL outbox, runs native `/compact`, verifies usage drop, and auto-resends cleanly to the original conversation | Compacting right on submit with automatic resend |\n| **`confirm`** | Keeps composer drafts and attachments untouched and displays an inline confirmation banner with an editable focus field plus `Compact & Send`, `Send Now`, `Pause Session`, and `Cancel` / `Esc` | Explicit per-send approval |\n| **`off`** | Keeps only the lightweight settings entry accessible with zero background timers | Temporarily disabling automation |\n\n### 2. The 5 Idle-Safepoint Safety Invariants\n\n1. **`BOOT_EXEMPT`**: Conversations already `IDLE` at sidecar startup remain exempt until they complete a real active turn.\n2. **Transition-Only Trigger**: Fires strictly on clean `RUNNING/BUSY -> IDLE` transitions — skipping `CANCELING`, subtrajectories, waiting orchestrator states, and stale conversations older than `idleRecentWindowMs` (`1800000` ms).\n3. **Global Concurrency Cap (`= 1`) + Visible Countdown**: Only one background compaction runs globally at a time; user typing calls `snoozeByTyping` and `Cancel`/`Pause` aborts immediately.\n4. **Auto-Demotion at `maxAutoCompactions: 2`**: On reaching `2` compactions in a conversation, `idle-auto` switches to a Handoff recommendation instead of running a silent 3rd+ compaction loop.\n5. **Monotonic `dispatchEpoch` Fencing & Dual-Axis Evaluation**: Prevents stale async completions from committing across state changes; `evaluateCompactionResult()` checks both threshold drop and minimum gain (`minGainPercent: 8` / `minGainTokens: 20000`) or `native-checkpoint-confirmed`, with hysteresis unlock (`hysteresisDropPct: 8`).\n\n### 3. Adaptive Dual-Transport & Transactional Outbox WAL\n\n- **Single-Source-of-Truth Telemetry**: Queries Antigravity Language Server Connect-RPC (`GetAllCascadeTrajectories`, incremental `GetCascadeTrajectoryGeneratorMetadata` with `includeMessages: false`, `GetCascadeTrajectorySteps`) with per-key single-flight deduplication and falls back cleanly to read-only `node:sqlite` + protobuf decoding on `conversations/<id>.db`.\n- **`transportMode: \"auto\"` (default)**:\n  - Primary dispatch uses `lsClient.sendUserCascadeMessage` with native `[/compact](slashCommand;compact)`, preserved `userConfig` (retaining per-session model & context overrides), and `MESSAGE_DELIVERY_STRATEGY_WHEN_IDLE` so background resends hit the exact `originCascadeId` even after switching tabs.\n  - Verifies delivery in 3 states (`sent | failed | unknown`) via trajectory `clientMessageId` — never guesses `sent` on timeout.\n  - Cleanly falls back to CDP `ClipboardEvent('paste')` with strict `[data-lexical-decorator=\"true\"]` verification and immediate rollback on leak (never sends literal plain text `\"/compact\"`).\n- **Atomic `0o600` WAL Outbox, `ack-before-clear` & Explicit Bounds**:\n  - Intercepted drafts (multiline `\\n\\n`, `autolink`, decimal/alpha/roman `list`s, `ghost-text`-stripped nodes, `@file`/`@folder` `ContextScopeItem`s, and attachments) are cleared from the composer **only after** the sidecar confirms durable WAL receipt (`ack-before-clear`).\n  - **Oversized Pre-Send Pass-Through (`> 16 KiB`)**: Drafts that still exceed `16,384` bytes after stripping redundant `lexicalJSON` (or when media cannot be read reliably) are **not** intercepted or truncated — `shouldInterceptSubmit` yields `false` so native submission runs undisturbed without data loss.\n  - Crash recovery transitions `sending -> unknown` for trajectory reconciliation, preserves corrupt WALs as `.corrupt.<ts>`, and marks unsent items past `outboxTtlMs` (`600000` ms) as `status: \"expired\"` on disk rather than silently shredding them; `shredAndUnlink()` runs strictly on confirmed `sent` delivery or explicit user `discard` (or `persistOutboxWal: false` RAM-only mode).\n  - Ambiguous network errors/timeouts on `SendUserCascadeMessage` never blind-replay via CDP; periodic `tick()` reconciliation settles `'unknown'` entries once `clientMessageId` appears in trajectory steps.\n\n### 4. Official Aux Pane Dashboard & `MutationObserver` Pill\n\n- Registers `has_web_ui: true` (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`) on a loopback `127.0.0.1` HTTP server authenticated with `crypto.timingSafeEqual` against `ANTIGRAVITY_SIDECAR_UI_TOKEN` (`SafeContentFrame blob:` compatible, built strictly with `document.createElement` / `textContent` / `replaceChildren`).\n- Displays live sessions (`24.3% · 124k/512k`), countdowns, Outbox queue controls (`Retry` / `Copy` / `Discard`), unified auto-save settings with collapsible **Advanced** options, 1-click Handoff Brief generator, recent outcomes log, and live `doctor` telemetry.\n- In-composer UI mounts via `MutationObserver` (zero 500ms idle polling) and pushes lightweight `applyState` JSON diffs instead of re-injecting bundles.\n\n### 5. Lightweight `PreInvocation` Delegate (Disabled by Default)\n\n- Root `hooks.json` registers `node ./src/hook/pre-invocation.mjs` with `\"enabled\": false` by default, eliminating redundant no-op hook process spawns when `agy-context` manages post-compaction rehydration.\n- When enabled (`rehydrateEnabled !== false`), `pre-invocation.mjs` acts strictly as a fail-open delegate to sibling `agy-context/src/guard/cli.mjs` (eliminating duplicate `rehydrate.mjs` logic while returning `{}` exit `0` on any error).\n- Preserves the zero-`metadata` `systemMessage` contract, `rehydrateEnabled: false` short-circuiting, and `AGY_AUTO_COMPACT_NO_NOTIFY=1` forwarding.\n\n---\n\n## Installation & Migration\n\n### Prerequisites\n\n- **Node.js `>= 22.17.0`** (zero external npm dependencies; uses built-in `node:sqlite`, `fetch`, `WebSocket`, `node:http`).\n- Antigravity Desktop (`>= 2.38.0`; launch with `--remote-debugging-port` for CDP pill/fallback features).\n\n### Option 1: Install from Source Clone (Recommended for Developers)\n\n```bash\ngit clone https://github.com/liangsiweiethan-wq/agy-auto-compact.git\ncd agy-auto-compact\nnode scripts/install.mjs   # or npm run install-plugin\n```\n\n`install.mjs` verifies Node `>= 22.17.0` and `node:sqlite`, validates `plugin.json`, `hooks.json`, and `sidecar.json`, and performs an atomic staging + backup swap into `~/.gemini/config/plugins/agy-auto-compact/` (pruning any legacy files and excluding `.git/`, `test/`, `scripts/`, and symlinks).\n\n### Option 2: Install from Release Tarball / Zip\n\nRelease archives contain the clean runtime payload only (excluding `scripts/` and `test/`):\n\n```bash\nsha256sum -c SHA256SUMS.txt\nmkdir -p ~/.gemini/config/plugins\ntar -xzf agy-auto-compact-v2.0.1.tar.gz -C ~/.gemini/config/plugins/\nagy plugin enable agy-auto-compact\n```\n\nRestart Antigravity after installing or extracting.\n\n**Upgrading from v1 (`agy-powertools-mods-auto-compact` & `agy-context-guard`)**:\n- First launch automatically imports `../agy-powertools-mods-auto-compact/config.json` (upgrading `postIdleMetricWaitMs <= 3000` to `6000`, translating legacy `mode: \"auto\"` to `\"pre-send-auto\"`, and setting `schemaVersion: 2`).\n- Legacy `../agy-context-guard/state/<cid>.json` migration and `PreInvocation` post-compact rehydration are now handled by the sibling `agy-context` plugin (which also deduplicates `[AGY-AUTO-COMPACT REHYDRATE` markers); disable the legacy hook plugin cleanly with:\n  ```bash\n  agy plugin disable agy-context-guard && chmod 600 ~/.gemini/config/config.json\n  ```\n\n---\n\n## Verification, Diagnostics & Uninstall\n\n```bash\nnpm run check           # Syntax check, <=400 LOC gate, unsafe-sink lint, README/DEFAULT_CONFIG sync, bundle hash smoke check\nnpm test                # Run fast fake-clock unit, host 2.38.0 contract, and fault-injection suites (< 2.5s)\nnpm run privacy-check   # Scan for personal paths, real UUIDs, secrets, unsafe sinks, personal prompts, and manifests\nnpm run doctor          # Strictly read-only live diagnostic (reports toolOk/ready/ok; pass --strict for non-zero exit when not ready, --json for JSON)\nnpm run probe           # Read-only redacted CDP target probe (--verbose for unredacted local paths/URLs)\n```\n\nUninstall:\n\n```bash\n# Remove plugin files only (preserves config & state under plugin_data)\nnode scripts/uninstall.mjs\n\n# Remove plugin files and purge plugin-owned data (preserves unrelated user files)\nnode scripts/uninstall.mjs --purge-data\n```\n\n---\n\n## Complete Configuration Reference (`config.json`)\n\nStored at `~/.gemini/antigravity/plugin_data/agy-auto-compact/config.json` (editable via Aux Pane, inline popover, or disk hot-reload; malformed JSON fails closed to `mode: \"off\"` on cold start):\n\n| Key | Type | Default | Valid Range | Description |\n|---|---|---|---|---|\n| `schemaVersion` | `number` | `2` | `2` | Configuration schema version |\n| `mode` | `string` | `\"idle-auto\"` | `\"idle-auto\"` \\| `\"pre-send-auto\"` \\| `\"confirm\"` \\| `\"off\"` | Trigger mode |\n| `transportMode` | `string` | `\"auto\"` | `\"auto\"` \\| `\"rpc\"` \\| `\"cdp\"` | Dispatch transport: `auto` (LS RPC primary + CDP fallback), `rpc`, or `cdp` |\n| `percentThreshold` | `number` | `60` | `10` – `95` | Context usage percentage trigger threshold (**OR** with `tokenThreshold`) |\n| `tokenThreshold` | `number` | `240000` | `10000` – `2000000` | Absolute token trigger threshold (defaults to `240k`, ahead of ~250k silent compaction) |\n| `hysteresisDropPct` | `number` | `8` | `1` – `25` | Margin below threshold required to auto-clear pause & circuit breaker |\n| `minGainPercent` | `number` | `8` | `1` – `50` | Minimum percentage drop for meaningful compaction gain |\n| `minGainTokens` | `number` | `20000` | `1000` – `200000` | Minimum token drop for meaningful compaction gain |\n| `idleGraceMs` | `number` | `15000` | `1000` – `120000` | Visible grace countdown before `idle-auto` dispatches `/compact` (ms) |\n| `idleRecentWindowMs` | `number` | `1800000` | `60000` – `86400000` | Activity window limiting `idle-auto` to recently active conversations (ms) |\n| `maxAutoCompactions` | `number` | `2` | `0` – `10` | Compaction count after which `idle-auto` auto-demotes to Handoff guidance (`0` = unlimited) |\n| `autoResend` | `boolean` | `true` | `true` \\| `false` | Whether `pre-send-auto` auto-submits after a verified drop |\n| `cooldownMs` | `number` | `120000` | `5000` – `3600000` | Minimum cooldown between automatic compactions per session (ms) |\n| `submitStartTimeoutMs` | `number` | `8000` | `1500` – `30000` | Timeout waiting for `/compact` start confirmation (ms) |\n| `compactionTimeoutMs` | `number` | `180000` | `15000` – `600000` | Maximum wait for `/compact` completion (ms) |\n| `idleSettleMs` | `number` | `1200` | `300` – `10000` | Post-compaction idle stability window (ms) |\n| `postIdleMetricWaitMs` | `number` | `6000` | `500` – `30000` | Post-idle window waiting for updated metrics (ms) |\n| `sendReceiptTimeoutMs` | `number` | `4000` | `500` – `30000` | Timeout confirming resend delivery (ms) |\n| `outboxTtlMs` | `number` | `600000` | `30000` – `3600000` | Active TTL before unsent outbox items transition to `expired` (kept on disk for manual retry/discard) |\n| `persistOutboxWal` | `boolean` | `true` | `true` \\| `false` | Persist queued drafts as `0o600` WAL files (`false` keeps RAM-only) |\n| `focusPreset` | `string` | `\"none\"` | `\"none\"` \\| `\"coding\"` \\| `\"research\"` \\| `\"writing\"` \\| `\"handoff\"` \\| `\"custom\"` | Compaction focus preset |\n| `focusPrompt` | `string` | `\"\"` | up to 500 chars | Custom focus text when `focusPreset` is `\"custom\"` |\n| `rehydrateEnabled` | `boolean` | `true` | `true` \\| `false` | Allow `PreInvocation` delegation when `hooks.json` `enabled: false` is removed (keep disabled alongside `agy-context`) |\n| `notifications.enabled` | `boolean` | `true` | `true` \\| `false` | Hook notification toggle (forwarded as `AGY_CONTEXT_NO_NOTIFY=1` when delegating) |\n| `notifications.onRehydrate` | `boolean` | `true` | `true` \\| `false` | Legacy config option (now handled by `agy-context`) |\n| `notifications.onMultiCompaction` | `boolean` | `true` | `true` \\| `false` | Legacy config option (now handled by `agy-context`) |\n| `notifications.onWatermark` | `boolean` | `false` | `true` \\| `false` | Legacy config option (now handled by `agy-context`) |\n| `reanchorNote` | `string` | `\"\"` | up to 2000 chars | Legacy config option (now handled via `agy-context/reanchor.local.md`) |\n| `reanchorFile` | `string` | `\"\"` | up to 512 chars | Legacy config option (now handled via `agy-context/reanchor.local.md`) |\n\n---\n\n## License\n\n[MIT License](./LICENSE)\n",
+  "latestReleaseNotes": "### Changed\n\n- **Config Hardening & UI/Pill Sync (`ee317ff`)**: Switched UI/pill config saves to sparse patches with serialized flushing, strict integer validation, `409` disk conflict detection, and hot-reload logging; exposed `maxAuto` and thresholds in `npm run doctor`.\n- **Hook Consolidation & Doc Alignment (`37a1e16`, `c7e5c38`)**: Disabled the redundant `PreInvocation` hook by default (`hooks.json` `\"enabled\": false`) and replaced duplicated rehydration modules with a thin fail-open delegate to sibling `agy-context`; unified `README.en.md` and domain-named unit test suites.\n- **Version Alignment**: Bumped `package.json`, `plugin.json`, `src/shared/constants.mjs`, `src/renderer/bridge-client.mjs`, `docs/ARCHITECTURE.md`, `README.md`, and `README.en.md` to `2.0.1`.\n\n### Fixed\n\n- Matched Antigravity Hub CDP targets strictly by protocol against `lsHttpPort` / `lsHttpsPort` (`ee317ff`).\n- Woke `idle-auto` sessions armed after a concurrency-cap collision (`f2f70b9`).\n- Avoided multi-model compaction double-counting, supported `maxAutoCompactions: 0` (unlimited) with capped state UI (`c372cfa`), ignored foreign `PLUGIN_DATA` directories (`2acaa8f`), and added `rehydrateEnabled` toggle with `agy-context` marker deduplication (`9541a99`).\n- Replaced legacy `agy-transcript-search` references in `README.md` and `docs/ARCHITECTURE.md` with `agy-context`.\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "cli_installer_fs",
+      "fs_write_workspace",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 3,
+      "medium": 11,
+      "low": 9
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/check.mjs",
+        "line": 66,
+        "snippet": "execFileSync(process.execPath, ['--check', file], { stdio: ['ignore', 'pipe', 'pipe'] });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/check.mjs#L66"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/privacy-scan.mjs",
+        "line": 116,
+        "snippet": "output = execFileSync('git', ['ls-files', '-z'], { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/privacy-scan.mjs#L116"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "src/sidecar/controller-helpers.mjs",
+        "line": 46,
+        "snippet": "execFile('osascript', ['-e', script, title, body], { timeout: 3000 }, () => {})?.unref?.();",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/sidecar/controller-helpers.mjs#L46"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/check.mjs",
+        "line": 196,
+        "snippet": "writeFileSync(targetCandidate, `${readFileSync(targetCandidate, 'utf8')}\\n// check-hash-probe\\n`, 'utf8');",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/check.mjs#L196"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/check.mjs",
+        "line": 212,
+        "snippet": "rmSync(sandbox, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/check.mjs#L212"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/shared/lock.mjs",
+        "line": 49,
+        "snippet": "rmSync(guardDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/shared/lock.mjs#L49"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/shared/lock.mjs",
+        "line": 60,
+        "snippet": "try { rmSync(guardDir, { recursive: true, force: true }); } catch {}",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/shared/lock.mjs#L60"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/shared/lock.mjs",
+        "line": 178,
+        "snippet": "rmSync(lockPath, { force: true });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/shared/lock.mjs#L178"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/shared/util.mjs",
+        "line": 121,
+        "snippet": "try { rmSync(tmpPath, { force: true }); } catch {}",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/shared/util.mjs#L121"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/shared/util.mjs",
+        "line": 149,
+        "snippet": "rmSync(filePath, { force: true });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/shared/util.mjs#L149"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/shared/util.mjs",
+        "line": 185,
+        "snippet": "rmSync(shredPath, { force: true });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/shared/util.mjs#L185"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/sidecar/controller-helpers.mjs",
+        "line": 22,
+        "snippet": "try { rmSync(bak, { force: true }); } catch {}",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/sidecar/controller-helpers.mjs#L22"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/sidecar/controller-helpers.mjs",
+        "line": 25,
+        "snippet": "appendFileSync( logPath, JSON.stringify({ ts: new Date().toISOString(), level, msg: String(msg || ''), ...(extra ? { extra } : {}) }) + '\\n', { mode: 0o600 }, );",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/sidecar/controller-helpers.mjs#L25"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/sidecar/ls-client.mjs",
+        "line": 119,
+        "snippet": "req = http.request( { host: hostname, port, path, method: 'POST', agent, headers: { ...headers, 'Content-Length': Buffer.byteLength(bodyText, 'utf8'), }, }, res => { const status =",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/src/sidecar/ls-client.mjs#L119"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "AGENTS.md",
+        "line": 9,
+        "snippet": "- Make all edits in this git repo, verify with `npm run check && npm test && npm run privacy-check`, and deploy via `node scripts/install.mjs` (atomic staging + backup swap).",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/AGENTS.md#L9"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 236,
+        "snippet": "withBusyRetry(() => rmSync(resolvedTarget, { recursive: true, force: true }), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/install.mjs#L236"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 252,
+        "snippet": "withBusyRetry(() => rmSync(resolvedTarget, { recursive: true, force: true }), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/install.mjs#L252"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 259,
+        "snippet": "withBusyRetry(() => rmSync(backupDir, { recursive: true, force: true }), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/install.mjs#L259"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 270,
+        "snippet": "withBusyRetry(() => rmSync(stagingDir, { recursive: true, force: true }), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/install.mjs#L270"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/uninstall.mjs",
+        "line": 99,
+        "snippet": "withBusyRetry(() => rmSync(resolvedPath, { recursive: true, force: true }), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/uninstall.mjs#L99"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/uninstall.mjs",
+        "line": 133,
+        "snippet": "withBusyRetry(() => unlinkSync(targetFile), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/uninstall.mjs#L133"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/uninstall.mjs",
+        "line": 154,
+        "snippet": "withBusyRetry(() => rmSync(full, { recursive: true, force: true }), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/uninstall.mjs#L154"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/uninstall.mjs",
+        "line": 156,
+        "snippet": "withBusyRetry(() => unlinkSync(full), { retryDelaysMs });",
+        "githubBlobUrl": "https://github.com/liangsiweiethan-wq/agy-auto-compact/blob/fcce497a2976703cc895a2d8e8ce0ee87cc1985e/scripts/uninstall.mjs#L156"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "2.0.1",
+      "sha": "fcce497a2976703cc895a2d8e8ce0ee87cc1985e",
+      "scannedAt": "2026-12-24T12:17:01.148Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "cli_installer_fs",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
