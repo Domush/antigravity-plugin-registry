@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 2,
+  "id": "xiaocai12x/context-guard",
+  "name": "Context Guard",
+  "pluginName": "context-guard",
+  "summary": "Deterministic context protection for Antigravity: enforces output-filtering rules, auto-hands off to clean continuation sessions with source archiving and split-brain sealing, and measures Before/After impact.",
+  "author": {
+    "login": "xiaocai12x",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/202292384?v=4",
+    "url": "https://github.com/xiaocai12x"
+  },
+  "repoUrl": "https://github.com/xiaocai12x/context-guard",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "debb2641adfa1f2b79ea8edd345a7386774aa76f",
+  "release": {
+    "ref": "v1.0.0",
+    "sha": "debb2641adfa1f2b79ea8edd345a7386774aa76f",
+    "tarballUrl": "https://api.github.com/repos/xiaocai12x/context-guard/tarball/debb2641adfa1f2b79ea8edd345a7386774aa76f",
+    "contentTreeSha256": "01b487453082980de0bbb9aa7255c941e14091771e234174b85081d32135c99c",
+    "archiveBytes": 27512,
+    "publishedAt": "2026-12-25T09:28:12Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity",
+    "context-management",
+    "handoff",
+    "hooks",
+    "productivity",
+    "ai-agents"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 1,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-25T09:29:53Z"
+  },
+  "npmCheckedAt": "2026-12-25T12:16:53.291Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-25T12:16:53.291Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "context-guard",
+    "displayName": "Context Guard",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Context Guard\n\n**English** | [简体中文](./README.zh-CN.md)\n\nDeterministic context protection for **Google Antigravity** (App & CLI) — zero external dependencies, zero telemetry, cross-platform Node.js.\n\n## Why Context Guard?\n\nLong agentic coding sessions suffer from two compounding problems:\n\n1. **Command output bloat**: Unfiltered directory scans, large git diffs, or verbose test logs truncate into `output.txt` and pollute active context.\n2. **Late, uncontrolled auto-compaction**: On models like Gemini 4 Neon / Helium inside Antigravity, server-side auto-compaction triggers near **~512K tokens**. Well before 512K (around **350K+ tokens**), prompt cache misses become expensive and latency climbs; once auto-compaction hits, details are compressed without letting you control what stays.\n\n**Context Guard** solves this natively using Antigravity's plugin system (`rules/AGENTS.md` + `PreInvocation` / `Stop` lifecycle hooks + local `ConversationService`):\n\n- **Output-filtering rule** (`rules/AGENTS.md`): Instructs the agent to filter and aggregate large command outputs in-command so only summaries or Top-N hits enter context.\n- **Deterministic auto-handoff** (`hooks/context-guard.mjs`): Monitors live token count, image count, and compaction count directly from `transcript.jsonl`:\n  - At **`280K` tokens** or **`12` images** → shows a zero-token progress banner in the UI.\n  - At **`350K` tokens**, **`15` images**, or **`1` compaction** → once the current reply finishes (`Stop` hook), automatically writes a structured `HANDOFF.md`, preserves your last answer so you never have to scroll back, and creates a fresh `[Part N]` continuation conversation in the same project & model.\n- **Safe source archiving & split-brain sealing**: Queues the finished source conversation for archiving (`scripts/archive-pending.mjs`) on the first turn of the continuation conversation (avoiding self-cancellation and Windows Job Object subprocess termination) and seals the old thread so accidental messages immediately link you to the new one.\n- **Before/After impact measurement** (`scripts/evaluate-impact.mjs`): Snapshots your pre-install baseline and compares command truncation rate, error rate, active context size, compactions, step latency, and cold-start reread tax — merging multi-part handoff chains into a single logical task for honest accounting.\n\n## How It Works\n\n```mermaid\nflowchart LR\n    A[\"Active Session\"] -->|\"PreInvocation Hook\"| B{\"Usage Check\"}\n    B -->|\"< 280K\"| A\n    B -->|\"280K–349K (or 12+ imgs)\"| C[\"Zero-Token Progress Banner\"]\n    B -->|\">= 350K / 15 imgs / 1 compaction\"| D[\"Imminent Handoff Banner\"]\n    D -->|\"After Reply (Stop Hook)\"| E[\"Write HANDOFF.md + Carry Last Reply\"]\n    E --> F[\"Create [Part N] Session (Same Project & Model)\"]\n    F --> G[\"Seal Old Session & Queue Archive\"]\n    G --> H[\"New Session Turn 1: Read HANDOFF.md + Archive Old Session\"]\n```\n\n## Installation\n\n### Requirements\n\n- **Google Antigravity** (App or CLI)\n- **Node.js >= 18** (`node` available on `PATH`)\n\n### Option 1: Install via Antigravity CLI (Recommended)\n\n```bash\nagy plugin install https://github.com/xiaocai12x/context-guard\n```\n\n### Option 2: Clone into Global Plugins Directory\n\n**macOS / Linux:**\n\n```bash\ngit clone https://github.com/xiaocai12x/context-guard.git ~/.gemini/config/plugins/context-guard\n```\n\n**Windows (PowerShell):**\n\n```powershell\ngit clone https://github.com/xiaocai12x/context-guard.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\context-guard\"\n```\n\n> Antigravity discovers new plugins automatically on the next turn. If the plugin does not appear immediately under **Plugins > Installed** in the desktop App, refresh the UI or restart Antigravity.\n\n### Recommended First Step: Capture Your Baseline\n\nRight after installing, snapshot your historical metrics so you can compare Before vs. After in a week:\n\n```bash\n# macOS / Linux\nnode ~/.gemini/config/plugins/context-guard/scripts/evaluate-impact.mjs --save-baseline\n\n# Windows (PowerShell)\nnode \"$env:USERPROFILE\\.gemini\\config\\plugins\\context-guard\\scripts\\evaluate-impact.mjs\" --save-baseline\n```\n\nAfter 3–7 days of normal work, run without `--save-baseline` to generate a Markdown comparison report:\n\n```bash\nnode ~/.gemini/config/plugins/context-guard/scripts/evaluate-impact.mjs\n```\n\n## Configuration\n\nDefault settings live in [`config.json`](./config.json). To keep your personal overrides intact across plugin updates (`git pull` or reinstall), create an override file at:\n\n- **macOS / Linux**: `~/.gemini/config/context-guard-data/config.json`\n- **Windows**: `%USERPROFILE%\\.gemini\\config\\context-guard-data\\config.json`\n\nChanges take effect on the very next turn (no restart needed).\n\n| Key | Default | Description |\n|---|---:|---|\n| `enabled` | `true` | Master enable/disable switch |\n| `language` | `\"en\"` | UI banner, title prefix, and handoff wording (`\"en\"` for `[Part N]`, `\"zh\"` for `[续N]`) |\n| `tokenWarning` | `280000` | Show zero-token progress banner (`~55%` of 512K) |\n| `tokenHandoff` | `350000` | Trigger automatic handoff after reply (`~68%` of 512K, right before the cache-miss cost knee) |\n| `tokenEscalation` | `430000` | Escalation re-trigger threshold if a conversation keeps growing |\n| `imageWarning` | `12` | Show progress banner after N active images in context |\n| `imageHandoff` | `15` | Trigger automatic handoff after N active images |\n| `maxCheckpoints` | `1` | Trigger automatic handoff after N server-side auto-compactions |\n| `autoCreateContinuation` | `true` | Automatically create the continuation session via local `ConversationService` |\n| `archiveSourceOnHandoff` | `true` | Automatically archive the finished source conversation on Turn 1 of the new session |\n| `sealSourceOnHandoff` | `true` | Block accidental prompts in the old session and show a direct link to the successor |\n| `optOutKeywords` | `[]` | Optional user keywords that skip handoff for the current turn (e.g. `[\"skip handoff\"]`) |\n| `unsealKeywords` | `[]` | Optional user keywords that unlock a sealed conversation (e.g. `[\"unseal\"]`) |\n\nExample override for Chinese UI and looser thresholds (`~/.gemini/config/context-guard-data/config.json`):\n\n```json\n{\n  \"language\": \"zh\",\n  \"tokenWarning\": 320000,\n  \"tokenHandoff\": 400000,\n  \"tokenEscalation\": 460000\n}\n```\n\n## Runtime Data & Privacy\n\nAll runtime state is stored **outside** the plugin repository in `~/.gemini/config/context-guard-data/` (overrideable via `CONTEXT_GUARD_DATA_DIR`):\n\n- `handoff_index.json` — local lineage chains, seal pointers, and pending archive queue\n- `last_run.json` — last 20 hook heartbeats for debugging\n- `baseline.json` — your saved pre-install metrics snapshot\n\nNothing is ever uploaded or sent to external servers. Continuation creation and archiving talk exclusively to Antigravity's local loopback `ConversationService` using session-scoped environment variables (`ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`).\n\n## Testing & Validation\n\n```bash\n# Run automated smoke tests (isolated temp data directory, touches no real data)\nnode --test test/smoke.test.mjs\n\n# Validate plugin structure with Antigravity CLI\nagy plugin validate --strict .\n```\n\n## Notes & Compatibility\n\n- Depends on Antigravity lifecycle hooks (`PreInvocation`, `Stop`) and the local `product.v1.ConversationService` HTTP+JSON endpoint documented by Antigravity's built-in `conversations` skill.\n- Subagent and worker transcripts are automatically ignored so background subagents never trigger handoffs.\n- Local plugin hooks run in local Antigravity App and CLI sessions (not cloud-only remote sessions).\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## Context Guard v1.0.0",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "network_outbound"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 3,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/archive-pending.mjs",
+        "line": 8,
+        "snippet": "const res = await fetch(`http://${lsAddr}/product.v1.ConversationService/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1",
+        "githubBlobUrl": "https://github.com/xiaocai12x/context-guard/blob/debb2641adfa1f2b79ea8edd345a7386774aa76f/scripts/archive-pending.mjs#L8"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/create-handoff-session.mjs",
+        "line": 161,
+        "snippet": "const res = await fetch(`http://${lsAddr}/product.v1.ConversationService/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1",
+        "githubBlobUrl": "https://github.com/xiaocai12x/context-guard/blob/debb2641adfa1f2b79ea8edd345a7386774aa76f/scripts/create-handoff-session.mjs#L161"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/store.mjs",
+        "line": 53,
+        "snippet": "fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');",
+        "githubBlobUrl": "https://github.com/xiaocai12x/context-guard/blob/debb2641adfa1f2b79ea8edd345a7386774aa76f/scripts/lib/store.mjs#L53"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "debb2641adfa1f2b79ea8edd345a7386774aa76f",
+      "scannedAt": "2026-12-25T12:16:53.291Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "network_outbound"
+      ]
+    }
+  ]
+}
