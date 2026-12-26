@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 2,
+  "id": "joseph44-rm/project-collab",
+  "name": "Project Collab",
+  "pluginName": "project-collab",
+  "summary": "Interconnect conversations in the same project with shared memory, task board, file locks, message inbox, and automatic session sync.",
+  "author": {
+    "login": "joseph44-rm",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/333827805?v=4",
+    "url": "https://github.com/joseph44-rm"
+  },
+  "repoUrl": "https://github.com/joseph44-rm/project-collab",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "d2af3b613de7b30b621efcbd6379721e65a58b5c",
+  "release": {
+    "ref": "main",
+    "sha": "d2af3b613de7b30b621efcbd6379721e65a58b5c",
+    "tarballUrl": "https://api.github.com/repos/joseph44-rm/project-collab/tarball/d2af3b613de7b30b621efcbd6379721e65a58b5c",
+    "contentTreeSha256": "8e5ecaf21b4780975db3075305ed709f33e76a28ed794cf57f85745e1ae56c79",
+    "archiveBytes": 21571,
+    "publishedAt": "2026-12-26T11:36:03Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agent",
+    "antigravity",
+    "collaboration",
+    "multi-agent",
+    "powershell",
+    "shared-memory"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-26T11:36:48Z"
+  },
+  "npmCheckedAt": "2026-12-26T12:16:16.660Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-26T12:16:16.660Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "project-collab",
+    "displayName": "Project Collab",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "project-collab",
+        "slashCommand": "/project-collab",
+        "description": "Interconnect conversations within the same project so they share persistent memory, coordinate tasks, avoid file conflicts, exchange messages, and optionally list or spawn sibling conversations. Use when the user asks to share memory across",
+        "disableModelInvocation": false,
+        "file": "skills/project-collab/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/project-collab"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Project Collab · 同项目多对话共享记忆与协同插件\n\n一套 **100% 遵循 Antigravity 官方扩展规范** 的轻量级多对话协作插件：让**同一个项目下的多个对话**共享长期记忆、实时互通消息、认领分工任务、避免并发改文件冲突，并支持主动查看或拉起同项目队友对话。\n\n---\n\n## 核心亮点\n\n### 1. 开箱即用：新项目自动接入、同项目自动共享记忆\n只要打开任意项目工作区，**无需手动执行初始化**——首次开启对话时插件会自动在该项目根目录创建独立隔离的 `.agents/collab/`（不同项目完全隔离，互不串库），并内置 `.agents/collab/.gitignore`（默认 `*`）保证不污染原项目的 `git status`：\n- **`MEMORY.md`**：项目概览、架构约定、用户偏好与共享事实；\n- **`DECISIONS.md`**：跨对话关键决策记录（含决策人与理由）；\n- **自动注入 (`SessionStart` Hook)**：每个新开对话都会自动带入当前项目的记忆、其他活跃/历史对话、未完成任务、文件锁与近期消息——无需重复交代背景；\n- 如需对某个特定文件夹关闭自动互联，放置空文件 `.agents/collab/.disabled` 即可跳过。\n\n### 2. 跨对话「实时消息总线 & 防冲突文件锁」\n多个对话窗口同时并行工作时：\n- **实时消息同步 (`PreInvocation` Hook)**：仅在每轮用户发言开始（`invocationNum == 0`）按游标增量检查未读消息，收到其他对话发来的 `handoff` / `question` / `alert` 时自动注入当前对话，无新消息时零额外 Token 开销；\n- **文件软锁 (`claim` / `release`)**：修改共享文件前先申请软锁；若另一个活跃对话已占用同一文件，自动返回退出码 `2` 拦截并提示协调，防止并发覆盖；\n- **共享任务看板 (`tasks.json`)**：支持 `task-add` / `task-update` / `task-list`，明确负责人、依赖关系与关联文件。\n\n### 3. 并发安全与零依赖（Windows PowerShell 5.1 原生支持）\n- 纯 PowerShell 5.1 脚本实现，无需 Python 或 Node.js；\n- 所有共享状态读写均使用 **命名 Mutex + 原子临时文件替换 + UTF-8 无 BOM 编码**，多窗口同时写入也不会损坏 JSON 或出现中文乱码；\n- **按对话独立分片**：在线状态（`sessions/<convId>.json`）和已读游标（`cursors/<convId>.json`）均按对话 ID 隔离存储。\n\n### 4. 可选：查看 / 拉起同项目队友对话（`ConversationService`）\n除纯文件协作外（沙箱内直接秒跑、零确认弹窗），还内置对官方 `ConversationService` 的封装（执行时需沙箱外运行）：\n- `peers`：按当前 `ANTIGRAVITY_PROJECT_ID` 列出同项目所有 Antigravity 对话及其实时运行状态；\n- `spawn`：直接在当前项目中创建并启动一个新队友对话，自动附上项目协作约定与指派任务。\n\n---\n\n## 工作原理\n\n```text\n对话 A (如：架构/主控)                    项目共享中心 (.agents/collab/)                    对话 B (如：前端/文档)\n────────────────────                    ─────────────────────────────                    ────────────────────\n1. init / remember / decide    ───▶     MEMORY.md & DECISIONS.md      ───(SessionStart)──▶  新对话自动继承记忆\n2. claim 锁定文件 + 改代码      ───▶     locks.json (并发防覆盖拦截)    ◀──(claim 检测冲突)─  修改前检查占用\n3. send 发送交接/提问消息       ───▶     messages.jsonl & state.json   ─(PreInvocation=0)─▶  下轮自动收到未读消息\n4. task-update 更新看板状态    ───▶     tasks.json & sessions/*.json  ◀──(status/inbox)───  认领并接力完成任务\n```\n\n---\n\n## 安装与开启\n\n### 方式一：Git 克隆安装（推荐）\n\n```powershell\ngit clone https://github.com/joseph44-rm/project-collab.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\project-collab\"\n```\n\n安装后在 Antigravity 中（必要时刷新或重启界面）：\n1. 插件默认启用，可在 **Plugins → Project Collab** 查看或开关；\n2. 之后只要打开**任意项目**（包括以后新建的项目），该项目的第一个对话会自动初始化 `.agents/collab/`，同项目内的所有新对话都会**自动共享该项目的记忆与协作状态**（项目间完全隔离）。\n\n> **Git 洁净保证**：插件会自动写入 `.agents/collab/.gitignore`（默认忽略整个目录），不会影响目标业务仓库的 `git status`；如果团队希望把 `MEMORY.md` / `DECISIONS.md` 提交进版本库，删改 `.agents/collab/.gitignore` 即可。\n> **按项目停用**：如果某个目录不需要自动协作，在该目录下创建 `.agents/collab/.disabled` 空文件即可。\n\n---\n\n## 常用 CLI 命令速查\n\n脚本路径：`$env:USERPROFILE\\.gemini\\config\\plugins\\project-collab\\scripts\\collab.ps1`\n\n| 命令 | 用途 | 示例 |\n| :--- | :--- | :--- |\n| `init` | 在当前项目初始化 `.agents/collab/` | `collab.ps1 init -Role \"coordinator\"` |\n| `register` | 注册/更新当前对话角色与状态 | `collab.ps1 register -Role \"frontend\" -Summary \"开发登录页\"` |\n| `status` | 查看在线对话、任务、文件锁与未读数 | `collab.ps1 status` |\n| `remember` | 追加一条项目共享记忆到 `MEMORY.md` | `collab.ps1 remember -Text \"接口统一返回 {code,data,msg}\"` |\n| `decide` | 记录关键决策到 `DECISIONS.md` | `collab.ps1 decide -Decision \"采用 JWT\" -Rationale \"无状态易扩展\"` |\n| `task-add` | 新增协作任务 (`T-1`, `T-2`...) | `collab.ps1 task-add -Title \"联调登录接口\" -Assign \"frontend\"` |\n| `task-update` | 更新任务状态/负责人/备注 | `collab.ps1 task-update -Id \"T-1\" -Status \"done\"` |\n| `claim` | 对即将编辑的文件加软锁 | `collab.ps1 claim -Paths \"src/api.ts\" -Reason \"新增鉴权\"` |\n| `release` | 释放指定文件或当前对话全部软锁 | `collab.ps1 release -All` |\n| `send` | 发送消息给 `@all` / 对话 ID / 角色 | `collab.ps1 send -To \"all\" -Type \"handoff\" -Body \"接口已就绪\"` |\n| `inbox` | 拉取未读消息（可选 `-MarkRead`） | `collab.ps1 inbox -MarkRead` |\n| `peers` | 列出同项目所有 Antigravity 对话 *(需沙箱外)* | `collab.ps1 peers` |\n| `spawn` | 在当前项目新建队友对话并派发任务 *(需沙箱外)* | `collab.ps1 spawn -Title \"前端联调\" -Role \"frontend\" -Prompt \"...\"` |\n\n---\n\n## 目录结构\n\n```text\nproject-collab/\n├── plugin.json                  # 插件清单与推荐提示词\n├── hooks.json                   # SessionStart & PreInvocation 生命周期钩子配置\n├── README.md                    # 说明文档\n├── LICENSE                      # MIT License\n├── assets/\n│   └── logo.svg                 # 插件矢量图标\n├── rules/\n│   └── AGENTS.md                # 启用协作项目时的轻量级全局规范\n├── skills/\n│   └── project-collab/\n│       └── SKILL.md             # Skill 主说明与多对话协作工作流\n├── scripts/\n│   ├── collab.ps1               # 协作中心 CLI（记忆/决策/任务/文件锁/消息/peers/spawn）\n│   └── hook.ps1                 # Hook 处理器（自动上下文注入与增量消息投递）\n└── tests/\n    └── smoke.ps1                # 端到端自动化冒烟测试\n```\n\n---\n\n## 运行测试\n\n```powershell\npowershell -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.gemini\\config\\plugins\\project-collab\\tests\\smoke.ps1\"\n```\n\n---\n\n## 协议\n\n[MIT License](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_rules_only"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": []
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "d2af3b613de7b30b621efcbd6379721e65a58b5c",
+      "scannedAt": "2026-12-26T12:16:16.660Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_rules_only"
+      ]
+    }
+  ]
+}
