@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 2,
+  "id": "GUNNN8/agy-dsh-bridge",
+  "name": "DSH Bridge",
+  "pluginName": "agy-dsh-bridge",
+  "summary": "Bridge DeepSeek Harness (DSH) headless runs with native Antigravity background execution, live sidebar run monitor with zero-AGY-token follow-up chat, multi-provider model catalogs, and settings.",
+  "author": {
+    "login": "GUNNN8",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/217266121?v=4",
+    "url": "https://github.com/GUNNN8"
+  },
+  "repoUrl": "https://github.com/GUNNN8/agy-dsh-bridge",
+  "license": "MIT",
+  "version": "0.5.0",
+  "minAppVersion": "2.34.0",
+  "sha": "a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06",
+  "release": {
+    "ref": "v0.5.0",
+    "sha": "a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06",
+    "tarballUrl": "https://api.github.com/repos/GUNNN8/agy-dsh-bridge/tarball/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06",
+    "contentTreeSha256": "686391814dcb25b6ef700f9a1a4ce12b5ce298ccb34acbdc31bf780dbb51a73c",
+    "archiveBytes": 340087,
+    "publishedAt": "2026-12-17T07:19:50Z"
+  },
+  "surface": {
+    "hasSidebarUi": true,
+    "uiSlots": [
+      "aux_pane",
+      "file",
+      "global"
+    ],
+    "components": [
+      "mcp_stdio"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agent",
+    "ai-coding",
+    "antigravity",
+    "bridge",
+    "cli",
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "mcp"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 1,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-25T19:55:07Z"
+  },
+  "npm": {
+    "pkg": "agy-dsh-bridge",
+    "weeklyDownloads": 66,
+    "fetchedAt": "2026-12-25T23:59:08.880Z"
+  },
+  "npmCheckedAt": "2026-12-25T23:59:09.354Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-25T23:59:08.880Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-dsh-bridge",
+    "displayName": "DSH Bridge",
+    "version": "0.5.0",
+    "minAppVersion": "2.34.0",
+    "mcpServers": [
+      {
+        "name": "dsh-bridge",
+        "runtimeName": "agy-dsh-bridge_dsh-bridge",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/dsh-mcp.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "agy-dsh-bridge_dsh-bridge"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-dsh-bridge\n\n[简体中文](./README.md) | **English**\n\nA **zero-runtime-dependency** MCP bridge and Antigravity sidebar plugin that connects [Antigravity (`agy`)](https://antigravity.google/) to **DSH (DeepSeek Harness / DeepSeekRuntime)** in headless mode (`dsh-headless`) with **native async background execution**, multi-provider model discovery, timeout/watchdog/concurrency guardrails, a **live sidebar run monitor with zero-AGY-token follow-up chat**, and an interactive settings panel.\n\n---\n\n## Key Features\n\n- **Zero runtime npm dependencies**: Runs solely on Node.js built-in modules (`>= 20`) and the `@deepseek-ai/dsh` installation already present on your machine (including its internal `yaml` parser).\n- **Minimal, context-isolated tool surface for the AI model (2 tools only)**:\n  - `dsh_list_models`: Lists available chat models across all providers configured in your DSH source profile (live `GET /models` with 60s cache + static fallback for OpenAI-compatible endpoints) plus built-in `deepseek-official`, along with the current DSH default model.\n  - `dsh_run`: Sends a task via `stdin` (no Windows 32 KB command-line limit) to headless DSH and returns the final answer + `session_id` for continuation. Prompt instructions ensure Antigravity invokes DSH only when you explicitly ask for it.\n- **Native Async Background Mode & Rich Progress Stream (v0.4.0 / v0.5.0)**:\n  - Through the plugin's `mcp_config.json` (`timeoutSeconds: -1` and `tools.dsh_run.background: \"always\"`), every `dsh_run` call in Antigravity **immediately returns a background task ID**, letting the main agent keep working on other tasks without blocking; once DSH finishes, Antigravity automatically pushes the result and wakes the main agent.\n  - The bridge captures the full `dsh --json` stream (`thinking`, `text`, `tool_call` with parsed inputs, `tool_result`, and `step_end` token `usage`), redacts secrets, timestamps every event, and coalesces updates into `notifications/progress` (rate-limited to at most once every 2s, plus 15s heartbeats) straight into Antigravity's native background task log. Inspect live progress or cancel mid-run via `manage_task` (cancellation dispatches `notifications/cancelled` within milliseconds to terminate the full DSH child process tree).\n  - **Seamless backward compatibility**: Standard MCP clients that do not support `tools.<name>.background` automatically call `dsh_run` synchronously as usual.\n- **Built-in Long-Run Guardrails (Timeouts, Watchdogs, Concurrency & Dedup)**:\n  - Configurable execution timeout (default `1800`s, standard range `10`–`3600`s, advanced ceiling `7200`s), startup watchdog (`180`s), and idle watchdog (default `1200`s, auto-raised to at least `1800`s for `xhigh`/`max` reasoning effort), plus global concurrency capping, in-process per-session locking, and duplicate submission protection.\n- **Persistent Sidebar Session List, Streaming Chat & Settings Panel (MCP App, v0.5.0)**:\n  - Registers as an Antigravity plugin (`agy-dsh-bridge`) with a **DSH Bridge** entrypoint in the **left sidebar** and the **side pane `+` menu** (with `hideFloatingComposer: true` in the side pane so the sticky chat composer stays unobstructed).\n  - **Two-Level Session List & Zero-AGY-Token Chat (\"Sessions\" view)**: Aggregates multi-turn runs by `session_id` and persists up to `50` bridge sessions in `~/.dsh/agy-bridge-sessions.json` across restarts. Includes Active/Archived filtering, **`+ New`** to start a fresh 0-AGY-token session from the sidebar, and a per-session `⋯` menu to copy `session_id`, archive/restore, or delete (defaulting to bridge-only removal with an optional unchecked checkbox to also remove the raw `~/.dsh/sessions/` folder and its `session_projcache` file).\n  - **Frameless Full-Height Streaming Chat & Unified Composer**: Click any session for a clean multi-turn conversation—right-aligned user bubbles, a collapsible vertical-rail **Activity Trace** grouping consecutive `thinking` and tool calls (auto-expanded while running, auto-collapsed into a 1-line summary on completion while respecting manual toggles), independent frameless Markdown replies, silence indicators, and smart auto-scroll with a floating `↓ Latest` button. Each DSH reply has its own **Quote** checkbox for **selective multi-reply quoting** (`Quote N to Chat`, up to `16,000` chars, always carrying `session_id` and `cwd`, 0 AGY tokens until sent; automatic `Copy N Quoted` clipboard fallback in `global` view). The unified sticky composer provides per-session **model & reasoning effort** switching, **4-mode permission** selection with inheritance, a real **SVG context occupancy ring** (`(inputTokens + cacheReadTokens + cacheWriteTokens) / contextWindow`), and a **dual-track attachment picker** (workspace file search + local file upload / `Ctrl+V` screenshot paste staged for DSH `read` / `read_image`).\n  - **Visual Settings (\"Settings\" view)**: Inspect DSH environment health and host background/timeout status, pick a primary provider, adjust default timeout (`10`–`3600`s) & permission mode, toggle Office/free-search mounting, and select MCP servers to sync from your DSH `web` profile with checkboxes—without editing JSON files by hand.\n  - All UI-only tools (`dsh_settings_*`, `dsh_sessions_*`, `dsh_session_*`, `dsh_runs_list`, `dsh_run_events`, `dsh_run_cancel`, `dsh_workspace_files`, `dsh_attachment_stage`) use `_meta.ui.visibility: [\"app\"]`, keeping the AI model's tool list clean (`dsh_list_models` and `dsh_run` only).\n- **Multi-provider & `deepseek-official` friendly**:\n  - Works out of the box if you only use `deepseek-official`, or with any custom providers declared under `llm-pi-ai` in your DSH `web` profile.\n  - Supports both `provider/model` (e.g., `deepseek-official/deepseek-flash`, `openrouter/anthropic/claude-sonnet-4`) and bare `model` names.\n- **Cross-platform (Windows / macOS / Linux)**:\n  - Automatically discovers `@deepseek-ai/dsh/lib/bin.js` from `DSH_BIN`, Windows `%APPDATA%\\npm`, Node prefix, `PATH` (resolving symlinks with `realpathSync`), and `npm root -g`.\n  - Supports `notifications/progress` (15s heartbeat + live tool call events) and `notifications/cancelled` (kills the full DSH process tree across platforms).\n\n---\n\n## Prerequisites\n\n1. **Node.js >= 20**\n2. **DSH (`@deepseek-ai/dsh`)** installed globally (`npm install -g @deepseek-ai/dsh`) or reachable via `DSH_BIN`, with credentials configured via DSH (`~/.dsh/.credentials.yaml`) or environment variables (`DEEPSEEK_API_KEY`, etc.).\n3. **Antigravity (`agy`)**\n\n---\n\n## Installation\n\nClone or download this repository, then run the cross-platform Node installer:\n\n```bash\nnode install.mjs\n```\n\nPlatform shortcuts are also included:\n- **Windows**: double-click `install.cmd` (or run `node install.mjs`)\n- **macOS / Linux**: `./install.sh` (or run `node install.mjs`)\n\n### What `install.mjs` touches\n\nBy default (`--mode plugin`), `install.mjs` updates three locations safely and idempotently:\n\n1. **DSH profile (`~/.dsh/profiles/agy-bridge/`)**: Created once from DSH's built-in `headless` template.\n2. **Profile patch (`~/.dsh/profiles/agy-bridge/cordis.patch.yml`)**: Updates only the managed `# >>> agy-dsh-bridge ... # <<< agy-dsh-bridge` block to re-enable `credentials`, `authorization`, and `deepseek-account` (disabled by default in `headless`) so credentials saved in DSH GUI work seamlessly.\n3. **Antigravity plugin (`~/.gemini/config/plugins/agy-dsh-bridge/`)**: Installs `plugin.json`, `assets/logo.svg`, `README.md`, and `mcp_config.json` (configuring `timeoutSeconds: -1` and `tools.dsh_run.background: \"always\"`, while preserving custom `env`). If you previously registered a standalone `\"dsh-bridge\"` server in `~/.gemini/config/mcp_config.json`, `install.mjs` backs it up, migrates your custom configuration, and removes the duplicate standalone entry.\n\n### Upgrading from v0.3.x\n\nTo upgrade from v0.3.x, simply re-run `node install.mjs`:\n- The installer smoothly migrates any legacy positive `timeoutSeconds` value (such as `900`) to `-1` and writes `tools.dsh_run.background: \"always\"` into `mcp_config.json` to enable Antigravity's native async background mode and long-run timeouts.\n- If you intentionally want to keep a custom positive `timeoutSeconds` value, pass `--keep-timeout`:\n  ```bash\n  node install.mjs --keep-timeout\n  ```\n- **Hot-reload notice**: Re-running `node install.mjs` updates `mcp_config.json` and triggers an Antigravity Desktop Hub hot reload, gracefully stopping any currently running background DSH tasks (see [Process Lifecycle & Hot Reload](#process-lifecycle--hot-reload)).\n\n> **Standalone MCP mode (without plugin UI)**: Run `node install.mjs --mode standalone` to register directly in `~/.gemini/config/mcp_config.json` instead (supports the same upgrade migration and `--keep-timeout` flag).\n\nRestart Antigravity (or wait for Hub hot reload / refresh MCP servers) after installation so it picks up the plugin and sidebar entry.\n\n---\n\n## Usage\n\n### Native Async Background Mode in Antigravity\n\nBy default, the Antigravity plugin configures `timeoutSeconds: -1` and `tools.dsh_run.background: \"always\"`:\n- **Instant non-blocking dispatch**: Every `dsh_run` call immediately returns an Antigravity native background task ID so the main agent can proceed with other work right away. When DSH finishes in the background, Antigravity automatically delivers the result and wakes the main agent—no manual or model-driven polling needed.\n- **Live progress & mid-run cancellation**: The bridge continuously streams turn counts, tool calls, elapsed time, and time since the last event via `notifications/progress` straight into Antigravity's native background task log. You or the main agent can inspect live progress or cancel the task via `manage_task`; cancellation fires `notifications/cancelled` within milliseconds and terminates the entire DSH child process tree.\n- **Standard MCP client compatibility**: Clients that do not support `tools.<name>.background` automatically fall back to calling `dsh_run` synchronously.\n\n### Sidebar Run Monitor, Follow-Up Chat & Settings Panel\n\nOpen **DSH Bridge** from Antigravity's **left sidebar** or the **side pane `+` menu**, and switch between **Sessions** and **Settings** at the top:\n\n#### 1. Persistent Session List & Streaming Chat (v0.5.0)\n- **Persistent multi-turn session list**: Groups main-agent `dsh_run` turns and sidebar follow-ups by `session_id` and persists up to `50` sessions in `~/.dsh/agy-bridge-sessions.json` across restarts. Switch between **Active** and **Archived** views, click **`+ New`** to start a fresh 0-AGY-token session from the sidebar, or open the right-side `⋯` menu to copy `session_id`, archive/restore, or delete (confirmation modal defaults to bridge-only removal with an optional unchecked checkbox to also delete the raw `~/.dsh/sessions/` folder and `session_projcache` file; active running sessions must be stopped first).\n- **Frameless full-height streaming chat view**: Click any session to view all turns in one continuous stream—right-aligned user bubbles, collapsible vertical-rail **Activity Trace** groups for consecutive `thinking` and tool calls (auto-expanded while running, auto-collapsed to a 1-line summary when finished, expandable on click to inspect tool input/output), and independent frameless Markdown prose. Smart auto-scroll stays anchored at the bottom while streaming and reveals a floating `↓ Latest` button only when you scroll up; quiet deep-reasoning periods explicitly display *\"Thinking · quiet Ns\"*.\n- **Zero-AGY-token chat & sticky composer footer**:\n  - Messages run **fire-and-forget** decoupled from panel reloads while sharing the global concurrency cap and in-process `per-session` lock, with one-click **Stop** cancellation and **0 AGY tokens consumed**.\n  - **Model & reasoning effort switcher**: Override the model and `reasoning_effort` for the next turn in the current session without modifying global Settings defaults.\n  - **4-mode permission switcher with inheritance**: Choose among `read-only`, `workspace-write`, `auto`, and `danger-full-access` (visually highlighted as high risk); follow-ups automatically inherit the session's previous permission mode.\n  - **Live context occupancy ring**: SVG circular indicator computed from DSH's latest step prompt pressure `(inputTokens + cacheReadTokens + cacheWriteTokens) / contextWindow`, with a click popover showing exact occupancy and cumulative session token usage.\n  - **Dual-track attachments (`+` & `Ctrl+V`)**: Search and reference workspace files directly (zero-copy relative paths), or upload local files / paste screenshots (`≤ 4 MiB` per file, staged at `0o600` in `~/.dsh/.agy-bridge-tmp/attachments/` for DSH's `read` / `read_image` tools).\n- **Selective multi-reply Quote to Chat**: Check **Quote** on 1–N key DSH replies and click **Quote N to Chat** to attach them via `updateModelContext` (up to `16,000` chars total, always including `session_id` and `cwd`, 0 AGY tokens until sent; automatically falls back to **Copy N Quoted** clipboard copy in the `global` sidebar view).\n\n#### 2. Visual Settings\n- **Runtime & native background status**: Shows DSH detection health, host `mcp_config.json` timeout alignment (`timeoutSeconds: -1` unlimited), and native background mode (`tools.dsh_run.background: \"always\"`) status; misalignment warnings appear when `timeoutSeconds` is omitted (host default `180`s) or set to a positive value below the bridge timeout plus `60`s headroom.\n- **Default model & reasoning effort**: Searchable grouped picker across all configured providers, `deepseek-official`, and `deepseek-account` (if signed in), or keep `Auto` to follow DSH's source profile default (saved only in `~/.dsh/agy-bridge.json`, leaving your DSH GUI default untouched).\n- **Default timeout** (standard range `10`–`3600` seconds, default `1800`s; raisable up to `7200`s via `DSH_BRIDGE_MAX_TIMEOUT`) and **Default permission mode** (`read-only`, `workspace-write`, `auto`, `danger-full-access`).\n- **Advanced routing & diagnostics**: Source DSH profile (`webProfile`, default `web`), primary query provider (`primaryProvider`) for bare model names, and per-provider credential/endpoint status.\n- **Capabilities & MCP Server Sync**: Conditional toggles for DSH's built-in Office suite and `dsh-free-search` (shown only when detected in your DSH installation), plus checkboxes automatically populated from `@deepseek-ai/dsh-mcp-client` entries in your source profile (entries marked `disabled: true` or missing their executable/URL are automatically skipped).\n\nSettings saved in the UI are written to `~/.dsh/agy-bridge.json` (no API keys are ever stored there) and take effect immediately on the next `dsh_list_models` or `dsh_run` call.\n\n> **Workspace `cwd` handling**: `dsh_run` instructs Antigravity to pass your active workspace directory as `cwd`. When `cwd` is omitted, the bridge checks the MCP client's `roots/list` workspace roots and falls back to your home directory (never the plugin install folder).\n\n### Chat Prompts\n\nAntigravity will only invoke DSH when you explicitly request it, for example:\n- *\"Use `dsh_list_models` to check what DSH models are available.\"*\n- *\"Use `dsh_run` with `cwd` set to this repo to review `src/auth` in the background while we continue implementing the next feature.\"*\n- *\"Continue `session_id=...` with `dsh_run` and ask DSH to write unit tests.\"*\n\n---\n\n## Timeouts, Watchdogs & Concurrency Guardrails\n\nTo keep long-running background tasks (such as large-repo reviews or high-effort reasoning) reliable and bounded, v0.4.0 enforces built-in timeout, watchdog, concurrency, and deduplication guardrails inside the bridge:\n\n### Execution Timeout & Dual Watchdogs\n\n| Guardrail | Default | Range / Toggle | Environment Variable |\n|---|---|---|---|\n| **Execution Timeout** | `1800`s (30 min) | Standard `10`–`3600`s (60 min); advanced ceiling up to `7200`s | `DSH_BRIDGE_TIMEOUT` / `DSH_BRIDGE_MAX_TIMEOUT` |\n| **Startup Watchdog** | `180`s | `10`–`600`s; `0` disables | `DSH_BRIDGE_STARTUP_TIMEOUT` |\n| **Idle Watchdog** | `1200`s (20 min) | `60`–`3600`s; `0` disables (auto `>= 1800`s for `xhigh`/`max` when enabled) | `DSH_BRIDGE_IDLE_TIMEOUT` |\n\nKey behavioral rules:\n1. **Startup watchdog**: If no initial `session` event arrives within the configured window (default `180`s) after spawning DSH, the bridge terminates the process early to prevent hung startups.\n2. **Idle watchdog & deep reasoning protection**:\n   - Because `dsh --json` emits output only at step commit points, `stdout` stays quiet during a single deep-reasoning step. When `reasoning_effort` is `xhigh` or `max` and the idle watchdog is enabled (`> 0`), the effective idle threshold is automatically raised to **at least `1800` seconds** to prevent false kills.\n   - **Strict reset signal**: Only complete lines written to the DSH child process's `stdout` reset the idle timer. Neither the bridge's own 15-second progress heartbeat nor child `stderr` output resets it (so repeated 429/network retry spam on `stderr` cannot mask a true stall).\n   - **Auto-disable when `idle >= timeout`**: Whenever the effective idle watchdog is `>=` the task's total timeout, the idle watchdog is treated as automatically disabled and the result header reports `idle=off(>=timeout)`, avoiding conflicting timers.\n3. **Partial-progress recovery hint**: When a task is stopped by total timeout or a watchdog after a session has already been created, the result header prominently includes the `session_id` along with a resume-and-summarize hint so you can recover findings gathered so far at minimal cost.\n\n### Concurrency Cap & Deduplication Guardrails\n\n- **Global concurrency cap**: Allows at most **`3`** concurrent `dsh_run` tasks globally by default (configurable via `DSH_BRIDGE_MAX_CONCURRENT`, range `1`–`5`). Requests over the limit are **rejected immediately without queuing** and return a list of currently active tasks (workspace, session, elapsed time) so you can retry once a completion notification arrives.\n- **In-process per-session lock**: Concurrent executions targeting the same `session_id` are rejected within the bridge process to prevent session corruption.\n- **New-session duplicate submission guard**: Submitting a new-session request whose `(task, cwd)` exactly matches an already running task is rejected immediately, preventing accidental duplicate submissions in always-async mode.\n\n---\n\n## Permission Modes & Safety\n\n| Mode | Behavior | Risk Level |\n|---|---|---|\n| `read-only` *(default)* | Read files under `cwd` only; cannot write files or run mutating commands. | Low *(recommended default, ideal for parallel background reviews)* |\n| `workspace-write` | Edit files under `cwd` and run commands inside DSH's sandbox. | Moderate |\n| `auto` | Mounts `@deepseek-ai/dsh-experimental-auto-review`: an LLM reviewer inspects each tool call against your prompt before **unsandboxed** execution. | **Elevated** — LLM review is probabilistic, not a strict OS sandbox. Prefer `workspace-write` when possible. |\n| `danger-full-access` | **Unfiltered full host access** with **no sandbox** and **no Auto Review**. | **High Risk** — can read/modify/delete anything your OS user can access. Use only when explicitly required in trusted environments. |\n\nNote: `permission_mode=\"auto\"` requires `@deepseek-ai/dsh-experimental-auto-review` in your DSH installation; if unavailable, the bridge fails safely with a clear error.\n\n---\n\n## Configuration & Environment Variables\n\nSaved UI overrides in `~/.dsh/agy-bridge.json` take precedence over environment variables until reset in the UI (or deleted).\n\n| Variable | Default | Description |\n|---|---|---|\n| `DSH_BIN` | Auto-detected | Path to `@deepseek-ai/dsh/lib/bin.js` |\n| `DSH_HOME` | `~/.dsh` | DSH data directory |\n| `DSH_BRIDGE_PROFILE` | `agy-bridge` | DSH headless profile used by the bridge |\n| `DSH_BRIDGE_WEB_PROFILE` | `web` | Source DSH profile for providers, default model, `dsh-free-search`, and MCP definitions |\n| `DSH_BRIDGE_PROVIDER` | *(follows DSH default)* | Primary provider searched first for bare model names |\n| `DSH_BRIDGE_MODEL` | *(follows source profile)* | Optional `provider/model` default override when `dsh_run` omits `model` |\n| `DSH_BRIDGE_EFFORT` | *(follows model/profile)* | Optional default `reasoning_effort` override (`off`..`max`) |\n| `DSH_BRIDGE_TIMEOUT` | `1800` | Default per-task timeout in seconds (standard range `10`–`3600`; capped by `DSH_BRIDGE_MAX_TIMEOUT`) |\n| `DSH_BRIDGE_MAX_TIMEOUT` | `3600` | Advanced upper cap for per-task timeout in seconds, raisable up to `7200` |\n| `DSH_BRIDGE_STARTUP_TIMEOUT` | `180` | Startup watchdog in seconds (`10`–`600`, `0` disables); kills if no initial `session` event arrives after spawn |\n| `DSH_BRIDGE_IDLE_TIMEOUT` | `1200` | Idle watchdog in seconds (`60`–`3600`, `0` disables); auto-raised to `>= 1800` for `xhigh`/`max` when enabled; reset only by DSH `stdout` complete lines |\n| `DSH_BRIDGE_MAX_CONCURRENT` | `3` | Global maximum concurrent `dsh_run` executions (`1`–`5`); excess calls fail fast without queuing |\n| `DSH_BRIDGE_PERMISSION_MODE` | `read-only` | Default `permission_mode` when omitted in `dsh_run` |\n| `DSH_BRIDGE_SYNC_MCP` | *(empty — none)* | Comma-separated `@deepseek-ai/dsh-mcp-client` row `id` / `serverName` values to sync from the source profile, or `*` for all enabled & valid entries |\n| `DSH_BRIDGE_OFFICE` | `true` | Set `0` or `false` to disable mounting DSH's built-in Office suite |\n| `DSH_BRIDGE_FREE_SEARCH` | `true` | Set `0` or `false` to disable mounting `dsh-free-search` |\n| `DSH_BRIDGE_SETTINGS` | `~/.dsh/agy-bridge.json` | Custom path for persisted UI settings JSON |\n| `DSH_BRIDGE_SESSIONS_FILE` | `~/.dsh/agy-bridge-sessions.json` | Custom path for persisted sidebar session store JSON |\n| `DSH_BRIDGE_MCP_NAME` | `agy-dsh-bridge_dsh-bridge` (plugin) / `dsh-bridge` (standalone) | Server key checked on startup and in the settings panel for host timeout (`-1`) & background status |\n| `AGY_CONFIG_DIR` | `~/.gemini/config` | Override Antigravity config directory |\n\n---\n\n## Security Hardening & Credential Boundaries\n\n- **Credentials & scope**: Credentials are read on demand from `~/.dsh/.credentials.yaml` (`refs.<apiKeyEnv>`) with fallback to `process.env[apiKeyEnv]`. The bridge reads a provider's API key in memory **only** to send `Authorization: Bearer ...` when calling `GET {baseURL}/models` for live OpenAI-compatible discovery; actual model inference credentials are resolved by DSH itself.\n- **Isolated temporary runtime patches & early deletion**:\n  - Per-run temporary runtime patches are written inside a private directory `~/.dsh/.agy-bridge-tmp/` (directory mode `0o700`, file mode `0o600`), and stale files left behind by dead PIDs are swept automatically on bridge startup.\n  - When the bridge profile does not set `patchReload: \"live\"` and does not mount `@deepseek-ai/dsh-hmr`, `@deepseek-ai/dsh-config-editor`, `@deepseek-ai/dsh-plugin-manager`, or `@deepseek-ai/dsh-web-app`, the temporary patch file is deleted immediately upon receiving the first `session` event—shrinking the on-disk exposure window to milliseconds. When any of those live-reload/config capabilities are active (or on abnormal exit), deletion automatically falls back to `finally` at task completion.\n- **End-to-end output redaction**: Final `answer` payloads (both plain text and structured output) as well as all error messages (HTTP and subprocess failures) are consistently redacted for secrets and sensitive headers. When scanning custom provider HTTP headers, only sensitive header keys (such as `Authorization`, `Cookie`, `*api-key*`, `*token*`, `*secret*`, including bare tokens extracted from `Bearer` values) are added to the redaction set, so non-sensitive headers like `Content-Type: application/json` never cause false-positive redaction in normal answer text.\n- **Zero-leak guarantee**: API keys and secret headers are **never** written to `~/.dsh/agy-bridge.json` or exposed to the settings UI (which sees only boolean `Configured` / `Missing`).\n\n---\n\n## Process Lifecycle & Hot Reload\n\n- **Global singleton & shared lifecycle in Desktop Hub**:\n  - In Antigravity Desktop Hub, `agy-dsh-bridge` runs as a global singleton shared across sessions (sharing the global concurrency limit).\n  - Background DSH child processes share the lifecycle of the MCP bridge process: restarting Antigravity, disabling/toggling the plugin, or re-running `node install.mjs` (which modifies `mcp_config.json` and triggers a Hub hot reload) gracefully terminates all currently running background DSH tasks.\n  - Sessions already persisted under `~/.dsh/sessions` remain intact and can still be resumed using their `session_id`.\n- **Crash-safe orphan process cleanup**:\n  - The bridge tracks active children in a lightweight pidfile (`~/.dsh/.agy-bridge-tmp/running-children.json`, mode `0o600`) recording both PID and process start time (to guard against OS PID reuse).\n  - If the host crashes abnormally and leaves orphaned DSH processes behind, the bridge automatically verifies and cleans them up on its next startup.\n\n---\n\n## Sharing `~/.dsh/sessions` with the `web` Profile\n\nBoth the `web` profile and `agy-bridge` persist conversation logs under `~/.dsh/sessions`:\n1. **Sessions appear in DSH history**: Tasks run through `dsh_run` are recorded under `~/.dsh/sessions` and can be inspected in DSH.\n2. **Preset-based `web` sessions cannot be resumed via `dsh_run`**: Sessions created in the DSH Web/Desktop UI record an `agentPreset` (e.g., `standard`). Because `dsh-headless` does not compose preset rosters, passing a Web UI `session_id` to `dsh_run` will fail with an adoptability error. Only resume `session_id` values created by `agy-bridge` (or `headless`).\n3. **`cwd` must match on resume**: DSH enforces that `cwd` equals the directory recorded when the session was created.\n4. **Avoid cross-client concurrent writes**: Although the bridge enforces an in-process per-session lock for `dsh_run`, do not drive the same `session_id` simultaneously from DSH GUI and `dsh_run`.\n\n---\n\n## Verification & Development\n\n### Offline unit tests (zero LLM quota)\n\nVerify timeout/watchdog logic, concurrency & deduplication guardrails, temp patch isolation & early deletion, output redaction, pidfile cleanup, installer migration, and v0.5.0 event bus, persistent multi-turn session store, archive/delete guards, context occupancy math, model & 4-mode permission overrides, dual-track attachment safety, and UI bundle integrity without calling any LLM:\n\n```bash\nnpm test\n# Equivalent to:\nnode --test test/v04-guardrails.test.mjs test/v05-stream-runs.test.mjs\n```\n\n### Syntax check & live end-to-end self-tests\n\n```bash\nnode --check dsh-mcp.mjs\nnode selftest.mjs\n```\n\nOptional: force a specific model for the live smoke tests:\n\n```bash\nDSH_SELFTEST_MODEL=deepseek-official/deepseek-flash node selftest.mjs\n```\n\n### Rebuild the single-file UI (developers only)\n\nEnd users do **not** need `npm install`—the compiled single-file bundle `ui/settings.html` is committed directly in the repository. If you edit files under `ui-src/`:\n\n```bash\nnpm install\nnpm run build:ui\n```\n\n### Uninstall / Rollback\n\n```bash\nnode uninstall.mjs\n# Optional flags:\n#   --remove-profile   also delete ~/.dsh/profiles/agy-bridge\n#   --remove-settings  also delete ~/.dsh/agy-bridge.json\n```\n\nOr run `uninstall.cmd` (Windows) / `./uninstall.sh` (macOS / Linux).\n\n---\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## agy-dsh-bridge v0.5.0 — 侧边栏持久化多轮聊天、活动轨迹与零 AGY Token 追问\n\n<table>\n  <tr>\n    <td align=\"center\" width=\"36%\">\n      <img src=\"https://raw.githubusercontent.com/GUNNN8/agy-dsh-bridge/main/assets/preview-chat.png\" alt=\"DSH Bridge 侧边栏流式聊天\" />\n      <br /><sub><b>侧边栏流式聊天 · 可折叠活动轨迹 · 引用到主对话</b></sub>\n    </td>\n    <td align=\"center\" width=\"64%\">\n      <img src=\"https://raw.githubusercontent.com/GUNNN8/agy-dsh-bridge/main/assets/preview-settings.png\" alt=\"DSH Bridge 模块化设置面板\" />\n      <br /><sub><b>模块化可视化设置 · Bento 运行环境状态网格</b></sub>\n    </td>\n  </tr>\n</table>\n\n### 中文更新亮点\n\n- **两级侧边栏持久化会话与零 AGY Token 聊天（「会话」页）**\n  - 按 `session_id` 聚合主代理 `dsh_run` 与侧边栏追问，轻量持久化至 `~/.dsh/agy-bridge-sessions.json`（最多 50 条，`0o600` 原子写，重启 Antigravity 不丢失）。\n  - 支持「活跃 / 已归档」筛选、**`+ 新会话`** 零消耗直接发起 DSH 对话，以及每条会话右侧 `⋯` 菜单的复制 `session_id`、归档/恢复与删除（默认仅删桥接索引与暂存附件，可选勾选同步清理 `~/.dsh/sessions/` 原目录及对应 `session_projcache` 缓存）。\n- **无框流式聊天视图与可折叠活动轨迹（Activity Trace）**\n  - 右对齐用户气泡、独立排版的无框 Markdown 过程说明与最终回复，清晰拉开说话人视觉层次。\n  - 将同轮内连续的 `thinking` + `tool_call` / `tool_result` 聚合为左侧竖线轨道活动轨迹：**运行中自动展开、完成后自动折叠为一行摘要**（并尊重用户手动展开/收起；纯单段思考自动拍平免套娃）。\n  - **多选「引用到主对话」**：勾选 1~N 条关键回复点击 **引用到对话 (N)**，通过 `updateModelContext` 附为主对话上下文 pill（最高 `16,000` 字，发送前 0 AGY token；全局全页视图自动降级为 **复制引用 (N)**）。\n- **一体化吸底输入栏**\n  - 集成 `+` **双轨附件选取**（搜索引用工作区文件 + 选择本机文件/`Ctrl+V` 粘贴截图暂存，交由 DSH `read` / `read_image` 读取）、本会话**模型 & 思考深度**切换、**四档权限**切换与沿用，以及按 DSH 真实请求压力计算的 **SVG 上下文占用圆环**。\n- **实时事件总线与丰富后台进度（C1 Progress）**\n  - 完整捕获 DSH `--json` 流（思考、正文、工具入参/结果、每步 token 用量），实时脱敏后以最多每 2 秒限流合并推送至 `notifications/progress`；侧边栏追问采用 fire-and-forget 解耦执行并共享全局并发上限与 `per-session` 锁。\n- **模块化可视化设置（「设置」页）与宽屏 `global` 视图适配**\n  - 单层圆角模块化卡片 + 精确 3×2 / 2×3 的 1px 细线 Bento 运行环境网格，统一双 Tab 顶栏零跳动，同时适配 410px 右侧边栏与左侧全局全页视图。\n- **AI 工具面严格冻结为 2 个**：主代理依然只看到 `dsh_list_models` 与 `dsh_run`，全部面板控制与会话管理均通过 `_meta.ui.visibility: [\"app\"]` 隔离。\n\n---\n\n### English Highlights\n\n- **Persistent Two-Level Sidebar Sessions & Zero-AGY-Token Chat**: Aggregates main-agent `dsh_run` turns and sidebar follow-ups by `session_id` in `~/.dsh/agy-bridge-sessions.json` (up to 50 sessions, atomic `0o600` writes), with Active/Archived tabs, `+ New` zero-token sessions, archive/restore, and safe delete confirmation (optional raw `~/.dsh/sessions/` + `session_projcache` cleanup).\n- **Frameless Streaming Chat & Vertical-Rail Activity Trace**: Groups consecutive `thinking` and tool calls into a collapsible vertical-rail Activity Trace (auto-expanded while running, auto-collapsed into a 1-line summary upon completion while respecting manual toggles), alongside right-aligned user bubbles, independent frameless Markdown replies, and selective **Quote to Chat** (`updateModelContext` up to 16,000 chars, with automatic clipboard fallback in the `global` full-page view).\n- **Unified Sticky Composer**: Per-session model & reasoning effort switcher, 4-mode permission selector with inheritance, real SVG context occupancy ring, and dual-track attachments (workspace file search + local file upload / `Ctrl+V` screenshot paste).\n- **Modular Visual Settings & Wide `global` Layout**: Single-surface modular cards, 1px hairline Bento environment status grid, and responsive centered layout for both narrow side pane and full-page sidebar views.\n- **26/26 offline tests passing**, zero runtime npm dependencies, and only 2 model-visible MCP tools (`dsh_list_models`, `dsh_run`).\n\n### 快速安装 / Install\n\n```bash\ngit clone https://github.com/GUNNN8/agy-dsh-bridge.git\ncd agy-dsh-bridge\nnode install.mjs\n```\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "cli_installer_fs",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 9,
+      "medium": 18,
+      "low": 9
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "dsh-mcp.mjs",
+        "line": 1925,
+        "snippet": "execFile( 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 5000, windowsHide: true }, (err, stdout) => { if (err) return resolv",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L1925"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "dsh-mcp.mjs",
+        "line": 1936,
+        "snippet": "execFile( 'ps', ['-o', 'lstart=', '-p', String(numPid)], { encoding: 'utf8', timeout: 5000, env: { ...process.env, LC_ALL: 'C' } }, (err, stdout) => { if (err) return resolve(null)",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L1936"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "dsh-mcp.mjs",
+        "line": 1954,
+        "snippet": "spawnSync('taskkill', ['/PID', String(numPid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L1954"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "dsh-mcp.mjs",
+        "line": 1973,
+        "snippet": "execFile('taskkill', ['/PID', String(numPid), '/T', '/F'], { windowsHide: true, timeout: 5000 }, () => resolve());",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L1973"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "dsh-mcp.mjs",
+        "line": 2059,
+        "snippet": "const child = spawn(process.execPath, args, { cwd, env: process.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...(process.platform !== 'win32' ? { detached: true } : {})",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L2059"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "install.mjs",
+        "line": 414,
+        "snippet": "const result = spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8', cwd: HERE, env: process.env, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/install.mjs#L414"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "lib/dsh-bin.mjs",
+        "line": 113,
+        "snippet": "const res = spawnSync('npm', ['root', '-g'], { encoding: 'utf8', shell: process.platform === 'win32', windowsHide: true, timeout: 5000, });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/dsh-bin.mjs#L113"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "selftest.mjs",
+        "line": 67,
+        "snippet": "const child = spawn(process.execPath, [path.join(HERE, 'dsh-mcp.mjs')], { cwd: HERE, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/selftest.mjs#L67"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "uninstall.mjs",
+        "line": 107,
+        "snippet": "spawnSync(process.execPath, ['-e', 'setTimeout(()=>{}, 500)']);",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/uninstall.mjs#L107"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "dsh-mcp.mjs",
+        "line": 1858,
+        "snippet": "writeFileSync(tmp, content, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L1858"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "dsh-mcp.mjs",
+        "line": 1867,
+        "snippet": "writeFileSync(target, content, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L1867"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "dsh-mcp.mjs",
+        "line": 2335,
+        "snippet": "rmSync(file, { force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/dsh-mcp.mjs#L2335"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/attachments.mjs",
+        "line": 230,
+        "snippet": "writeFileSync(fullPath, buf, { mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/attachments.mjs#L230"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/attachments.mjs",
+        "line": 258,
+        "snippet": "rmSync(target, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/attachments.mjs#L258"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/attachments.mjs",
+        "line": 281,
+        "snippet": "rmSync(full, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/attachments.mjs#L281"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "lib/catalog.mjs",
+        "line": 770,
+        "snippet": "resp = await fetch(url, { headers, signal: controller.signal });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/catalog.mjs#L770"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/catalog.mjs",
+        "line": 1142,
+        "snippet": "rmSync(path.join(dir, name), { force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/catalog.mjs#L1142"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/catalog.mjs",
+        "line": 1304,
+        "snippet": "writeFileSync(file, content, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/catalog.mjs#L1304"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/sessions.mjs",
+        "line": 227,
+        "snippet": "rmSync(realCandidate, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/sessions.mjs#L227"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/sessions.mjs",
+        "line": 265,
+        "snippet": "rmSync(realCandidate, { force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/sessions.mjs#L265"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/sessions.mjs",
+        "line": 434,
+        "snippet": "writeFileSync(tmp, content, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/sessions.mjs#L434"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/sessions.mjs",
+        "line": 443,
+        "snippet": "writeFileSync(this.filePath, content, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/sessions.mjs#L443"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/sessions.mjs",
+        "line": 445,
+        "snippet": "rmSync(tmp, { force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/sessions.mjs#L445"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/settings.mjs",
+        "line": 327,
+        "snippet": "writeFileSync(settingsPath, serialized, { encoding: 'utf8', mode: 0o600 });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/settings.mjs#L327"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/settings.mjs",
+        "line": 334,
+        "snippet": "rmSync(settingsPath, { force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/lib/settings.mjs#L334"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/build-ui.mjs",
+        "line": 48,
+        "snippet": "writeFileSync(OUT_FILE, html, 'utf8');",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/scripts/build-ui.mjs#L48"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "selftest.mjs",
+        "line": 486,
+        "snippet": "rmSync(TEMP_SETTINGS, { force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/selftest.mjs#L486"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "install.mjs",
+        "line": 146,
+        "snippet": "writeFileSync(profilePatch, next, 'utf8');",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/install.mjs#L146"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "install.mjs",
+        "line": 204,
+        "snippet": "writeFileSync(pluginMcpConfig, JSON.stringify(pluginCfg, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/install.mjs#L204"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "install.mjs",
+        "line": 259,
+        "snippet": "writeFileSync(standaloneMcpConfig, JSON.stringify(config, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/install.mjs#L259"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "install.mjs",
+        "line": 297,
+        "snippet": "writeFileSync(standaloneMcpConfig, JSON.stringify(cfg, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/install.mjs#L297"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "uninstall.mjs",
+        "line": 54,
+        "snippet": "rmSync(pluginDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/uninstall.mjs#L54"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "uninstall.mjs",
+        "line": 75,
+        "snippet": "writeFileSync(mcpConfig, JSON.stringify(config, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/uninstall.mjs#L75"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "uninstall.mjs",
+        "line": 104,
+        "snippet": "rmSync(profileDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/uninstall.mjs#L104"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "uninstall.mjs",
+        "line": 124,
+        "snippet": "rmSync(settingsPath, { force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/uninstall.mjs#L124"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "uninstall.mjs",
+        "line": 132,
+        "snippet": "rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/GUNNN8/agy-dsh-bridge/blob/a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06/uninstall.mjs#L132"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.5.0",
+      "sha": "a4a5ffb360215b6cc0a5abf56bc7fda327e0bd06",
+      "scannedAt": "2026-12-25T23:59:08.880Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "cli_installer_fs",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}

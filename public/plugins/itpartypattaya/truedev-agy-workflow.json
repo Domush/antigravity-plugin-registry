@@ -1,0 +1,426 @@
+{
+  "schemaVersion": 2,
+  "id": "itpartypattaya/truedev-agy-workflow",
+  "name": "TrueDev Workflow",
+  "pluginName": "truedev-agy-workflow",
+  "summary": "Gated, file-backed product and engineering workflow for Antigravity with fail-closed hooks.",
+  "author": {
+    "login": "itpartypattaya",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/260779083?v=4",
+    "url": "https://github.com/itpartypattaya"
+  },
+  "repoUrl": "https://github.com/itpartypattaya/truedev-agy-workflow",
+  "license": "MIT",
+  "version": "0.3.0",
+  "minAppVersion": null,
+  "sha": "376388a987046c67016b8464927a5b1863d76911",
+  "release": {
+    "ref": "v0.3.0",
+    "sha": "376388a987046c67016b8464927a5b1863d76911",
+    "tarballUrl": "https://api.github.com/repos/itpartypattaya/truedev-agy-workflow/tarball/376388a987046c67016b8464927a5b1863d76911",
+    "contentTreeSha256": "e6afcf6b5a1e4d656e5bd2f4de7f4f0169af1b3607725c30e205f2ce01c3b518",
+    "archiveBytes": 42365,
+    "publishedAt": "2026-12-25T20:31:10Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agents",
+    "antigravity",
+    "hooks",
+    "planning",
+    "python",
+    "workflow"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 1,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-25T20:45:57Z"
+  },
+  "npmCheckedAt": "2026-12-25T23:59:04.308Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-25T23:59:04.308Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "truedev-agy-workflow",
+    "displayName": "TrueDev Workflow",
+    "version": "0.3.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "truedev-agy-workflow",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "^(run_command|edit_file|write_file|invoke_subagent|start_subagent|define_subagent|send_message|post_message|manage_task|schedule|run_workflow|swarm|call_mcp_tool|mcp_.*|generate_image|browser_.*|write_to_file|replace_file_content|multi_replace_file_content)$",
+        "type": "command",
+        "command": "python scripts/truedev_workflow.py hook pre-tool || python3 scripts/truedev_workflow.py hook pre-tool",
+        "prompt": null,
+        "timeout": 15
+      }
+    ],
+    "skills": [
+      {
+        "name": "lifecycle",
+        "slashCommand": "/lifecycle",
+        "description": "Walk one slice through CONTEXT_CHECK, SCOPE, PLAN, COMPONENTS, IMPLEMENT, TEST, VERIFY, REVIEW, DOCUMENT, and CLOSE with fail-closed user gates and tree integrity checks.",
+        "disableModelInvocation": false,
+        "file": "skills/lifecycle/SKILL.md"
+      },
+      {
+        "name": "project-init",
+        "slashCommand": "/project-init",
+        "description": "Turn a specification into requirements, PRD, architecture decisions, phases, and dependency-ordered slices (`docs/plan/slice-NNN-*.md`) with user gates at every major milestone.",
+        "disableModelInvocation": false,
+        "file": "skills/project-init/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/lifecycle",
+      "/project-init"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreToolUse",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# TrueDev Workflow for Antigravity\n\n**English** | [Русский](README.ru.md)\n\nAn Antigravity plugin that keeps the agent from running ahead of you. It splits a specification into small slices and walks each one through fixed steps. At the key points the agent has to stop: until you approve, Antigravity refuses its edits and commands. Inspired by [truedev-codex-workflow](https://github.com/itpartypattaya/truedev-codex-workflow), built for Antigravity's plugins and hooks.\n\n## Quick start\n\n```powershell\nagy plugin install https://github.com/itpartypattaya/truedev-agy-workflow\n```\n\nOpen a new Antigravity session in your Git repository, add `.truedev/` to its `.gitignore`, and ask in plain words:\n\n> Use the project-init skill for SPEC.md.\n\n> Use the lifecycle skill for docs/plan/slice-001-example.md.\n\nThe agent works up to the first gate, shows what it has done and waits. Reply \"I approve SCOPE\" or say what to change. Antigravity then asks you to confirm the runner's `approve` command: that click is your signature.\n\n## What you get\n\n| Component | What it does |\n| --- | --- |\n| `project-init` skill | Turns a specification into requirements, PRD, architecture, plan, and dependency-ordered slices (`docs/plan/slice-NNN-*.md`) |\n| `lifecycle` skill | Walks one slice through 10 steps (`CONTEXT_CHECK → SCOPE → PLAN → COMPONENTS → IMPLEMENT → TEST → VERIFY → REVIEW → DOCUMENT → CLOSE`) with 5 user gates |\n| Antigravity hooks (`hooks.json`) | Fail-closed `PreToolUse` guard; `Stop` and `SessionStart` reminders. All return `exit 0` + JSON |\n| Python runner (`scripts/truedev_workflow.py`) | Stdlib-only state machine with file locks, `.gitignore` enforcement, safe `inspect` subcommands, and `GIT_INDEX_FILE` + `write-tree` integrity checks |\n| Scoped rules (`rules/AGENTS.md`) | Active only when `.truedev/` exists or when `project-init` / `lifecycle` is invoked |\n\n## How it works in Antigravity\n\n### Architecture & Enforcement\n\n```mermaid\nflowchart LR\n    A[\"Antigravity Agent\"] -->|\"Tool call\"| H1[\"PreToolUse Hook\"]\n    A -->|\"Turn end\"| H2[\"Stop Hook\"]\n    A -->|\"New session\"| H3[\"SessionStart Hook\"]\n\n    H1 -->|\"stdin JSON (exit 0 + allow/deny/force_ask)\"| R[\"truedev_workflow.py\"]\n    H2 -->|\"stdin JSON (exit 0 + continue/{})\"| R\n    H3 -->|\"stdin JSON (exit 0 + injectSteps)\"| R\n\n    R -->|\"File lock + atomic write\"| S[\".truedev/ (project-init.json, lifecycle.json)\"]\n    R -->|\"Temp GIT_INDEX_FILE + write-tree\"| G[\"Git Working Tree & HEAD\"]\n```\n\n### Workflow & User Gates\n\n```mermaid\nflowchart TD\n    subgraph Init[\"project-init (once per spec)\"]\n        direction LR\n        I1[\"INPUT_VALIDATION\"] --> I2[\"PRD (gate)\"] --> I3[\"ARCHITECTURE (gate)\"] --> I4[\"PLANNING (gate)\"] --> I5[\"DECOMPOSITION (gate)\"] --> I6[\"FINALIZE (gate)\"]\n    end\n\n    subgraph SlicePlan[\"lifecycle: Plan & Gate (per slice)\"]\n        direction LR\n        L1[\"CONTEXT_CHECK\"] --> L2[\"SCOPE (gate)\"] --> L3[\"PLAN\"] --> L4{\"Compact\"} --> L5[\"COMPONENTS (gate / skip)\"]\n    end\n\n    subgraph SliceExec[\"lifecycle: Build, Verify & Close\"]\n        direction LR\n        L6[\"IMPLEMENT\"] --> L7[\"TEST\"] --> L8[\"VERIFY (gate)\"] --> L9[\"REVIEW (gate)\"] --> L10[\"DOCUMENT\"] --> L11[\"CLOSE (gate)\"] --> L12[\"Archive\"]\n    end\n\n    Init -->|\"docs/plan/slice-NNN-*.md\"| SlicePlan\n    SlicePlan --> SliceExec\n```\n\n### Gate Protection & Tree Integrity\n\n```mermaid\nsequenceDiagram\n    participant U as User\n    participant A as Antigravity Agent\n    participant H as PreToolUse Hook\n    participant R as truedev_workflow.py\n\n    A->>R: gate --step X (the work of the step is done)\n    R->>R: Record head_sha + tree_sha\n    A->>H: edit_file / write_file / mcp_* (while gate open)\n    H->>R: Check .truedev/, PLUGIN_ROOT, gate state\n    R-->>H: Gate open -> exit 0 + {\"decision\": \"deny\"}\n    H-->>A: Tool blocked\n\n    A->>U: Present evidence & ask for explicit approval\n    U-->>A: Approves gate\n    A->>H: run_command: truedev_workflow.py approve --step X --user-confirmed\n    H-->>U: decision: \"force_ask\" (UI confirmation)\n    U-->>R: Confirmed\n    R->>R: Verify head_sha + tree_sha (temp GIT_INDEX_FILE)\n    R-->>A: Advance to next step\n```\n\n- **Work first, then the gate**: every step starts `in_progress`, when files can be changed. `gate --step X` says the work of a gate step is done, records the tree and locks changes. `approve` moves on; `reopen` sends the step back to work. Both need the user.\n- **Fail-closed `PreToolUse` (`exit 0` + `{\"decision\": \"deny\"}`)**: In Antigravity, non-zero hook exit codes fail open. On any gate, compact checkpoint, or hook error, `PreToolUse` exits `0` with `decision: \"deny\"`. `Stop` and `SessionStart` only remind: if they fail, they stay silent.\n- **Tool coverage**: Intercepts file edits (`edit_file`, `write_file`), shell commands (`run_command`), subagents/swarms (`invoke_subagent`, `define_subagent`, `send_message`, `post_message`, `swarm`, `run_workflow`), background tasks/schedules (`manage_task`, `schedule`), eager/lazy MCP (`call_mcp_tool`, `mcp_.*`), image generation, and browser actions.\n- **User decisions are asked for in the UI** (unless Antigravity is set to skip all questions, see below): `approve`, `reopen`, `skip-compact`, `abandon`, `recover`, any `--user-confirmed` or `--accept-changes`, and `skip` with a reason other than `non-ui` return `force_ask`. The hook reads the command with the runner's own parser and accepts only this installed script, called by its literal absolute path.\n- **A decision needs your word**: while a gate or the compact checkpoint is open, these commands are refused until you have written in the conversation, or answered a question of the agent, after it was opened. A subagent can never decide. The hook reads the time from the conversation log of Antigravity (`transcriptPath`); if it cannot, it asks for the confirmation as usual.\n- **State & plugin protection**: While a workflow is active, direct edits to `.truedev/`, `truedev.project.json`, `PLUGIN_ROOT`, or `~/.gemini/config/hooks.json` are blocked on **every** step, not only when a gate is open.\n- **Checked state file**: `.truedev/*.json` may come from somebody else's repository, so its fields are checked and none of its free text reaches a system message. A damaged file blocks changes; `abandon --user-confirmed` sets it aside.\n- **Multi-workspace & worktree aware**: The guard looks for `.truedev/` across `cwd`, `workspacePaths`, target `Path` arguments, and linked `git worktree` checkouts, so an open gate covers all of them. If the workspace is a folder that holds several repositories, a call that names none of them is refused while a gate is open in one of them. Commands, `Stop` and `SessionStart` work only with the checkout they run in.\n- **Bound to a branch**: `finish`, `gate`, `approve`, `reopen` and `skip` refuse on a branch other than the one the workflow was started on; `recover --user-confirmed` rebinds it. It does not accept changed files: if they differ from the snapshot of an open gate, `approve` still needs `--accept-changes`.\n- **Compact checkpoint after `PLAN`**: Sets `awaiting_compact = true` and blocks changes. Release it with `skip-compact --user-confirmed` after `/compact`. A new non-subagent session releases it by itself only if Antigravity passed `ANTIGRAVITY_CONVERSATION_ID` to the `finish --step PLAN` command; the output of that command says which case it is.\n- **Tree integrity check**: Captures `head_sha` + `tree_sha` via a temporary `GIT_INDEX_FILE` and `git write-tree` when a gate opens; `approve` refuses to pass if anything changed, or if the tree could not be checked (`integrity_ok: null` in `status`), unless `--accept-changes` is explicitly passed. Ignored files are not covered, and of a nested repository or submodule only its commit is. Hashing leaves unreferenced objects in `.git/objects`; `git gc` prunes them later.\n\n### What it does not promise\n\nThis is a guard against an agent that drifts, not a sandbox. Between gates the agent has an ordinary shell and could reach the state in roundabout ways; at an open gate the hook sees only what Antigravity sends it. If the hook cannot start or takes longer than 15 seconds, Antigravity lets the tool run.\n\nThe hook sees one call at a time. If the agent sends `gate` or `finish --step PLAN` in one batch with an edit, the edit may pass before the lock is set; the skills tell it to run runner commands one by one. The plugin cannot guard work on its own source: it protects its own folder.\n\n**Keep permission questions on.** In the Turbo mode of the desktop app, and with `--dangerously-skip-permissions` or `\"toolPermission\": \"always-proceed\"` in the CLI, Antigravity runs `approve --user-confirmed` without asking you, although the hook demands a question. An open gate still blocks edits and commands in these modes, and the agent cannot approve it in the turn that opened it: the hook refuses until you have written something after that. But it does not read what you wrote: if you ask for changes and the agent approves anyway, only the question would stop it. In the desktop app the menu under the message field switches a conversation from Turbo to the mode that asks for confirmation.\n\n### What was tested live\n\nVersions 0.2.0 to 0.3.0 were run inside Antigravity CLI 1.6.4 on Windows, with Gemini models:\n\n- a slice from start to archive, with the compact checkpoint released by a new session, and `project-init` through its first two gates;\n- at an open gate: writing and editing files, shell commands, a branch switch, a subagent and a direct edit of `.truedev/` were all refused, reading was allowed;\n- the confirmation of `approve`: \"Deny\" leaves the gate closed, and there is no \"always allow\" choice;\n- the `Stop` reminder on another branch, and hooks inside a subagent;\n- a gate seen from the parent folder, and `recover` followed by `approve` with changed files (refused);\n- with `always-proceed`: `approve` in the turn that opened the gate (refused), and after the next message (done).\n\nIn the desktop app 2.43.1 on Windows, version 0.2.1:\n\n- at an open gate, writing and editing a file, a command and a subagent were refused, reading was allowed;\n- when questions are on, `approve` shows the plugin's explanation and only a one-time \"yes\"; unanswered, it waited, and a refusal left the gate closed;\n- in Turbo mode `approve` ran without a question. Version 0.3.0 adds the check for your message; it was tested in the CLI, not yet in the app.\n\nNot tested live: the IDE, macOS and Linux, MCP and browser tools at an open gate. The unit tests send recorded forms of the payload to the hook; they do not start Antigravity.\n\n## Requirements\n\n- Antigravity with plugin & hook support\n- Git\n- Python 3.9+ (standard library only, no third-party dependencies), available as `python` or `python3`\n- Tested on Windows. The hooks also try `python3`, so macOS and Linux should work, but nobody has tested them there yet\n- Paths without shell characters such as `$`, `%`, `!`, `;`, `{` and backticks, for the plugin and for the arguments of the runner: the hook refuses such a command\n\n## Install and update\n\n```powershell\nagy plugin install https://github.com/itpartypattaya/truedev-agy-workflow\n```\n\nThe same command updates the plugin: it replaces the installed copy. Start a new Antigravity session afterwards, so the hooks, skills and rules load. Check with `agy plugin list`; remove with `agy plugin uninstall truedev-agy-workflow`.\n\nTo work on the plugin itself, clone it and link the folder instead:\n\n```powershell\ngit clone https://github.com/itpartypattaya/truedev-agy-workflow.git \"$HOME\\Documents\\truedev-agy-workflow\"\nNew-Item -ItemType Junction -Path \"$HOME\\.gemini\\config\\plugins\\truedev-agy-workflow\" -Target \"$HOME\\Documents\\truedev-agy-workflow\"\n```\n\n## Runner commands\n\n`<RUNNER>` is the literal absolute path of the script, for example `C:\\Users\\<you>\\.gemini\\config\\plugins\\truedev-agy-workflow\\scripts\\truedev_workflow.py`. While a workflow is active, the hook accepts the runner only as one plain command with that path in double quotes: no variables, brackets, pipes or single quotes. `python3` and `py -3` work as well, and `--repo \"<path>\"` may stand before the command.\n\n```text\npython \"<RUNNER>\" detect\npython \"<RUNNER>\" status\npython \"<RUNNER>\" init --workflow project-init\npython \"<RUNNER>\" init --workflow lifecycle --slice docs/plan/slice-001-example.md\npython \"<RUNNER>\" inspect git-status\npython \"<RUNNER>\" inspect git-diff\npython \"<RUNNER>\" inspect file docs/PRD.md\npython \"<RUNNER>\" finish --step CONTEXT_CHECK\npython \"<RUNNER>\" gate --step SCOPE\npython \"<RUNNER>\" approve --step SCOPE --user-confirmed\npython \"<RUNNER>\" reopen --step SCOPE --user-confirmed\npython \"<RUNNER>\" skip --step COMPONENTS --reason non-ui\npython \"<RUNNER>\" skip-compact --user-confirmed\npython \"<RUNNER>\" recover --user-confirmed\npython \"<RUNNER>\" abandon --workflow lifecycle --user-confirmed\n```\n\n## Updating from 0.1.0\n\nVersion 0.1.0 opened a gate on entering a step, before its document could be written. A workflow it left at such a gate stays locked, and `status` shows in `next_action` how to go on: if the work of the step is missing, `reopen --step X --user-confirmed`, do it, then `gate --step X`; if it is there, `approve` as usual. All changes are in the [changelog](CHANGELOG.md).\n\n## Tests\n\n```powershell\npython -m unittest discover -s tests -v\nagy plugin validate . --strict\n```\n\n## License\n\n[MIT](LICENSE).\n",
+  "latestReleaseNotes": "The agent can no longer approve its own gate in the turn that opened it, even where Antigravity does not ask for a confirmation (`agy -p` with `always-proceed`).\r\n\r\n*Corrected: the first version of these notes said that the desktop app does not ask in Turbo mode. It does.*\r\n\r\n## Install or update\r\n\r\n```powershell\r\nagy plugin install https://github.com/itpartypattaya/truedev-agy-workflow\r\n```\r\n\r\nThen start a new Antigravity session.\r\n\r\n## What changes for you\r\n\r\n**Every gate needs a message from you.** While a gate or the compact checkpoint is open, `approve`, `reopen`, `skip-compact`, `abandon` and `recover` are refused until you have written in the conversation, or answered a question of the agent, after it was opened. A request such as \"do everything and approve it yourself\" now stops at each gate. A subagent can never decide.\r\n\r\n## Limits\r\n\r\n- The hook checks that you wrote something, not what you wrote. If you ask for changes and the agent approves anyway, only the permission question of Antigravity stops it, which `agy -p` with `always-proceed` does not show. The desktop app shows it in every mode, Turbo included.\r\n- The time of your message comes from the conversation log of Antigravity. If it cannot be read, the hook asks for a confirmation, as before.\r\n\r\n## Tested\r\n\r\nLive in Antigravity CLI 1.6.4 and in the desktop app 2.43.1 (Turbo mode) on Windows. Not tested: the IDE, macOS, Linux.\r\n\r\nFull list: [CHANGELOG](https://github.com/itpartypattaya/truedev-agy-workflow/blob/v0.3.0/CHANGELOG.md)\r\n",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn",
+      "prompt_mentions_shell",
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 2,
+      "medium": 3,
+      "low": 21
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"truedev-agy-workflow\" executes a shell command on PreToolUse (matcher: ^(run_command|edit_file|write_file|invoke_subagent|start_subagent|define_subagent|send_message|post_message|manage_task|schedule|run_workflow|swarm|call_mcp_tool|mcp_.*|generate_image|browser_.*|write_to_file|replace_file_content|multi_replace_file_content)$).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "python scripts/truedev_workflow.py hook pre-tool || python3 scripts/truedev_workflow.py hook pre-tool",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/hooks.json#L9"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/truedev_workflow.py",
+        "line": 159,
+        "snippet": "proc = subprocess.run( cmd, capture_output=True, text=True, encoding=\"utf-8\", errors=errors, env=env, timeout=GIT_TIMEOUT_SECONDS, **source, )",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/scripts/truedev_workflow.py#L159"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/truedev_workflow.py",
+        "line": 227,
+        "snippet": "with open(lock_path, \"a+\", encoding=\"utf-8\") as fh:",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/scripts/truedev_workflow.py#L227"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/truedev_workflow.py",
+        "line": 261,
+        "snippet": "os.unlink(tmp_name)",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/scripts/truedev_workflow.py#L261"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/truedev_workflow.py",
+        "line": 915,
+        "snippet": "with open(os.devnull, \"w\") as null, contextlib.redirect_stdout(null), contextlib.redirect_stderr(null):",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/scripts/truedev_workflow.py#L915"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 8,
+        "snippet": "`<RUNNER>` is the absolute path of `scripts/truedev_workflow.py` in this plugin: `../../scripts/truedev_workflow.py` from the folder of this file. Write that path out in full, in d",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L8"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 20,
+        "snippet": "1. Run `python \"<RUNNER>\" status` (and `python \"<RUNNER>\" detect` if starting fresh). Ensure `.truedev/` is listed in `.gitignore`.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L20"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 22,
+        "snippet": "`python \"<RUNNER>\" init --workflow lifecycle --slice docs/plan/slice-001-example.md`",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L22"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 23,
+        "snippet": "3. At `CONTEXT_CHECK`, inspect the slice and codebase, then run `python \"<RUNNER>\" finish --step CONTEXT_CHECK`.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L23"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 25,
+        "snippet": "5. At `PLAN`, write the implementation plan inside the slice or plan doc, then run `python \"<RUNNER>\" finish --step PLAN`.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L25"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 28,
+        "snippet": "- After `/compact`, or whenever the checkpoint is still open, run `python \"<RUNNER>\" skip-compact --user-confirmed` with the user's consent.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L28"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 29,
+        "snippet": "6. At `COMPONENTS`: if the slice has no UI components, run `python \"<RUNNER>\" skip --step COMPONENTS --reason non-ui` before opening the gate. Otherwise build the components, then ",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L29"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 32,
+        "snippet": "- Do the work of the step first. Then run `python \"<RUNNER>\" gate --step SCOPE` (with the current step).",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L32"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 33,
+        "snippet": "- Present the exact evidence (test output, `python \"<RUNNER>\" inspect git-status`, `python \"<RUNNER>\" inspect git-diff`).",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L33"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 35,
+        "snippet": "- Approved: `python \"<RUNNER>\" approve --step SCOPE --user-confirmed`. Antigravity asks the user to confirm the command.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L35"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 36,
+        "snippet": "- The user wants changes: `python \"<RUNNER>\" reopen --step SCOPE --user-confirmed`, make them, then run `gate` again.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L36"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 41,
+        "snippet": "- Another branch is checked out: switch back, or, with the user's consent, `python \"<RUNNER>\" recover --user-confirmed` binds the workflow to the current branch. It does not accept",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L41"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/lifecycle/SKILL.md",
+        "line": 42,
+        "snippet": "- The state file is damaged, or the slice is given up: with the user's consent, `python \"<RUNNER>\" abandon --workflow lifecycle --user-confirmed` moves the state to `.truedev/archi",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/lifecycle/SKILL.md#L42"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 8,
+        "snippet": "`<RUNNER>` is the absolute path of `scripts/truedev_workflow.py` in this plugin: `../../scripts/truedev_workflow.py` from the folder of this file. Write that path out in full, in d",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L8"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 20,
+        "snippet": "1. Run `python \"<RUNNER>\" detect` and `python \"<RUNNER>\" status` first. Ensure `.truedev/` is listed in `.gitignore`.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L20"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 22,
+        "snippet": "`python \"<RUNNER>\" init --workflow project-init`",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L22"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 23,
+        "snippet": "3. At `INPUT_VALIDATION`, read the specification/repo, list ambiguities/risks, and run `python \"<RUNNER>\" finish --step INPUT_VALIDATION`.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L23"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 26,
+        "snippet": "- Run `python \"<RUNNER>\" gate --step PRD` (with the current step). From here on files are locked.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L26"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 28,
+        "snippet": "- Approved: `python \"<RUNNER>\" approve --step PRD --user-confirmed`. Antigravity asks the user to confirm the command.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L28"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 29,
+        "snippet": "- The user wants changes: `python \"<RUNNER>\" reopen --step PRD --user-confirmed`, make them, then run `gate` again.",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L29"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/project-init/SKILL.md",
+        "line": 33,
+        "snippet": "The `next_action` field in the output of every command says what the workflow is waiting for. If it says that the gate was opened by version 0.1.0, follow it: that version opened g",
+        "githubBlobUrl": "https://github.com/itpartypattaya/truedev-agy-workflow/blob/376388a987046c67016b8464927a5b1863d76911/skills/project-init/SKILL.md#L33"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.3.0",
+      "sha": "376388a987046c67016b8464927a5b1863d76911",
+      "scannedAt": "2026-12-25T23:59:04.308Z",
+      "riskTier": "high",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
