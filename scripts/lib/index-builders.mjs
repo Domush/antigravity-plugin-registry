@@ -18,12 +18,14 @@ const BOILERPLATE_INDEX_TAGS = new Set([
   "antigravity-app",
 ]);
 const PRIORITY_INDEX_CAPS = [
-  "credential_access",
   "prompt_injection_suspect",
-  "runs_shell_hooks",
-  "unpinned_remote_runtime",
   "telemetry_tracking",
+  "unpinned_remote_runtime",
+  "contains_minified",
+  "credential_access",
   "dynamic_code_exec",
+  "runs_shell_hooks",
+  "runs_local_hooks",
 ];
 const LEGACY_UPDATE_TITLE = "Antigravity Community Marketplace (Update Required)";
 const LEGACY_UPDATE_SUMMARY =
@@ -151,6 +153,8 @@ export function buildV2IndexEntry(detailDoc, { nowMs = Date.now() } = {}) {
   const name = detailDoc.name || detailDoc.pluginName || detailDoc.id;
   const pluginName = detailDoc.pluginName;
   const hasIcon = Boolean(detailDoc.iconUrl);
+  const releaseRef = typeof detailDoc.release?.ref === "string" ? detailDoc.release.ref.trim() : "";
+  const hasRelease = Boolean(releaseRef && !/^(main|master)$/i.test(releaseRef));
   const rawSummary = typeof detailDoc.summary === "string" ? detailDoc.summary.trim() : "";
   const summary =
     rawSummary.length > INDEX_SUMMARY_MAX_LEN
@@ -165,6 +169,7 @@ export function buildV2IndexEntry(detailDoc, { nowMs = Date.now() } = {}) {
     ...(detailDoc.iconUrl ? { iconUrl: detailDoc.iconUrl } : {}),
     author: buildCompactAuthor(detailDoc.author),
     version: detailDoc.version,
+    hasRelease,
     surface: {
       hasSidebarUi: Boolean(detailDoc.surface?.hasSidebarUi),
       components: Array.isArray(detailDoc.surface?.components) ? detailDoc.surface.components : [],

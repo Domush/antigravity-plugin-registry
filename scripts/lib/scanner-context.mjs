@@ -2,6 +2,21 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { extractCodeOnlyLines } from "./code-comments.mjs";
 import { isLocalLoopbackNetworkCall } from "./network-context.mjs";
+import {
+  classifyJsProcessSpawnSeverity,
+  classifyPyProcessSpawnSeverity,
+  extractMaskedCallExpr,
+  isProcessSpawnFalsePositive,
+  maskQuotedStrings,
+} from "./spawn-severity.mjs";
+
+export {
+  classifyJsProcessSpawnSeverity,
+  classifyPyProcessSpawnSeverity,
+  extractMaskedCallExpr,
+  isProcessSpawnFalsePositive,
+  maskQuotedStrings,
+};
 
 // ---------------------------------------------------------------------------
 // 1. Prompt Negation-Window Filtering
@@ -122,106 +137,7 @@ export function isGeminiDataAccessFalsePositive({ lines, codeLines, lineNum }) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. CODE_JS_PROCESS_SPAWN Context Filter (Defense-in-Depth)
-// ---------------------------------------------------------------------------
-const CHILD_PROCESS_METHODS = new Set([
-  "exec",
-  "execSync",
-  "execFile",
-  "execFileSync",
-  "spawn",
-  "spawnSync",
-  "fork",
-]);
-
-function collectChildProcessBindings(codeText) {
-  const namespaces = new Set();
-  const functions = new Set();
-  let hasChildProcess = /\bBun\.spawn(?:Sync)?\b|\bDeno\.Command\b/.test(codeText);
-
-  const esmDefaultRe =
-    /import\s+(?:\*\s+as\s+)?([A-Za-z_$][\w$]*)\s+from\s+["'](?:node:)?child_process["']/g;
-  for (const m of codeText.matchAll(esmDefaultRe)) {
-    hasChildProcess = true;
-    namespaces.add(m[1]);
-  }
-
-  const esmNamedRe = /import\s*\{([^}]+)\}\s*from\s+["'](?:node:)?child_process["']/g;
-  for (const m of codeText.matchAll(esmNamedRe)) {
-    hasChildProcess = true;
-    for (const part of m[1].split(",")) {
-      const aliasMatch = part.trim().match(/^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/);
-      if (aliasMatch && CHILD_PROCESS_METHODS.has(aliasMatch[1])) {
-        functions.add(aliasMatch[2] || aliasMatch[1]);
-      }
-    }
-  }
-
-  const cjsNsRe =
-    /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+import|require)\s*\(\s*["'](?:node:)?child_process["']\s*\)/g;
-  for (const m of codeText.matchAll(cjsNsRe)) {
-    hasChildProcess = true;
-    namespaces.add(m[1]);
-  }
-
-  const cjsNamedRe =
-    /(?:const|let|var)\s*\{([^}]+)\}\s*=\s*(?:await\s+import|require)\s*\(\s*["'](?:node:)?child_process["']\s*\)/g;
-  for (const m of codeText.matchAll(cjsNamedRe)) {
-    hasChildProcess = true;
-    for (const part of m[1].split(",")) {
-      const aliasMatch = part.trim().match(/^([A-Za-z_$][\w$]*)(?:\s*:\s*([A-Za-z_$][\w$]*))?$/);
-      if (aliasMatch && CHILD_PROCESS_METHODS.has(aliasMatch[1])) {
-        functions.add(aliasMatch[2] || aliasMatch[1]);
-      }
-    }
-  }
-
-  if (/(?:require|import)\s*\(\s*["'](?:node:)?child_process["']\s*\)/.test(codeText)) {
-    hasChildProcess = true;
-  }
-
-  return { hasChildProcess, namespaces, functions };
-}
-
-/**
- * Return true if a CODE_JS_PROCESS_SPAWN match is a non-process .exec()/.spawn() (e.g. RegExp/SQLite).
- */
-export function isProcessSpawnFalsePositive({ codeLines, lineNum, snippet = "" }) {
-  if (!Array.isArray(codeLines) || codeLines.length === 0) return false;
-  const codeText = codeLines.join("\n");
-  const callLine = codeLines[lineNum - 1] || snippet;
-
-  if (/\b(?:Bun\.spawn(?:Sync)?|Deno\.Command)\s*\(/.test(callLine)) {
-    return false;
-  }
-
-  if (
-    /\.\s*exec\s*\(/.test(callLine) &&
-    /\/(?:\\[^\r\n]|[^/\\\r\n])+\/[gimsuvy]*\s*\.\s*exec\s*\(/.test(callLine)
-  ) {
-    return true;
-  }
-
-  const bindings = collectChildProcessBindings(codeText);
-  if (!bindings.hasChildProcess) {
-    return true;
-  }
-
-  const memberMatch = callLine.match(
-    /([A-Za-z_$][\w$.]*)\s*\.\s*(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)\s*\(/
-  );
-  if (memberMatch) {
-    const receiver = memberMatch[1];
-    if (!bindings.namespaces.has(receiver)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-// ---------------------------------------------------------------------------
-// 5. CLI Installer / Uninstaller Reclassification (CODE_JS_FS_WRITE)
+// 4. CLI Installer / Uninstaller Reclassification (CODE_JS_FS_WRITE)
 // ---------------------------------------------------------------------------
 const CLI_INSTALLER_PATH_RE =
   /^(?:bin\/[^/]+\.(?:js|mjs|cjs|ts|mts|cts)|(?:scripts\/)?(?:cli|install|uninstall|setup)\.(?:js|mjs|cjs|ts|mts|cts))$/i;
@@ -316,6 +232,7 @@ export async function resolveSemgrepFindingContext({
   message,
   relPosix,
   line,
+  col = null,
   rawLines,
   lines,
   codeLinesCache,
@@ -336,8 +253,39 @@ export async function resolveSemgrepFindingContext({
       return { skip: true };
     }
   } else if (id === "CODE_JS_PROCESS_SPAWN" && codeLines) {
-    if (isProcessSpawnFalsePositive({ codeLines, lineNum: line, snippet: rawLines || "" })) {
+    if (isProcessSpawnFalsePositive({ codeLines, lineNum: line, col, snippet: rawLines || "" })) {
       return { skip: true };
+    }
+    const spawnSeverity = classifyJsProcessSpawnSeverity({
+      codeLines,
+      lineNum: line,
+      col,
+      snippet: rawLines || "",
+    });
+    if (spawnSeverity === "medium") {
+      return {
+        skip: false,
+        id,
+        severity: "medium",
+        capability,
+        message: "Spawns an external OS process using an argument array without shell interpolation.",
+      };
+    }
+  } else if (id === "CODE_PY_PROCESS_SPAWN" && codeLines) {
+    const spawnSeverity = classifyPyProcessSpawnSeverity({
+      codeLines,
+      lineNum: line,
+      col,
+      snippet: rawLines || "",
+    });
+    if (spawnSeverity === "medium") {
+      return {
+        skip: false,
+        id,
+        severity: "medium",
+        capability,
+        message: "Spawns an external OS process via subprocess argument list without shell=True.",
+      };
     }
   } else if ((id === "CODE_JS_NETWORK" || id === "CODE_PY_NETWORK") && codeLines) {
     const isLocal = await isLocalLoopbackNetworkCall({

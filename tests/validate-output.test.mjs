@@ -17,6 +17,7 @@ import {
   buildV2IndexEntry,
   selectIndexCapabilities,
 } from "../scripts/lib/index-builders.mjs";
+import { computeDefaultScore } from "../site/ranking.js";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -401,5 +402,63 @@ describe("scripts/validate-output.mjs — end-to-end v1 stub + v2 catalog pass a
       assert.equal(res.code, 1);
       assert.match(res.stderr, /Mismatch with index-v2\.json security\.findingCounts/);
     });
+  });
+
+  it("retains all 6 penalized capabilities in priority order ahead of runs_shell_hooks and runs_local_hooks", () => {
+    const selected = selectIndexCapabilities([
+      "runs_shell_hooks",
+      "runs_local_hooks",
+      "dynamic_code_exec",
+      "credential_access",
+      "contains_minified",
+      "unpinned_remote_runtime",
+      "telemetry_tracking",
+      "prompt_injection_suspect",
+    ]);
+    assert.deepEqual(selected, [
+      "prompt_injection_suspect",
+      "telemetry_tracking",
+      "unpinned_remote_runtime",
+      "contains_minified",
+      "credential_access",
+      "dynamic_code_exec",
+    ]);
+  });
+
+  it("emits hasRelease boolean in buildV2IndexEntry and keeps live score parity", () => {
+    const nowMs = Date.parse("2026-12-27T12:00:00Z");
+    const baseDetail = {
+      id: "acme/parity-plugin",
+      name: "Parity Plugin",
+      summary: "Tests index-v2 score parity and hasRelease.",
+      author: { login: "acme" },
+      version: "1.0.0",
+      surface: { hasSidebarUi: true, components: ["skills"] },
+      categories: ["tools"],
+      tags: ["parity"],
+      requiresCredentials: false,
+      stats: { stars: 40, pushedAt: "2026-12-20T00:00:00Z" },
+      securityReport: {
+        riskTier: "elevated",
+        capabilities: ["contains_minified", "telemetry_tracking"],
+        findingCounts: { critical: 0, high: 1, medium: 2, low: 3 },
+      },
+    };
+
+    const taggedEntry = buildV2IndexEntry(
+      { ...baseDetail, release: { ref: "v1.0.0" } },
+      { nowMs }
+    );
+    assert.equal(taggedEntry.hasRelease, true);
+    assert.equal(computeDefaultScore(taggedEntry, { nowMs }), taggedEntry.score);
+
+    for (const ref of ["main", "master", undefined]) {
+      const entry = buildV2IndexEntry(
+        { ...baseDetail, release: ref === undefined ? {} : { ref } },
+        { nowMs }
+      );
+      assert.equal(entry.hasRelease, false);
+      assert.equal(computeDefaultScore(entry, { nowMs }), entry.score);
+    }
   });
 });

@@ -3,6 +3,7 @@
 // ---------------------------------------------------------------------------
 export const CAPABILITY_LABELS = {
   runs_shell_hooks: "Shell Lifecycle Hooks",
+  runs_local_hooks: "Local Script Hooks",
   runs_prompt_hooks: "Prompt Lifecycle Hooks",
   unpinned_remote_runtime: "Unpinned Remote Package (npx/uvx)",
   prompt_injection_suspect: "Suspicious Prompt Directives",
@@ -25,6 +26,7 @@ export const CAPABILITY_LABELS = {
 
 export const CAPABILITY_TOOLTIPS = {
   runs_shell_hooks: "Executes shell commands during Antigravity lifecycle hooks (hooks.json).",
+  runs_local_hooks: "Directly invokes a repository-local script file during Antigravity lifecycle hooks (hooks.json), with no inline shell pipeline or remote runner.",
   runs_prompt_hooks: "Runs prompt evaluation hooks on lifecycle events.",
   unpinned_remote_runtime: "Invokes an unpinned remote package runner (npx/uvx/pipx/deno), bypassing commit SHA pinning.",
   prompt_injection_suspect: "Contains hidden Unicode, HTML comment directives, or guardrail-override phrasing.",
@@ -47,7 +49,7 @@ export const CAPABILITY_TOOLTIPS = {
 
 export const RISK_TOOLTIPS = {
   low: "Low risk: prompt/rules or benign metadata only, with zero high-severity findings. Click to view audit.",
-  elevated: "Elevated risk: executes local/remote tools, spawns processes, or has medium/high findings. Click to view audit.",
+  elevated: "Elevated risk: executes local/remote tools, runs local script hooks, spawns processes, or has medium/high findings. Click to view audit.",
   high: "High risk: runs shell hooks, accesses credentials, uses unpinned packages, or has critical findings. Click to view audit.",
   unverified: "Unverified: security audit data is incomplete or unavailable for this release. Click to view audit.",
 };

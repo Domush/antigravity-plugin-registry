@@ -1,19 +1,5 @@
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { describe, it } from "node:test";
-import { buildDetailDoc, runWithConcurrency } from "../scripts/lib/index-builders.mjs";
-import {
-  doesNpmMetadataMatchRepo,
-  extractGitHubRepoIdFromUrl,
-  fetchCandidateNpmPackageNameFromGitHub,
-  fetchNpmPackageStats,
-  isValidNpmPackageName,
-  readCandidateNpmPackageName,
-  refreshNpmDownloadsIfStale,
-  resolveNpmStatsForCacheHit,
-} from "../scripts/lib/npm-client.mjs";
 import { filterAndSortPlugins } from "../site/catalog.js";
 import {
   computeDefaultScore,
@@ -21,169 +7,6 @@ import {
   isOfficialPlugin,
   OFFICIAL_PLUGIN_ID,
 } from "../site/ranking.js";
-
-describe("scripts/lib/npm-client.mjs — npm detection, ownership verification, and downloads", () => {
-  it("validates npm package names and extracts GitHub owner/repo from repository URLs", () => {
-    assert.equal(isValidNpmPackageName("antigravity-community-marketplace"), true);
-    assert.equal(isValidNpmPackageName("@domush/sample-plugin"), true);
-    assert.equal(isValidNpmPackageName("../bad"), false);
-    assert.equal(isValidNpmPackageName("UPPERCASE"), false);
-
-    assert.equal(
-      extractGitHubRepoIdFromUrl("git+https://github.com/Domush/antigravity-community-marketplace.git"),
-      "domush/antigravity-community-marketplace"
-    );
-    assert.equal(
-      extractGitHubRepoIdFromUrl("git@github.com:Acme/Sample-Repo.git"),
-      "acme/sample-repo"
-    );
-    assert.equal(extractGitHubRepoIdFromUrl("https://gitlab.com/acme/repo"), null);
-
-    assert.equal(
-      doesNpmMetadataMatchRepo(
-        { repository: { url: "git+https://github.com/Domush/Test-Plugin.git" } },
-        "domush/test-plugin"
-      ),
-      true
-    );
-    assert.equal(
-      doesNpmMetadataMatchRepo(
-        { repository: { url: "https://github.com/other/unrelated.git" } },
-        "domush/test-plugin"
-      ),
-      false
-    );
-  });
-
-  it("readCandidateNpmPackageName skips private packages and reads public package names", async () => {
-    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "agy-npm-test-"));
-    try {
-      assert.equal(await readCandidateNpmPackageName(tmp), null);
-
-      await fs.writeFile(path.join(tmp, "package.json"), JSON.stringify({ name: "priv-pkg", private: true }));
-      assert.equal(await readCandidateNpmPackageName(tmp), null);
-
-      await fs.writeFile(path.join(tmp, "package.json"), JSON.stringify({ name: "@acme/my-plugin" }));
-      assert.equal(await readCandidateNpmPackageName(tmp), "@acme/my-plugin");
-    } finally {
-      await fs.rm(tmp, { recursive: true, force: true });
-    }
-  });
-
-  it("fetchNpmPackageStats verifies repo match, fetches weekly downloads, and refreshes stale counts", async () => {
-    const mockFetch = async (url) => {
-      if (url.startsWith("https://registry.npmjs.org/")) {
-        return {
-          ok: true,
-          status: 200,
-          async json() {
-            return { repository: { url: "git+https://github.com/acme/my-plugin.git" } };
-          },
-        };
-      }
-      if (url.startsWith("https://api.npmjs.org/downloads/point/last-week/")) {
-        return {
-          ok: true,
-          status: 200,
-          async json() {
-            return { downloads: 1234 };
-          },
-        };
-      }
-      return { ok: false, status: 404 };
-    };
-
-    const stats = await fetchNpmPackageStats({
-      packageName: "my-plugin",
-      repoFullName: "acme/my-plugin",
-      fetchImpl: mockFetch,
-      nowIso: "2026-12-10T00:00:00.000Z",
-    });
-    assert.deepEqual(stats, {
-      pkg: "my-plugin",
-      weeklyDownloads: 1234,
-      fetchedAt: "2026-12-10T00:00:00.000Z",
-    });
-
-    const mismatched = await fetchNpmPackageStats({
-      packageName: "my-plugin",
-      repoFullName: "someone-else/other-repo",
-      fetchImpl: mockFetch,
-    });
-    assert.equal(mismatched, null);
-
-    // Fresh entry is returned unchanged; stale entry refreshes downloads
-    const fresh = await refreshNpmDownloadsIfStale({
-      prevNpm: stats,
-      fetchImpl: mockFetch,
-      nowMs: Date.parse("2026-12-10T06:00:00.000Z"),
-    });
-    assert.equal(fresh, stats);
-
-    const stale = await refreshNpmDownloadsIfStale({
-      prevNpm: stats,
-      fetchImpl: async () => ({ ok: true, status: 200, async json() { return { downloads: 2500 }; } }),
-      nowMs: Date.parse("2026-12-12T06:00:00.000Z"),
-    });
-    assert.equal(stale.weeklyDownloads, 2500);
-  });
-
-  it("backfills npm stats on cache hits via raw package.json and limits concurrency cleanly", async () => {
-    const rawPkg = await fetchCandidateNpmPackageNameFromGitHub({
-      repoFullName: "acme/my-plugin",
-      sha: "a".repeat(40),
-      fetchImpl: async (url) => {
-        assert.match(url, /raw\.githubusercontent\.com\/acme\/my-plugin\/a{40}\/package\.json/);
-        return { ok: true, status: 200, async json() { return { name: "my-plugin" }; } };
-      },
-    });
-    assert.equal(rawPkg, "my-plugin");
-
-    const backfillRes = await resolveNpmStatsForCacheHit({
-      prevDetail: { id: "acme/my-plugin" },
-      repoFullName: "acme/my-plugin",
-      sha: "a".repeat(40),
-      nowMs: Date.parse("2026-12-10T12:00:00.000Z"),
-      fetchImpl: async (url) => {
-        if (url.includes("raw.githubusercontent.com")) {
-          return { ok: true, status: 200, async json() { return { name: "my-plugin" }; } };
-        }
-        if (url.startsWith("https://registry.npmjs.org/")) {
-          return { ok: true, status: 200, async json() { return { repository: { url: "https://github.com/acme/my-plugin" } }; } };
-        }
-        return { ok: true, status: 200, async json() { return { downloads: 777 }; } };
-      },
-    });
-    assert.equal(backfillRes.npm.pkg, "my-plugin");
-    assert.equal(backfillRes.npm.weeklyDownloads, 777);
-    assert.equal(backfillRes.npmCheckedAt, "2026-12-10T12:00:00.000Z");
-
-    // Once npmCheckedAt is recorded with no npm package, subsequent cache hits do zero HTTP fetches
-    const skippedRes = await resolveNpmStatsForCacheHit({
-      prevDetail: { id: "acme/no-npm", npmCheckedAt: "2026-12-10T10:00:00.000Z" },
-      repoFullName: "acme/no-npm",
-      sha: "b".repeat(40),
-      fetchImpl: async () => {
-        throw new Error("Should not fetch when npmCheckedAt is already recorded");
-      },
-    });
-    assert.equal(skippedRes.npm, null);
-
-    let active = 0;
-    let maxActive = 0;
-    const seen = [];
-    await runWithConcurrency([1, 2, 3, 4, 5, 6], 3, async (item) => {
-      active += 1;
-      maxActive = Math.max(maxActive, active);
-      await new Promise((r) => setTimeout(r, 10));
-      seen.push(item);
-      active -= 1;
-    });
-    assert.ok(maxActive <= 3 && maxActive >= 2);
-    assert.deepEqual(seen.sort((a, b) => a - b), [1, 2, 3, 4, 5, 6]);
-    assert.equal(typeof buildDetailDoc, "function");
-  });
-});
 
 describe("site/ranking.js & site/catalog.js — weighted default ranking and npmOnly filtering", () => {
   it("rewards active, npm-backed, low-risk plugins over stale high-star-only plugins", () => {
@@ -365,11 +188,205 @@ describe("site/ranking.js & site/catalog.js — weighted default ranking and npm
       { ...cleanBase, security: { ...cleanBase.security, capabilities: ["mcp_local_exec", "telemetry_tracking"] } },
       { nowMs }
     );
-    assert.ok(cleanScore - minifiedScore >= 11, `Expected minified penalty >= 11, got ${cleanScore - minifiedScore}`);
-    assert.ok(cleanScore - trackingScore >= 14, `Expected telemetry penalty >= 14, got ${cleanScore - trackingScore}`);
+    assert.ok(minifiedScore < cleanScore, `Expected minified (${minifiedScore}) < clean (${cleanScore})`);
+    assert.ok(trackingScore < minifiedScore, `Expected tracking (${trackingScore}) < minified (${minifiedScore})`);
   });
 
-  it("pins the official Community Plugins entry first only in Recommended sort and boosts Domush plugins", () => {
+  it("applies exact M1_exp_s45 finding scaling, capability weights, combined cap, and missing-counts penalty", () => {
+    const nowMs = Date.parse("2026-12-27T12:00:00Z");
+    const base = {
+      id: "acme/score-test",
+      stats: { stars: 50, pushedAt: "2026-12-20T00:00:00Z" },
+      surface: { hasSidebarUi: false },
+      security: {
+        riskTier: "elevated",
+        capabilities: [],
+        findingCounts: { critical: 0, high: 0, medium: 0, low: 0 },
+      },
+    };
+    const daysSince = (nowMs - Date.parse("2026-12-20T00:00:00Z")) / 86_400_000;
+    const baseQuality =
+      12 +
+      Math.min(32, (Math.log10(51) / Math.log10(5001)) * 32) +
+      30 * Math.exp(-daysSince / 120);
+    const expectedM1 = (bq, tierMult, penalty) =>
+      Math.round(Math.max(0, Math.min(100, bq * tierMult * Math.exp(-penalty / 45))) * 100) / 100;
+
+    const zeroScore = computeDefaultScore(base, { nowMs });
+    assert.equal(zeroScore, expectedM1(baseQuality, 0.9, 0));
+
+    // Missing / null / array / primitive findingCounts applies conservative penalty 8.
+    const missingCountsScore = computeDefaultScore(
+      { ...base, security: { riskTier: "elevated", capabilities: [] } },
+      { nowMs }
+    );
+    const nullCountsScore = computeDefaultScore(
+      { ...base, security: { riskTier: "elevated", capabilities: [], findingCounts: null } },
+      { nowMs }
+    );
+    const arrayCountsScore = computeDefaultScore(
+      { ...base, security: { riskTier: "elevated", capabilities: [], findingCounts: [] } },
+      { nowMs }
+    );
+    const primitiveCountsScore = computeDefaultScore(
+      { ...base, security: { riskTier: "elevated", capabilities: [], findingCounts: "bad" } },
+      { nowMs }
+    );
+    const expectedMiss8 = expectedM1(baseQuality, 0.9, 8);
+    assert.equal(missingCountsScore, expectedMiss8);
+    assert.equal(nullCountsScore, expectedMiss8);
+    assert.equal(arrayCountsScore, expectedMiss8);
+    assert.equal(primitiveCountsScore, expectedMiss8);
+
+    // Mid-range log scaling: log2(1+1)*3 + log2(1+3)*1 + log2(1+15)*0.25 = 3 + 2 + 1 = 6.
+    const midLogScore = computeDefaultScore(
+      {
+        ...base,
+        security: {
+          ...base.security,
+          findingCounts: { critical: 0, high: 1, medium: 3, low: 15 },
+        },
+      },
+      { nowMs }
+    );
+    assert.equal(midLogScore, expectedM1(baseQuality, 0.9, 6));
+
+    // Finding penalty saturates at MAX_FINDING_PENALTY (24).
+    const cappedFindingScore = computeDefaultScore(
+      {
+        ...base,
+        security: {
+          ...base.security,
+          findingCounts: { critical: 5, high: 100, medium: 100, low: 100 },
+        },
+      },
+      { nowMs }
+    );
+    assert.equal(cappedFindingScore, expectedM1(baseQuality, 0.9, 24));
+
+    // Exact CAPABILITY_PENALTIES weights for all 6 penalized capabilities.
+    const expectedCapWeights = {
+      prompt_injection_suspect: 15,
+      telemetry_tracking: 12,
+      unpinned_remote_runtime: 6,
+      contains_minified: 4,
+      credential_access: 4,
+      dynamic_code_exec: 4,
+    };
+    for (const [cap, weight] of Object.entries(expectedCapWeights)) {
+      const capScore = computeDefaultScore(
+        { ...base, security: { ...base.security, capabilities: [cap] } },
+        { nowMs }
+      );
+      assert.equal(
+        capScore,
+        expectedM1(baseQuality, 0.9, weight),
+        `Expected ${cap} penalty weight ${weight}`
+      );
+    }
+
+    // Combined security penalty (findingPenalty + capPenalty) saturates at MAX_COMBINED_SECURITY_PENALTY (38).
+    // Here findingPenalty = 24 and sum(capWeights) = 45 -> total 69, capped at 38.
+    const allPenaltiesScore = computeDefaultScore(
+      {
+        ...base,
+        security: {
+          riskTier: "elevated",
+          capabilities: Object.keys(expectedCapWeights),
+          findingCounts: { critical: 3, high: 50, medium: 50, low: 50 },
+        },
+      },
+      { nowMs }
+    );
+    assert.equal(allPenaltiesScore, expectedM1(baseQuality, 0.9, 38));
+
+    // Negative / NaN / Infinity counts are guarded safely to 0 via toNonNegCount.
+    const badCountsScore = computeDefaultScore(
+      {
+        ...base,
+        stats: { stars: -10, pushedAt: "2026-12-20T00:00:00Z" },
+        npm: { pkg: "acme-pkg", weeklyDownloads: Number.NaN },
+        security: {
+          riskTier: "elevated",
+          capabilities: [],
+          findingCounts: { critical: -2, high: Number.NaN, medium: Number.POSITIVE_INFINITY, low: -5 },
+        },
+      },
+      { nowMs }
+    );
+    const cleanZeroCountsScore = computeDefaultScore(
+      {
+        ...base,
+        stats: { stars: 0, pushedAt: "2026-12-20T00:00:00Z" },
+        npm: { pkg: "acme-pkg", weeklyDownloads: 0 },
+        security: {
+          riskTier: "elevated",
+          capabilities: [],
+          findingCounts: { critical: 0, high: 0, medium: 0, low: 0 },
+        },
+      },
+      { nowMs }
+    );
+    assert.equal(badCountsScore, cleanZeroCountsScore);
+
+    const nonNumberCountsScore = computeDefaultScore(
+      {
+        ...base,
+        stats: { stars: true, pushedAt: "2026-12-20T00:00:00Z" },
+        npm: { pkg: "acme-pkg", weeklyDownloads: true },
+        security: {
+          riskTier: "elevated",
+          capabilities: [],
+          findingCounts: { critical: [5], high: 0, medium: 0, low: 0 },
+        },
+      },
+      { nowMs }
+    );
+    assert.equal(nonNumberCountsScore, cleanZeroCountsScore);
+  });
+
+  it("awards releaseBonus (+2) consistently for hasRelease and tagged release.ref", () => {
+    const nowMs = Date.parse("2026-12-27T12:00:00Z");
+    const base = {
+      id: "acme/release-test",
+      stats: { stars: 25, pushedAt: "2026-12-20T00:00:00Z" },
+      surface: { hasSidebarUi: false },
+      security: {
+        riskTier: "elevated",
+        capabilities: [],
+        findingCounts: { critical: 0, high: 0, medium: 0, low: 0 },
+      },
+    };
+    const noReleaseScore = computeDefaultScore(base, { nowMs });
+    const hasReleaseTrue = computeDefaultScore({ ...base, hasRelease: true }, { nowMs });
+    const taggedRef = computeDefaultScore({ ...base, release: { ref: "v1.2.3" } }, { nowMs });
+    const hasReleaseFalse = computeDefaultScore({ ...base, hasRelease: false }, { nowMs });
+    const hasReleaseFalseWithTag = computeDefaultScore(
+      { ...base, hasRelease: false, release: { ref: "v1.0.0" } },
+      { nowMs }
+    );
+    const nonStringRef = computeDefaultScore({ ...base, release: { ref: 123 } }, { nowMs });
+    const mainRef = computeDefaultScore({ ...base, release: { ref: "main" } }, { nowMs });
+    const masterRef = computeDefaultScore({ ...base, release: { ref: "master" } }, { nowMs });
+    const paddedMainRef = computeDefaultScore({ ...base, release: { ref: " main " } }, { nowMs });
+
+    const daysSince = (nowMs - Date.parse("2026-12-20T00:00:00Z")) / 86_400_000;
+    const baseQuality =
+      12 +
+      Math.min(32, (Math.log10(26) / Math.log10(5001)) * 32) +
+      30 * Math.exp(-daysSince / 120);
+    const expectedWithRelease = Math.round(((baseQuality + 2) * 0.9) * 100) / 100;
+    assert.equal(hasReleaseTrue, expectedWithRelease);
+    assert.equal(taggedRef, expectedWithRelease);
+    assert.equal(hasReleaseFalse, noReleaseScore);
+    assert.equal(hasReleaseFalseWithTag, noReleaseScore);
+    assert.equal(nonStringRef, noReleaseScore);
+    assert.equal(mainRef, noReleaseScore);
+    assert.equal(masterRef, noReleaseScore);
+    assert.equal(paddedMainRef, noReleaseScore);
+  });
+
+  it("pins the official Community Plugins entry first only in Recommended sort with no Domush score bonus", () => {
     assert.equal(isOfficialPlugin({ id: OFFICIAL_PLUGIN_ID.toLowerCase() }), true);
     assert.equal(isOfficialPlugin({ id: "other/plugin" }), false);
     assert.equal(isEverythingAntigravityPlugin({ id: "domush/sample-tool" }), true);
@@ -384,7 +401,7 @@ describe("site/ranking.js & site/catalog.js — weighted default ranking and npm
     };
     const otherScore = computeDefaultScore({ ...basePlugin, id: "other/plugin" }, { nowMs });
     const domushScore = computeDefaultScore({ ...basePlugin, id: "Domush/sample-plugin" }, { nowMs });
-    assert.equal(Math.round((domushScore - otherScore) * 100) / 100, 12);
+    assert.equal(domushScore, otherScore);
 
     const plugins = [
       {

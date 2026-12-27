@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isLocalScriptHook, splitCommandTokens } from "./lib/hook-context.mjs";
 import { collectRuntimeEntryFiles, isSevereFileRule } from "./lib/scanner-context.mjs";
 import {
   cleanSnippet,
@@ -12,6 +13,8 @@ import {
   scanPromptText,
 } from "./lib/scanner-passes.mjs";
 import { scanTelemetryAndTracking } from "./lib/telemetry-scanner.mjs";
+
+export { isLocalScriptHook };
 
 const MAX_FINDINGS_PER_PLUGIN = 100;
 const SEVERITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -118,7 +121,7 @@ export async function scanPluginSecurity({
   parsed,
   repoFullName,
   sha,
-  scannerVersion = "1.5.0",
+  scannerVersion = "1.6.0",
   semgrepRulesPath = DEFAULT_SEMGREP_RULES,
   skipSemgrep = false,
 }) {
@@ -164,21 +167,37 @@ export async function scanPluginSecurity({
   for (const h of parsed.hooks?.commandHooks || []) {
     const cmd = h.command || "";
     const line = findNeedleLine(hooksRaw, cmd) || findNeedleLine(hooksRaw, h.group);
-    capabilities.add("runs_shell_hooks");
 
-    findings.push({
-      id: "HOOK_SHELL_COMMAND",
-      severity: "high",
-      layer: "manifest",
-      capability: "runs_shell_hooks",
-      message: `Lifecycle hook "${h.group}" executes a shell command on ${h.event} (matcher: ${h.matcher}).`,
-      file: "hooks.json",
-      line,
-      snippet: cleanSnippet(cmd),
-      githubBlobUrl: makeBlobUrl(repoFullName, sha, "hooks.json", line),
-    });
+    if (isLocalScriptHook(cmd)) {
+      capabilities.add("runs_local_hooks");
+      findings.push({
+        id: "HOOK_LOCAL_SCRIPT",
+        severity: "medium",
+        layer: "manifest",
+        capability: "runs_local_hooks",
+        message: `Lifecycle hook "${h.group}" directly invokes a local script on ${h.event} (matcher: ${h.matcher}).`,
+        file: "hooks.json",
+        line,
+        snippet: cleanSnippet(cmd),
+        githubBlobUrl: makeBlobUrl(repoFullName, sha, "hooks.json", line),
+      });
+    } else {
+      capabilities.add("runs_shell_hooks");
+      findings.push({
+        id: "HOOK_SHELL_COMMAND",
+        severity: "high",
+        layer: "manifest",
+        capability: "runs_shell_hooks",
+        message: `Lifecycle hook "${h.group}" executes a shell command on ${h.event} (matcher: ${h.matcher}).`,
+        file: "hooks.json",
+        line,
+        snippet: cleanSnippet(cmd),
+        githubBlobUrl: makeBlobUrl(repoFullName, sha, "hooks.json", line),
+      });
+    }
 
     if (PIPE_TO_SHELL_RE.test(cmd)) {
+      capabilities.add("runs_shell_hooks");
       findings.push({
         id: "HOOK_PIPE_TO_SHELL",
         severity: "critical",
@@ -192,7 +211,12 @@ export async function scanPluginSecurity({
       });
     }
 
-    const tokens = cmd.trim().split(/\s+/);
+    const tokens =
+      splitCommandTokens(cmd) ??
+      cmd
+        .trim()
+        .split(/\s+/)
+        .map((t) => t.replace(/^["']|["']$/g, ""));
     const unpinnedHook = detectUnpinnedRuntime(tokens[0], tokens.slice(1));
     if (unpinnedHook) {
       capabilities.add("unpinned_remote_runtime");
@@ -327,6 +351,7 @@ export async function scanPluginSecurity({
   } else if (
     findingCounts.high > 0 ||
     findingCounts.medium >= 2 ||
+    capabilities.has("runs_local_hooks") ||
     capabilities.has("mcp_local_exec") ||
     capabilities.has("network_external_mcp") ||
     capabilities.has("contains_minified") ||

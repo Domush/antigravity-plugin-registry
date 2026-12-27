@@ -25,11 +25,34 @@ export function isEverythingAntigravityPlugin(plugin) {
   return idOwner.toLowerCase() === target || authorLogin.toLowerCase() === target;
 }
 
+const TIER_MULTIPLIERS = {
+  low: 1.0,
+  elevated: 0.9,
+  high: 0.72,
+  unverified: 0.55,
+};
+
+const DEFAULT_MISSING_FINDINGS_PENALTY = 8;
+const MAX_FINDING_PENALTY = 24;
+const MAX_COMBINED_SECURITY_PENALTY = 38;
+const CAPABILITY_PENALTIES = {
+  prompt_injection_suspect: 15,
+  telemetry_tracking: 12,
+  unpinned_remote_runtime: 6,
+  contains_minified: 4,
+  credential_access: 4,
+  dynamic_code_exec: 4,
+};
+
+function toNonNegCount(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 /**
- * Compute a bounded 0-100 weighted ranking score for a plugin entry so default
- * catalog ordering balances popularity, smooth recency, npm adoption,
- * security posture (tier, finding severity counts, and risky capabilities),
- * and UI completeness.
+ * Compute a bounded 0-100 organic ranking score (M1_exp_s45) balancing base
+ * quality (floor, stars, smooth 120-day recency, npm adoption, UI/release
+ * completeness) multiplied by security risk tier and exponential decay over
+ * capped finding and capability penalties.
  */
 export function computeDefaultScore(
   plugin,
@@ -39,7 +62,7 @@ export function computeDefaultScore(
     return 0;
   }
 
-  const stars = Math.max(0, Number(plugin.stats?.stars) || 0);
+  const stars = toNonNegCount(plugin.stats?.stars);
   const starsScore = Math.min(32, (Math.log10(stars + 1) / Math.log10(5001)) * 32);
 
   const updatedRaw = plugin.stats?.pushedAt || plugin.release?.publishedAt || "";
@@ -47,34 +70,33 @@ export function computeDefaultScore(
   const daysSinceUpdate = Number.isNaN(updatedMs)
     ? 365
     : Math.max(0, (nowMs - updatedMs) / 86_400_000);
-  const recencyScore = 22 * Math.exp(-daysSinceUpdate / 120);
+  const recencyScore = 30 * Math.exp(-daysSinceUpdate / 120);
 
   let npmScore = 0;
   if (plugin.npm && typeof plugin.npm.pkg === "string" && plugin.npm.pkg.trim()) {
-    const downloads = Math.max(0, Number(plugin.npm.weeklyDownloads) || 0);
+    const downloads = toNonNegCount(plugin.npm.weeklyDownloads);
     npmScore = 4 + Math.min(14, (Math.log10(downloads + 1) / 5) * 14);
   }
 
   const tier = plugin.security?.riskTier;
-  const riskWeights = {
-    low: 16,
-    elevated: 8,
-    high: -4,
-    unverified: -20,
-  };
-  const riskScore = riskWeights[tier] ?? -20;
+  const tierMult = Object.hasOwn(TIER_MULTIPLIERS, tier)
+    ? TIER_MULTIPLIERS[tier]
+    : TIER_MULTIPLIERS.unverified;
 
   const fc = plugin.security?.findingCounts;
-  let findingPenalty = 0;
-  if (fc && typeof fc === "object") {
-    const critCount = Math.max(0, Number(fc.critical) || 0);
-    const highCount = Math.max(0, Number(fc.high) || 0);
-    const medCount = Math.max(0, Number(fc.medium) || 0);
-    const lowCount = Math.max(0, Number(fc.low) || 0);
-    findingPenalty += Math.min(30, critCount * 12);
-    findingPenalty += Math.min(16, highCount * 1.5);
-    findingPenalty += Math.min(6, medCount * 0.15);
-    findingPenalty += Math.min(2, lowCount * 0.05);
+  let findingPenalty = DEFAULT_MISSING_FINDINGS_PENALTY;
+  if (fc && typeof fc === "object" && !Array.isArray(fc)) {
+    const critCount = toNonNegCount(fc.critical);
+    const highCount = toNonNegCount(fc.high);
+    const medCount = toNonNegCount(fc.medium);
+    const lowCount = toNonNegCount(fc.low);
+    findingPenalty = Math.min(
+      MAX_FINDING_PENALTY,
+      critCount * 10 +
+        Math.log2(1 + highCount) * 3 +
+        Math.log2(1 + medCount) * 1 +
+        Math.log2(1 + lowCount) * 0.25
+    );
   }
 
   // Only penalize opaque, tracking, injection, unpinned, credential, or dynamic-exec
@@ -82,34 +104,31 @@ export function computeDefaultScore(
   // in riskTier and findingCounts.
   const caps = new Set(Array.isArray(plugin.security?.capabilities) ? plugin.security.capabilities : []);
   let capPenalty = 0;
-  if (caps.has("telemetry_tracking")) capPenalty += 15;
-  if (caps.has("contains_minified")) capPenalty += 12;
-  if (caps.has("prompt_injection_suspect")) capPenalty += 15;
-  if (caps.has("unpinned_remote_runtime")) capPenalty += 8;
-  if (caps.has("credential_access")) capPenalty += 6;
-  if (caps.has("dynamic_code_exec")) capPenalty += 6;
+  for (const [cap, weight] of Object.entries(CAPABILITY_PENALTIES)) {
+    if (caps.has(cap)) capPenalty += weight;
+  }
 
-  const officialBonus = isEverythingAntigravityPlugin(plugin) ? 12 : 0;
+  const securityPenalty = Math.min(MAX_COMBINED_SECURITY_PENALTY, findingPenalty + capPenalty);
+
   const sidebarBonus = plugin.surface?.hasSidebarUi ? 4 : 0;
   const iconPresent = hasIcon ?? Boolean(plugin.iconUrl);
   const iconBonus = iconPresent ? 2 : 0;
 
   const ref = plugin.release?.ref;
-  const tagged =
-    isTaggedRelease ?? (typeof ref === "string" && ref.trim().length > 0 && !/^(main|master)$/i.test(ref));
+  const hasTaggedRef =
+    typeof ref === "string" && ref.trim().length > 0 && !/^(main|master)$/i.test(ref.trim());
+  const tagged = isTaggedRelease ?? (typeof plugin.hasRelease === "boolean" ? plugin.hasRelease : hasTaggedRef);
   const releaseBonus = tagged ? 2 : 0;
 
-  const total =
+  const baseQuality =
+    12 +
     starsScore +
     recencyScore +
     npmScore +
-    riskScore -
-    findingPenalty -
-    capPenalty +
-    officialBonus +
     sidebarBonus +
     iconBonus +
     releaseBonus;
+  const total = baseQuality * tierMult * Math.exp(-securityPenalty / 45);
   const clamped = Math.max(0, Math.min(100, total));
   return Math.round(clamped * 100) / 100;
 }

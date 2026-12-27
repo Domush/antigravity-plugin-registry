@@ -381,6 +381,7 @@ export async function parseSemgrepReport({
     const baseMessage = r.extra?.message || `Matched static analysis rule ${rawId}.`;
 
     const line = Math.max(1, Number(r.start?.line) || 1);
+    const col = Number.isInteger(r.start?.col) && r.start.col >= 1 ? r.start.col : null;
     const endLine = Math.max(line, Number(r.end?.line) || line);
     const lines = await readCachedFileLines(sandboxDir, relPosix, fileLinesCache);
 
@@ -391,6 +392,7 @@ export async function parseSemgrepReport({
       message: baseMessage,
       relPosix,
       line,
+      col,
       rawLines: r.extra?.lines,
       lines,
       codeLinesCache,
