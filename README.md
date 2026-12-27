@@ -17,7 +17,7 @@ Every 6 hours (and on every Issue-Ops submission), the registry crawls public Gi
 
 - **Public & Active:** Your GitHub repository must be public and not archived.
 - **Discovery Topic:** Add the `agy-plugin` or `antigravity-plugin` topic under **About → Topics** on GitHub.
-- **Optional Category Topics:** Add `agy-cat-<name>` topics (for example `agy-cat-unity` or `agy-cat-devops`) to categorize your plugin alongside manifest `category`/`categories` fields (up to 5 categories; up to 10 tags from `keywords` and remaining GitHub topics).
+- **Optional Category Topics:** Add `agy-cat-<name>` topics (for example `agy-cat-unity` or `agy-cat-devops`) to categorize your plugin alongside manifest `category`/`categories` fields (up to 5 categories; up to 5 meaningful index tags and up to 10 detail tags from `keywords` and remaining GitHub topics).
 - **Archive Bounds:** Tarballs must stay within 25 MB compressed, 50 MB uncompressed, and 5,000 files, with no symlinks or hardlinks.
 - **Opt Out:** Place a `.agy-registry-ignore` file at the repository root to exclude a repository from indexing.
 

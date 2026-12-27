@@ -2,6 +2,12 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.14] - 2026-12-27
+
+### Improved
+- **Leaner Catalog Index for Faster Growth:** Streamlined `index-v2.json` entries by trimming duplicate topic noise tags, capping index summaries cleanly (with full summaries, tags, and avatars preserved on per-plugin detail pages), and letting the web portal derive author avatars directly from GitHub—cutting catalog size by ~17.5% (~152 KB) with full client compatibility.
+- **Resilient Issue-Ops Submissions:** Updated the automated submission workflow to process plugin submission issues even if they are opened without the submission label or labeled later.
+
 ## [2.0.13] - 2026-12-27
 
 ### Improved

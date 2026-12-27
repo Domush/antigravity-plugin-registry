@@ -2,8 +2,21 @@ import { computeDefaultScore } from "../../site/ranking.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const INDEX_SUMMARY_MAX_LEN = 200;
+const INDEX_SUMMARY_MAX_LEN = 120;
+const INDEX_MAX_TAGS = 5;
 const INDEX_MAX_CAPS = 6;
+const BOILERPLATE_INDEX_TAGS = new Set([
+  "agy",
+  "agy-plugin",
+  "agy-plugins",
+  "antigravity",
+  "antigravity-plugin",
+  "antigravity-plugins",
+  "google-antigravity",
+  "antigravity-ai",
+  "antigravity-ide",
+  "antigravity-app",
+]);
 const PRIORITY_INDEX_CAPS = [
   "credential_access",
   "prompt_injection_suspect",
@@ -37,12 +50,30 @@ export function selectIndexCapabilities(capabilities = [], limit = INDEX_MAX_CAP
   return head;
 }
 
-function buildCompactAuthor(author = {}, hasIcon = false) {
-  const login = typeof author.login === "string" && author.login.trim() ? author.login.trim() : "unknown";
-  if (hasIcon || typeof author.avatarUrl !== "string" || !author.avatarUrl.startsWith("https://")) {
-    return { login };
+/**
+ * Select up to 5 meaningful tags for compact index entries by removing
+ * generic discovery/topic noise tags that appear on nearly every plugin.
+ */
+export function selectIndexTags(tags = [], limit = INDEX_MAX_TAGS) {
+  if (!Array.isArray(tags) || limit <= 0) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of tags) {
+    if (typeof raw !== "string") continue;
+    const tag = raw.trim();
+    if (!tag) continue;
+    const key = tag.toLowerCase();
+    if (BOILERPLATE_INDEX_TAGS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length >= limit) break;
   }
-  return { login, avatarUrl: author.avatarUrl };
+  return out;
+}
+
+function buildCompactAuthor(author = {}) {
+  const login = typeof author.login === "string" && author.login.trim() ? author.login.trim() : "unknown";
+  return { login };
 }
 
 /**
@@ -132,14 +163,14 @@ export function buildV2IndexEntry(detailDoc, { nowMs = Date.now() } = {}) {
     ...(pluginName && pluginName !== name ? { pluginName } : {}),
     summary,
     ...(detailDoc.iconUrl ? { iconUrl: detailDoc.iconUrl } : {}),
-    author: buildCompactAuthor(detailDoc.author, hasIcon),
+    author: buildCompactAuthor(detailDoc.author),
     version: detailDoc.version,
     surface: {
       hasSidebarUi: Boolean(detailDoc.surface?.hasSidebarUi),
       components: Array.isArray(detailDoc.surface?.components) ? detailDoc.surface.components : [],
     },
     categories: Array.isArray(detailDoc.categories) ? detailDoc.categories.slice(0, 5) : [],
-    tags: Array.isArray(detailDoc.tags) ? detailDoc.tags.slice(0, 10) : [],
+    tags: selectIndexTags(detailDoc.tags),
     requiresCredentials: Boolean(detailDoc.requiresCredentials),
     stats: {
       stars: detailDoc.stats?.stars || 0,

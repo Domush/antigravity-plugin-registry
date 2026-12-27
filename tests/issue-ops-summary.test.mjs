@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildV2IndexEntry } from "../scripts/lib/index-builders.mjs";
+import { buildV2IndexEntry, selectIndexTags } from "../scripts/lib/index-builders.mjs";
 import { buildIssueOpsAuditResult } from "../scripts/lib/issue-ops-summary.mjs";
 
 function makeSampleDetailDoc(overrides = {}) {
@@ -183,5 +183,35 @@ describe("buildIssueOpsAuditResult", () => {
 
     assert.equal(res.label, "rejected");
     assert.match(res.comment, /Crawler exited without writing crawl-summary\.json\./);
+  });
+
+  it("compacts v2 index entries by omitting avatarUrl, stripping boilerplate tags, and capping summary length", () => {
+    assert.deepEqual(
+      selectIndexTags([
+        "agy",
+        "antigravity",
+        "antigravity-plugin",
+        "latex",
+        "pdf",
+        "LaTeX",
+        "academic",
+        "writing",
+        "editor",
+        "extra",
+      ]),
+      ["latex", "pdf", "academic", "writing", "editor"]
+    );
+
+    const longSummary = "A ".repeat(90).trim();
+    const entry = buildV2IndexEntry(
+      makeSampleDetailDoc({
+        summary: longSummary,
+        tags: ["agy-plugin", "antigravity", "google-antigravity", "productivity", "notes"],
+      })
+    );
+    assert.equal("avatarUrl" in entry.author, false);
+    assert.ok(entry.summary.length <= 120);
+    assert.equal(entry.summary.endsWith("…"), true);
+    assert.deepEqual(entry.tags, ["productivity", "notes"]);
   });
 });
