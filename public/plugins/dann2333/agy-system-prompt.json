@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 2,
+  "id": "dann2333/agy-system-prompt",
+  "name": "Persistent System Prompt",
+  "pluginName": "agy-system-prompt",
+  "summary": "Fixedly reads ~/.gemini/system-prompt.md and injects its entire content verbatim before session start and after /compact or auto-compaction.",
+  "author": {
+    "login": "dann2333",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/146356127?v=4",
+    "url": "https://github.com/dann2333"
+  },
+  "repoUrl": "https://github.com/dann2333/agy-system-prompt",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "505bbfa6ab493376aaf5d8a3b6e72c76b79f2004",
+  "release": {
+    "ref": "main",
+    "sha": "505bbfa6ab493376aaf5d8a3b6e72c76b79f2004",
+    "tarballUrl": "https://api.github.com/repos/dann2333/agy-system-prompt/tarball/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004",
+    "contentTreeSha256": "7005f16b3b8b7bbf64f7f3e48a2d728128ef77353e13b53d9677960a21b82d19",
+    "archiveBytes": 28313,
+    "publishedAt": "2026-12-26T19:24:39Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "system-prompt",
+    "compact",
+    "hooks",
+    "cli",
+    "context",
+    "prompt-injection",
+    "agy",
+    "antigravity"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-26T19:24:41Z"
+  },
+  "npmCheckedAt": "2026-12-27T00:28:13.705Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-27T00:28:13.547Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-system-prompt",
+    "displayName": "Persistent System Prompt",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "system-prompt",
+        "slashCommand": "/system-prompt",
+        "description": "Inspect, edit, switch, or test the fixed ~/.gemini/system-prompt.md file injected verbatim by the agy-system-prompt plugin before session start and preserved across /compact and auto-compaction.",
+        "disableModelInvocation": false,
+        "file": "skills/system-prompt/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/system-prompt"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-system-prompt\n\n[中文文档](./README.md)\n\nA zero-dependency, cross-platform **Google Antigravity CLI (`agy`) plugin** (also compatible with Antigravity App and IDE):\n\n- **Fixedly reads `~/.gemini/system-prompt.md` and injects the entire file verbatim**: Works out of the box with zero configuration—or point to any other fixed filename under `~/.gemini/` (e.g. `~/.gemini/inject.md`). The entire UTF-8 file is injected byte-for-byte with **no 24 KB truncation cap, no wrapper tags, and no template mutation**.\n- **Injects before session start**: Uses Antigravity's native `SessionStart` lifecycle hook to inject the full file as a `systemMessage` before the first model call.\n- **Survives `/compact` and automatic compaction**: Antigravity fires `SessionStart` only once per conversation, so earlier injected steps are summarized away when compaction writes a `CHECKPOINT`. `agy-system-prompt` pairs `SessionStart` with a fast `PreInvocation` watcher that inspects `transcript.jsonl` checkpoints, `initialNumSteps`, and `/compact` commands—**emitting `{}` with zero duplication on normal turns, and immediately re-injecting the entire file verbatim after any manual `/compact`, mid-turn auto-compaction, `/rewind`, or on-disk file edit**.\n\n## How It Works\n\n```text\nNew Session\n  │\n  ▼\nSessionStart Hook ──▶ Read ~/.gemini/system-prompt.md in full, verbatim\n  │                   ──▶ Return injectSteps: [{ systemMessage }] before first model call\n  ▼\nSubsequent Turns & Tool Loops (PreInvocation)\n  │\n  ├─ No new CHECKPOINT / no rewind / file unchanged ──▶ Return {} (zero token overhead)\n  │\n  ├─ New CHECKPOINT in transcript.jsonl (/compact or auto-compaction)\n  ├─ Explicit /compact command\n  ├─ Trajectory step regression or transcript truncation (/rewind)\n  └─ Injection file modified on disk (SHA-256 changed)\n        │\n        ▼\n      Re-inject the entire file verbatim before the next model invocation\n```\n\n## Installation\n\nRequires `agy` (Antigravity CLI) and Node.js 18+ (zero runtime dependencies).\n\n### 1. Install directly from GitHub\n\n```bash\nagy plugin install https://github.com/dann2333/agy-system-prompt\nagy plugin list\n```\n\n### 2. Write your fixed prompt file at `~/.gemini/system-prompt.md`\n\nNo extra config is required—create or edit `~/.gemini/system-prompt.md`:\n\n```bash\ncat > ~/.gemini/system-prompt.md <<'EOF'\nWrite your full persistent system prompt here.\nThe entire file is injected verbatim at SessionStart and automatically re-injected after /compact.\nEOF\n```\n\n### 3. (Optional) Link the companion CLI onto your `PATH`\n\n```bash\nnode ~/.gemini/config/plugins/agy-system-prompt/scripts/cli.mjs install-cli\n```\n\nUsage:\n\n```bash\nagy-system-prompt show                         # Inspect path, size, SHA-256 digest, and full content\nagy-system-prompt use inject.md                # Switch fixed file to ~/.gemini/inject.md\nagy-system-prompt set --file ./my-prompt.md    # Write full file contents verbatim\nagy-system-prompt edit                         # Open in $VISUAL / $EDITOR\nagy-system-prompt test-compact                 # Offline end-to-end compaction simulation\n```\n\nInside any `agy` session, you can also run `/system-prompt`.\n\n## Optional Configuration (`~/.gemini/agy-system-prompt.json`)\n\n```json\n{\n  \"enabled\": true,\n  \"file\": \"system-prompt.md\",\n  \"includeSubagents\": false,\n  \"reinjectOnChange\": true,\n  \"reinjectEveryNTurns\": 0,\n  \"debug\": false\n}\n```\n\n- `file`: Fixed filename relative to `~/.gemini/` (default `\"system-prompt.md\"`), or a `~/` / absolute path.\n- `includeSubagents`: Inject into subagents (`rootConversationId !== conversationId`) when `true` (default `false`).\n- `reinjectOnChange`: Automatically re-inject when the file's SHA-256 changes mid-session (default `true`).\n- `reinjectEveryNTurns`: Optional periodic reinforcement every N user turns (`0` disables).\n- `debug`: Log hook decisions to `~/.gemini/agy-system-prompt.debug.jsonl`.\n\n### Environment Overrides\n\n- `AGY_SYSTEM_PROMPT_FILE`: Override the injection file for one session (relative names resolve under `~/.gemini/`).\n- `AGY_SYSTEM_PROMPT_DISABLED=1`: Bypass injection for one session.\n- `AGY_SYSTEM_PROMPT_INCLUDE_SUBAGENTS=1`: Also inject into subagents for one session.\n- `AGY_SYSTEM_PROMPT_DEBUG=1`: Enable debug logging.\n- `AGY_GEMINI_DIR`: Override the `~/.gemini` directory path.\n\n## Testing\n\n```bash\nnpm test\nnpm run sim\nagy plugin validate --strict .\n```\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "accesses_gemini_dir",
+      "cli_installer_fs",
+      "fs_write_workspace",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 1,
+      "medium": 2,
+      "low": 9
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "file": "scripts/cli.mjs",
+        "line": 224,
+        "snippet": "const res = spawnSync(editor, [loaded.filePath], { stdio: \"inherit\", shell: true });",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L224"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/engine.mjs",
+        "line": 62,
+        "snippet": "fs.appendFileSync( logPath, `${JSON.stringify({ ts: new Date().toISOString(), ...entry })}\\n`, \"utf8\" );",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/lib/engine.mjs#L62"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/lib/state.mjs",
+        "line": 107,
+        "snippet": "fs.writeFileSync(tmpPath, `${JSON.stringify(state, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/lib/state.mjs#L107"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 36,
+        "snippet": "fs.writeFileSync(filePath, `${JSON.stringify(obj, null, 2)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L36"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 151,
+        "snippet": "fs.writeFileSync( filePath, [ \"# Persistent System Prompt\", \"\", \"Edit this file with the instructions you want injected verbatim before every\", \"Antigravity CLI session starts and ",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L151"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 209,
+        "snippet": "fs.writeFileSync(loaded.filePath, content, \"utf8\");",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L209"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 220,
+        "snippet": "fs.writeFileSync(loaded.filePath, \"\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L220"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "scripts/cli.mjs",
+        "line": 408,
+        "snippet": "expectedContent = \"Simulated ~/.gemini/system-prompt.md verbatim content.\\nKeep {{literal}} intact.\\n\";",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L408"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 409,
+        "snippet": "fs.writeFileSync(path.join(simGeminiDir, DEFAULT_INJECT_FILENAME), expectedContent, \"utf8\");",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L409"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 415,
+        "snippet": "fs.appendFileSync(transcriptPath, `${JSON.stringify(rec)}\\n`, \"utf8\");",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L415"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 534,
+        "snippet": "fs.rmSync(tmpDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L534"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/cli.mjs",
+        "line": 574,
+        "snippet": "fs.unlinkSync(linkPath);",
+        "githubBlobUrl": "https://github.com/dann2333/agy-system-prompt/blob/505bbfa6ab493376aaf5d8a3b6e72c76b79f2004/scripts/cli.mjs#L574"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "505bbfa6ab493376aaf5d8a3b6e72c76b79f2004",
+      "scannedAt": "2026-12-27T00:28:13.547Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "cli_installer_fs",
+        "fs_write_workspace",
+        "process_spawn"
+      ]
+    }
+  ]
+}
