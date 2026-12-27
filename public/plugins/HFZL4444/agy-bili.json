@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 2,
+  "id": "HFZL4444/agy-bili",
+  "name": "AGY Bili Reader",
+  "pluginName": "agy-bili",
+  "summary": "100% read-only, transcript-first Bilibili plugin & MCP server for Antigravity: direct-first proxy resilience, persistent QR login with auto-refresh, subtitles + official AI summary, hot/latest comment radar, search, history/watch-later/favo",
+  "author": {
+    "login": "HFZL4444",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/364318220?v=4",
+    "url": "https://github.com/HFZL4444"
+  },
+  "repoUrl": "https://github.com/HFZL4444/agy-bili",
+  "license": "MIT",
+  "version": "0.3.0",
+  "minAppVersion": null,
+  "sha": "b3fba0bad196720d880eebf36da4a7b0304c6675",
+  "release": {
+    "ref": "v0.3.0",
+    "sha": "b3fba0bad196720d880eebf36da4a7b0304c6675",
+    "tarballUrl": "https://api.github.com/repos/HFZL4444/agy-bili/tarball/b3fba0bad196720d880eebf36da4a7b0304c6675",
+    "contentTreeSha256": "ae4573da6591e82287ff8b244114d33be294917f5a892522c260f2e733740484",
+    "archiveBytes": 174574,
+    "publishedAt": "2026-12-27T01:08:29Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "mcp_stdio",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agent",
+    "antigravity",
+    "bilibili",
+    "claude-code",
+    "codex",
+    "ffmpeg",
+    "mcp",
+    "mcp-server",
+    "plugin",
+    "python"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 17,
+    "forks": 1,
+    "openIssues": 0,
+    "pushedAt": "2026-12-27T01:08:07Z"
+  },
+  "npmCheckedAt": "2026-12-27T06:17:13.152Z",
+  "scannerVersion": "1.4.0",
+  "scannedAt": "2026-12-27T06:17:13.152Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "agy-bili",
+    "displayName": "AGY Bili Reader",
+    "version": "0.3.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "agy-bili",
+        "runtimeName": "agy-bili_agy-bili",
+        "transport": "stdio",
+        "command": "python",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/run_mcp.py"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "agy-bili",
+        "slashCommand": "/agy-bili",
+        "description": "Read Bilibili videos cleanly without hitting logged-out 30s preview or comment walls. Use whenever the user shares a bilibili.com link, b23.tv short link, or BV/av video ID to summarize content, search transcripts, inspect latest comments f",
+        "disableModelInvocation": false,
+        "file": "skills/agy-bili/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/agy-bili"
+    ],
+    "mcpServerNames": [
+      "agy-bili_agy-bili"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# agy-bili\n\n**100% Read-Only, Transcript-First Bilibili Reader Plugin & MCP Server for Google Antigravity, Claude Code, and Codex**\n\n[![CI](https://github.com/HFZL4444/agy-bili/actions/workflows/ci.yml/badge.svg)](https://github.com/HFZL4444/agy-bili/actions/workflows/ci.yml)\n[![Release](https://img.shields.io/github/v/release/HFZL4444/agy-bili)](https://github.com/HFZL4444/agy-bili/releases)\n[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)\n\nEnglish | [简体中文](README.zh-CN.md)\n\n![agy-bili Transcript-First Pipeline](docs/architecture.svg)\n\nSending a `b23.tv` or `bilibili.com` link to an AI coding agent normally hits three walls: logged-out browser players cap playback at 30 seconds and hide recent comments, overseas VPN proxies trigger Bilibili `-352` / `-412` rate limits, and feeding raw video burns huge multimodal token quotas.\n\n`agy-bili` solves all three with a **Transcript First, On-Demand Vision** architecture inspired by `dsh-bilibili`, built natively for **Google Antigravity** (and standard MCP clients) in Python:\n\n- **Direct-First Proxy Resilience**: Connects directly to Bilibili endpoints (`trust_env=False`) and strips proxy env vars from FFmpeg stream fetches by default so keeping Clash/VPN on for AI models won't trigger Bilibili overseas-IP throttling. Override anytime with `AGY_BILI_PROXY=system` or `AGY_BILI_PROXY=http://127.0.0.1:7897`.\n- **Scan Once, Stay Signed In**: Local Bilibili Web QR login stores `SESSDATA`, `bili_jct`, and `refresh_token` (`ac_time_value`) locally in `~/.agy-bili/login-state.json` and automatically performs RSA-OAEP-SHA256 `cookie/refresh` rotation before cookies expire—no F12 cookie hunting and no repeated scans.\n- **Official AI Summary + Cursor-Paged Subtitles (`bili_extract`)**: Resolves `b23.tv` short links, mobile share text, `BV`/`av` IDs, and `?p=2` multi-part videos; returns Bilibili's official WBI-signed AI outline (`ai_summary`), chapters, and CC/AI subtitles with `overview`, `cursor` paging, `at_time` windows, `lang` selection, and `query` keyword search.\n- **Hot & Latest Comments Radar (`bili_comments`)**: Multi-page pagination up to 50 comments across pinned, `hot` (with automatic sub-reply hydration), and **`latest` chronological comments** so your agent catches real-world feedback like \"this tutorial stopped working last week\".\n- **On-Demand FFmpeg Storyboard Grids, Keyframes, Audio & Clips (`bili_media`)**:\n  - `mode=\"storyboard\"`: Captures 6 evenly spaced frames via HTTP Range-Seek, stamps `MM:SS` labels, and stitches them into **one compact ~130 KB contact-sheet JPG** so an agent can visually scan a whole video in a single image call.\n  - `mode=\"frames\"`: HTTP Range-Seeks directly to exact timestamps (e.g. `[\"03:20\", \"08:45\"]`) without downloading the entire video.\n  - `mode=\"audio\"`: Extracts a lightweight `.m4a` track when a video has no subtitles—Antigravity's native `read_file` can listen directly without installing local Whisper.\n  - `mode=\"clip\"`: Extracts a short segment (`<= 120s`) for native video viewing.\n- **Read-Only Discovery & Zero-Copy History (`bili_search`, `bili_list`, `agy-bili note`)**:\n  - Search Bilibili videos by keyword (`relevance` / `latest` / `views` / `favorites`).\n  - Pull your **Watch History (`history`)** (\"summarize the video I just watched on Bilibili!\"), **Watch Later (`toview`)**, **Favorites (`fav`)**, or any **UP uploader's (`user`)** recent uploads.\n  - Export Obsidian/Notion-ready Markdown notes (`agy-bili note <url> -o note.md`) with YAML frontmatter, official AI summary, chapters, timestamped subtitles, and comments.\n- **Zero-Friction Auto-Bootstrap & 100% Read-Only**: Ships an auto-bootstrapping MCP launcher (`scripts/run_mcp.py`) so even direct `git clone` or AGY Market GitHub installs bootstrap their isolated `.venv` automatically on first run. Zero write/bot actions, sub-500-byte `rules/AGENTS.md`.\n\n### Live Storyboard Contact-Sheet Preview (`bili_media(mode=\"storyboard\", count=6)`)\n\n![6-Frame Timestamped Storyboard Demo](docs/storyboard-demo.jpg)\n\n## Quick Install (Google Antigravity)\n\nRequires **Python 3.10+** (and optional **FFmpeg** on `PATH` for `bili_media` frames/audio/clips).\n\n**Windows (PowerShell one-liner):**\n```powershell\nirm https://raw.githubusercontent.com/HFZL4444/agy-bili/main/install.ps1 | iex\n```\n\n**macOS / Linux (one-liner):**\n```bash\ncurl -fsSL https://raw.githubusercontent.com/HFZL4444/agy-bili/main/install.sh | sh\n```\n\n**Or clone manually:**\n```bash\ngit clone https://github.com/HFZL4444/agy-bili.git\ncd agy-bili\npython scripts/install.py install\n```\n\nThen sign in once from your terminal (or ask Antigravity to run `bili_login(action=\"start\")`):\n\n```bash\n# Windows\n~/.gemini/config/plugins/agy-bili/.venv/Scripts/agy-bili login\n\n# macOS / Linux\n~/.gemini/config/plugins/agy-bili/.venv/bin/agy-bili login\n```\n\nScan the QR code with the Bilibili mobile app, confirm on your phone, and you're done.\n\n## Using with Any Standard MCP Client (Claude Code / Codex / Cursor)\n\n```bash\npip install -e .\n```\n\nAdd to your MCP config:\n\n```json\n{\n  \"mcpServers\": {\n    \"agy-bili\": {\n      \"command\": \"agy-bili-mcp\"\n    }\n  }\n}\n```\n\n## MCP Tools\n\n| Tool | Purpose |\n| :--- | :--- |\n| `bili_login` | `start` (generate local QR), `poll` (finish login), `status`, `refresh`, `logout` |\n| `bili_extract` | Metadata, chapters, and bounded transcript (`overview`, `cursor`, `at_time`, `query`) |\n| `bili_comments` | Pinned, `hot`, or `latest` comments with nested replies |\n| `bili_danmaku` | Evenly sampled timestamped on-screen danmaku |\n| `bili_media` | On-demand FFmpeg `frames` (JPG), `storyboard` (contact sheet), `audio` (`.m4a`), or `clip` (`.mp4`) |\n| `bili_search` | WBI-signed Bilibili video search (`relevance`, `latest`, `views`, `favorites`) |\n| `bili_list` | Read-only Watch History (`history`), Watch Later (`toview`), Favorites (`fav`), and UP uploads (`user`) |\n| `bili_doctor` | Verify login validity, WBI signing reachability, FFmpeg, and local cache |\n\n## Privacy & Compliance\n\n- Credentials stay strictly on your local machine in `~/.agy-bili/login-state.json`. Never commit or share this file.\n- `agy-bili` only accesses public video endpoints and content visible to your own authorized session. It does not bypass DRM, paywalls, or anti-bot challenges. Intended strictly for personal study and research.\n\n## Development\n\n```bash\npip install -e \".[dev]\"\nruff check src tests scripts\npytest -v\n```\n\n## License\n\nReleased under the [MIT License](LICENSE).\n",
+  "latestReleaseNotes": "## agy-bili v0.3.0 — Direct-First, Zero-Friction & Full Context\n\n`agy-bili v0.3.0` brings four major reliability and usability upgrades designed for everyday Chinese & global AI coding agent users on **Google Antigravity**, **Claude Code**, **Codex**, and **Cursor**.\n\n### What's New in v0.3.0\n- **Direct-First Proxy Resilience (`AGY_BILI_PROXY`)**: Connects directly to Bilibili endpoints (`trust_env=False`) and strips proxy env vars from FFmpeg stream fetches by default so keeping Clash/VPN enabled for AI models won't trigger Bilibili overseas-IP `-352` / `-412` throttling. Override anytime with `AGY_BILI_PROXY=system` or a custom proxy URL.\n- **Zero-Friction Auto-Bootstrapping MCP Launcher (`scripts/run_mcp.py`)**: Root `mcp_config.json` now launches via a pure-stdlib bootstrapper that automatically creates an isolated plugin-local `.venv` on first run (logging only to `stderr` so MCP `stdout` stays clean JSON-RPC). Direct `git clone` and AGY Market GitHub installs now work out of the box.\n- **Watch History (`bili_list(source=\"history\")`) & Official AI Summary (`ai_summary`)**:\n  - Read your recent Bilibili Watch History without copying links (\"summarize the video I just watched and check its latest comments\").\n  - `bili_extract` and `agy-bili note` now automatically attach Bilibili's official WBI-signed AI summary & timestamped outline when available.\n- **Visual Showcase in README**: Added a 4-stage pipeline architecture diagram (`docs/architecture.svg`) and a real 3×2 timestamped storyboard contact sheet preview (`docs/storyboard-demo.jpg`).\n\n### Quick Install / Upgrade\n- **Windows (PowerShell)**: `irm https://raw.githubusercontent.com/HFZL4444/agy-bili/main/install.ps1 | iex`\n- **macOS / Linux**: `curl -fsSL https://raw.githubusercontent.com/HFZL4444/agy-bili/main/install.sh | sh`\n\n### Verification\n- `ruff check` 0 warnings · `pytest` 9/9 passing · `agy plugin validate --strict` passed · live-verified direct mode, Watch History, official AI summary, and 3×2 storyboard capture.\n",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 14,
+      "medium": 10,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/install.py",
+        "line": 79,
+        "snippet": "subprocess.run( [str(chosen_py), \"-m\", \"pip\", \"install\", \"-e\", str(REPO_ROOT), \"--no-deps\", \"-q\"], check=True, )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L79"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/install.py",
+        "line": 88,
+        "snippet": "subprocess.run([base_py, \"-m\", \"venv\", str(venv_dir)], check=True)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L88"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/install.py",
+        "line": 91,
+        "snippet": "subprocess.run([str(chosen_py), \"-m\", \"pip\", \"install\", \"-q\", str(target_dir)], check=True)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L91"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/install.py",
+        "line": 99,
+        "snippet": "val = subprocess.run([agy_bin, \"plugin\", \"validate\", str(target_dir)], capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L99"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/install.py",
+        "line": 104,
+        "snippet": "en = subprocess.run([agy_bin, \"plugin\", \"enable\", \"agy-bili\"], capture_output=True, text=True)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L104"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/install.py",
+        "line": 117,
+        "snippet": "proc = subprocess.run([py_cmd, \"-m\", \"agy_bili.cli\", \"doctor\"], text=True)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L117"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/run_mcp.py",
+        "line": 39,
+        "snippet": "subprocess.run( [sys.executable, \"-m\", \"venv\", str(venv_dir)], check=True, stdout=sys.stderr, stderr=sys.stderr, )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/run_mcp.py#L39"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/run_mcp.py",
+        "line": 46,
+        "snippet": "subprocess.run( [str(py_exe), \"-m\", \"pip\", \"install\", \"-q\", str(PLUGIN_ROOT)], check=True, stdout=sys.stderr, stderr=sys.stderr, )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/run_mcp.py#L46"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/run_mcp.py",
+        "line": 61,
+        "snippet": "return subprocess.call([str(venv_py), \"-m\", \"agy_bili.mcp_server\"])",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/run_mcp.py#L61"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "scripts/run_mcp.py",
+        "line": 76,
+        "snippet": "return subprocess.call([str(bootstrapped_py), \"-m\", \"agy_bili.mcp_server\"])",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/run_mcp.py#L76"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/agy_bili/client.py",
+        "line": 703,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45, env=ff_env)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/client.py#L703"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/agy_bili/client.py",
+        "line": 735,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=ff_env)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/client.py#L735"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/agy_bili/client.py",
+        "line": 798,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=ff_env)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/client.py#L798"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess or os.system.",
+        "file": "src/agy_bili/client.py",
+        "line": 852,
+        "snippet": "proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45, env=ff_env)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/client.py#L852"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install.py",
+        "line": 44,
+        "snippet": "(plugin_dir / \"mcp_config.json\").write_text( json.dumps(config, indent=2) + \"\\n\", encoding=\"utf-8\" )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L44"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install.py",
+        "line": 63,
+        "snippet": "shutil.rmtree(dst)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L63"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install.py",
+        "line": 123,
+        "snippet": "shutil.rmtree(target_dir)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/scripts/install.py#L123"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/agy_bili/auth.py",
+        "line": 82,
+        "snippet": "return httpx.AsyncClient(**kwargs)",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/auth.py#L82"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/agy_bili/auth.py",
+        "line": 174,
+        "snippet": "self.anon_fp_path.write_text( json.dumps({\"saved_at\": time.time(), \"cookies\": cookies}, ensure_ascii=False), encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/auth.py#L174"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/agy_bili/auth.py",
+        "line": 191,
+        "snippet": "self.state_path.write_text( json.dumps(state.to_dict(), ensure_ascii=False, indent=2), encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/auth.py#L191"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/agy_bili/auth.py",
+        "line": 278,
+        "snippet": "self.pending_qr_path.write_text( json.dumps(pending, ensure_ascii=False, indent=2), encoding=\"utf-8\" )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/auth.py#L278"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/agy_bili/cli.py",
+        "line": 216,
+        "snippet": "output.write_text(md, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/cli.py#L216"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/agy_bili/client.py",
+        "line": 104,
+        "snippet": "p.write_text( json.dumps({\"_cached_at\": time.time(), \"data\": data}, ensure_ascii=False), encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/client.py#L104"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "src/agy_bili/wbi.py",
+        "line": 86,
+        "snippet": "self._cache_path.write_text( json.dumps(payload, ensure_ascii=False, indent=2), encoding=\"utf-8\" )",
+        "githubBlobUrl": "https://github.com/HFZL4444/agy-bili/blob/b3fba0bad196720d880eebf36da4a7b0304c6675/src/agy_bili/wbi.py#L86"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.3.0",
+      "sha": "b3fba0bad196720d880eebf36da4a7b0304c6675",
+      "scannedAt": "2026-12-27T06:17:13.152Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn"
+      ]
+    }
+  ]
+}
