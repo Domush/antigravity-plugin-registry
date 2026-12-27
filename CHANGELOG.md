@@ -2,6 +2,13 @@
 
 All notable changes to `agy-plugin-registry` will be documented in this file.
 
+## [2.0.13] - 2026-12-27
+
+### Improved
+- **Compact Header & Interactive Stat Cards:** Redesigned the hero header into a balanced side-by-side layout that reclaims wasted vertical and horizontal space across desktop and mobile screens. The **Plugins**, **Low Risk**, and **Sidebar UI** stat cards are now clickable to reset or switch filters instantly (**Low Risk** and **Sidebar UI** toggles clear each other cleanly), and the **Tamper Check** card clearly explains cryptographic catalog signature verification on hover and click.
+- **Safer Recommended Ranking & Tracking Detection:** Rebalanced the **Recommended** sort algorithm to factor in security finding counts (without triple-counting standard shell hooks), minified or obfuscated code, third-party analytics and tracking endpoints, and smoother update recency decay so cleaner, well-maintained plugins rise naturally to the top.
+- **Highlighted Official Companion Plugin:** Pins and visually highlights **Community Plugins** at the top of the **Recommended** sort, and marks all official `@EverythingAntigravity` plugins with an **Official @EverythingAntigravity plugin** badge and ranking boost.
+
 ## [2.0.12] - 2026-12-14
 
 ### Improved

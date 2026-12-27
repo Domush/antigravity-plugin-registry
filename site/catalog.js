@@ -1,4 +1,4 @@
-import { computeDefaultScore } from "./ranking.js";
+import { sortPluginsRecommended } from "./ranking.js";
 import {
   importTrustedEd25519Keys,
   sha256Hex,
@@ -79,7 +79,9 @@ export async function loadVerifiedRegistry(state, { onReady, onError }) {
           keyMap,
         });
         state.sigState = "verified";
-        state.sigStatus = `Verified (${verified.keyId.slice(0, 8)})`;
+        state.sigKeyId = verified.keyId;
+        state.sigSignedAt = verified.signedAt;
+        state.sigStatus = "Verified";
         state.sigWarning = "";
         lastVerifyErr = null;
         break;
@@ -180,16 +182,11 @@ export function filterAndSortPlugins(state) {
     return true;
   });
 
+  if (!state.sort || state.sort === "default") {
+    return sortPluginsRecommended(list);
+  }
+
   list.sort((a, b) => {
-    if (!state.sort || state.sort === "default") {
-      const scoreA = typeof a.score === "number" ? a.score : computeDefaultScore(a);
-      const scoreB = typeof b.score === "number" ? b.score : computeDefaultScore(b);
-      return (
-        scoreB - scoreA ||
-        (b.stats?.stars || 0) - (a.stats?.stars || 0) ||
-        a.name.localeCompare(b.name)
-      );
-    }
     if (state.sort === "stars") return (b.stats?.stars || 0) - (a.stats?.stars || 0);
     if (state.sort === "updated") return Date.parse(b.stats?.pushedAt || 0) - Date.parse(a.stats?.pushedAt || 0);
     if (state.sort === "risk") return (RISK_ORDER[a.security?.riskTier] ?? 3) - (RISK_ORDER[b.security?.riskTier] ?? 3);

@@ -15,7 +15,12 @@ import {
   resolveNpmStatsForCacheHit,
 } from "../scripts/lib/npm-client.mjs";
 import { filterAndSortPlugins } from "../site/catalog.js";
-import { computeDefaultScore } from "../site/ranking.js";
+import {
+  computeDefaultScore,
+  isEverythingAntigravityPlugin,
+  isOfficialPlugin,
+  OFFICIAL_PLUGIN_ID,
+} from "../site/ranking.js";
 
 describe("scripts/lib/npm-client.mjs — npm detection, ownership verification, and downloads", () => {
   it("validates npm package names and extracts GitHub owner/repo from repository URLs", () => {
@@ -303,5 +308,130 @@ describe("site/ranking.js & site/catalog.js — weighted default ranking and npm
       bookmarks: new Set(),
     });
     assert.deepEqual(authorFiltered.map((p) => p.id), ["acme/fresh-npm", "acme/stale-stars"]);
+  });
+
+  it("penalizes high/medium findings, minified/obfuscated code, and telemetry tracking", () => {
+    const nowMs = Date.parse("2026-12-27T12:00:00Z");
+
+    const communityPlugins = computeDefaultScore(
+      {
+        id: OFFICIAL_PLUGIN_ID,
+        iconUrl: "https://raw.githubusercontent.com/Domush/antigravity-community-marketplace/abc/icon.svg",
+        stats: { stars: 6, pushedAt: "2026-12-14T01:54:17Z" },
+        npm: { pkg: "antigravity-community-marketplace", weeklyDownloads: 195 },
+        surface: { hasSidebarUi: true },
+        security: {
+          riskTier: "elevated",
+          capabilities: ["fs_write_workspace", "mcp_local_exec", "network_outbound"],
+          findingCounts: { critical: 0, high: 0, medium: 39, low: 0 },
+        },
+      },
+      { nowMs }
+    );
+    const agyMarket = computeDefaultScore(
+      {
+        id: "Yawanaika/agy-market",
+        stats: { stars: 5, pushedAt: "2026-12-26T09:58:57Z" },
+        npm: { pkg: "agy-market", weeklyDownloads: 143 },
+        surface: { hasSidebarUi: true },
+        security: {
+          riskTier: "elevated",
+          capabilities: ["accesses_gemini_dir", "fs_write_workspace", "mcp_local_exec", "network_outbound", "process_spawn"],
+          findingCounts: { critical: 0, high: 7, medium: 34, low: 10 },
+        },
+      },
+      { nowMs }
+    );
+    assert.ok(
+      communityPlugins > agyMarket,
+      `Expected cleaner higher-star plugin (${communityPlugins}) to outrank plugin with 7 high findings (${agyMarket})`
+    );
+
+    const cleanBase = {
+      stats: { stars: 50, pushedAt: "2026-12-20T00:00:00Z" },
+      surface: { hasSidebarUi: false },
+      security: {
+        riskTier: "elevated",
+        capabilities: ["mcp_local_exec"],
+        findingCounts: { critical: 0, high: 0, medium: 1, low: 0 },
+      },
+    };
+    const cleanScore = computeDefaultScore(cleanBase, { nowMs });
+    const minifiedScore = computeDefaultScore(
+      { ...cleanBase, security: { ...cleanBase.security, capabilities: ["mcp_local_exec", "contains_minified"] } },
+      { nowMs }
+    );
+    const trackingScore = computeDefaultScore(
+      { ...cleanBase, security: { ...cleanBase.security, capabilities: ["mcp_local_exec", "telemetry_tracking"] } },
+      { nowMs }
+    );
+    assert.ok(cleanScore - minifiedScore >= 11, `Expected minified penalty >= 11, got ${cleanScore - minifiedScore}`);
+    assert.ok(cleanScore - trackingScore >= 14, `Expected telemetry penalty >= 14, got ${cleanScore - trackingScore}`);
+  });
+
+  it("pins the official Community Plugins entry first only in Recommended sort and boosts Domush plugins", () => {
+    assert.equal(isOfficialPlugin({ id: OFFICIAL_PLUGIN_ID.toLowerCase() }), true);
+    assert.equal(isOfficialPlugin({ id: "other/plugin" }), false);
+    assert.equal(isEverythingAntigravityPlugin({ id: "domush/sample-tool" }), true);
+    assert.equal(isEverythingAntigravityPlugin({ id: "other/sample", author: { login: "Domush" } }), true);
+    assert.equal(isEverythingAntigravityPlugin({ id: "other/sample", author: { login: "other" } }), false);
+
+    const nowMs = Date.parse("2026-12-27T12:00:00Z");
+    const basePlugin = {
+      stats: { stars: 10, pushedAt: "2026-12-20T00:00:00Z" },
+      surface: { hasSidebarUi: false },
+      security: { riskTier: "low", capabilities: [], findingCounts: { critical: 0, high: 0, medium: 0, low: 0 } },
+    };
+    const otherScore = computeDefaultScore({ ...basePlugin, id: "other/plugin" }, { nowMs });
+    const domushScore = computeDefaultScore({ ...basePlugin, id: "Domush/sample-plugin" }, { nowMs });
+    assert.equal(Math.round((domushScore - otherScore) * 100) / 100, 12);
+
+    const plugins = [
+      {
+        id: "popular/low-risk",
+        name: "Alpha Best",
+        summary: "Highest organic score",
+        author: { login: "popular" },
+        version: "1.0.0",
+        categories: [],
+        tags: [],
+        surface: { hasSidebarUi: true, components: ["skills"] },
+        requiresCredentials: false,
+        stats: { stars: 500, pushedAt: "2026-12-26T00:00:00Z" },
+        npm: { pkg: "alpha-best", weeklyDownloads: 5000 },
+        security: { riskTier: "low", capabilities: ["prompt_rules_only"], findingCounts: { critical: 0, high: 0, medium: 0, low: 0 } },
+      },
+      {
+        id: OFFICIAL_PLUGIN_ID,
+        name: "Community Plugins",
+        summary: "Official client",
+        author: { login: "Domush" },
+        version: "1.1.3",
+        categories: [],
+        tags: [],
+        surface: { hasSidebarUi: true, components: ["mcp_stdio"] },
+        requiresCredentials: false,
+        stats: { stars: 6, pushedAt: "2026-12-14T00:00:00Z" },
+        security: { riskTier: "elevated", capabilities: ["mcp_local_exec"], findingCounts: { critical: 0, high: 0, medium: 5, low: 0 } },
+      },
+    ];
+
+    const baseState = {
+      index: { plugins },
+      q: "",
+      cat: "all",
+      surface: "all",
+      risk: "all",
+      noCreds: false,
+      npmOnly: false,
+      bookmarksOnly: false,
+      bookmarks: new Set(),
+    };
+
+    const recommended = filterAndSortPlugins({ ...baseState, sort: "default" });
+    assert.deepEqual(recommended.map((p) => p.id), [OFFICIAL_PLUGIN_ID, "popular/low-risk"]);
+
+    const byStars = filterAndSortPlugins({ ...baseState, sort: "stars" });
+    assert.deepEqual(byStars.map((p) => p.id), ["popular/low-risk", OFFICIAL_PLUGIN_ID]);
   });
 });

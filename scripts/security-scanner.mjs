@@ -11,6 +11,7 @@ import {
   scanObfuscationAndMinification,
   scanPromptText,
 } from "./lib/scanner-passes.mjs";
+import { scanTelemetryAndTracking } from "./lib/telemetry-scanner.mjs";
 
 const MAX_FINDINGS_PER_PLUGIN = 100;
 const SEVERITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -117,7 +118,7 @@ export async function scanPluginSecurity({
   parsed,
   repoFullName,
   sha,
-  scannerVersion = "1.4.0",
+  scannerVersion = "1.5.0",
   semgrepRulesPath = DEFAULT_SEMGREP_RULES,
   skipSemgrep = false,
 }) {
@@ -249,6 +250,16 @@ export async function scanPluginSecurity({
 
   // --- Pass 3: Minified / Obfuscated Code Scan ---
   await scanObfuscationAndMinification({
+    sandboxDir,
+    files,
+    repoFullName,
+    sha,
+    capabilities,
+    findings,
+  });
+
+  // --- Pass 3b: Telemetry / Analytics / Tracking Endpoint Scan ---
+  await scanTelemetryAndTracking({
     sandboxDir,
     files,
     repoFullName,

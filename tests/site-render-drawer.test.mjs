@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { capLabel } from "../site/capabilities.js";
 import { renderDrawerContent } from "../site/drawer.js";
 import {
-  capLabel,
   clampCardPillRows,
   renderCard,
   renderPluginIcon,
@@ -126,6 +126,7 @@ describe("site/render.js — URL sanitization, capability labels, icon rendering
     assert.equal(capLabel("runs_shell_hooks"), "Shell Lifecycle Hooks");
     assert.equal(capLabel("prompt_rules_only"), "Prompt / Rules Only");
     assert.equal(capLabel("credential_access"), "Accesses Credential Paths");
+    assert.equal(capLabel("telemetry_tracking"), "Telemetry / Analytics Tracking");
     assert.equal(capLabel("custom_future_capability"), "custom future capability");
     assert.equal(capLabel(null), "");
     assert.equal(capLabel(undefined), "");
@@ -480,6 +481,33 @@ describe("site/index.html — structural hooks and accessibility contract", () =
     assert.match(html, /<meta\b[^>]*\bproperty="og:title"[^>]*>/);
     assert.match(html, /<script\b[^>]*\btype="application\/ld\+json"[^>]*>/);
     assert.match(html, /<img\b[^>]*\bsrc="\.\/icon\.svg"[^>]*>/);
+
+    assert.match(html, /<button\b[^>]*\bid="stat-btn-total"[^>]*>/);
+    assert.match(html, /<button\b[^>]*\bid="stat-btn-low"[^>]*\baria-pressed="false"[^>]*>/);
+    assert.match(html, /<button\b[^>]*\bid="stat-btn-ui"[^>]*\baria-pressed="false"[^>]*>/);
+    assert.match(html, /<button\b[^>]*\bid="stat-btn-sig"[^>]*\baria-pressed="false"[^>]*>/);
+    assert.match(html, /<span id="stat-sig-label">Tamper Check<\/span>/);
+
+    const regularHtml = renderCard(makePlugin(), makeCardState());
+    assert.doesNotMatch(regularHtml, /card-official/);
+    assert.doesNotMatch(regularHtml, /badge-official/);
+
+    const officialHtml = renderCard(
+      makePlugin({ id: "Domush/antigravity-community-marketplace", name: "Community Plugins" }),
+      makeCardState()
+    );
+    assert.match(officialHtml, /class="card card-official"/);
+    assert.match(officialHtml, /class="badge badge-official"/);
+    assert.match(officialHtml, />Official @EverythingAntigravity plugin</);
+
+    const domushOtherHtml = renderCard(
+      makePlugin({ id: "Domush/antigravity-plugin-agent-team", name: "Autonomous Agent Team" }),
+      makeCardState()
+    );
+    assert.doesNotMatch(domushOtherHtml, /class="card card-official"/);
+    assert.match(domushOtherHtml, /class="card card-official-author"/);
+    assert.match(domushOtherHtml, /class="badge badge-official"/);
+    assert.match(domushOtherHtml, />Official @EverythingAntigravity plugin</);
 
     const detailDrawerMatch = html.match(/<aside\b[^>]*\bid="detail-drawer"[^>]*>/);
     assert.ok(detailDrawerMatch, "Expected #detail-drawer aside in site/index.html");

@@ -16,11 +16,16 @@ import {
   parsePluginPath,
 } from "./filters.js";
 import {
+  bindHeroStatEvents,
+  renderAlertsHtml,
+  renderStats,
+  syncStatCardStates,
+} from "./hero-stats.js";
+import {
   clampCardPillRows,
   esc,
   populateCategories,
   renderCard,
-  renderStats,
   swapBrokenIcon,
 } from "./render.js";
 
@@ -46,7 +51,10 @@ const state = {
   index: { plugins: [], generatedAt: null },
   sigStatus: "Checking...",
   sigState: "pending", // "verified" | "unconfigured" | "unsupported" | "invalid"
+  sigKeyId: "",
+  sigSignedAt: "",
   sigWarning: "",
+  sigInfoOpen: false,
   bookmarks: new Set(loadJsonStorage(STORAGE_BOOKMARKS, [])),
   bookmarksOnly: false,
   filtersOpen: false,
@@ -164,18 +172,12 @@ function updateFilterControls() {
   if (clearBtn) {
     clearBtn.hidden = !hasActiveResettableFilters(state);
   }
+  syncStatCardStates(state, hasActiveResettableFilters(state));
 }
 
 function render() {
   const alertsEl = document.getElementById("site-alerts");
-  const alertParts = [];
-  if (state.error) {
-    alertParts.push(`<div class="alert alert-danger">${esc(state.error)}</div>`);
-  }
-  if (state.sigWarning) {
-    alertParts.push(`<div class="alert alert-warning">${esc(state.sigWarning)}</div>`);
-  }
-  alertsEl.innerHTML = alertParts.join("");
+  alertsEl.innerHTML = renderAlertsHtml(state);
 
   document.getElementById("bookmark-count").textContent = String(state.bookmarks.size);
   document.getElementById("btn-bookmarks").setAttribute("aria-pressed", String(state.bookmarksOnly));
@@ -355,6 +357,7 @@ function bindEvents() {
   });
 
   document.getElementById("btn-clear-filters").addEventListener("click", resetAll);
+  bindHeroStatEvents({ state, updateFilter, resetAll, render });
   document.getElementById("brand-reset").addEventListener("click", (e) => {
     e.preventDefault();
     closeDrawer();

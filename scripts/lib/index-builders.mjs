@@ -9,6 +9,7 @@ const PRIORITY_INDEX_CAPS = [
   "prompt_injection_suspect",
   "runs_shell_hooks",
   "unpinned_remote_runtime",
+  "telemetry_tracking",
   "dynamic_code_exec",
 ];
 const LEGACY_UPDATE_TITLE = "Antigravity Community Marketplace (Update Required)";

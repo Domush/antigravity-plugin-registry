@@ -1,12 +1,10 @@
+import { capLabel, capTooltip, riskTooltip } from "./capabilities.js";
 import { buildPluginPath, isValidPluginId } from "./filters.js";
 import { renderMarkdown } from "./markdown.js";
 import {
-  capLabel,
-  capTooltip,
   esc,
   formatDate,
   renderPluginIcon,
-  riskTooltip,
   safeHttpUrl,
 } from "./render.js";
 

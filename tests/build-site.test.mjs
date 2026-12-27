@@ -195,6 +195,8 @@ describe("scripts/build-site.mjs — static SEO pages, sitemap.xml, robots.txt, 
 
       const indexHtml = await fs.readFile(path.join(distDir, "index.html"), "utf8");
       assert.match(indexHtml, /Showing 2 of 2 plugins/);
+      assert.match(indexHtml, /<strong id="stat-sig">Signed<\/strong>/);
+      assert.match(indexHtml, /<span id="stat-sig-label">Tamper Check<\/span>/);
       assert.match(indexHtml, /href="\.\/plugins\/acme\/alpha-plugin\/"/);
       assert.match(indexHtml, /href="\.\/plugins\/beta\/top-star-plugin\/"/);
       assert.match(indexHtml, /"CollectionPage"/);

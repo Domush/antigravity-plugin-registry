@@ -1,3 +1,4 @@
+import { capLabel, capTooltip, riskTooltip } from "../../site/capabilities.js";
 import {
   getReleaseInfo,
   renderAuditTab,
@@ -7,14 +8,11 @@ import {
 } from "../../site/drawer.js";
 import { buildPluginPath, isValidPluginId } from "../../site/filters.js";
 import {
-  capLabel,
-  capTooltip,
   esc,
   formatDate,
   renderFlagCountBadges,
   renderPackageAndCredBadges,
   renderPluginIcon,
-  riskTooltip,
   safeHttpUrl,
   selectCriticalCardCapabilities,
 } from "../../site/render.js";

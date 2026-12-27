@@ -1,57 +1,10 @@
+import { capLabel, capTooltip, riskTooltip } from "./capabilities.js";
 import { buildPluginPath, isValidPluginId } from "./filters.js";
+import { isEverythingAntigravityPlugin, isOfficialPlugin } from "./ranking.js";
 
 // ---------------------------------------------------------------------------
 // Formatting, Icon, Stat & Card DOM Rendering Helpers
 // ---------------------------------------------------------------------------
-export const CAPABILITY_LABELS = {
-  runs_shell_hooks: "Shell Lifecycle Hooks",
-  runs_prompt_hooks: "Prompt Lifecycle Hooks",
-  unpinned_remote_runtime: "Unpinned Remote Package (npx/uvx)",
-  prompt_injection_suspect: "Suspicious Prompt Directives",
-  credential_access: "Accesses Credential Paths",
-  process_spawn: "Spawns OS Processes",
-  dynamic_code_exec: "Dynamic Code Execution",
-  mcp_local_exec: "Local Executable (stdio MCP)",
-  network_external_mcp: "Remote External MCP",
-  network_outbound: "Outbound Network Calls",
-  fs_write_workspace: "Writes Workspace Files",
-  cli_installer_fs: "CLI Installer Setup",
-  fs_read_workspace: "Reads Workspace Files",
-  fs_outside_workspace: "Reads Outside Workspace",
-  accesses_gemini_dir: "Reads ~/.gemini Data",
-  contains_minified: "Minified / Obfuscated Code",
-  prompt_mentions_shell: "Prompt Requests Shell Commands",
-  prompt_rules_only: "Prompt / Rules Only",
-};
-
-export const CAPABILITY_TOOLTIPS = {
-  runs_shell_hooks: "Executes shell commands during Antigravity lifecycle hooks (hooks.json).",
-  runs_prompt_hooks: "Runs prompt evaluation hooks on lifecycle events.",
-  unpinned_remote_runtime: "Invokes an unpinned remote package runner (npx/uvx/pipx/deno), bypassing commit SHA pinning.",
-  prompt_injection_suspect: "Contains hidden Unicode, HTML comment directives, or guardrail-override phrasing.",
-  credential_access: "References sensitive credential, token, or private key paths (~/.ssh, ~/.aws, ~/.gemini auth files).",
-  process_spawn: "Spawns external OS child processes from plugin code.",
-  dynamic_code_exec: "Evaluates runtime-constructed code via eval, new Function, vm, or exec.",
-  mcp_local_exec: "Runs a local stdio MCP server executable on your machine.",
-  network_external_mcp: "Connects to a remote HTTP/SSE MCP server endpoint.",
-  network_outbound: "Makes outbound HTTP/network requests from plugin code.",
-  fs_write_workspace: "Writes, modifies, or deletes files on the local filesystem.",
-  cli_installer_fs: "Installs, updates, or removes plugin files via a standalone CLI utility (not runtime MCP/hook code).",
-  fs_read_workspace: "Reads files within the active workspace.",
-  fs_outside_workspace: "Reads filesystem paths outside the active workspace.",
-  accesses_gemini_dir: "Reads or writes Antigravity plugin data, settings, or telemetry under ~/.gemini/.",
-  contains_minified: "Contains minified, bundled, or densely escaped code harder to audit statically.",
-  prompt_mentions_shell: "Prompts guide the agent to execute local shell commands or scripts.",
-  prompt_rules_only: "Pure Markdown prompts, skills, or rules with no executable code or hooks.",
-};
-
-export const RISK_TOOLTIPS = {
-  low: "Low risk: prompt/rules or benign metadata only, with zero high-severity findings. Click to view audit.",
-  elevated: "Elevated risk: executes local/remote tools, spawns processes, or has medium/high findings. Click to view audit.",
-  high: "High risk: runs shell hooks, accesses credentials, uses unpinned packages, or has critical findings. Click to view audit.",
-  unverified: "Unverified: security audit data is incomplete or unavailable for this release. Click to view audit.",
-};
-
 export function esc(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -59,19 +12,6 @@ export function esc(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-}
-
-export function capLabel(key) {
-  const safeKey = String(key ?? "");
-  return CAPABILITY_LABELS[safeKey] || safeKey.replaceAll("_", " ");
-}
-
-export function capTooltip(key) {
-  return CAPABILITY_TOOLTIPS[key] || capLabel(key);
-}
-
-export function riskTooltip(risk) {
-  return RISK_TOOLTIPS[risk] || RISK_TOOLTIPS.unverified;
 }
 
 /**
@@ -193,23 +133,6 @@ export function populateCategories(state) {
   state.cat = select.value;
 }
 
-export function renderStats(state) {
-  const plugins = state.index.plugins || [];
-  document.getElementById("stat-total").textContent = String(plugins.length);
-  document.getElementById("stat-low").textContent = String(
-    plugins.filter((p) => p.security?.riskTier === "low").length
-  );
-  document.getElementById("stat-ui").textContent = String(
-    plugins.filter((p) => p.surface?.hasSidebarUi).length
-  );
-  const sigEl = document.getElementById("stat-sig");
-  sigEl.textContent = state.sigStatus;
-  sigEl.dataset.sigState = state.sigState;
-  document.getElementById("registry-meta").textContent = state.index.generatedAt
-    ? `Updated ${formatDate(state.index.generatedAt)} · Scanner v${state.index.scannerVersion || "1.0.0"}`
-    : "Community Registry";
-}
-
 /**
  * Build a safe relative or base-prefixed href (`./plugins/<owner>/<repo>/`) for a plugin ID.
  * Returns "" when the identifier is invalid or unsafe.
@@ -229,6 +152,7 @@ export const CRITICAL_CARD_CAPABILITIES = new Set([
   "prompt_injection_suspect",
   "runs_shell_hooks",
   "unpinned_remote_runtime",
+  "telemetry_tracking",
   "dynamic_code_exec",
 ]);
 
@@ -355,6 +279,8 @@ export function clampCardPillRows(rootEl) {
 }
 
 export function renderCard(p, state, { basePrefix = "./" } = {}) {
+  const official = isOfficialPlugin(p);
+  const isOfficialAuthor = isEverythingAntigravityPlugin(p);
   const risk = p.security?.riskTier || "unverified";
   const isSaved = Boolean(state.bookmarks?.has?.(p.id));
   const rawRepo = p?.repoUrl ?? (isValidPluginId(p?.id) ? `https://github.com/${p.id}` : "");
@@ -378,6 +304,9 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
     ? `<button type="button" class="author-filter-btn${isAuthorFiltered ? " is-active" : ""}" data-filter-author="${esc(authorLogin)}" aria-pressed="${isAuthorFiltered}" title="${esc(isAuthorFiltered ? `Clear author filter (${authorLogin})` : `Show all plugins by ${authorLogin}`)}">${esc(authorLogin)}</button>`
     : "unknown";
 
+  const officialBadgeEl = isOfficialAuthor
+    ? `<div class="card-official-bar"><span class="badge badge-official" title="Official plugin maintained by @EverythingAntigravity">Official @EverythingAntigravity plugin</span></div>`
+    : "";
   const titleEl = pluginHref
     ? `<a
             class="card-title-link"
@@ -430,8 +359,13 @@ export function renderCard(p, state, { basePrefix = "./" } = {}) {
             Details
           </button>`;
 
+  const cardClasses = ["card"];
+  if (official) cardClasses.push("card-official");
+  else if (isOfficialAuthor) cardClasses.push("card-official-author");
+
   return `
-    <article class="card">
+    <article class="${cardClasses.join(" ")}">
+      ${officialBadgeEl}
       <div class="card-head">
         <div class="card-identity">
           ${renderPluginIcon(p)}

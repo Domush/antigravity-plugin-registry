@@ -1,5 +1,5 @@
 import { buildPluginPath } from "../../site/filters.js";
-import { computeDefaultScore } from "../../site/ranking.js";
+import { sortPluginsRecommended } from "../../site/ranking.js";
 import { esc, formatDate, renderCard } from "../../site/render.js";
 
 export const DEFAULT_SITE_BASE_URL = "https://domush.github.io/antigravity-plugin-registry/";
@@ -121,15 +121,7 @@ export function prerenderIndexHtml(templateHtml, { siteBaseUrl, indexDoc }) {
   const base = normalizeSiteBaseUrl(siteBaseUrl);
   const plugins = Array.isArray(indexDoc?.plugins) ? [...indexDoc.plugins] : [];
 
-  plugins.sort((a, b) => {
-    const scoreA = typeof a?.score === "number" ? a.score : computeDefaultScore(a);
-    const scoreB = typeof b?.score === "number" ? b.score : computeDefaultScore(b);
-    return (
-      scoreB - scoreA ||
-      (b?.stats?.stars || 0) - (a?.stats?.stars || 0) ||
-      String(a?.name || "").localeCompare(String(b?.name || ""))
-    );
-  });
+  sortPluginsRecommended(plugins);
 
   const total = plugins.length;
   const lowRisk = plugins.filter((p) => p?.security?.riskTier === "low").length;
@@ -214,6 +206,10 @@ export function prerenderIndexHtml(templateHtml, { siteBaseUrl, indexDoc }) {
   html = html.replace(
     /<strong(\s+id="stat-sig")>[^<]*<\/strong>/,
     `<strong$1>${total > 0 ? "Signed" : "&ndash;"}</strong>`
+  );
+  html = html.replace(
+    /<span(\s+id="stat-sig-label")>[^<]*<\/span>/,
+    `<span$1>${total > 0 ? "Tamper Check" : "Catalog Signature"}</span>`
   );
   html = html.replace(
     /<span id="results-count" class="muted">[^<]*<\/span>/,
