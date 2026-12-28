@@ -47,9 +47,9 @@
     "openIssues": 0,
     "pushedAt": "2026-12-23T22:29:22Z"
   },
-  "npmCheckedAt": "2026-12-27T16:09:15.291Z",
-  "scannerVersion": "1.5.0",
-  "scannedAt": "2026-12-27T16:09:15.291Z",
+  "npmCheckedAt": "2026-12-28T00:39:45.079Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T00:39:45.079Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "antigravity-governance",
@@ -131,75 +131,64 @@
   "readmeMarkdown": "# Antigravity Governance (`antigravity-governance`)\n\n**9 deterministic lifecycle hooks, secret gating & redaction, self-accumulating pitfall memory, and a cross-platform offline contract test suite (`v1.0.3`, native Antigravity `hooks.json` named-map schema).**\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)\n[![Antigravity Plugin 1.1.0](https://img.shields.io/badge/Antigravity-Plugin%201.1.0-blue.svg)]()\n\n---\n\n## Why This Exists (Real Agent Failure Modes Prevented)\n\n1. **Secrets entering the prompt (`secret_gate.py`)**: Terminates Turn-0 prompts before model egress when API keys, private PEM headers, unquoted `.env` secrets, or DB URIs are pasted (even past spoofed `</USER_REQUEST>` tags).\n2. **Secrets leaking via tool output (`secret_output_guard.py`)**: Uses `PostToolUse` `overwriteResult` to redact credentials from file reads or command stdout **before the LLM sees them**.\n3. **Edit-to-test hallucination (`session_log.py` + `post_invocation_gate.py`)**: Blocks conversation Stop when source files were edited without a passing verification command—preferring structured `exit_code` fields and positional tool-call attribution so even `agy v1.6.1+` unprefixed `read_file` outputs quoting `\"Command exited with code 0.\"` cannot spoof a passing test run.\n4. **Silently failing hooks (`test_hooks.py`)**: Under Antigravity `agy v1.5.25+` / App `v2.39.0`, crashing or returning `{}` from `PreToolUse` fails open. Every gate enforces strict protojson schemas (`allow` / `deny` / `ask` / `force_ask`) verified on Ubuntu & Windows CI.\n5. **Amnesia across sessions (`inject_context.py` + `pitfall-log`)**: Injects recent `.agents/pitfalls.md` entries into Turn 0 plus hook health/staleness/tool-drift alerts.\n6. **Tool router latency & overfitting (`tool_router.py`)**: Combines local GPU EmbeddingGemma 2 (`127.0.0.1:8082`, ~150ms/turn, zero cloud API key needed) + dense-gated Okapi BM25 + O(1) subagent short-circuiting.\n\n---\n\n## Architecture\n\n| Hook Event | Hook Name | Script | Role |\n|---|---|---|---|\n| `PreToolUse` | `sgl-safety-gate` | [`scripts/sgl_gate.py`](scripts/sgl_gate.py) | Denies lock-file & unverified AST God Node edits; prompts on shallow `rm -rf`, git resets, and credential reads |\n| `PreToolUse` | `mcp-redirect` | [`scripts/mcp_redirect.py`](scripts/mcp_redirect.py) | Soft-nudges raw shell port/zombie/worktree/PDF commands toward structured MCP tools |\n| `PreToolUse` | `skill-open-logger` | [`scripts/skill_open_logger.py`](scripts/skill_open_logger.py) | Logs `SKILL.md` opens to `.agents/logs/skill_opens.jsonl` |\n| `PreInvocation` | `secret-prompt-gate` | [`scripts/secret_gate.py`](scripts/secret_gate.py) | Terminates prompts carrying credentials prior to model egress |\n| `PreInvocation` | `defensive-memory` | [`scripts/inject_context.py`](scripts/inject_context.py) | Injects `.agents/pitfalls.md` + hook health notices on Turn 0 |\n| `PreInvocation` | `tool-router` | [`scripts/tool_router.py`](scripts/tool_router.py) | Hybrid EmbeddingGemma 2 + Okapi BM25 tool/skill recommender |\n| `PostToolUse` | `secret-output-guard` | [`scripts/secret_output_guard.py`](scripts/secret_output_guard.py) | Redacts secrets in tool results via `overwriteResult` |\n| `PostInvocation` | `task-completion-gate` | [`scripts/post_invocation_gate.py`](scripts/post_invocation_gate.py) | Enforces pending checklist completion (loop-capped & `continuationActive`-aware) |\n| `Stop` | `session-logger` | [`scripts/session_log.py`](scripts/session_log.py) | Enforces edit-to-test verification, checks tool-name drift, writes daily log |\n\nAlso included in `scripts/` (`12` total Python modules):\n- [`_hook_io.py`](scripts/_hook_io.py) — Shared per-path `RLock` + cross-process locking, fsync'd atomic writes, bounded JSONL appender, strict exit-code parser, and parallel-order canary.\n- [`verify_claims.py`](scripts/verify_claims.py) — Zero-dependency source-grounded documentation & rule drift CI verifier (`claims`, `forbid`, `derive`, `coverage`; see `examples/sample.claims.json`).\n- [`mcp_usage_report.py`](scripts/mcp_usage_report.py) — Telemetry analyzer across transcripts for MCP & skill ROI.\n\n> **Schema note**: `hooks.json` uses the native Antigravity named-map hook schema (validated by `agy plugin validate --strict` and CI). CI runs `detect-secrets-hook` (chunked), manifest/hooks validation, and positive+negative `verify_claims.py` checks on Ubuntu & Windows.\n\n---\n\n## Install & Verify\n\n### Install as an Antigravity Plugin\n```bash\nagy plugin install https://github.com/Fandry96/antigravity-governance.git\n# Or validate locally:\nagy plugin validate ./antigravity-governance\n```\n\n### Run Offline Test Suites\n```bash\npip install numpy==2.5.5 detect-secrets==1.5.0\npython tests/test_hooks.py\npython tests/test_hooks.py --canary\npython scripts/verify_claims.py examples/sample.claims.json\n```\n\n### Environment Variables\n| Variable | Default | Purpose |\n|---|---|---|\n| `AGY_WORKSPACE_ROOT` | Auto-detected (`.agents` / `cwd`) | Override target workspace root |\n| `K3_TOOL_ROUTER` | `active` (`off` \\| `probe` \\| `active`) | Control Turn-0 tool router injection |\n| `K3_EMBED_URL` | `http://127.0.0.1:8082/v1/embeddings` | Local EmbeddingGemma 2 endpoint |\n\n---\n\n## License\n\nMIT License — see [LICENSE](LICENSE).\n",
   "latestReleaseNotes": "",
   "securityReport": {
-    "riskTier": "high",
+    "riskTier": "elevated",
     "capabilities": [
       "accesses_gemini_dir",
       "fs_write_workspace",
       "network_outbound",
       "process_spawn",
-      "runs_shell_hooks"
+      "runs_local_hooks"
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 5,
-      "medium": 25,
+      "high": 0,
+      "medium": 30,
       "low": 1
     },
     "findings": [
       {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
         "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"sgl-safety-gate\" executes a shell command on PreToolUse (matcher: run_command|write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|run_workflow|read_file|view_file).",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"sgl-safety-gate\" directly invokes a local script on PreToolUse (matcher: run_command|write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|run_workflow|read_file|view_file).",
         "file": "hooks.json",
         "line": 9,
         "snippet": "python scripts/sgl_gate.py",
         "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L9"
       },
       {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
         "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"mcp-redirect\" executes a shell command on PreToolUse (matcher: run_command).",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"mcp-redirect\" directly invokes a local script on PreToolUse (matcher: run_command).",
         "file": "hooks.json",
         "line": 23,
         "snippet": "python scripts/mcp_redirect.py",
         "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L23"
       },
       {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
         "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"skill-open-logger\" executes a shell command on PreToolUse (matcher: view_file|read_file).",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"skill-open-logger\" directly invokes a local script on PreToolUse (matcher: view_file|read_file).",
         "file": "hooks.json",
         "line": 37,
         "snippet": "python scripts/skill_open_logger.py",
         "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L37"
       },
       {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
         "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"secret-output-guard\" executes a shell command on PostToolUse (matcher: run_command|read_file|view_file|grep_search|read_resource|read_url_content|call_mcp_tool|mcp_.*).",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"secret-output-guard\" directly invokes a local script on PostToolUse (matcher: run_command|read_file|view_file|grep_search|read_resource|read_url_content|call_mcp_tool|mcp_.*).",
         "file": "hooks.json",
         "line": 78,
         "snippet": "python scripts/secret_output_guard.py",
         "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L78"
-      },
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "scripts/inject_context.py",
-        "line": 559,
-        "snippet": "proc = subprocess.run( [sys.executable, str(canary_script), \"--canary\", \"--update-heartbeat\"], capture_output=True, text=True, timeout=3.5, env=canary_env, )",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/inject_context.py#L559"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -255,6 +244,17 @@
         "line": 66,
         "snippet": "path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding=\"utf-8\")",
         "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/inject_context.py#L66"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/inject_context.py",
+        "line": 559,
+        "snippet": "proc = subprocess.run( [sys.executable, str(canary_script), \"--canary\", \"--update-heartbeat\"], capture_output=True, text=True, timeout=3.5, env=canary_env, )",
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/inject_context.py#L559"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -493,14 +493,14 @@
     {
       "version": "1.0.3",
       "sha": "4cd93d7d4601dd1ac4344622c0f6319148b09a51",
-      "scannedAt": "2026-12-27T16:09:15.291Z",
-      "riskTier": "high",
+      "scannedAt": "2026-12-28T00:39:45.079Z",
+      "riskTier": "elevated",
       "capabilities": [
         "accesses_gemini_dir",
         "fs_write_workspace",
         "network_outbound",
         "process_spawn",
-        "runs_shell_hooks"
+        "runs_local_hooks"
       ]
     },
     {

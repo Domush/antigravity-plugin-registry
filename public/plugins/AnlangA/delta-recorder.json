@@ -51,9 +51,9 @@
     "openIssues": 0,
     "pushedAt": "2026-12-09T09:33:43Z"
   },
-  "npmCheckedAt": "2026-12-27T16:11:48.870Z",
-  "scannerVersion": "1.5.0",
-  "scannedAt": "2026-12-27T16:11:48.870Z",
+  "npmCheckedAt": "2026-12-28T00:42:51.073Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T00:42:51.073Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "delta-recorder",
@@ -149,26 +149,26 @@
   "readmeMarkdown": "# Delta Recorder\n\n> **Unofficial community plugin** for [Zed Delta](https://delta.dev) — automatically records your local Antigravity sessions, files, diffs, plans, and Git worktrees via lifecycle hooks, and exposes **all Delta CLI capabilities** through a zero-dependency local MCP server (`delta-recorder_delta`) and 5 slash-command skills.\n\n## Features\n\n### 1. Automatic Zero-Friction Session Recording (`hooks.json`)\n- **Full lifecycle coverage**: Bridges Antigravity's `SessionStart`, `PreInvocation`, `PostToolUse`, and `Stop` hooks to Delta's external producer contract (`delta thread create` + `delta thread append` schema-1 JSONL).\n- **Non-blocking & fail-open**: Appends records with `--acknowledge local` so local DeltaDB writes return immediately while Delta syncs to the cloud asynchronously. If `delta` is missing, signed out, or unavailable, hooks log diagnostics and exit `0` with `{}` without ever blocking your session.\n- **Real Antigravity titles & subagent nesting**:\n  - Automatically reads Antigravity's generated or renamed title from `annotations/<conversationId>.pbtxt` and syncs it via `session_info_update` (with smart UUID-stripped prompt fallback on turn 1).\n  - Detects Antigravity subagent sessions and creates them as nested Delta child threads (`--parent --shared-worktrees --name`) instead of top-level `\"Recorded conversation\"` entries.\n- **All media & file types**:\n  - Embeds user-uploaded images (`.png`, `.jpg`, `.webp`, `.gif` → `image`), audio (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`, `.webm` → `audio`), text/spreadsheets/code (`.csv`, `.tsv`, `.md`, `.json`, `.yaml`, code files → inline rendered `resource.text`), and binary documents (`.pdf`, `.xlsx`, `.docx`, `.zip` → preserved `resource.blob`, or `resource_link` when above the inline size threshold).\n  - Also captures tool-result media (`step.media`) inline inside tool cards.\n- **Inline code diffs & search summaries**:\n  - Synthesizes unified `git_patch` diffs (`type: \"diff\"`) for `edit_file` / `write_file` / `replace_file_content` so Delta renders colored inline diffs directly inside tool cards.\n  - Emits turn & thread search `summary` envelopes (`generatedTitle`, `summary`, `keywords`, `intents`) on turn completion so recorded threads work seamlessly with `delta thread search` and `delta thread ask`.\n- **Git worktrees & ACP guard**:\n  - Automatically creates and attaches Git worktrees (`delta worktree create` + `attach`).\n  - Automatically skips recording when already running inside Delta via ACP (`DELTA_CURRENT_THREAD_ID`) to prevent duplicate threads.\n\n### 2. Full Delta MCP Tool Server (`mcp_config.json` → `delta-recorder_delta`)\n\nExposes **16 typed, zero-dependency MCP tools** covering 100% of probed Delta CLI capabilities:\n\n| MCP Tool | Capabilities |\n| --- | --- |\n| `delta_status` | Compact CLI version, contract, auth, orgs, recorder config, active session counts (`verbose: true` for full map), live thread status, logs |\n| `delta_recording_control` | `pause` / `resume` (global or session), update config toggles (`recordImages`/`recordFiles`/`recordDiffs`/`recordSummaries`/`captureEdits`…), manual `sync` backfill |\n| `delta_attach_file` | Attach any local file (image, audio, PDF, CSV, XLSX, DOCX, code), external URL (`resource_link`), `notice`, or rename title |\n| `delta_thread_list` | List persisted threads (`limit`, `subagents`) |\n| `delta_thread_show` | Read one or multiple transcripts (`summarize`, `prose`, `full`, `messages`, `highlights`, `comments`, `--current`) |\n| `delta_thread_search` | Full Delta query syntax (`repo:`, `from:`, `title:`, `body:`, `after:`, `wrote:`, `--local`, `--similar-to`) |\n| `delta_thread_ask` | Ask natural-language questions answered across persisted Delta threads (`delta thread ask`) |\n| `delta_thread_tree` | Inspect parent/child/fork thread hierarchy (`delta thread tree`) |\n| `delta_thread_share` | `share` (`--visibility organization`), `unshare`, and `invite` collaborators by email |\n| `delta_thread_manage` | `create` (incl. `--fork-after`), `status`, `fork` (incl. version/anchor rewind), `sync`, `archive`, `unarchive`, `stop`, `discard`, `delete`, `send`, `merge`, `import` (Conductor), `inspect`, `request`, `data`, `capture_start`/`capture_stop` |\n| `delta_worktree` | `list`, `create`, `attach`, `detach`, `diff` (incl. `--merge` preview), `merge`, `mount`, `separate`, and `add` (`delta add`) |\n| `delta_live` | Long-lived connections owned by the MCP daemon: live checkout/thread mounts (`mount_checkout`, `mount_thread`, `unmount`, `list_mounts`), bounded live event snapshot (`watch_thread`), and local Personal Runner (`runner_start`, `runner_status`, `runner_stop`) |\n| `delta_note` | Persistent file-range notes (`kinds`, `list`, `show`, `add` via `--text` or `--payload-file`, `remove`) |\n| `delta_blame` | Line-level Git & AI tool-call attribution (`delta blame` v1/v2), `--json-schema`, and rewritten commit aliasing (`delta commit alias`) |\n| `delta_account` | Full auth (`auth_status`/`login`/`wait`/`cancel`/`logout`), orgs (`list`/`current`/`create`/`switch`/`invite`), `open`, `update_check`/`install`, `integration_register`, `gpui_state`, `mcp_search` |\n| `delta_db` | Local DeltaDB SQLite storage inspection (`users`, `stats`, `attribute`, `worktree_files`, `node`, `root`) |\n\n### 3. Bundled Slash-Command Skills (`skills/`)\n- `/delta-status` — Status diagnostics, pause/resume/config, file attachment, organizations & Delta MCP search\n- `/delta-share` — Share/unshare threads and invite teammates by email\n- `/delta-threads` — List, search, Q&A (`ask`), inspect, fork, archive, merge, and message threads\n- `/delta-worktrees` — Manage shared worktrees, merge previews, mounts, and `delta add`\n- `/delta-notes` — Manage file-range notes, `delta blame`, and `delta commit alias`\n\n## Prerequisites\n\n1. **Node.js 18+** on `PATH` (`node --version`).\n2. **Zed Delta CLI** installed (https://delta.dev) and signed in:\n   ```bash\n   delta auth login\n   ```\n3. **Local surfaces**: Runs on local Antigravity App, Antigravity CLI, and IDE surfaces (not Remote Agents cloud sandboxes).\n\n## Installation\n\n```bash\nagy plugin install https://github.com/AnlangA/delta-recorder\n```\n\nOr from a local clone:\n\n```bash\ngit clone https://github.com/AnlangA/delta-recorder.git\nagy plugin install ./delta-recorder\n```\n\n## Configuration & Environment Variables\n\n| Environment Variable | Purpose |\n| --- | --- |\n| `DELTA_BIN` | Explicit path to the `delta` / `delta.exe` binary (overrides automatic cross-platform discovery). |\n| `DELTA_CHANNEL` | Optional Delta data channel flag (`stable`, `trunk`, or `dev`). |\n| `DELTA_CLI_DATABASE_DIR` | Optional override for Delta's SQLite database directory (`--database-dir`). |\n| `DELTA_ORGANIZATION` | Override the Delta organization ID used for newly recorded threads (defaults to active org from `delta org list`). |\n| `DELTA_VISIBILITY` | Initial cloud record visibility: `private` (default) or `organization`. |\n| `DELTA_RECORDER_DISABLED` | Set to `1` or `true` to disable automatic recording without disabling the plugin. |\n| `DELTA_RECORDER_FORCE` | Set to `1` to record even when `DELTA_CURRENT_THREAD_ID` is set. |\n| `DELTA_RECORDER_DATA_DIR` | Override persistent state/config/log directory (defaults to `PLUGIN_DATA`). |\n\n## Validation & Testing\n\n```bash\n# Run unit, hook, and MCP stdio protocol tests (zero dependencies)\nnode --test tests/recorder.test.mjs\n\n# Validate plugin manifest, MCP server config, hooks, skills, and assets strictly\nagy plugin validate --strict .\n```\n\n## License\n\nMIT © [AnlangA](https://github.com/AnlangA)\n",
   "latestReleaseNotes": "## v0.4.0 — Full Delta 0.31.3 CLI/MCP Coverage, Live Mounts & Runner, DB Diagnostics, and Real-World Fixes\n\n### New MCP Tools (16 total)\n- **`delta_live`**: Managed long-lived Delta daemon connections owned by the MCP server (with automatic cleanup on server exit):\n  - `mount_checkout` (`delta worktree mount --existing-checkout`) & `mount_thread` (`delta thread mount --owner ...`)\n  - `list_mounts` & `unmount`\n  - Bounded `watch_thread` (`delta thread watch --json`, configurable `maxEvents` & `timeoutMs`)\n  - Local Personal Runner control (`runner_start`, `runner_status`, `runner_stop` via `delta runner serve --name`)\n- **`delta_db`**: Local DeltaDB SQLite diagnostics (`users`, `stats`, `attribute`, `worktree_files`, `node`, `root`).\n\n### Previously Missing Delta 0.31.3 Commands & Flags Wired\n- **Auth & Account (`delta_account`)**: `auth_login` (`--no-browser --no-wait`), `auth_wait`, `auth_cancel`, `auth_logout`, `update_install` (`delta update`), `integration_register` (`delta integration register`), and `gpui_state` (`delta gpui-state`).\n- **Threads (`delta_thread_manage`, `delta_thread_show`)**: `status`, `import` (`conductor`, `--dry-run`), `inspect`, `request`, `data` (`--stub`), `capture_start` / `capture_stop` (plus optional automatic `captureEdits` toggle in `PostToolUse`), `create` (`--fork-after`, `--fork-external-id`, `--no-worktrees`), `fork` (`--revert-notice`), `show` (multi-thread `threadIds[]`, `--current` with automatic `DELTA_CURRENT_THREAD_ID` + `--format highlights`, `--format prose`).\n- **Blame & Notes (`delta_blame`, `delta_note`)**: `delta blame --json-schema` (`action=\"schema\"`) and `delta note add --payload-file`.\n- **Global channel flags**: `DELTA_CHANNEL=dev|trunk|stable` and `DELTA_CLI_DATABASE_DIR=<dir>`.\n\n### Real-World Audit Fixes\n- Compacted `delta_status` output (~5KB instead of 24KB+) with `recordedToolCallCount` / `recordedUserStepCount` and optional `verbose: true`.\n- Idempotent worktree attachment (`createAndAttachWorktree` checks already-attached worktrees and mounted checkouts before creating duplicates).\n- Filtered internal Antigravity scratch paths and noisy URL tokens from `summary` search metadata.\n- Handled `delta db users` plain-text output (since Delta 0.31.3 rejects `--json` on `db users`) and `delta thread show --current` highlights enforcement.",
   "securityReport": {
-    "riskTier": "high",
+    "riskTier": "elevated",
     "capabilities": [
       "fs_write_workspace",
       "mcp_local_exec",
       "process_spawn",
-      "runs_shell_hooks"
+      "runs_local_hooks"
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 4,
-      "medium": 5,
+      "high": 0,
+      "medium": 9,
       "low": 0
     },
     "findings": [
       {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
         "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"delta-recorder\" executes a shell command on PostToolUse (matcher: *).",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"delta-recorder\" directly invokes a local script on PostToolUse (matcher: *).",
         "file": "hooks.json",
         "line": 24,
         "snippet": "node ./scripts/record.mjs PostToolUse",
@@ -176,10 +176,10 @@
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
+        "severity": "medium",
         "layer": "code",
         "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
         "file": "scripts/delta-cli.mjs",
         "line": 101,
         "snippet": "const stdout = execFileSync(execBin, execArgs, { input, cwd, timeout: timeoutMs, encoding: 'utf8', windowsHide: true, maxBuffer: 24 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'], ",
@@ -187,10 +187,10 @@
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
+        "severity": "medium",
         "layer": "code",
         "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
         "file": "scripts/delta-cli.mjs",
         "line": 530,
         "snippet": "const child = spawn(execBin, execArgs, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], });",
@@ -198,10 +198,10 @@
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
+        "severity": "medium",
         "layer": "code",
         "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
         "file": "scripts/mcp-server.mjs",
         "line": 103,
         "snippet": "return spawn(execBin, execArgs, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], });",
@@ -268,13 +268,13 @@
     {
       "version": "0.4.0",
       "sha": "268872ae45d68c919ed033982963175c2c572895",
-      "scannedAt": "2026-12-27T16:11:48.870Z",
-      "riskTier": "high",
+      "scannedAt": "2026-12-28T00:42:51.073Z",
+      "riskTier": "elevated",
       "capabilities": [
         "fs_write_workspace",
         "mcp_local_exec",
         "process_spawn",
-        "runs_shell_hooks"
+        "runs_local_hooks"
       ]
     }
   ]

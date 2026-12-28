@@ -51,9 +51,9 @@
     "openIssues": 0,
     "pushedAt": "2026-12-11T10:10:02Z"
   },
-  "npmCheckedAt": "2026-12-27T16:11:20.515Z",
-  "scannerVersion": "1.5.0",
-  "scannedAt": "2026-12-27T16:11:20.515Z",
+  "npmCheckedAt": "2026-12-28T00:42:16.803Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T00:42:16.803Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-trim",
@@ -123,53 +123,20 @@
   "readmeMarkdown": "<p align=\"center\">\n  <img src=\"assets/hero-banner.jpg\" alt=\"agy-trim: Lean Deterministic Lifecycle Hooks for Antigravity and Gemini CLI\" width=\"100%\" />\n</p>\n\n# agy-trim\n\nLean, zero-dependency lifecycle hooks and offline quota doctor for **Google Antigravity (`agy`)** and **Gemini CLI**.\n\n[![Release](https://img.shields.io/github/v/release/SomeStay07/agy-trim?style=flat-square&color=38bdf8)](https://github.com/SomeStay07/agy-trim/releases)\n[![CI](https://img.shields.io/github/actions/workflow/status/SomeStay07/agy-trim/ci.yml?style=flat-square&label=tests)](https://github.com/SomeStay07/agy-trim/actions)\n[![License: MIT](https://img.shields.io/badge/license-MIT-475569?style=flat-square)](./LICENSE)\n[![Python 3.9+ stdlib](https://img.shields.io/badge/runtime-Python%203.9%2B%20stdlib%20(0%20deps)-0f172a?style=flat-square)](#architecture)\n\nEnglish | [Русский](./docs/README.ru.md)\n\n## Why\n\nMarkdown rules in `AGENTS.md` or `CLAUDE.md` work on turn 1, then fade once a session fills up. Heavy multi-persona harnesses try to compensate with thousands of tokens of system instructions, burning through 5-hour and weekly quotas faster.\n\n`agy-trim` keeps only the high-ROI core in deterministic Python 3 stdlib hooks:\n\n- **~171 tokens** of always-on rules (`0.9%` of Antigravity's 20k aggregate rules budget)\n- **2 focused skills** (`trim-doctor`, `trim-handoff`)\n- **0 external dependencies** (Python 3.9+ standard library only; no `npm`, no `pip`)\n- **0 network requests** (100% offline, local state with advisory `fcntl.flock`)\n- **Official Plugin and Extension APIs only** (no account switchers or client patches)\n\n## Install\n\n### Google Antigravity (`agy`)\n\n```bash\nagy plugin install https://github.com/SomeStay07/agy-trim\n```\n\n### Gemini CLI (`gemini`)\n\n```bash\ngit clone https://github.com/SomeStay07/agy-trim\ngemini extensions link ./agy-trim/gemini-cli\n```\n\nGemini CLI's extension bundle lives in [`gemini-cli/`](./gemini-cli/) so the repository root stays a clean Antigravity plugin (passes `agy plugin validate --strict .` with 0 warnings) while sharing 100% of [`core/`](./core/).\n\n### Standalone Audit (No Install)\n\n```bash\npython3 core/doctor.py /path/to/repo --sessions --redact\n```\n\n## Live Terminal Demo\n\n<p align=\"center\">\n  <img src=\"assets/demo.svg\" alt=\"agy-trim terminal demo: strict validation, offline quota doctor, and recursive subagent guard\" width=\"100%\" />\n</p>\n\n## Hooks (The Golden Core)\n\n| Guard | Hook Event | Behavior |\n| :--- | :--- | :--- |\n| **Cache-aware context guard** | `PreInvocation`, `BeforeAgent` | Expanding tail-read of `transcript.jsonl` (and Gemini `chats/*.json`) extracts exact context tokens and cache hit % at turn start. Never breaks a hot prompt cache early; warns near 180k and 235k tokens. |\n| **Evidence-gated stop** | `Stop`, `AfterAgent` | Blocks \"Done\" after non-doc code edits until a detected test, typecheck, or lint command exits `0`. Supports monorepo subdirs, ignores pre-existing dirty files and pure Q&A follow-up turns, prevents linters from clearing failed tests, and caps retries at 1. |\n| **Test-integrity and masked-pipe guard** | `PreToolUse`, `PostToolUse` | Prompts (`force_ask`) if an edit introduces test skips/`.only()` or deletes/comments-out assertions while tests are failing; rejects masked exit codes (`pytest \\|\\| true`, `pytest \\| tail`, `pytest; echo ok`) from passing verification. |\n| **Loop and subagent breaker** | `PreToolUse`, `PostToolUse` | Fast-fails `exit status 41` / logged-out CLI errors (ignoring mocked 401s in tests), stops 3x repeating or 6x alternating shell failures, 3x edit failures (with deadlock-free `read_file` recovery), 4x identical reads, nested child->grandchild subagent recursion, and >3 subagent spawns per turn (`swarm` `n`/`tasks` included). |\n| **Lockfile and large-read shield** | `PreToolUse` (`read_file`, `view_file`, `read_many_files`) | Blocks unbounded reads of lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `Cargo.lock`), minified bundles, and >200 KB text files (exempting PDFs/images and bounded reads). |\n| **Safety guardrails** | `PreToolUse`, `BeforeTool` | Quote-aware shell segment parser denies `rm -rf /`, force/refspec `git push`, `git reset --hard`, `git clean -fd`, and destructive SQL on DB clients (zero false positives on `git commit -m`, `grep`, heredocs, or `--dry-run`); asks on `git push`; confirms publishes, prod deploys, bare `env`/`printenv`, and `.env`/private-key reads (including symlinks). |\n\n## Quota Doctor\n\nRun via the `trim-doctor` skill or directly from the shell (`--redact` hashes paths, custom rule filenames, MCP names, and session IDs):\n\n```bash\npython3 core/doctor.py . --sessions --redact\n```\n\nChecks included:\n- Missing `.antigravityignore` or exposed build/vendor dirs (`node_modules/`, `dist/`, `.venv/`, `target/`, `.dart_tool/`)\n- Combined workspace + global (`~/.gemini/config/` + enabled plugins) rules share against Antigravity's 20k budget, plus duplicate rule filenames\n- Skill frontmatter overhead and MCP configs across `.agents/mcp_config.json`, `~/.gemini/config/mcp_config.json`, `~/.gemini/antigravity/mcp_config.json`, and `~/.gemini/settings.json` (flags malformed JSON)\n- Local transcripts in the warm (150k-240k) and bloated (>=240k auto-compaction) ranges with exact token counts, cache hit %, and compaction counts\n\n## Architecture\n\n```mermaid\nflowchart LR\n    subgraph Loop[\"Agent Lifecycle\"]\n        SS[\"SessionStart\"] --> PI[\"PreInvocation\"]\n        PI --> PT[\"PreToolUse\"]\n        PT --> PoT[\"PostToolUse\"]\n        PoT --> ST[\"Stop\"]\n    end\n\n    subgraph Core[\"core/ (Python 3 stdlib, 0 deps, 0 network)\"]\n        H[\"handoff.py\"]\n        G[\"guardrails.py\"]\n        CB[\"circuit_breaker.py\"]\n        V[\"verification.py\"]\n    end\n\n    SS --> H\n    PI --> H\n    PT --> G\n    PT --> CB\n    PoT --> CB\n    PoT --> V\n    ST --> V\n\n    Core --> AGY[\"adapters/agy.py (Antigravity)\"]\n    Core --> GEM[\"adapters/gemini.py (Gemini CLI)\"]\n```\n\n```text\nagy-trim/\n├── plugin.json               # Antigravity plugin manifest\n├── hooks.json                # Antigravity lifecycle hooks (`python3 -S`)\n├── rules/AGENTS.md           # 5-line always-on rules (~171 tokens)\n├── core/                     # Shared Python 3 stdlib engine\n├── adapters/                 # Protocol adapters (agy.py, gemini.py)\n├── skills/                   # 2 focused skills (trim-doctor, trim-handoff)\n├── gemini-cli/               # Gemini CLI extension manifest, hooks, and TOML commands\n└── tests/                    # Unit and hook protocol contract tests\n```\n\n## Skills and Commands\n\n| Antigravity Skill | Gemini CLI Command | Purpose |\n| :--- | :--- | :--- |\n| [`trim-doctor`](./skills/trim-doctor/SKILL.md) | `/trim-doctor` | Offline audit of workspace+global rules, duplicates, MCP weight, `.antigravityignore`, and >240k transcripts |\n| [`trim-handoff`](./skills/trim-handoff/SKILL.md) | `/trim-handoff` | Write fingerprinted `.agents/HANDOFF.md` (`workspace + branch + head`) or a portable cross-tool handoff prompt |\n\n**Stack auto-detection** (zero config, overridable via `.agy-trim.json`):\n- TypeScript / JavaScript (`package.json` + `pnpm`, `bun`, `yarn`, or `npm`, including monorepo root lockfile inheritance)\n- Python (`pyproject.toml`, `pytest.ini`, `uv.lock`, or stdlib `tests/test_*.py`)\n- Rust (`Cargo.toml`), Go (`go.mod`), Flutter / Dart (`pubspec.yaml`), `Makefile`\n\nDocs-only edits (`.md`, `.txt`, `.yaml`, `.agents/`, `docs/`, `.github/`) skip the verification gate.\n\n## Configuration\n\nOptional. Global config lives at `~/.gemini/config/agy-trim.json`; repo-level overrides live at `.agy-trim.json` (untrusted workspace configs cannot disable core destructive/secret guardrails unless global config sets `\"allowRepoDisableGuardrails\": true`):\n\n```json\n{\n  \"subagentGuard\": {\n    \"maxSpawnsPerTurn\": 3,\n    \"blockRecursiveSubagents\": true,\n    \"blockEnableSubagentTools\": true\n  },\n  \"handoff\": {\n    \"contextWarnTokens\": 180000,\n    \"contextCriticalTokens\": 235000\n  },\n  \"verification\": {\n    \"maxStopRetries\": 1,\n    \"verifyCommands\": [\"pnpm run typecheck\", \"pnpm test\"]\n  }\n}\n```\n\n## Validation and Tests\n\n```bash\npython3 -m unittest discover -s tests -v\nagy plugin validate --strict .\n```\n\n```text\nValidating agy-trim (plugin.json)\n  skills 2 · agents 0 · rules 1 · hooks 1 · mcpServers 0 · sidecars 0\n✔ Validation passed\n```\n\nSee [CONTRIBUTING.md](./CONTRIBUTING.md) and [CHANGELOG.md](./CHANGELOG.md). Licensed under [MIT](./LICENSE).\n",
   "latestReleaseNotes": "Removed Sidecar HUD, per-hook HUD disk writes, optional workflows/, trim-spec/trim-ship skills, and WAF shell bloat (-1,405 net lines). Keeps the high-ROI core: offline doctor, exact transcript context guard, evidence-gated Stop check, test-integrity guard, loop/subagent breaker, and fingerprinted handoff.",
   "securityReport": {
-    "riskTier": "high",
+    "riskTier": "elevated",
     "capabilities": [
       "accesses_gemini_dir",
       "fs_write_workspace",
       "process_spawn",
-      "runs_shell_hooks"
+      "runs_local_hooks"
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 3,
-      "medium": 17,
+      "high": 0,
+      "medium": 20,
       "low": 6
     },
     "findings": [
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "core/git_utils.py",
-        "line": 13,
-        "snippet": "proc = subprocess.run( [\"git\", *args], cwd=str(cwd), capture_output=True, text=True, timeout=timeout, check=False, )",
-        "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/core/git_utils.py#L13"
-      },
-      {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
-        "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"agy-trim\" executes a shell command on PreToolUse (matcher: run_command|read_file|view_file|read_many_files|view_content_chunk|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|invoke_subagent|define_subagent|swarm).",
-        "file": "hooks.json",
-        "line": 23,
-        "snippet": "python3 -S adapters/agy.py pre_tool_use",
-        "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/hooks.json#L23"
-      },
-      {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
-        "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"agy-trim\" executes a shell command on PostToolUse (matcher: run_command|read_file|view_file|read_many_files|view_content_chunk|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|invoke_subagent|swarm).",
-        "file": "hooks.json",
-        "line": 35,
-        "snippet": "python3 -S adapters/agy.py post_tool_use",
-        "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/hooks.json#L35"
-      },
       {
         "id": "CODE_PY_FS_WRITE",
         "severity": "medium",
@@ -180,6 +147,17 @@
         "line": 84,
         "snippet": "with open(path, \"r\", encoding=\"utf-8\") as fh:",
         "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/core/config.py#L84"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "core/git_utils.py",
+        "line": 13,
+        "snippet": "proc = subprocess.run( [\"git\", *args], cwd=str(cwd), capture_output=True, text=True, timeout=timeout, check=False, )",
+        "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/core/git_utils.py#L13"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -358,6 +336,28 @@
         "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/core/transcript.py#L264"
       },
       {
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
+        "layer": "manifest",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"agy-trim\" directly invokes a local script on PreToolUse (matcher: run_command|read_file|view_file|read_many_files|view_content_chunk|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|invoke_subagent|define_subagent|swarm).",
+        "file": "hooks.json",
+        "line": 23,
+        "snippet": "python3 -S adapters/agy.py pre_tool_use",
+        "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/hooks.json#L23"
+      },
+      {
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
+        "layer": "manifest",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"agy-trim\" directly invokes a local script on PostToolUse (matcher: run_command|read_file|view_file|read_many_files|view_content_chunk|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|invoke_subagent|swarm).",
+        "file": "hooks.json",
+        "line": 35,
+        "snippet": "python3 -S adapters/agy.py post_tool_use",
+        "githubBlobUrl": "https://github.com/SomeStay07/agy-trim/blob/a18c6433dff66591b986b28466edbb12c3e17569/hooks.json#L35"
+      },
+      {
         "id": "CODE_GEMINI_DATA_ACCESS",
         "severity": "low",
         "layer": "code",
@@ -429,13 +429,13 @@
     {
       "version": "0.6.0",
       "sha": "a18c6433dff66591b986b28466edbb12c3e17569",
-      "scannedAt": "2026-12-27T16:11:20.515Z",
-      "riskTier": "high",
+      "scannedAt": "2026-12-28T00:42:16.803Z",
+      "riskTier": "elevated",
       "capabilities": [
         "accesses_gemini_dir",
         "fs_write_workspace",
         "process_spawn",
-        "runs_shell_hooks"
+        "runs_local_hooks"
       ]
     },
     {

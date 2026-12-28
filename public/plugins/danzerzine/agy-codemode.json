@@ -52,9 +52,9 @@
     "openIssues": 0,
     "pushedAt": "2026-12-05T17:32:58Z"
   },
-  "npmCheckedAt": "2026-12-27T16:01:29.609Z",
-  "scannerVersion": "1.5.0",
-  "scannedAt": "2026-12-27T16:01:29.609Z",
+  "npmCheckedAt": "2026-12-28T00:30:08.592Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T00:30:08.592Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "codemode",
@@ -137,39 +137,39 @@
   "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.svg\" width=\"96\" height=\"96\" alt=\"agy-codemode logo\" />\n  <h1>agy-codemode v2.0.0</h1>\n  <p><strong>Token-first CodeMode plugin for Google Antigravity</strong> — collapse workspace discovery, symbol-sliced reads, multi-file edits, test checks, Git, and MCP calls into a single atomic JS/TS turn.</p>\n\n  <p>\n    <a href=\"README.md\"><strong>English</strong></a> ·\n    <a href=\"README.ru.md\">Русский</a> ·\n    <a href=\"docs/architecture.md\">Architecture</a> ·\n    <a href=\"skills/codemode/references/api-reference.md\">API Reference</a> ·\n    <a href=\"CHANGELOG.md\">Changelog</a>\n  </p>\n\n  <p><code>Antigravity Plugin v2.0.0</code> · <code>Node.js 18+</code> · <code>0 Dependencies</code> · <code>MIT</code></p>\n</div>\n\n---\n\n## Highlights in v2.0\n\n- **Single-Turn Pipeline Architecture (`inspect` + `execute`)**: Cuts `tools/list` schema footprint in half while steering models to combine `locate -> readSymbol -> batchEdit -> check` in **one** atomic call instead of splitting read/edit/test across multiple turns (legacy `edit_files`, `run_checks`, and `git_ops` aliases remain supported on `tools/call`).\n- **Declarative Batch Primitives**:\n  - `outline()` now extracts **JS/TS class methods**, arrow functions, and exact `line..endLine` boundaries.\n  - `readSymbol(path, \"Class.method\")` reads only the target method/function with line numbers.\n  - `grep(query, { filesOnly: true, contextLines: 2 })` avoids follow-up `readMany()` turns.\n  - `batchEdit([...])` applies fuzzy-aware replacements across N files atomically with a compact digest.\n  - `check(\"npm test\")` strips passing test spam and extracts structured `{ file, line, message }` diagnostics + tail on failure.\n- **Zero 2x Serialization Bloat & Head+Tail Output Slicing**: Non-enumerable `.text`/`.absolutePath` getters cut `read`/`readMany`, `fetch`, and JSON MCP/Serena return payloads by **50%+**; `utf8HeadTailSlice` preserves trailing stack traces on truncation; `verifySyntax: true` auto-rolls back broken JS/TS/JSON edits.\n\n---\n\n## Benchmarks (Independent A/B Evaluation)\n\nEvaluated in isolated Git worktrees comparing `hybrid` mode (default, zero-denial 2-turn compression) against a clean baseline with CodeMode disabled (`control_clean`), using raw transcript token/cost accounting and a blind cross-family pairwise diff judge:\n\n### 6-Task Representative Suite (12 runs across Go, Python, TypeScript/Bun)\n\n| Metric | Baseline (no plugin) | CodeMode `hybrid` | Delta |\n|---|---:|---:|---:|\n| **Pass rate** | `5/6` (83.3%) | `5/6` (83.3%) | parity |\n| **Total cost** | `$0.1330` | `$0.0868` | **−34.8%** |\n| **Cost / solved task** | `$0.0266` | `$0.0174` | **−34.6%** |\n| **Uncached input tokens** | `438,338` | `262,485` | **−40.1%** |\n| **Cache-read tokens** | `2,119,972` | `1,162,836` | **−45.1%** |\n| **Output tokens** | `59,109` | `49,946` | **−15.5%** |\n| **Turns (p50 / total)** | `11.0` / `65` | `7.0` / `45` | **−36.4% / −30.8%** |\n| **Wall-clock (p50 / total)** | `73.8s` / `435.2s` | `58.2s` / `357.9s` | **−21.1% / −17.8%** |\n| **Tool calls** | `85` | `39` | **−54.1%** |\n| **Gate denials / rollbacks** | `0 / 0` | `0 / 0` | zero friction |\n| **Blind diff judge** | `1` win | **`2` wins** (`1` tie, `1` split) | **2–1** |\n\n<details>\n<summary>Per-task breakdown &amp; 2-repeat confirmation</summary>\n\n| Task | Pass | Turns | Wall-clock | Cost (USD) |\n|---|---|---:|---:|---:|\n| Go bugfix + unit test | `PASS → PASS` | `12 → 7` | `65.6s → 76.0s` | `$0.0220 → $0.0111` (**−49.8%**) |\n| Python analytics fix | `PASS → PASS` | `15 → 13` | `113.3s → 96.7s` | `$0.0290 → $0.0256` (**−11.9%**) |\n| TS/Bun CLI feature A | `PASS → PASS` | `14 → 7` | `90.9s → 54.4s` (**−40.2%**) | `$0.0296 → $0.0142` (**−52.0%**) |\n| TS/Bun CLI feature B | `FAIL → FAIL` | `10 → 6` | `82.1s → 62.0s` (**−24.5%**) | `$0.0234 → $0.0154` (**−34.2%**) |\n| Python validator guard + test | `PASS → PASS` | `9 → 7` | `58.9s → 45.6s` (**−22.6%**) | `$0.0195 → $0.0125` (**−35.9%**) |\n| Go+Python codebase audit | `PASS → PASS` | `5 → 5` | `24.5s → 23.2s` | `$0.0094 → $0.0080` (**−14.9%**) |\n\nOn a 2-repeat run of the 3-task core suite (12 runs), `hybrid` achieved `6/6` (100%) vs `5/6` (83.3%) pass rate, **−33.0%** cost per solved task (`$0.0199` vs `$0.0297`), **−20.2%** total wall-clock (`501.0s` vs `627.8s`), and **3–0** blind judge wins.\n\n</details>\n\n---\n\n## Quick Start\n\n```bash\ngit clone https://github.com/danzerzine/agy-codemode.git ~/.gemini/config/plugins/codemode\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs doctor\nnode ~/.gemini/config/plugins/codemode/tests/verify-plugin.mjs\nnode ~/.gemini/config/plugins/codemode/tests/benchmark.mjs\n```\n\nMonitor live Desktop file/shell actions or view cumulative token savings:\n\n```bash\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs watch\nnode ~/.gemini/config/plugins/codemode/scripts/cli.mjs stats\n```\n\n---\n\n## License\n\n[MIT](LICENSE)\n",
   "latestReleaseNotes": "## What's New in v2.1.0\n\n### Added\n- **Weekly Trajectory Trace Report (`tools/trace-report.py`)**: Builds a weekly CodeMode usage report from Antigravity CLI conversation databases and logs, skipping temporary eval sessions, comparing consecutive N-day windows, and appending summary JSON lines to `evals/history.jsonl`.\n- **Plugin Sync Script (`scripts/sync-plugin.sh`)**: Helper script for syncing plugin files.\n\n### Changed\n- **Honest Telemetry Naming**: Renamed estimated filtered-output metric to `filteredOutputTokensEstimate` in `scripts/lib/engine.mjs`, `scripts/cli.mjs`, and `tests/verify-plugin.mjs`.\n- **Tool-Choice Rule by Call Count**: Updated `rules/AGENTS.md` to batch based on tool call count (3+ reads/searches or 2+ edits/checks) rather than file count.\n\n### Fixed\n- **Model-Friendly Return Shapes, Sandbox Globals & Host Crash Guard**: Improved return shapes (array-like `grep`/`glob`/`list`, string-like `read`), added sandbox web globals and `require` hints, added host crash guard in `scripts/mcp-server.mjs`, and updated hook/engine handling in `scripts/hooks-handler.mjs` and `scripts/lib/engine.mjs`.\n\n**Full Changelog**: https://github.com/danzerzine/agy-codemode/compare/v2.0.0...v2.1.0\n",
   "securityReport": {
-    "riskTier": "high",
+    "riskTier": "elevated",
     "capabilities": [
       "accesses_gemini_dir",
       "cli_installer_fs",
       "fs_write_workspace",
       "mcp_local_exec",
       "process_spawn",
-      "runs_shell_hooks"
+      "runs_local_hooks"
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 9,
-      "medium": 15,
+      "high": 0,
+      "medium": 24,
       "low": 2
     },
     "findings": [
       {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
         "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"codemode-guard\" executes a shell command on PreToolUse (matcher: ^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$).",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"codemode-guard\" directly invokes a local script on PreToolUse (matcher: ^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$).",
         "file": "hooks.json",
         "line": 17,
         "snippet": "node ./scripts/hooks-handler.mjs pre-tool",
         "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/hooks.json#L17"
       },
       {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
         "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"codemode-guard\" executes a shell command on PostToolUse (matcher: ^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$).",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"codemode-guard\" directly invokes a local script on PostToolUse (matcher: ^(view_file|read_file|write_to_file|replace_file_content|multi_replace_file_content|list_dir|find_by_name|grep_search|run_command|read_url_content|write_file|edit_file|call_mcp_tool|execute|inspect|edit_files|run_checks|git_ops|search|configure|.*codemode_runtime.*|mcp_.*)$).",
         "file": "hooks.json",
         "line": 29,
         "snippet": "node ./scripts/hooks-handler.mjs post-tool",
@@ -177,80 +177,14 @@
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
+        "severity": "medium",
         "layer": "code",
         "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
         "file": "scripts/cli.mjs",
         "line": 21,
         "snippet": "const res = spawnSync(cmd, [\"--version\"], { stdio: \"ignore\" });",
         "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/cli.mjs#L21"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
-        "file": "scripts/lib/mcp-bridge.mjs",
-        "line": 219,
-        "snippet": "this.child = spawn(command, args, { cwd: spawnCwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/mcp-bridge.mjs#L219"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
-        "file": "scripts/lib/tools-builtin.mjs",
-        "line": 1818,
-        "snippet": "const child = spawn(\"git\", gitArgs, { cwd, stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1818"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
-        "file": "scripts/lib/tools-builtin.mjs",
-        "line": 1948,
-        "snippet": "? spawn(process.env.comspec || \"cmd.exe\", [\"/d\", \"/s\", \"/c\", `\"${command}\"`], { cwd, env: childEnv, stdio: [\"ignore\", \"pipe\", \"pipe\"], windowsVerbatimArguments: true, windowsHide: ",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1948"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
-        "file": "scripts/lib/tools-builtin.mjs",
-        "line": 1955,
-        "snippet": ": spawn(\"bash\", [\"--noprofile\", \"--norc\", \"-c\", command], { cwd, env: childEnv, stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1955"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
-        "file": "scripts/lib/tools-builtin.mjs",
-        "line": 2222,
-        "snippet": "child = spawn(\"rg\", args, { stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L2222"
-      },
-      {
-        "id": "CODE_PY_PROCESS_SPAWN",
-        "severity": "high",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process via subprocess or os.system.",
-        "file": "tools/trace-report.py",
-        "line": 141,
-        "snippet": "try: commit = subprocess.run([\"git\", \"-C\", os.path.dirname(__file__), \"rev-parse\", \"--short\", \"HEAD\"], capture_output=True, text=True).stdout.strip()",
-        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/tools/trace-report.py#L141"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -352,6 +286,17 @@
         "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/engine.mjs#L633"
       },
       {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/lib/mcp-bridge.mjs",
+        "line": 219,
+        "snippet": "this.child = spawn(command, args, { cwd: spawnCwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/mcp-bridge.mjs#L219"
+      },
+      {
         "id": "CODE_JS_FS_WRITE",
         "severity": "medium",
         "layer": "code",
@@ -394,6 +339,61 @@
         "line": 598,
         "snippet": "await fsp.unlink(absPath);",
         "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L598"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 1818,
+        "snippet": "const child = spawn(\"git\", gitArgs, { cwd, stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1818"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 1948,
+        "snippet": "? spawn(process.env.comspec || \"cmd.exe\", [\"/d\", \"/s\", \"/c\", `\"${command}\"`], { cwd, env: childEnv, stdio: [\"ignore\", \"pipe\", \"pipe\"], windowsVerbatimArguments: true, windowsHide: ",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1948"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 1955,
+        "snippet": ": spawn(\"bash\", [\"--noprofile\", \"--norc\", \"-c\", command], { cwd, env: childEnv, stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L1955"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/lib/tools-builtin.mjs",
+        "line": 2222,
+        "snippet": "child = spawn(\"rg\", args, { stdio: [\"ignore\", \"pipe\", \"pipe\"] });",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/scripts/lib/tools-builtin.mjs#L2222"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "tools/trace-report.py",
+        "line": 141,
+        "snippet": "try: commit = subprocess.run([\"git\", \"-C\", os.path.dirname(__file__), \"rev-parse\", \"--short\", \"HEAD\"], capture_output=True, text=True).stdout.strip()",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-codemode/blob/2f92e2211604db9a34efdefeb89f05c07bec578c/tools/trace-report.py#L141"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -445,15 +445,15 @@
     {
       "version": "2.1.0",
       "sha": "2f92e2211604db9a34efdefeb89f05c07bec578c",
-      "scannedAt": "2026-12-27T16:01:29.609Z",
-      "riskTier": "high",
+      "scannedAt": "2026-12-28T00:30:08.592Z",
+      "riskTier": "elevated",
       "capabilities": [
         "accesses_gemini_dir",
         "cli_installer_fs",
         "fs_write_workspace",
         "mcp_local_exec",
         "process_spawn",
-        "runs_shell_hooks"
+        "runs_local_hooks"
       ]
     },
     {

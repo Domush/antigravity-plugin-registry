@@ -53,9 +53,9 @@
     "openIssues": 0,
     "pushedAt": "2026-12-19T01:10:13Z"
   },
-  "npmCheckedAt": "2026-12-27T16:10:19.828Z",
-  "scannerVersion": "1.5.0",
-  "scannedAt": "2026-12-27T16:10:19.647Z",
+  "npmCheckedAt": "2026-12-28T00:40:50.941Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T00:40:50.560Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "agy-project-memory",
@@ -117,44 +117,44 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# Agy Project Memory\n\n[![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-blue.svg?style=flat)](./LICENSE)\n[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg?style=flat)](https://www.typescriptlang.org/)\n[![Node.js >= 22.5](https://img.shields.io/badge/Node.js-%3E%3D22.5-339933.svg?style=flat)](https://nodejs.org/)\n[![SQLite FTS5](https://img.shields.io/badge/SQLite-FTS5%20%2B%20WAL-003B57.svg?style=flat)](https://www.sqlite.org/fts5.html)\n[![MCP Apps](https://img.shields.io/badge/MCP%20Apps-SEP--1865-6E56CF.svg?style=flat)](https://github.com/modelcontextprotocol/ext-apps)\n\nPlugin open-source para **Antigravity** que elimina el aislamiento entre chats de un mismo proyecto. Combina hooks (`SessionStart` y `PreInvocation`), un servidor MCP respaldado por SQLite nativo (`node:sqlite`) con búsqueda full-text FTS5 y una **MCP App** interactiva en el panel lateral (`aux_pane`) para compartir decisiones, tareas y entregas entre sesiones.\n\n---\n\n## Características principales\n\n- **Inyección automática en `SessionStart`:** cada nuevo chat recibe un `systemMessage` compacto con el resumen del proyecto, foco actual, recuerdos fijados (`pinned`), decisiones recientes, tareas activas y últimas entregas de otros chats.\n- **Aislamiento estricto por proyecto:** resuelve la identidad del workspace a la raíz del repositorio Git (`.git`) cuando existe, evitando fugas de contexto entre proyectos distintos.\n- **Búsqueda histórica con SQLite FTS5 + BM25:** motor nativo `node:sqlite` (cero compilación C++ / `node-gyp`), modo WAL para concurrencia entre hook y servidor MCP, triggers automáticos y tokenizador `unicode61 remove_diacritics 2` (ignora tildes).\n- **Panel visual en tiempo real (`aux_pane` y `global`):** MCP App autocontenida (React + `vite-plugin-singlefile`) con soporte dinámico de tema claro/oscuro para buscar, fijar, editar o eliminar recuerdos, tareas y entregas, además de adjuntar recuerdos al próximo prompt.\n- **Regla y skill integradas:** `rules/AGENTS.md` y `skills/project-memory/SKILL.md` guían automáticamente a cualquier chat para consultar la memoria antes de asumir detalles y registrar handoffs al concluir un bloque de trabajo.\n\n---\n\n## Arquitectura\n\n### Capas del sistema\n\n| Componente | Ubicación | Responsabilidad |\n| :--- | :--- | :--- |\n| **Core SQLite + FTS5** | `src/core/` | Normalización de workspaces (resolución a raíz Git), migraciones WAL, repositorio CRUD, búsqueda BM25 y formateador compacto con límite de caracteres. |\n| **Hooks (`SessionStart`, `PreInvocation`, `PostToolUse`, `Stop`)** | `hooks.json` + `src/hooks/` | `SessionStart` inyecta contexto inicial; `PreInvocation` sincroniza deltas sin eco (0 tokens si no hubo cambios); `PostToolUse` registra archivos editados (`write_file`/`edit_file`); `Stop` solicita un handoff breve si se editaron ≥ 2 archivos sin resumen. |\n| **Servidor MCP** | `mcp_config.json` + `src/mcp/` | Expone 8 herramientas para el agente, 10 herramientas `app-only` (`visibility: [\"app\"]`) y el recurso `ui://agy-project-memory/app.html`. |\n| **MCP App (UI)** | `ui/` → `dist/ui/index.html` | Interfaz React conectada con `@modelcontextprotocol/ext-apps` (entrypoints `aux_pane` y `global`), con persistencia inmediata vía `app.callServerTool()`. |\n| **Regla y Skill** | `rules/AGENTS.md`, `skills/project-memory/SKILL.md` | Definen el protocolo de lectura, registro de ADRs y cierre limpio de sesiones entre chats. |\n\n### Herramientas MCP para el agente\n\n| Herramienta | Propósito |\n| :--- | :--- |\n| `get_project_context` | Devuelve el estado completo del workspace (resumen, decisiones, tareas y handoffs). |\n| `update_project_state` | Actualiza resumen, foco actual, stack tecnológico y crea/actualiza tareas compartidas. |\n| `save_decision` | Registra una decisión de arquitectura (con `rationale`, `pinned` y soporte para `supersedes_id`). |\n| `save_memory` | Guarda convenciones, notas técnicas, advertencias (`gotcha`) o hitos (`milestone`). |\n| `log_session_handoff` | Registra el resumen de entrega de un chat, archivos tocados, próximos pasos y completa tareas atómicamente. |\n| `search_memory` | Búsqueda full-text FTS5 con ranking BM25, *snippets* y filtro por tipo. |\n| `open_memory_panel` | Abre o refresca el panel visual **Memoria de Proyecto** en el panel lateral (`aux_pane`). |\n| `compact_memory` | Purga actividad expirada (> 24 h), elimina tareas `done` antiguas (> 14 días) y consolida entregas viejas en un hito (`milestone`) conservando las últimas 5 intactas. |\n\n---\n\n## Puesta en marcha\n\n### Requisitos\n\n- **Node.js ≥ 22.5.0** (incluye `node:sqlite` con soporte FTS5 integrado).\n- **npm** (incluido con Node.js).\n- **Antigravity** instalado en el equipo.\n\n### Instalación y ejecución\n\n```bash\ngit clone https://github.com/tcuenca1/agy-project-memory.git\ncd agy-project-memory\nnpm install\nnpm run install:plugin\n```\n\nEl comando `npm run install:plugin` compila el servidor, el hook y el HTML autocontenido de la MCP App, e instala el paquete listo para usar en `~/.gemini/config/plugins/agy-project-memory/`.\n\nOpciones adicionales del instalador:\n\n```bash\n# Vista previa sin escribir en disco\nnode scripts/install.mjs --dry-run\n\n# Instalar como enlace simbólico/junction (útil durante desarrollo local)\nnode scripts/install.mjs --symlink\n\n# Instalar en un directorio personalizado\nnode scripts/install.mjs --target /ruta/personalizada/agy-project-memory\n```\n\n### Pruebas y verificación\n\n```bash\n# Verificación de tipos (servidor + UI)\nnpm run typecheck\n\n# Compilación completa\nnpm run build\n\n# Suite de tests unitarios e integración (SQLite, FTS5, hook SessionStart E2E y MCP)\nnpm test\n```\n\n### Variables de entorno opcionales\n\n| Variable | Uso |\n| :--- | :--- |\n| `AGY_MEMORY_DATA_DIR` | Sobrescribe el directorio donde se guarda `memory.sqlite` (por defecto usa `${PLUGIN_DATA}`). |\n| `AGY_MEMORY_MAX_INJECT_CHARS` | Límite máximo de caracteres del `systemMessage` inyectado en `SessionStart` (por defecto `3200`). |\n| `AGY_MEMORY_APP_HTML` | Ruta a un `index.html` alternativo para iterar la interfaz de la MCP App sin recompilar el servidor. |\n| `AGY_MEMORY_AUTO_HANDOFF` | Activa o desactiva (`false`) el recordatorio automático de handoff en el hook `Stop` (por defecto activado). |\n| `AGY_MEMORY_AUTO_HANDOFF_MIN_FILES` | Mínimo de archivos editados sin handoff para disparar el hook `Stop` (por defecto `2`). |\n\n---\n\n## Estructura del proyecto\n\n```text\nagy-project-memory/\n├── plugin.json                  # Manifiesto oficial del plugin\n├── hooks.json                   # Registro del hook SessionStart\n├── mcp_config.json              # Configuración Stdio del servidor MCP\n├── assets/logo.svg              # Ícono del plugin\n├── rules/AGENTS.md              # Regla activa para todos los chats\n├── skills/project-memory/       # Skill operativa bajo demanda\n├── src/\n│   ├── core/                    # SQLite WAL, FTS5, paths y formateador\n│   ├── hooks/                   # Script ejecutable SessionStart\n│   └── mcp/                     # Servidor MCP y herramientas modelo/app\n├── ui/                          # MCP App en React + Vite singlefile\n├── scripts/install.mjs          # Instalador multiplataforma del plugin\n└── tests/                       # Pruebas de DB, FTS5, hook E2E y MCP\n```\n\n---\n\n## Licencia y autoría\n\nDistribuido bajo licencia **MIT**. Consulta el archivo [LICENSE](./LICENSE) para más detalles.\n\nDesarrollado por **Terry Cuenca** ([@tcuenca1](https://github.com/tcuenca1)).\n",
+  "readmeMarkdown": "# Agy Project Memory\n\n[![License: MIT](https://img.shields.io/badge/Licencia-MIT-blue.svg?style=flat)](./LICENSE)\n[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg?style=flat)](https://www.typescriptlang.org/)\n[![Node.js >= 22.5](https://img.shields.io/badge/Node.js-%3E%3D22.5-339933.svg?style=flat)](https://nodejs.org/)\n[![SQLite FTS5](https://img.shields.io/badge/SQLite-FTS5%20%2B%20WAL-003B57.svg?style=flat)](https://www.sqlite.org/fts5.html)\n[![MCP Apps](https://img.shields.io/badge/MCP%20Apps-SEP--1865-6E56CF.svg?style=flat)](https://github.com/modelcontextprotocol/ext-apps)\n\nOpen-source plugin for **Antigravity** that eliminates the isolation between chats of the same project. It combines hooks (`SessionStart` and `PreInvocation`), a native SQLite-backed MCP server (`node:sqlite`) with FTS5 full-text search, and an interactive **MCP App** in the side panel (`aux_pane`) to share decisions, tasks, and deliverables between sessions.\n\n---\n\n## Main Features\n\n- **Automatic injection into `SessionStart`:** Each new chat receives a compact `systemMessage` with the project summary, current focus, pinned memories (`pinned`), recent decisions, active tasks and latest deliverables from other chats.\n- **Strict isolation per project:** resolves the identity of the workspace to the root of the Git repository (`.git`) when it exists, avoiding context leaks between different projects.\n- **Historical search with SQLite FTS5 + BM25:** native `node:sqlite` engine (zero C++ / `node-gyp` compilation), WAL mode for concurrency between hook and MCP server, automatic triggers and `unicode61 remove_diacritics 2` tokenizer (ignores tildes).\n- **Real-time visual dashboard (`aux_pane` and `global`):** Self-contained MCP App (React + `vite-plugin-singlefile`) with dynamic light/dark theme support to search, pin, edit or delete memories, tasks and deliverables, as well as attach memories to the next prompt.\n- **Integrated rule and skill:** `rules/AGENTS.md` and `skills/project-memory/SKILL.md` automatically guide any chat to consult memory before assuming details and register handoffs when concluding a work block.\n\n---\n\n## Architecture\n\n### System Layers\n\n| Component | Location | Responsibility |\n| :--- | :--- | :--- |\n| **Core SQLite + FTS5** | `src/core/` | Workspace normalization (resolution to Git root), WAL migrations, CRUD repository, BM25 search and compact formatter with character limit. |\n| **Hooks (`SessionStart`, `PreInvocation`, `PostToolUse`, `Stop`)** | `hooks.json` + `src/hooks/` | `SessionStart` injects initial context; `PreInvocation` synchronizes echo-free deltas (0 tokens if no changes); `PostToolUse` records edited files (`write_file`/`edit_file`); `Stop` requests a short handoff if ≥ 2 files were edited without summary. |\n| **MCP Server** | `mcp_config.json` + `src/mcp/` | Exposes 8 tools for the agent, 10 `app-only` (`visibility: [\"app\"]`) tools and the `ui://agy-project-memory/app.html` resource. |\n| **MCP App (UI)** | `ui/` → `dist/ui/index.html` | React interface connected to `@modelcontextprotocol/ext-apps` (entrypoints `aux_pane` and `global`), with immediate persistence via `app.callServerTool()`. |\n| **Rule and Skill** | `rules/AGENTS.md`, `skills/project-memory/SKILL.md` | They define the protocol for reading, registering ADRs and cleanly closing sessions between chats. |\n\n### MCP tools for the agent| Tool | Purpose |\n| :--- | :--- |\n| `get_project_context` | Returns the complete state of the workspace (summary, decisions, tasks and handoffs). |\n| `update_project_state` | Update summary, current focus, technology stack and create/update shared tasks. |\n| `save_decision` | Records an architectural decision (with `rationale`, `pinned`, and `supersedes_id` support). |\n| `save_memory` | Save conventions, technical notes, warnings (`gotcha`) or milestones (`milestone`). |\n| `log_session_handoff` | Record a chat's delivery summary, files touched, next steps, and complete tasks atomically. |\n| `search_memory` | FTS5 full-text search with BM25 ranking, *snippets* and filter by type. |\n| `open_memory_panel` | Open or refresh the **Project Memory** visual panel on the side panel (`aux_pane`). |\n| `compact_memory` | Purge expired activity (> 24 hours), delete old `done` tasks (> 14 days), and consolidate old deliveries into one milestone (`milestone`) keeping the last 5 intact. |\n\n---\n\n## Startup\n\n### Requirements\n\n- **Node.js ≥ 22.5.0** (includes `node:sqlite` with integrated FTS5 support).\n- **npm** (included with Node.js).\n- **Antigravity** installed on the computer.\n\n### Installation and execution```bash\ngit clone https://github.com/tcuenca1/agy-project-memory.git\ncd agy-project-memory\nnpm install\nnpm run install:plugin\n```\nThe `npm run install:plugin` command compiles the MCP App server, hook, and self-contained HTML, and installs the ready-to-use package on `~/.gemini/config/plugins/agy-project-memory/`.\n\nAdditional installer options:```bash\n# Vista previa sin escribir en disco\nnode scripts/install.mjs --dry-run\n\n# Instalar como enlace simbólico/junction (útil durante desarrollo local)\nnode scripts/install.mjs --symlink\n\n# Instalar en un directorio personalizado\nnode scripts/install.mjs --target /ruta/personalizada/agy-project-memory\n```\n\n### Pruebas y verificación\n\n```bash\n# Verificación de tipos (servidor + UI)\nnpm run typecheck\n\n# Compilación completa\nnpm run build\n\n# Suite de tests unitarios e integración (SQLite, FTS5, hook SessionStart E2E y MCP)\nnpm test\n```\n### Optional environment variables\n\n| Variable | Usage |\n| :--- | :--- |\n| `AGY_MEMORY_DATA_DIR` | Overwrites the directory where `memory.sqlite` is saved (by default it uses `${PLUGIN_DATA}`). |\n| `AGY_MEMORY_MAX_INJECT_CHARS` | Maximum character limit of `systemMessage` injected into `SessionStart` (default `3200`). |\n| `AGY_MEMORY_APP_HTML` | Path to an alternative `index.html` to iterate the MCP App interface without rebuilding the server. |\n| `AGY_MEMORY_AUTO_HANDOFF` | Activate or deactivate (`false`) the automatic handoff reminder in the `Stop` hook (activated by default). |\n| `AGY_MEMORY_AUTO_HANDOFF_MIN_FILES` | Minimum number of files edited without handoff to trigger the `Stop` hook (by default `2`). |\n\n---\n\n## Project structure```text\nagy-project-memory/\n├── plugin.json                  # Manifiesto oficial del plugin\n├── hooks.json                   # Registro del hook SessionStart\n├── mcp_config.json              # Configuración Stdio del servidor MCP\n├── assets/logo.svg              # Ícono del plugin\n├── rules/AGENTS.md              # Regla activa para todos los chats\n├── skills/project-memory/       # Skill operativa bajo demanda\n├── src/\n│   ├── core/                    # SQLite WAL, FTS5, paths y formateador\n│   ├── hooks/                   # Script ejecutable SessionStart\n│   └── mcp/                     # Servidor MCP y herramientas modelo/app\n├── ui/                          # MCP App en React + Vite singlefile\n├── scripts/install.mjs          # Instalador multiplataforma del plugin\n└── tests/                       # Pruebas de DB, FTS5, hook E2E y MCP\n```\n---\n\n## License and authorship\n\nDistributed under **MIT** license. See the [LICENSE](./LICENSE) file for details.\n\nDeveloped by **Terry Cuenca** ([@tcuenca1](https://github.com/tcuenca1)).",
   "latestReleaseNotes": "",
   "securityReport": {
-    "riskTier": "high",
+    "riskTier": "elevated",
     "capabilities": [
       "cli_installer_fs",
       "mcp_local_exec",
       "process_spawn",
-      "runs_shell_hooks"
+      "runs_local_hooks"
     ],
     "findingCounts": {
       "critical": 0,
-      "high": 2,
-      "medium": 0,
+      "high": 1,
+      "medium": 1,
       "low": 3
     },
     "findings": [
-      {
-        "id": "HOOK_SHELL_COMMAND",
-        "severity": "high",
-        "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"project-memory-session-start\" executes a shell command on PostToolUse (matcher: write_file|edit_file).",
-        "file": "hooks.json",
-        "line": 23,
-        "snippet": "node ./dist/hooks/post-tool-use.js",
-        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/dcf164a2a1f510ed47c8af46a00cb5bdd5f3de4d/hooks.json#L23"
-      },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
         "severity": "high",
         "layer": "code",
         "capability": "process_spawn",
-        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command.",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
         "file": "scripts/install.mjs",
         "line": 103,
         "snippet": "execSync('npm install --omit=dev --no-audit --no-fund', { cwd: targetDir, stdio: 'inherit', });",
         "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/dcf164a2a1f510ed47c8af46a00cb5bdd5f3de4d/scripts/install.mjs#L103"
+      },
+      {
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
+        "layer": "manifest",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"project-memory-session-start\" directly invokes a local script on PostToolUse (matcher: write_file|edit_file).",
+        "file": "hooks.json",
+        "line": 23,
+        "snippet": "node ./dist/hooks/post-tool-use.js",
+        "githubBlobUrl": "https://github.com/tcuenca1/agy-project-memory/blob/dcf164a2a1f510ed47c8af46a00cb5bdd5f3de4d/hooks.json#L23"
       },
       {
         "id": "CODE_JS_CLI_FS_WRITE",
@@ -195,13 +195,13 @@
     {
       "version": "1.0.0",
       "sha": "dcf164a2a1f510ed47c8af46a00cb5bdd5f3de4d",
-      "scannedAt": "2026-12-27T16:10:19.647Z",
-      "riskTier": "high",
+      "scannedAt": "2026-12-28T00:40:50.560Z",
+      "riskTier": "elevated",
       "capabilities": [
         "cli_installer_fs",
         "mcp_local_exec",
         "process_spawn",
-        "runs_shell_hooks"
+        "runs_local_hooks"
       ]
     },
     {
