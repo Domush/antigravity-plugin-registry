@@ -11,16 +11,16 @@
   },
   "repoUrl": "https://github.com/Fandry96/antigravity-governance",
   "license": "EPL-2.0",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minAppVersion": null,
-  "sha": "4cd93d7d4601dd1ac4344622c0f6319148b09a51",
+  "sha": "81aabd3db6e971ff8a13a79e0dbc326afe65cacf",
   "release": {
     "ref": "main",
-    "sha": "4cd93d7d4601dd1ac4344622c0f6319148b09a51",
-    "tarballUrl": "https://api.github.com/repos/Fandry96/antigravity-governance/tarball/4cd93d7d4601dd1ac4344622c0f6319148b09a51",
-    "contentTreeSha256": "4511ab01fd5c0120b3188a3526962063b0705730d35392fb5bb70287fea7b408",
-    "archiveBytes": 87183,
-    "publishedAt": "2026-12-23T22:29:18Z"
+    "sha": "81aabd3db6e971ff8a13a79e0dbc326afe65cacf",
+    "tarballUrl": "https://api.github.com/repos/Fandry96/antigravity-governance/tarball/81aabd3db6e971ff8a13a79e0dbc326afe65cacf",
+    "contentTreeSha256": "8ee615da1c25601afc36d8fdc7e3fbe415f400ed07d23a3a5d66b0e8eee4eb2e",
+    "archiveBytes": 87759,
+    "publishedAt": "2026-12-28T16:48:58Z"
   },
   "surface": {
     "hasSidebarUi": false,
@@ -45,16 +45,16 @@
     "stars": 2,
     "forks": 1,
     "openIssues": 0,
-    "pushedAt": "2026-12-23T22:29:22Z"
+    "pushedAt": "2026-12-28T16:49:00Z"
   },
-  "npmCheckedAt": "2026-12-28T00:39:45.079Z",
+  "npmCheckedAt": "2026-12-28T18:15:12.206Z",
   "scannerVersion": "1.6.0",
-  "scannedAt": "2026-12-28T00:39:45.079Z",
+  "scannedAt": "2026-12-28T18:15:12.206Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "antigravity-governance",
     "displayName": "Antigravity Governance",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "minAppVersion": null,
     "mcpServers": [],
     "hooks": [
@@ -128,7 +128,7 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# Antigravity Governance (`antigravity-governance`)\n\n**9 deterministic lifecycle hooks, secret gating & redaction, self-accumulating pitfall memory, and a cross-platform offline contract test suite (`v1.0.3`, native Antigravity `hooks.json` named-map schema).**\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)\n[![Antigravity Plugin 1.1.0](https://img.shields.io/badge/Antigravity-Plugin%201.1.0-blue.svg)]()\n\n---\n\n## Why This Exists (Real Agent Failure Modes Prevented)\n\n1. **Secrets entering the prompt (`secret_gate.py`)**: Terminates Turn-0 prompts before model egress when API keys, private PEM headers, unquoted `.env` secrets, or DB URIs are pasted (even past spoofed `</USER_REQUEST>` tags).\n2. **Secrets leaking via tool output (`secret_output_guard.py`)**: Uses `PostToolUse` `overwriteResult` to redact credentials from file reads or command stdout **before the LLM sees them**.\n3. **Edit-to-test hallucination (`session_log.py` + `post_invocation_gate.py`)**: Blocks conversation Stop when source files were edited without a passing verification command—preferring structured `exit_code` fields and positional tool-call attribution so even `agy v1.6.1+` unprefixed `read_file` outputs quoting `\"Command exited with code 0.\"` cannot spoof a passing test run.\n4. **Silently failing hooks (`test_hooks.py`)**: Under Antigravity `agy v1.5.25+` / App `v2.39.0`, crashing or returning `{}` from `PreToolUse` fails open. Every gate enforces strict protojson schemas (`allow` / `deny` / `ask` / `force_ask`) verified on Ubuntu & Windows CI.\n5. **Amnesia across sessions (`inject_context.py` + `pitfall-log`)**: Injects recent `.agents/pitfalls.md` entries into Turn 0 plus hook health/staleness/tool-drift alerts.\n6. **Tool router latency & overfitting (`tool_router.py`)**: Combines local GPU EmbeddingGemma 2 (`127.0.0.1:8082`, ~150ms/turn, zero cloud API key needed) + dense-gated Okapi BM25 + O(1) subagent short-circuiting.\n\n---\n\n## Architecture\n\n| Hook Event | Hook Name | Script | Role |\n|---|---|---|---|\n| `PreToolUse` | `sgl-safety-gate` | [`scripts/sgl_gate.py`](scripts/sgl_gate.py) | Denies lock-file & unverified AST God Node edits; prompts on shallow `rm -rf`, git resets, and credential reads |\n| `PreToolUse` | `mcp-redirect` | [`scripts/mcp_redirect.py`](scripts/mcp_redirect.py) | Soft-nudges raw shell port/zombie/worktree/PDF commands toward structured MCP tools |\n| `PreToolUse` | `skill-open-logger` | [`scripts/skill_open_logger.py`](scripts/skill_open_logger.py) | Logs `SKILL.md` opens to `.agents/logs/skill_opens.jsonl` |\n| `PreInvocation` | `secret-prompt-gate` | [`scripts/secret_gate.py`](scripts/secret_gate.py) | Terminates prompts carrying credentials prior to model egress |\n| `PreInvocation` | `defensive-memory` | [`scripts/inject_context.py`](scripts/inject_context.py) | Injects `.agents/pitfalls.md` + hook health notices on Turn 0 |\n| `PreInvocation` | `tool-router` | [`scripts/tool_router.py`](scripts/tool_router.py) | Hybrid EmbeddingGemma 2 + Okapi BM25 tool/skill recommender |\n| `PostToolUse` | `secret-output-guard` | [`scripts/secret_output_guard.py`](scripts/secret_output_guard.py) | Redacts secrets in tool results via `overwriteResult` |\n| `PostInvocation` | `task-completion-gate` | [`scripts/post_invocation_gate.py`](scripts/post_invocation_gate.py) | Enforces pending checklist completion (loop-capped & `continuationActive`-aware) |\n| `Stop` | `session-logger` | [`scripts/session_log.py`](scripts/session_log.py) | Enforces edit-to-test verification, checks tool-name drift, writes daily log |\n\nAlso included in `scripts/` (`12` total Python modules):\n- [`_hook_io.py`](scripts/_hook_io.py) — Shared per-path `RLock` + cross-process locking, fsync'd atomic writes, bounded JSONL appender, strict exit-code parser, and parallel-order canary.\n- [`verify_claims.py`](scripts/verify_claims.py) — Zero-dependency source-grounded documentation & rule drift CI verifier (`claims`, `forbid`, `derive`, `coverage`; see `examples/sample.claims.json`).\n- [`mcp_usage_report.py`](scripts/mcp_usage_report.py) — Telemetry analyzer across transcripts for MCP & skill ROI.\n\n> **Schema note**: `hooks.json` uses the native Antigravity named-map hook schema (validated by `agy plugin validate --strict` and CI). CI runs `detect-secrets-hook` (chunked), manifest/hooks validation, and positive+negative `verify_claims.py` checks on Ubuntu & Windows.\n\n---\n\n## Install & Verify\n\n### Install as an Antigravity Plugin\n```bash\nagy plugin install https://github.com/Fandry96/antigravity-governance.git\n# Or validate locally:\nagy plugin validate ./antigravity-governance\n```\n\n### Run Offline Test Suites\n```bash\npip install numpy==2.5.5 detect-secrets==1.5.0\npython tests/test_hooks.py\npython tests/test_hooks.py --canary\npython scripts/verify_claims.py examples/sample.claims.json\n```\n\n### Environment Variables\n| Variable | Default | Purpose |\n|---|---|---|\n| `AGY_WORKSPACE_ROOT` | Auto-detected (`.agents` / `cwd`) | Override target workspace root |\n| `K3_TOOL_ROUTER` | `active` (`off` \\| `probe` \\| `active`) | Control Turn-0 tool router injection |\n| `K3_EMBED_URL` | `http://127.0.0.1:8082/v1/embeddings` | Local EmbeddingGemma 2 endpoint |\n\n---\n\n## License\n\nMIT License — see [LICENSE](LICENSE).\n",
+  "readmeMarkdown": "# Antigravity Governance (`antigravity-governance`)\n\n**9 deterministic lifecycle hooks, secret gating & redaction, self-accumulating pitfall memory, and a cross-platform offline contract test suite (`v1.0.4`, native Antigravity `hooks.json` named-map schema).**\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)\n[![Antigravity Plugin 1.1.0](https://img.shields.io/badge/Antigravity-Plugin%201.1.0-blue.svg)]()\n\n---\n\n## Why This Exists (Real Agent Failure Modes Prevented)\n\n1. **Secrets entering the prompt (`secret_gate.py`)**: Terminates Turn-0 prompts before model egress when API keys, private PEM headers, unquoted `.env` secrets, or DB URIs are pasted (even past spoofed `</USER_REQUEST>` tags).\n2. **Secrets leaking via tool output (`secret_output_guard.py`)**: Uses `PostToolUse` `overwriteResult` to redact credentials from file reads or command stdout **before the LLM sees them**.\n3. **Edit-to-test hallucination (`session_log.py` + `post_invocation_gate.py`)**: Blocks conversation Stop when source files were edited without a passing verification command—preferring structured `exit_code` fields and positional tool-call attribution so even `agy v1.6.1+` unprefixed `read_file` outputs quoting `\"Command exited with code 0.\"` cannot spoof a passing test run.\n4. **Silently failing hooks (`test_hooks.py`)**: Under Antigravity `agy v1.5.25+` / App `v2.39.0`, crashing or returning `{}` from `PreToolUse` fails open. Every gate enforces strict protojson schemas (`allow` / `deny` / `ask` / `force_ask`) verified on Ubuntu & Windows CI.\n5. **Amnesia across sessions (`inject_context.py` + `pitfall-log`)**: Injects recent `.agents/pitfalls.md` entries into Turn 0 plus hook health/staleness/tool-drift alerts.\n6. **Tool router latency & overfitting (`tool_router.py`)**: Combines local GPU EmbeddingGemma 2 (`127.0.0.1:8082`, ~150ms/turn, zero cloud API key needed) + dense-gated Okapi BM25 + O(1) subagent short-circuiting.\n\n---\n\n## Architecture\n\n| Hook Event | Hook Name | Script | Role |\n|---|---|---|---|\n| `PreToolUse` | `sgl-safety-gate` | [`scripts/sgl_gate.py`](scripts/sgl_gate.py) | Denies lock-file & unverified AST God Node edits; prompts on shallow `rm -rf`, git resets, and credential reads |\n| `PreToolUse` | `mcp-redirect` | [`scripts/mcp_redirect.py`](scripts/mcp_redirect.py) | Soft-nudges raw shell port/zombie/worktree/PDF commands toward structured MCP tools |\n| `PreToolUse` | `skill-open-logger` | [`scripts/skill_open_logger.py`](scripts/skill_open_logger.py) | Logs `SKILL.md` opens to `.agents/logs/skill_opens.jsonl` |\n| `PreInvocation` | `secret-prompt-gate` | [`scripts/secret_gate.py`](scripts/secret_gate.py) | Terminates prompts carrying credentials prior to model egress |\n| `PreInvocation` | `defensive-memory` | [`scripts/inject_context.py`](scripts/inject_context.py) | Injects `.agents/pitfalls.md` + hook health notices on Turn 0 |\n| `PreInvocation` | `tool-router` | [`scripts/tool_router.py`](scripts/tool_router.py) | Hybrid EmbeddingGemma 2 + Okapi BM25 tool/skill recommender |\n| `PostToolUse` | `secret-output-guard` | [`scripts/secret_output_guard.py`](scripts/secret_output_guard.py) | Redacts secrets in tool results via `overwriteResult` |\n| `PostInvocation` | `task-completion-gate` | [`scripts/post_invocation_gate.py`](scripts/post_invocation_gate.py) | Enforces pending checklist completion (loop-capped & `continuationActive`-aware) |\n| `Stop` | `session-logger` | [`scripts/session_log.py`](scripts/session_log.py) | Enforces edit-to-test verification, checks tool-name drift, writes daily log |\n\nAlso included in `scripts/` (`12` total Python modules):\n- [`_hook_io.py`](scripts/_hook_io.py) — Shared per-path `RLock` + cross-process locking, fsync'd atomic writes, bounded JSONL appender, strict exit-code parser, and parallel-order canary.\n- [`verify_claims.py`](scripts/verify_claims.py) — Zero-dependency source-grounded documentation & rule drift CI verifier (`claims`, `forbid`, `derive`, `coverage`; see `examples/sample.claims.json`).\n- [`mcp_usage_report.py`](scripts/mcp_usage_report.py) — Telemetry analyzer across transcripts for MCP & skill ROI.\n\n> **Schema note**: `hooks.json` uses the native Antigravity named-map hook schema (validated by `agy plugin validate --strict` and CI). CI runs `detect-secrets-hook` (chunked), manifest/hooks validation, and positive+negative `verify_claims.py` checks on Ubuntu & Windows.\n\n---\n\n## Install & Verify\n\n### Install as an Antigravity Plugin\n```bash\nagy plugin install https://github.com/Fandry96/antigravity-governance.git\n# Or validate locally:\nagy plugin validate ./antigravity-governance\n```\n\n### Run Offline Test Suites\n```bash\npip install numpy==2.5.5 detect-secrets==1.5.0\npython tests/test_hooks.py\npython tests/test_hooks.py --canary\npython scripts/verify_claims.py examples/sample.claims.json\n```\n\n### Environment Variables\n| Variable | Default | Purpose |\n|---|---|---|\n| `AGY_WORKSPACE_ROOT` | Auto-detected (`.agents` / `cwd`) | Override target workspace root |\n| `K3_TOOL_ROUTER` | `active` (`off` \\| `probe` \\| `active`) | Control Turn-0 tool router injection |\n| `K3_EMBED_URL` | `http://127.0.0.1:8082/v1/embeddings` | Local EmbeddingGemma 2 endpoint |\n\n---\n\n## License\n\nMIT License — see [LICENSE](LICENSE).\n",
   "latestReleaseNotes": "",
   "securityReport": {
     "riskTier": "elevated",
@@ -155,7 +155,7 @@
         "file": "hooks.json",
         "line": 9,
         "snippet": "python scripts/sgl_gate.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L9"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/hooks.json#L9"
       },
       {
         "id": "HOOK_LOCAL_SCRIPT",
@@ -166,7 +166,7 @@
         "file": "hooks.json",
         "line": 23,
         "snippet": "python scripts/mcp_redirect.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L23"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/hooks.json#L23"
       },
       {
         "id": "HOOK_LOCAL_SCRIPT",
@@ -177,7 +177,7 @@
         "file": "hooks.json",
         "line": 37,
         "snippet": "python scripts/skill_open_logger.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L37"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/hooks.json#L37"
       },
       {
         "id": "HOOK_LOCAL_SCRIPT",
@@ -188,7 +188,7 @@
         "file": "hooks.json",
         "line": 78,
         "snippet": "python scripts/secret_output_guard.py",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/hooks.json#L78"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/hooks.json#L78"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -199,7 +199,7 @@
         "file": "scripts/_hook_io.py",
         "line": 207,
         "snippet": "with open(lock_path, \"xb\") as init_fh:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L207"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/_hook_io.py#L207"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -210,7 +210,7 @@
         "file": "scripts/_hook_io.py",
         "line": 214,
         "snippet": "fh = open(lock_path, \"r+b\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L214"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/_hook_io.py#L214"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -221,7 +221,7 @@
         "file": "scripts/_hook_io.py",
         "line": 258,
         "snippet": "with open(tmp, \"w\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L258"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/_hook_io.py#L258"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -232,7 +232,7 @@
         "file": "scripts/_hook_io.py",
         "line": 300,
         "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/_hook_io.py#L300"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/_hook_io.py#L300"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -243,7 +243,7 @@
         "file": "scripts/inject_context.py",
         "line": 66,
         "snippet": "path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/inject_context.py#L66"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/inject_context.py#L66"
       },
       {
         "id": "CODE_PY_PROCESS_SPAWN",
@@ -254,7 +254,7 @@
         "file": "scripts/inject_context.py",
         "line": 559,
         "snippet": "proc = subprocess.run( [sys.executable, str(canary_script), \"--canary\", \"--update-heartbeat\"], capture_output=True, text=True, timeout=3.5, env=canary_env, )",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/inject_context.py#L559"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/inject_context.py#L559"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -265,7 +265,7 @@
         "file": "scripts/mcp_redirect.py",
         "line": 34,
         "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/mcp_redirect.py#L34"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/mcp_redirect.py#L34"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -276,7 +276,7 @@
         "file": "scripts/post_invocation_gate.py",
         "line": 45,
         "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/post_invocation_gate.py#L45"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/post_invocation_gate.py#L45"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -287,7 +287,7 @@
         "file": "scripts/post_invocation_gate.py",
         "line": 58,
         "snippet": "path.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/post_invocation_gate.py#L58"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/post_invocation_gate.py#L58"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -298,7 +298,7 @@
         "file": "scripts/secret_gate.py",
         "line": 572,
         "snippet": "probe_file.write_text(json.dumps({**cfg, \"remaining\": rem - 1}), encoding=\"utf-8\") if rem > 1 else probe_file.unlink(missing_ok=True)",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/secret_gate.py#L572"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/secret_gate.py#L572"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -309,7 +309,7 @@
         "file": "scripts/secret_gate.py",
         "line": 578,
         "snippet": "receipt.write_text( json.dumps({\"conversationId\": conv_id, \"payload_keys\": sorted(payload.keys()), \"returned\": resp}, indent=2), encoding=\"utf-8\", )",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/secret_gate.py#L578"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/secret_gate.py#L578"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -320,7 +320,7 @@
         "file": "scripts/session_log.py",
         "line": 142,
         "snippet": "tmp.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L142"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/session_log.py#L142"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -331,7 +331,7 @@
         "file": "scripts/session_log.py",
         "line": 146,
         "snippet": "path.write_text(json.dumps(data, indent=2), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L146"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/session_log.py#L146"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -342,7 +342,7 @@
         "file": "scripts/session_log.py",
         "line": 533,
         "snippet": "log_file.write_text(f\"# Daily Log — {date_str}\\n\\n\", encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L533"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/session_log.py#L533"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -353,7 +353,7 @@
         "file": "scripts/session_log.py",
         "line": 539,
         "snippet": "with open(log_file, \"a\", encoding=\"utf-8\", newline=\"\\n\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L539"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/session_log.py#L539"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -364,7 +364,7 @@
         "file": "scripts/sgl_gate.py",
         "line": 51,
         "snippet": "tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L51"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/sgl_gate.py#L51"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -375,7 +375,7 @@
         "file": "scripts/sgl_gate.py",
         "line": 55,
         "snippet": "path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L55"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/sgl_gate.py#L55"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -386,7 +386,7 @@
         "file": "scripts/sgl_gate.py",
         "line": 144,
         "snippet": "with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L144"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/sgl_gate.py#L144"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -397,7 +397,7 @@
         "file": "scripts/sgl_gate.py",
         "line": 197,
         "snippet": "with open(path, \"r\", encoding=\"utf-8\", errors=\"replace\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L197"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/sgl_gate.py#L197"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -408,7 +408,7 @@
         "file": "scripts/sgl_gate.py",
         "line": 230,
         "snippet": "with open(tp, \"rb\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/sgl_gate.py#L230"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/sgl_gate.py#L230"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -419,7 +419,7 @@
         "file": "scripts/skill_open_logger.py",
         "line": 30,
         "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/skill_open_logger.py#L30"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/skill_open_logger.py#L30"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -430,7 +430,7 @@
         "file": "scripts/tool_router.py",
         "line": 59,
         "snippet": "with open(p, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/tool_router.py#L59"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/tool_router.py#L59"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -441,7 +441,7 @@
         "file": "scripts/tool_router.py",
         "line": 306,
         "snippet": "with urllib.request.urlopen(req, timeout=t) as resp:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/tool_router.py#L306"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/tool_router.py#L306"
       },
       {
         "id": "CODE_PY_NETWORK",
@@ -452,7 +452,7 @@
         "file": "scripts/tool_router.py",
         "line": 327,
         "snippet": "with urllib.request.urlopen(req, timeout=t) as resp:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/tool_router.py#L327"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/tool_router.py#L327"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -463,7 +463,7 @@
         "file": "skills/pitfall-log/scripts/inject_pitfalls.py",
         "line": 106,
         "snippet": "path.write_text(HEADER, encoding=\"utf-8\")",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/skills/pitfall-log/scripts/inject_pitfalls.py#L106"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/skills/pitfall-log/scripts/inject_pitfalls.py#L106"
       },
       {
         "id": "CODE_PY_FS_WRITE",
@@ -474,7 +474,7 @@
         "file": "skills/pitfall-log/scripts/inject_pitfalls.py",
         "line": 128,
         "snippet": "with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as f:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/skills/pitfall-log/scripts/inject_pitfalls.py#L128"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/skills/pitfall-log/scripts/inject_pitfalls.py#L128"
       },
       {
         "id": "CODE_GEMINI_DATA_ACCESS",
@@ -485,11 +485,24 @@
         "file": "scripts/session_log.py",
         "line": 162,
         "snippet": "if \".gemini/antigravity/artifacts\" in norm_target and \"/../\" not in norm_target:",
-        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/4cd93d7d4601dd1ac4344622c0f6319148b09a51/scripts/session_log.py#L162"
+        "githubBlobUrl": "https://github.com/Fandry96/antigravity-governance/blob/81aabd3db6e971ff8a13a79e0dbc326afe65cacf/scripts/session_log.py#L162"
       }
     ]
   },
   "history": [
+    {
+      "version": "1.0.4",
+      "sha": "81aabd3db6e971ff8a13a79e0dbc326afe65cacf",
+      "scannedAt": "2026-12-28T18:15:12.206Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "fs_write_workspace",
+        "network_outbound",
+        "process_spawn",
+        "runs_local_hooks"
+      ]
+    },
     {
       "version": "1.0.3",
       "sha": "4cd93d7d4601dd1ac4344622c0f6319148b09a51",

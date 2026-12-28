@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 2,
+  "id": "27painter/dsh-nx",
+  "name": "dsh-nx",
+  "pluginName": "dsh-nx",
+  "summary": "Drive Siemens NX (12, 2406, 2506, 2512) with 16 typed MCP tools, log-judged run-journal execution, and .prt geometry verification.",
+  "iconUrl": "https://raw.githubusercontent.com/27painter/dsh-nx/57ef9233813a52ba7363d4e8554b04124a2cc4a9/assets/icon.png",
+  "author": {
+    "login": "27painter",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/286306552?v=4",
+    "url": "https://github.com/27painter"
+  },
+  "repoUrl": "https://github.com/27painter/dsh-nx",
+  "license": "MIT",
+  "version": "1.6.2",
+  "minAppVersion": null,
+  "sha": "57ef9233813a52ba7363d4e8554b04124a2cc4a9",
+  "release": {
+    "ref": "v1.6.2",
+    "sha": "57ef9233813a52ba7363d4e8554b04124a2cc4a9",
+    "tarballUrl": "https://api.github.com/repos/27painter/dsh-nx/tarball/57ef9233813a52ba7363d4e8554b04124a2cc4a9",
+    "contentTreeSha256": "c579a1d85d9f949dcf4d034d18c58e7b2d731818a0704d40185034f0be49ad77",
+    "archiveBytes": 211276,
+    "publishedAt": "2026-12-28T15:16:51Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "mcp_stdio"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "siemens-nx",
+    "ug-nx",
+    "nxopen",
+    "cad",
+    "step",
+    "mcp",
+    "windows",
+    "antigravity",
+    "antigravity-skill",
+    "deepseek-harness"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 4,
+    "forks": 1,
+    "openIssues": 1,
+    "pushedAt": "2026-12-28T15:26:59Z"
+  },
+  "npmCheckedAt": "2026-12-28T18:15:01.456Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T18:15:01.259Z",
+  "manifest": {
+    "manifestPath": ".antigravity-plugin/plugin.json",
+    "name": "dsh-nx",
+    "displayName": "dsh-nx",
+    "version": "1.6.2",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "nx",
+        "runtimeName": "dsh-nx_nx",
+        "transport": "stdio",
+        "command": "node",
+        "args": [
+          "${PLUGIN_ROOT}/bin/dsh-nx.mjs",
+          "serve",
+          "--ensure-bridge"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [
+      "dsh-nx_nx"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# dsh-nx\n\nEnglish | [中文](README.zh.md)\n\n[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)\n[![npm](https://img.shields.io/npm/v/dsh-nx?logo=npm)](https://www.npmjs.com/package/dsh-nx)\n[![awesome-dsh-plugin](https://img.shields.io/static/v1?label=awesome-dsh-plugin&message=listed&color=blue)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)\n\n> Other NX MCP servers tell the agent what to do. **dsh-nx tells it whether it actually worked.**\n\nDrive Siemens NX **2406, 2506 and 2512** from a DeepSeek Harness agent — and **NX 12** as well, the release\nthe upstream bridge cannot reach at all, because it needs Python 3.10+ and NX 12 embeds 3.6.1.\n\nNXOpen runs inside NX, so automation means starting a batch NX and running a journal inside it. This\nrepository is that runtime: one codebase across the three releases, an executor that reports whether\nthe journal did what it was asked, a probe that keeps the releases apart — and, since 1.3.0, a way to\n**read the part back**: open it in NX, measure it, and compare against what you expected.\n\n## What was missing, and what this adds\n\n| capability | before | here |\n|---|---|---|\n| know whether a run **worked** | `run_journal.exe` returns `0` for a journal that swallowed its own exception | `run-journal`: verdict from the log, process-tree kill on timeout, JSON with the reasons |\n| one runtime across **2406, 2506, 2512 and 12** | the upstream bridge requires Python 3.10+, so NX 12 is out of reach and every release needs its own setup | 1,785 lines ported down to 3.6.1 and shimmed forward; one codebase, 16 tools on all three |\n| know **which NX** is on the machine | read the registry, or guess | `probe.py`: every install, its interpreter, and a `verified` / `expected` label |\n| **install** it | clone, venv, junctions, `NX_HOME`, licence dirs, by hand | `install.ps1` + `doctor`, which names the one thing that is wrong |\n| NXOpen knowledge for an agent | a skill pinned to NX 12, with the release baked into the text | same skill, patched at install time with per-release Python guidance and version-gated checks (`--python-version`) |\n\nThe first two rows are the reason this exists. The other three are what makes it usable on a real\nmachine rather than in a demo.\n\n## Installing\n\nNX is neither installed nor modified. `install.ps1` builds a venv for the sidecar, fetches the pinned\nskill, and junctions it in.\n\n```powershell\nnpm install -g dsh-nx       # puts `dsh-nx` on PATH\ndsh-nx install              # [1/5] python  [2/5] venv-nx  [3/5] skill  [4/5] NX_HOME  [5/5] junctions\ndsh-nx doctor               # read-only; exit 1 when something is missing\n```\n\nFrom a checkout instead, when you want to read or change the code:\n\n```powershell\ngit clone https://github.com/27painter/dsh-nx\ncd dsh-nx\nnpm install -g .\ndsh-nx install\n```\n\n`dsh-nx install` is a thin wrapper around `install.ps1`; run the script directly to see its output:\n\n```powershell\n.\\install.ps1\n.\\install.ps1 -BaseDir \"E:\\cad\"             # different location (reuses an existing venv)\n.\\install.ps1 -Check                        # read-only; exit 1 when something is missing\n```\n\nThe npm package carries the CLI and the installer, not a prebuilt NX sidecar: the first `dsh-nx install`\nstill builds the venv and fetches the pinned skill.\n\n### Before you start\n\n- **You do not need to open NX, and opening it does not help.** Every route starts its own batch NX\n  through `run_journal.exe`; an NX window you already have open cannot be driven, because NXOpen runs\n  inside the process. The window is not reused and not seen.\n  This is the opposite of [`dsh-sw-cad`](https://github.com/27painter/dsh-sw-cad), which drives\n  AutoCAD and SolidWorks over COM and therefore *does* want the application already open.\n- `NX_HOME` should point at the install you mean — `dsh-nx doctor` prints which one it picked and why.\n- **A free licence seat.** A batch NX takes one for as long as it runs. Whether an open NX window also\n  holds one depends on your licence; if runs stop at `failed to initialize UFUN 948792`, close it and\n  retry before suspecting anything else.\n- **A writable workdir** (`-w`), since the default is the journal's own folder — read-only when the\n  bundle is loaded out of a profile junction.\n\n### The check that matters\n\nA cube, a volume, a verdict. If this prints `OK`, NXOpen did real geometry on this machine — which is\nthe claim everything else rests on:\n\n```powershell\ndsh-nx run-journal examples\\quickcheck.py --expect QUICKCHECK_OK -w D:\\nx-work\n```\n\n```\nCUBE_EDGE=50.0\nVOLUME=125000.000\nQUICKCHECK_OK\n[dsh-nx] OK  10.8s\n```\n\nIt builds a 50 mm block, asks `MeasureManager` for the volume, and fails the run if the number is not\n125000 mm³. About 20 s cold (NX has to start) and 11 s warm. `examples/smoke.py` is the same check\nwithout the geometry, for when you only want to know whether NX starts at all.\n\nAt this point the **skill** works. The **MCP tools** also need the plugin row below.\n\n### The plugin row\n\nAdd the plugin and run one command to install the venv, skill, patches, and junctions:\n\n```powershell\ndsh plugin --profile desktop add dsh-nx\ndsh-nx setup\ndsh-nx doctor\n```\n\nManual steps (used when developing from a local checkout):\n`dsh plugin --profile desktop add link:<path>`, then `\"dsh-nx\": \"link:D:/path/to/dsh-nx\"` in `dependencies`\nand `\"dsh-nx\"` in `dsh.profile.bundles`. No `node_modules` shim is needed: `lib/mcp-client.mjs` resolves the\nrunning host's `@deepseek-ai/dsh-mcp-client` from `DSH_INSTALL_DIR` (including the copy inside `app.asar` of a\npackaged desktop build), and only accepts a locally installed copy at `>= 0.3.0-rc.1`.\n\nVerbatim upstream manual install instructions (for troubleshooting only) are archived in\n[`docs/upstream-install.md`](docs/upstream-install.md).\n\n### Codex and Antigravity plugins\n\n`dsh-nx` also ships native plugin manifests for **Codex** (`.codex-plugin/plugin.json`, `.mcp.json`,\n`hooks/hooks.json`, `.agents/plugins/marketplace.json`) and **Antigravity** (`.antigravity-plugin/plugin.json`,\n`mcp_config.json`, root `hooks.json`, `scripts/antigravity-preflight.mjs`). Both expose the 16 `nx_*`\ntools via `dsh-nx serve --ensure-bridge`:\n\n- **First connection cold-starts the batch NX bridge (~60 s)** (`startup_timeout_sec: 300` in Codex;\n  `timeoutSeconds: 600` in Antigravity). Subsequent connections reuse the running bridge.\n- **SessionStart preflight**: Codex runs `dsh-nx doctor --plugin --soft`; Antigravity runs\n  `node ./scripts/antigravity-preflight.mjs` (exits `0` silently when healthy, or injects a setup hint\n  when pieces are missing).\n- **Antigravity notes**: Antigravity reads `mcp_config.json` and root `hooks.json` and ignores `.mcp.json`.\n  Because this multi-host repository also ships Codex manifests, validate with non-strict `agy plugin validate ./`.\n- **Do not open NX manually**: `serve --ensure-bridge` starts its own batch NX session.\n\n## Status\n\nEverything below is scoped by this table.\n\n| | state |\n|---|---|\n| NX 2406 (2406.1700, CPython 3.10) | **the reference release.** 16 tools, the skill, `run-journal`, and all four worked examples end to end |\n| NX 2506 / 2512 (CPython 3.12) | **verified on NX 2512.1700** (CPython 3.12.11): `examples/a_model.py` built end-to-end (`bodies=1`, `VOLUME=76223.097 mm³`, `MODEL_DONE`, [#1](https://github.com/27painter/dsh-nx/issues/1)); probe labels 3.12 `verified` |\n| NX 12 (12.0.0.27, CPython 3.6.1) | 16 tools, the skill and `run-journal` on a real part; the worked examples were not re-run here |\n| the 16 MCP tools | modelling and export only — **no Drafting**: no view projection, dimension, title block, GB frame or PDF |\n| driving an NX window you already have open | **not possible**, by design of NXOpen |\n| the package on npm | published — `npm install -g dsh-nx` gives the CLI and the installer; the NX sidecar is still built locally on first run |\n\nIf you need a drawing out of NX, that is a journal job whichever route you take — the tools cannot do\nit, and this README does not claim otherwise.\n\n## Why it exists\n\nTwo constraints shape every decision here:\n\n**NXOpen runs inside NX.** No COM server, no out-of-process handle, no way for an agent to attach to\nthe NX you have open. The options are \"start our own batch NX\" or \"run the journal by hand\"; every\nroute here takes the first one, which is also why NX is busy while the resident bridge is up.\n\n**NX releases do not share a Python.** 2406 embeds CPython 3.10, 2506 and 2512 embed 3.12, and 12 — still in\nservice — embeds 3.6.1. Writing for the newest leaves the oldest with no automation path, which is the\nstate the upstream bridge is in. This port is written against 3.6.1 and shims forward, so 2406, 2506\nand 2512 execute the same code with the shims inert, and NX 12 runs it too.\n\n## What is in the box\n\n| path | lines | what it is |\n|---|---|---|\n| `nxsrc/` | 3,030 (30 files) | the bridge that runs *inside* NX — ported, see [What it builds on](#what-it-builds-on) |\n| `nxsrc/nx_mcp/nx_bridge.py` + `bridge.py` | 766 + 872 | the ported core: session, JSON-RPC over loopback, 16 tool implementations |\n| `lib/run-journal.mjs` | 411 | the executor: resolve NX, run, judge, kill |\n| `lib/probe.py` | 243 | finds every NX install and labels what each one can do |\n| `bin/dsh-nx.mjs` | — | `setup` / `install` / `doctor` / `where` / `serve` / `run-journal` / `verify` / `deliver` / `mode` / `bridge-start` / `bridge-stop` / `version` |\n| `lib/capture.mjs` | 74 | runs a child through a file descriptor instead of a pipe |\n| `lib/nx-root.mjs` + `lib/paths.mjs` | 77 + 71 | one resolver for \"which NX\", and the layout defaults |\n| `install.ps1` + `patches/nxopen-journal/` | — | venv, the pinned skill, idempotent release-awareness patches, the junctions, `NX_HOME` |\n| `.codex-plugin/` + `.antigravity-plugin/` + `scripts/` | — | Codex & Antigravity plugin manifests, `mcp_config.json`/`.mcp.json`, SessionStart preflight hooks, `assets/` icons |\n| `lib/verify_journal.py` + `lib/verify.mjs` | 205 + 227 | opens a `.prt` inside NX and reports bodies, faces, volume, mass and bounding box; `verify` compares them with `--expect-*` |\n| `lib/deliver.mjs` + `lib/deliver-upstream.mjs` | — | thin shell delegating STEP/PDF/DXF/DWG/model/review checks to pinned `cad-deliver-mcp==1.0.1`, plus NX STL extension checks (`stl.*`) |\n| `lib/standards.json` | — | the **part-attribute** half-delivery value table `verify --profile half` judges against (mirrors `cad-deliver-mcp==1.0.1` `src/cad_deliver/standards.json`, pinned in `lib/upstream.json`) |\n| `examples/` | 4 journals | a volume check, a smoke test, a part, and a GB A3 drawing of that part |\n\nOriginal code in `bin/`, `lib/` and `install.ps1`: 2174 lines.\n\n## Three ways to drive NX\n\n| route | mechanism | use it when |\n|---|---|---|\n| **skill** (default) | the agent writes NXOpen Python; `run-journal` executes it | anything the agent has to compose: modelling, drafting, FEA, motion |\n| **`run-journal`** | one journal in, one verdict out | you already have a journal and want to know whether it worked |\n| **16 MCP tools** (opt-in) | typed calls against a resident batch NX | many small calls on one part, where the ~60 s cold start would dominate |\n\nThe skill is on by default because it holds no NX. The tools are off because booting dsh should not\nwait for a CAD application.\n\n```\n  agent ──writes──▶ journal.py ──run-journal──▶ run_journal.exe ──▶ batch NX ──▶ .prt / .pdf / .stp\n                        │                             │\n                        │                             └── verdict from the log, not the exit code\n                        └── check_journal.py first (3.6 subset, runs on any release)\n\n  agent ──nx_* tools──▶ dsh-nx plugin ──stdio──▶ sidecar (venv-nx) ──loopback──▶ batch NX\n```\n\n## Context cost\n\nTool schemas are paid for before the first request, so keeping the catalog compact matters. Measured on\nthe `tools/list` JSON-RPC response on the wire (`cl100k_base` tokenizer):\n\n| configuration | tools | wire bytes | tokens |\n|---|---:|---:|---:|\n| default (`NX_ENABLE_MCP` unset) | 0 | 0 B | **0** |\n| opt-in (`NX_ENABLE_MCP=1`, before `structured_output=False`) | 16 | 14,524 B | 3,364 |\n| opt-in (`NX_ENABLE_MCP=1`, current) | 16 | 5,292 B | **1,216** (−64%) |\n\nTwo deliberate choices:\n\n- **Default cost is 0.** The MCP row stays off unless `NX_ENABLE_MCP=1` is set, so users on the skill\n  or `run-journal` routes pay no tool-schema tokens at all.\n- **No discovery wrapper (`search_tools` / `call_tool`).** With 16 tools, hiding them behind discovery\n  would add an extra tool round-trip and another failure layer to save only ~500–700 tokens. That\n  trade-off will be revisited if the tool surface grows past 30 tools.\n\n`node test/serve-handshake.mjs` (which runs in CI without NX) enforces the 16-tool surface, zero\n`outputSchema` bloat, and the wire-size / token budget.\n\n## Worked examples\n\n| journal | what it proves | success token |\n|---|---|---|\n| `examples/quickcheck.py` | NXOpen did geometry: a 50 mm block whose measured volume is 125000 mm³ | `QUICKCHECK_OK` |\n| `examples/smoke.py` | the machine can run a journal at all | `SMOKE_OK` |\n| `examples/a_model.py` | a full part — boss, bore, keyway, pocket, holes — with body-count assertions per step | `MODEL_DONE` |\n| `examples/b_drawing.py` | GB A3 drawing of that part: three views at 2:1, 12 dimensions, frame, title block, PDF | `DRAWING_PRODUCTS_OK` |\n\n```powershell\ndsh-nx run-journal examples\\quickcheck.py --expect QUICKCHECK_OK -w D:\\nx-work\ndsh-nx run-journal examples\\a_model.py --expect MODEL_DONE -w D:\\nx-work\ndsh-nx run-journal examples\\b_drawing.py --expect DRAWING_PRODUCTS_OK -w D:\\nx-work --allow-traceback\n```\n\n[`examples/README.md`](examples/README.md) lists what each one needs: a licence seat, a writable\nworkdir, and for the drawing one, the part from the previous step.\n\n## `run-journal`\n\n```powershell\ndsh-nx run-journal .\\part.py                       # workdir = the journal's folder\ndsh-nx run-journal .\\part.py -w .\\build -t 900     # explicit workdir (--workdir / --cwd) and timeout (default 600 s)\ndsh-nx run-journal .\\part.py --expect DRAWING_OK   # require a token in the output\ndsh-nx run-journal .\\part.py --allow-traceback     # the journal catches and logs exceptions\ndsh-nx run-journal .\\part.py --log run1.log        # a different log file\ndsh-nx run-journal .\\part.py --json                # machine-readable verdict\ndsh-nx run-journal .\\part.py --no-kill             # on timeout, leave NX running\ndsh-nx run-journal .\\part.py --kill-grace 5        # seconds the tree gets to die (default 2)\ndsh-nx run-journal .\\part.py --print-command       # show the command and env, run nothing\n```\n\n**Why the verdict is not the exit code.** `run_journal.exe` returns `0` for a journal that caught its\nown exception, and `0xC0000409` for a clean shutdown. Neither number means what a caller wants, so the\nlog decides:\n\n| signal | verdict |\n|---|---|\n| `General Fault Exception`, `failed to initialize UFUN`, `FATAL ERROR`, `_FAIL`, `BRIDGE_FAIL` | fail |\n| traceback **and** a non-clean exit | `uncaught exception (exit N)` — `--allow-traceback` does not forgive this |\n| traceback **and** a clean exit | fail by default, **warning** with `--allow-traceback` |\n| `--expect TOKEN` not found | fail |\n| exit code outside `0` / `0xC0000409` | fail, unless a signal above already did |\n\nThe exit code is what separates a crash from a robust journal: a per-step `try/except` that logs and\ncarries on still ends cleanly, while a journal that stopped on the exception does not.\n\n**On timeout** it runs `taskkill /T /F` on the child's tree — NX spawns helpers, and killing only the\nshell leaves `ugraf.exe` holding a licence seat — waits `--kill-grace`, then re-checks the pid. The\nJSON carries `killed` and `kill_ok`.\n\n**The log is appended, and only this run's bytes are judged**, so a failed attempt stays on disk\nwithout deciding the next run.\n\n## Delivery check\n\n`run-journal` answers \"did the journal finish\". Two commands answer the next question.\n\n**`verify` — read the part back.** A `.prt` is a binary only NX can read, so the reading happens inside\nNX: a small journal opens the file, measures it, and prints one JSON line. `verify` compares that with\nwhat you expected.\n\n```powershell\ndsh-nx verify part.prt --expect-volume 76223 --tol 0.5\ndsh-nx verify part.prt --expect-bbox 101x50x32 --expect-bodies 1\n```\n\n```\nsw测试  bodies 1, faces 19, edges 47\n  volume 76223.097 mm³   mass 0.596876 kg\n  bbox   101.00 x 50.00 x 32.00 mm\n  ok   volume     76223.097 mm³\n  ok   bodies     1\nOK  11.4s  -> part.verify.json\n```\n\nThat is a real part on NX 2406, 11.4 s including NX's own start. `verify` writes `<part>.verify.json`\nwith the measurements, the expectations and the problems.\n\n**`deliver` — check what else landed.** No NX needed: delegates STEP, PDF (PyMuPDF), DXF (`ezdxf`),\nDWG, model presence, review reports, and GB rule profiles (`LEGACY_COMPAT` / `GB_T_TIER1` / `GEOMETRY_ONLY`)\nto pinned `cad-deliver-mcp==1.0.1` (searching `NX_DELIVER_PYTHON` → `venv-solidworks` → `venv-nx` → `python`),\nand merges NX's own STL checks (`stl.parsed`, `stl.triangles`, `stl.bbox`). When `cad-deliver-mcp` is not\ninstalled, `deliver` refuses to degrade silently — it writes `delivery.json` with `verdict: \"unknown\"`\n(`cad_deliver.imported`) and exits `2`. See [`docs/delivery.md`](docs/delivery.md) for the full check list,\nexit codes, and `dsh-sw-cad` comparison.\n\n```powershell\ndsh-nx deliver D:\\nx-work --require pdf,step,stl\n```\n\n```\npdf     sw_test.pdf  48236 B\n  ok   pdf.pages             1 page(s)\n  ok   pdf.sheet             297 x 420 mm (A3)\n  ok   pdf.text              412 characters of extractable text\nstl     sw_test.stl  67284 B\n  ok   stl.parsed            binary STL\n  ok   stl.triangles         1344 triangle(s)\n  ok   stl.bbox              bounding box 101.00 x 50.00 x 32.00\nmodel   sw_test.prt  204099 B\n  warn model.unchecked       geometry not verified: reading a native part needs the application\nprofile: normal\nverdict: pass  (0 failure(s), 1 warning(s), 0 not checked)  -> D:\\nx-work\\delivery.json\n```\n\nExit codes: `0` (`pass`), `1` (`fail`), `2` (`unknown` — missing `cad-deliver-mcp`, missing reader such as\n`ezdxf`/`PyMuPDF`, or missing DWG converter; **never** reported as `pass`), `3` (usage or missing-target error).\n\n**Two profiles (part `half` vs drawing `half`).** `normal` (default) checks file structure and geometry.\nThe **`half`** profile checks different artifacts depending on the command:\n- **Part-level `half` (`dsh-nx verify --profile half`)**: reads **`.prt` part attributes and named\n  expressions** inside NX and checks material (`NX_MaterialMissingAssignments=TRUE` fails), fits, and `Ra`\n  finish against `lib/standards.json`.\n- **Drawing-level `half` (`dsh-nx deliver --profile half` and `dsh-sw-cad deliver --profile half`)**:\n  delegates to `cad-deliver-mcp --profile half`, which checks **DXF/DWG drawing text** against its bundled\n  `standards.json` (and prints a reminder that `.prt` attributes/expressions require `dsh-nx verify --profile half`).\n\n```powershell\ndsh-nx mode half      # set once; both verify (part-level half) and deliver (drawing-level half) inherit it\ndsh-nx mode           # what is set now\n```\n\nThe choice is made once per job, not per part. `verify.json` / `delivery.json` records `profile` and what is\nstill unchecked: **neither a part-level nor a drawing-level half-delivery pass is full compliance**.\n\nWhat it does not check: whether a tolerance is the *right* one (only that it comes from the table),\nmaterial suitability, 审签, and dimension-chain closure.\n\n## When it fails\n\nSymptoms seen on this machine, and what they actually mean:\n\n| symptom | actual cause | what to do |\n|---|---|---|\n| `doctor` says `nx not found` but `NX_HOME` is right | the sandbox cannot read the install, so the interpreter probe never ran | read the line after it — it names the reason; whitelist the paths below |\n| a run stops at `failed to initialize UFUN 948792` | NX cannot reach its licence or profile directory | whitelist `C:\\ProgramData\\Siemens` and `%LOCALAPPDATA%\\Siemens\\NX<release>`, or set `UGII_USER_PROFILE_DIR` |\n| verdict fails with a traceback, but the journal finished | a per-step journal logs tracebacks by design | add `--allow-traceback`, or gate on `--expect` |\n| `tools/list` returns nothing | the bridge was started during the MCP handshake, which times out first | `dsh-nx bridge-start` **before** starting dsh |\n| the plugin fails to load with `ERR_MODULE_NOT_FOUND` | the resolver found no `@deepseek-ai/dsh-mcp-client` at `>= 0.3.0-rc.1` — the error lists every path it tried | run it inside dsh (it reads `DSH_INSTALL_DIR`), install the client at `>= 0.3.0-rc.1` in this package, or point `DSH_MCP_CLIENT_PATH` at a copy |\n| `doctor` names a copy on disk | the working tree and the installed copy are separate | update the one it names |\n| the log is 100 bytes though the journal did plenty | NX buffers stdout when it is not a console | judge on `--expect`, or on the journal's own file log |\n| a timeout leaves `ugraf.exe` behind | earlier builds killed only the shell | current versions kill the tree; `--no-kill` is opt-in, not the default |\n\n## What it builds on\n\nTwo upstreams, and the line between \"used\" and \"rewritten\" is worth being exact about.\n\n**The bridge — [`DreamEnding/NX_MCP`](https://github.com/DreamEnding/NX_MCP) at `4a7c8811`, MIT.**\nUpstream requires Python 3.10+ and ships a C# GUI bridge and a Python batch bridge. This keeps only\nthe Python one, because the C# bridge would need recompiling against NX 12's assemblies and loading an\nunsigned DLL needs an NX Open .NET author licence. Five modules — `bridge_journal.py`,\n`nx_bridge.py`, `bridge.py`, `runtime.py`, `workspace.py`, 1,785 lines — were ported to 3.6.1:\n\n- `from __future__ import annotations` removed, then **256 annotations re-quoted** with an AST-offset\n  rewriter so they are never evaluated (`str | None` and `dict[str, int]` are 3.10/3.9 syntax). A\n  regex would have eaten comments and formatting; this does not.\n- A `dataclasses` stand-in for 3.6 that is **a pass-through above 3.7**, because Pydantic inspects\n  `__dataclass_fields__` and rejects anything that merely imitates a dataclass.\n- `str.isascii()`, `Path.unlink(missing_ok=True)` and the walrus operator replaced at their call\n  sites. All three were found by running the tools — none is visible by reading the code.\n- The extrude section rebuilt: upstream's `CreateRuleCurveFeature([sketch], Null)` fails with NX error\n  650004 on 12 and 2406 alike, so the section now tries four combinations in order and records which\n  call failed. A failure names the step instead of returning \"Bridge execution failed\".\n\n[`nxsrc/PORT-NOTES.md`](nxsrc/PORT-NOTES.md) records each change with the evidence that prompted it.\n\n**The skill — [`EVOL233awa/nxopen-journal`](https://github.com/EVOL233awa/nxopen-journal) at\n`4b77d88` (v1.3.0), MIT.** A different author, not this account. Fetched at install time as a zip and\njunctioned in; not vendored, so you get their code and they keep the copyright. Because upstream\ntargets NX 12 only, `install.ps1` applies four idempotent patches from\n[`patches/nxopen-journal/apply_patches.py`](patches/nxopen-journal/apply_patches.py) right after\nextraction (`SKILL.md` lists 3.6.1 / 3.10 / 3.12 per release, `scripts/check_journal.py` accepts\n`--python-version` and `--print-python`, `agents/openai.yaml` covers 12 / 2406 / 2506, and\n`verify_check_rules.py` tests 3.10 gating). `dsh-nx doctor` verifies patch status and reports drift.\n\n**Everything else** — the executor, the probe, the installer, the MCP row, the examples — is written\nhere. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the same split with commit hashes and\nlicence paths.\n\n## How this was tested\n\n| | NX 2406.1700 | NX 12.0.0.27 |\n|---|---|---|\n| five in-NX modules import | 3.10 | 3.6.1 |\n| bridge starts, `nx_status` answers | `connected: true`, `v2406` | `connected: true`, `v12` |\n| 16 tools | pass | pass |\n| `examples/quickcheck.py` | 125000 mm³ in 21.6 s cold, 10.8 s warm | — |\n| `examples/a_model.py` | pass, `.prt` written | — |\n| `examples/b_drawing.py` | 17.9 s; `.prt` 204 KB, `.pdf` 48 KB, `.stl` 67 KB | — |\n\nThe verdict logic was checked against four journals on 2406. Each must produce a different answer from\nthe same code path, or the logic is not doing anything:\n\n| journal | expected | observed |\n|---|---|---|\n| `examples/smoke.py` | ok | ok, 10.1 s, exit `0xC0000409` treated as clean |\n| one that raises | fail | `uncaught exception (exit 1)` |\n| one that catches and finishes | fail, then ok | traceback is a reason by default, a warning under `--allow-traceback` |\n| one that sleeps past `--timeout 5` | fail | `timeout … killed 4 process(es)`, back in 7.2 s |\n\n`verify` and `deliver` were checked against a real part and its exports, not fixtures alone:\n\n| what | expected | observed |\n|---|---|---|\n| `verify` on `sw测试.prt` (2406) | measure it | 1 body, 19 faces, 47 edges, 76223.097 mm³, 0.596876 kg, bbox 101 × 50 × 32, 11.4 s |\n| `verify --expect-volume 76223 --expect-bbox 101x50x32 --expect-bodies 1 --tol 0.5` | pass | pass |\n| `verify --expect-volume 125000 --expect-bodies 2` | fail | fail, both named |\n| `deliver` on the same folder | read the exports | PDF 297 × 420 mm (A3) with font objects; STL 1,344 triangles, bbox 101 × 50 × 32 |\n| `verify --profile half` (part-level) on that part | fail | fail: `NX_MaterialMissingAssignments=TRUE`, no Ra on the part |\n\nThe STL bounding box and the `verify` bounding box are computed by different code — 101 × 50 × 32 from\nboth — which is the cheapest cross-check available without a third tool.\n\nTo reproduce the first one:\n\n```powershell\ndsh-nx run-journal examples\\smoke.py --expect SMOKE_OK --json\n```\n\nCI needs no NX: the ported sources parse under the 3.6, 3.10 and 3.12 grammars; the five in-NX modules\nimport and build their dataclasses; the probe reports the right support level for a fake install of\neach interpreter.\n\n## Versions\n\n### 1.6.2\n\nAdds DeepSeek Harness 0.4.0-rc.1 compatibility: widens `engines.dsh` and\n`peerDependencies[\"@deepseek-ai/dsh-mcp-client\"]` to `>=0.2.0-rc.1 <0.5.0-0`, updates\n`devDependencies[\"@deepseek-ai/dsh-mcp-client\"]` to `^0.4.0-rc.1`, and keeps `MIN_HOST` at\n`0.3.0-rc.1` so both 0.3 and 0.4 hosts resolve their own bundled copy. No runtime code changes.\n\n<details>\n<summary>Earlier releases</summary>\n\n- **1.6.1** — Added DeepSeek Harness 0.3 compatibility: widened `peerDependencies[\"@deepseek-ai/dsh-mcp-client\"]` to `>=0.2.0-rc.1 <0.4.0-0` with a matching `engines.dsh` range, and rewrote `lib/mcp-client.mjs` to resolve the running host's copy (`DSH_INSTALL_DIR`, including inside `app.asar` in packaged desktop builds) instead of a bare import, removing the need for the `node_modules` junction workaround.\n- **1.6.0** — Added Codex and Antigravity plugin shells (`.codex-plugin/`, `.antigravity-plugin/`, `.mcp.json`, `mcp_config.json`, `SessionStart` preflight hooks, and package icons), `dsh-nx serve --ensure-bridge` for on-demand batch NX bridge startup, and `doctor --plugin [--host ...] [--soft]`.\n- **1.5.0** — Added idempotent installer skill patching and drift detection for `EVOL233awa/nxopen-journal` (`patches/nxopen-journal/apply_patches.py`), one-command `dsh-nx setup`, read-only missing-piece hints in the dsh plugin when `NX_ENABLE_MCP != \"1\"`, `docs/upstream-install.md`, and unit/CI coverage for `verify`, `mode`, and patches.\n- **1.4.2** — Dropped `outputSchema` bloat from MCP tools (cutting idle token cost by 64% to 1,216 tokens), added the `serve-handshake` CI gate, and aligned installer/skill documentation (`-Check` instead of nonexistent `-Force`).\n- **1.4.1** — Fixed the broken `1.4.0` build (resolved 19 merge conflict markers across 6 files, restored `cadDeliver` pin and `--profile` handling, aligned PowerShell installer tests) and added `test/no-conflicts.test.mjs` plus `preversion` / `prepublishOnly` test gates.\n- **1.4.0** — Deprecated (broken build with unresolved merge conflict markers); use `1.4.1` or later. Intended changes (tri-state `deliver` delegating to pinned `cad-deliver-mcp==1.0.1` + NX STL checks and unified part/drawing `half` profiles) shipped intact in `1.4.1`.\n- **1.3.1** — Fixed Windows PowerShell 5.1 fresh-install crashes in `install.ps1` via `Invoke-NativeQuiet`, verified NX 2512 / CPython 3.12 (`probe.py` marks 3.12 `verified`), added `--cwd` alias and typo suggestions to `run-journal`, and added PS 5.1 regression tests.\n- **1.3.0** — Added `dsh-nx verify` (measures `.prt` bodies, faces, edges, volume, mass, and bounding box inside batch NX), `dsh-nx deliver`, and `dsh-nx mode normal|half` with `lib/standards.json`.\n\n</details>\n\n## Licence\n\nMIT, Copyright (c) 2026 27painter — see [LICENSE](LICENSE). Two upstreams, one vendored and one fetched\nat install; [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) records what each is and what changed.\n",
+  "latestReleaseNotes": "### Changed\n- **dsh 0.4.0-rc.1 compatibility (declaration and devDependency only)**: widened `engines.dsh` and `peerDependencies[\"@deepseek-ai/dsh-mcp-client\"]` from `>=0.2.0-rc.1 <0.4.0-0` to `>=0.2.0-rc.1 <0.5.0-0`. dsh checks `engines.dsh` with prereleases included, so the old upper bound excluded `0.4.0-rc.1` even though the `McpClient` surface and `lib/mcp-client.mjs` resolution chain are unchanged.\n- **devDependencies**: bumped `@deepseek-ai/dsh-mcp-client` `^0.3.0-rc.1` -> `^0.4.0-rc.1` so fallback resolution never hits a stale 0.3 copy.\n- **Compatibility floor unchanged**: `lib/mcp-client.mjs` keeps `MIN_HOST = \"0.3.0-rc.1\"` so both 0.3 and 0.4 hosts resolve their own bundled copy. No runtime code changes.",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 4,
+      "medium": 25,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "bin/dsh-nx.mjs",
+        "line": 145,
+        "snippet": "const res = spawnSync(py, [PATCH_SCRIPT, \"--skill-dir\", layout.skillDir, \"--check\", \"--json\"], { encoding: \"utf8\", env: { ...process.env, PYTHONIOENCODING: \"utf-8\", PYTHONDONTWRITE",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L145"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "lib/capture.mjs",
+        "line": 36,
+        "snippet": "result = spawnSync(file, args, { ...options, stdio: [\"ignore\", fd, fd], windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/lib/capture.mjs#L36"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "lib/capture.mjs",
+        "line": 60,
+        "snippet": "const child = spawn(file, args, { ...options, stdio: [\"ignore\", fd, fd], windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/lib/capture.mjs#L60"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "scripts/antigravity-preflight.mjs",
+        "line": 72,
+        "snippet": "return spawnSync(process.execPath, [cli, \"doctor\", \"--plugin\", \"--host\", \"antigravity\"], { encoding: \"utf8\", timeout: 50000, env: { ...process.env, DSH_NX_HOST: \"antigravity\" }, st",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/scripts/antigravity-preflight.mjs#L72"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 83,
+        "snippet": "const probe = spawnSync( process.execPath, [ \"-e\", `const net=require('net');const s=net.connect(${port},'127.0.0.1');` + `s.on('connect',()=>{s.destroy();process.exit(0)});` + `s.",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L83"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 113,
+        "snippet": "fs.writeFileSync( configPath(), JSON.stringify({ baseDir: layout.baseDir, nxHome: layout.nxHome || undefined }, null, 2) + \"\\n\", \"utf8\", );",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L113"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 184,
+        "snippet": "const res = spawnSync( \"powershell\", [\"-NoProfile\", \"-ExecutionPolicy\", \"Bypass\", \"-File\", ps, \"-BaseDir\", layout.baseDir], { stdio: \"inherit\" }, );",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L184"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 200,
+        "snippet": "const check = spawnSync( \"powershell\", [\"-NoProfile\", \"-ExecutionPolicy\", \"Bypass\", \"-File\", ps, \"-BaseDir\", layout.baseDir, \"-Check\"], { stdio: \"inherit\" }, );",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L200"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 414,
+        "snippet": "if (exists(f)) fs.rmSync(f, { force: true });",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L414"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 419,
+        "snippet": "const child = spawn(layout.runJournal, [JOURNAL], { env: bridgeEnv(layout), stdio: \"ignore\", // Detached so the bridge outlives this command: NX must stay up while the // MCP clien",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L419"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 435,
+        "snippet": "spawnSync(process.execPath, [\"-e\", \"setTimeout(()=>{},400)\"]);",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L435"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 439,
+        "snippet": "spawnSync(\"taskkill\", [\"/PID\", String(child.pid), \"/T\", \"/F\"], { stdio: \"ignore\" });",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L439"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 448,
+        "snippet": "fs.writeFileSync(b.stopFile, \"stop\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L448"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 452,
+        "snippet": "spawnSync(process.execPath, [\"-e\", \"setTimeout(()=>{},300)\"]);",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L452"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 499,
+        "snippet": "const sidecar = spawn(venv, [\"-m\", \"nx_mcp.server\"], { env, stdio: \"inherit\" });",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L499"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "bin/dsh-nx.mjs",
+        "line": 538,
+        "snippet": "fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/bin/dsh-nx.mjs#L538"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "examples/a_model.py",
+        "line": 50,
+        "snippet": "with open(LOG, \"a\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/examples/a_model.py#L50"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "examples/a_model.py",
+        "line": 78,
+        "snippet": "os.remove(path)",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/examples/a_model.py#L78"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "examples/b_drawing.py",
+        "line": 61,
+        "snippet": "with open(LOG, \"a\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/examples/b_drawing.py#L61"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "examples/b_drawing.py",
+        "line": 86,
+        "snippet": "os.remove(PART)",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/examples/b_drawing.py#L86"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "examples/quickcheck.py",
+        "line": 31,
+        "snippet": "os.remove(PART)",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/examples/quickcheck.py#L31"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/capture.mjs",
+        "line": 23,
+        "snippet": "fs.unlinkSync(file);",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/lib/capture.mjs#L23"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/deliver-upstream.mjs",
+        "line": 183,
+        "snippet": "if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/lib/deliver-upstream.mjs#L183"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/deliver.mjs",
+        "line": 106,
+        "snippet": "fs.writeFileSync(file, JSON.stringify(payload, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/lib/deliver.mjs#L106"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "lib/run-journal.mjs",
+        "line": 253,
+        "snippet": "const child = spawn(command.file, command.args, { cwd: workdir, env, stdio: [\"ignore\", fd, fd], windowsVerbatimArguments: command.verbatim, });",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/lib/run-journal.mjs#L253"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "lib/verify.mjs",
+        "line": 231,
+        "snippet": "fs.writeFileSync(out, JSON.stringify(record, null, 2) + \"\\n\", \"utf8\");",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/lib/verify.mjs#L231"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "nxsrc/nx_mcp/nx_bridge.py",
+        "line": 392,
+        "snippet": "rmtree(staging_directory, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/nxsrc/nx_mcp/nx_bridge.py#L392"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "nxsrc/nx_mcp/provenance.py",
+        "line": 13,
+        "snippet": "result = subprocess.run( [\"git\", *arguments], cwd=checkout, capture_output=True, text=True, check=True, timeout=10, creationflags=getattr(subprocess, \"CREATE_NO_WINDOW\", 0), )",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/nxsrc/nx_mcp/provenance.py#L13"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "patches/nxopen-journal/apply_patches.py",
+        "line": 395,
+        "snippet": "path.write_text(text, encoding=\"utf-8\", newline=\"\\n\")",
+        "githubBlobUrl": "https://github.com/27painter/dsh-nx/blob/57ef9233813a52ba7363d4e8554b04124a2cc4a9/patches/nxopen-journal/apply_patches.py#L395"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.6.2",
+      "sha": "57ef9233813a52ba7363d4e8554b04124a2cc4a9",
+      "scannedAt": "2026-12-28T18:15:01.259Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "process_spawn"
+      ]
+    }
+  ]
+}

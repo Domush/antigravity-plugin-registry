@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 2,
+  "id": "danzerzine/agy-acon",
+  "name": "ACON",
+  "pluginName": "acon",
+  "summary": "Zero-dependency PreToolUse/PostToolUse context-compression hooks for Google Antigravity CLI (agy). Distills large reads into structural skeletons and unwraps truncated command logs without losing errors or tails.",
+  "author": {
+    "login": "danzerzine",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/45887182?v=4",
+    "url": "https://github.com/danzerzine"
+  },
+  "repoUrl": "https://github.com/danzerzine/agy-acon",
+  "license": "MIT",
+  "version": "3.0.0",
+  "minAppVersion": null,
+  "sha": "b9e88d1be7667bf124c3e096484282a26aef1f87",
+  "release": {
+    "ref": "main",
+    "sha": "b9e88d1be7667bf124c3e096484282a26aef1f87",
+    "tarballUrl": "https://api.github.com/repos/danzerzine/agy-acon/tarball/b9e88d1be7667bf124c3e096484282a26aef1f87",
+    "contentTreeSha256": "9ef2889f271b26aa566013c334fb7ff0aba30b34bd7ed89a965df61c528a896c",
+    "archiveBytes": 21324,
+    "publishedAt": "2026-12-28T14:21:17Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "agy",
+    "antigravity",
+    "google-antigravity",
+    "context-compression",
+    "token-optimization",
+    "hooks",
+    "ast-skeleton",
+    "spill-store",
+    "agy-cli",
+    "agy-skill"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-28T14:21:24Z"
+  },
+  "npmCheckedAt": "2026-12-28T18:14:40.754Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T18:14:40.754Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "acon",
+    "displayName": "ACON",
+    "version": "3.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "acon",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": "read_file",
+        "type": "command",
+        "command": "python3 ./scripts/acon_pre_tool.py",
+        "prompt": null,
+        "timeout": 5
+      },
+      {
+        "group": "acon",
+        "enabledByDefault": true,
+        "event": "PostToolUse",
+        "matcher": "run_command|read_file",
+        "type": "command",
+        "command": "python3 ./scripts/acon_post_tool.py",
+        "prompt": null,
+        "timeout": 5
+      }
+    ],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PostToolUse",
+      "PreToolUse"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<div align=\"center\">\n  <img src=\"assets/logo.svg\" width=\"96\" height=\"96\" alt=\"ACON logo\" />\n  <h1>agy-acon v3.0.0</h1>\n  <p><strong>Zero-dependency context-compression hooks for Google Antigravity CLI (<code>agy</code>)</strong> — turn oversized reads into structural skeletons and unwrap truncated command logs without losing errors or tails.</p>\n\n  <p>\n    <a href=\"README.md\"><strong>English</strong></a> ·\n    <a href=\"README.ru.md\">Русский</a> ·\n    <a href=\"#quick-start\">Quick Start</a> ·\n    <a href=\"#benchmarks--telemetry\">Benchmarks</a> ·\n    <a href=\"#configuration\">Configuration</a>\n  </p>\n\n  <p><code>Antigravity Plugin v3.0.0</code> · <code>Python 3.9+</code> · <code>Stdlib Only</code> · <code>MIT</code></p>\n</div>\n\n---\n\nLarge file reads and verbose test logs quickly crowd out an agent's context window. **ACON** attaches two small Python hooks (`PreToolUse` + `PostToolUse`) to `read_file` and `run_command`:\n\n- **Before `read_file`**: lets images, PDFs, Office files, audio/video, and archives straight through; lets targeted `StartLine`/`EndLine` slices straight through; blocks blind full-file text reads only above **48 KB** (above `read_file`'s 46,080-byte inline limit).\n- **After `read_file` (>= 16 KB, full read only)**: replaces raw text with a structural map — Python AST (including `@decorator` start lines), Kotlin/Gradle declarations, Markdown heading TOC, YAML top-level keys, HTML/XML landmarks, JSON schema preview, or generic code signatures — while pointing to exact `StartLine`/`EndLine` slices on disk.\n- **After `run_command` (>= 8 KB)**: unwraps `agy`'s pre-hook `steps/<N>/output.txt` file directly when `agy` truncates output above ~10 KB, then emits a **tail-first** digest (`Head <= 900` chars, `Tail <= 1,400` chars never cut, remaining budget up to `4,200` chars filled with deduplicated error blocks).\n- **Fail-open & low overhead**: skips compression whenever the result would save less than 30%, never modifies files on disk, needs no external packages, and runs in ~1.2 ms inside Python.\n\n---\n\n## How It Works\n\n```mermaid\nflowchart LR\n    A[read_file / run_command] --> B{PreToolUse}\n    B -->|binary, media, PDF, Office, slice, <=48 KB| C[Tool executes]\n    B -->|blind text read >48 KB| D[Deny with slice hint]\n    C --> E{PostToolUse}\n    E -->|slice, spill dir, <16 KB read, <8 KB cmd| F[Pass through unchanged]\n    E -->|agy steps/N/output.txt banner| G[Unwrap real output.txt]\n    G --> H[Distill: tail-first + unique errors]\n    E -->|large read_file| I[Skeleton / TOC / schema]\n    H --> J{Saves >= 30%?}\n    I --> J\n    J -->|yes| K[overwriteResult + pointer]\n    J -->|no| F\n```\n\n### Supported Extractors (`read_file`)\n\n| File type | Output |\n| :--- | :--- |\n| `.py` | AST skeleton: imports, classes, fields (first 15), methods, functions, UPPERCASE constants, `@decorator` previews with decorator start lines |\n| `.kt`, `.kts`, `.gradle` | Declarations (`class`, `fun`, `val`/`var`, Gradle blocks, `@Composable`/`@Preview` annotations); falls back to generic code outline if no Kotlin declarations match |\n| `.cs`, `.go`, `.rs`, `.ts`, `.tsx`, `.js`, `.jsx`, `.java`, `.swift`, `.c`, `.cpp`, `.sh`, `.sql`, `.rb`, `.php`, `.dart`, `.lua`, `.proto`, `.toml`, `.gs` | Regex signature outline with exact line numbers |\n| `.md`, `.mdx`, `.markdown` | Heading TOC with `[Lstart-Lend]` ranges, table-row counts, and fenced-code block counts (fenced `#` comments ignored) |\n| `.html`, `.htm`, `.xml`, `.svg` | Structural landmark tags (`section`, `article`, `header`, `nav`, `h1`-`h3`, `script`, `table`, `form`, `div id=...`) |\n| `.yaml`, `.yml` | Top-level keys with short value previews |\n| `.json` | Top-level key/type summary or array length + item keys + 2-item sample |\n| `.log`, `.out`, `.err` | Tail-first log digest with deduplicated error/failure blocks |\n| `.txt` and other unknown text | Neutral head/tail prose outline (error regex disabled so prose mentioning \"error\" is not flagged as a failure) |\n\n---\n\n## Quick Start\n\n### Option 1: Install as an Antigravity plugin\n\n```bash\ngit clone https://github.com/danzerzine/agy-acon.git ~/.gemini/config/plugins/acon\n```\n\nRestart `agy` (or start a new session). `plugin.json` and root `hooks.json` are discovered automatically. Verify with:\n\n```bash\nagy plugin list\npython3 ~/.gemini/config/plugins/acon/tests/test_acon.py\n```\n\n### Option 2: Wire manually in `~/.gemini/config/hooks.json`\n\nCopy `scripts/acon_pre_tool.py` and `scripts/acon_post_tool.py` to `~/.gemini/config/scripts/`, then add:\n\n```json\n{\n  \"acon\": {\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"read_file\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"python3 ~/.gemini/config/scripts/acon_pre_tool.py\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"run_command|read_file\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"python3 ~/.gemini/config/scripts/acon_post_tool.py\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  }\n}\n```\n\n### Uninstall\n\n```bash\nrm -rf ~/.gemini/config/plugins/acon\n```\n\n(Or remove the `\"acon\"` block from `~/.gemini/config/hooks.json`.)\n\n---\n\n## Configuration\n\nAll knobs are optional environment variables:\n\n| Variable | Default | Purpose |\n| :--- | :--- | :--- |\n| `ACON_MAX_FULL_READ_BYTES` | `49152` (48 KB) | `PreToolUse` deny threshold for blind full-file text reads |\n| `ACON_READ_THRESHOLD_BYTES` | `16384` (16 KB) | `PostToolUse` skeletonization threshold for full `read_file` calls |\n| `ACON_CMD_THRESHOLD_BYTES` | `8192` (8 KB) | `PostToolUse` distillation threshold for `run_command` output |\n| `ACON_MAX_SUMMARY_CHARS` | `4200` | Total summary character budget (`Head <= 900`, `Tail <= 1,400`) |\n| `ACON_SPILL_DIR` | `/tmp/agy-spill` | Fallback spill directory and `events.jsonl` log (24 h TTL, 5 MB rotation) |\n\n---\n\n## Benchmarks & Telemetry\n\n> **Honesty note:** The tables below come from the pre-v3 prototype benchmark and v1/v2 production telemetry (`3,999` `PostToolUse` events, `407` `PreToolUse` denials). v3 was built specifically to fix the six regressions discovered in that audit and has not yet accumulated a multi-day v3 production cohort.\n\n### Controlled 3-scenario benchmark (`agy 1.6.3`, `N=1` per profile, 9 turns each)\n\n| Profile | Total time (s) | Median / turn (s) | Peak Turn 3 ctx | Uncached input | Cached input (hit %) | Output tokens | Tool calls |\n| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n| `vanilla + fold-acon` | **456.1** | **44.1** | 50,565 | 184,711 | 1,312,742 (87.7%) | **32,675** | 65 |\n| `code-graph + JS sandbox` | 473.7 | 52.4 | 62,006 | **183,300** | 1,693,356 (90.2%) | 38,507 | **43** |\n| `hybrid (both)` | 511.1 | 51.4 | **50,257** | 206,318 | 1,524,549 (88.1%) | 38,070 | 55 |\n\n`N=1` historical run with the pre-v3 prototype; treat as directional rather than statistically conclusive.\n\n### Real-world v1/v2 telemetry (`3,999` events) -> what v3 fixed\n\nOverall v1/v2 compression: `54.94 MB -> 15.78 MB` (**3.48x**), median internal latency **1.21 ms** (`p90 = 6.49 ms`). On matched `41+`-step sessions using the same model, v1/v2 reduced effective input per step by **−7.4% to −24.5%** and uncached input per step by **−46.6% to −49.8%**. Short sessions (`1–40` steps) regressed because of six bugs fixed in v3:\n\n1. **False binary/document blocks (`339 / 407 = 83.3%` of denials)**: v1/v2 blocked images, PDFs, and spreadsheets above 40 KB. v3 bypasses media, documents, archives, and binaries unconditionally and raises the text limit to 48 KB.\n2. **Wrong extractor for non-Python files (`965 / 1,324 = 72.9%` of reads)**: `.md`, `.cs`, `.sh`, `.html`, `.txt` fell through to `log_distill` and produced fake error blocks. v3 adds dedicated outlines and restricts `ERR_RE` strictly to `.log`/`.out`/`.err` and `run_command`.\n3. **Re-compressing targeted slices (`472` slices)**: v3 bypasses every `read_file` call with `StartLine`/`EndLine` and every read inside `ACON_SPILL_DIR`.\n4. **Tail amputation (`374 / 2,283 = 16.4%` of logs)**: v3 reserves `Head <= 900` and `Tail <= 1,400` chars before filling deduplicated error blocks.\n5. **Double truncation on `run_command > 10 KB`**: `agy` trims stdout to ~10.2 KB and writes the full output to `steps/<N>/output.txt` before `PostToolUse` runs. v3 unwraps the real `output.txt` (up to 4 MB: full file below 4 MB, head 2 MB + tail 2 MB above) instead of re-saving the gutted preview to `/tmp/agy-spill/`.\n6. **Dropped Python decorator lines**: v3 computes `node_start_line` across `decorator_list` and shows decorator previews.\n\n---\n\n## Tests\n\n```bash\npython3 tests/test_acon.py\n```\n\nCovers binary/PDF/XLSX/ZIP bypass, 44 KB allow / 52 KB deny, slice and spill-dir bypass, `<16 KB` read bypass, `.md` TOC, `.cs`/`.kt`/`.kt` fallback, neutral `.txt` outline, Python `@decorator` line ranges, tail-first command logs, `steps/<N>/output.txt` unwrap, and missing-file fail-open handling.\n\n## Privacy & Local Logs\n\nACON runs strictly locally with no network calls. When `run_command` output is distilled without an `agy` `output.txt` banner, raw output is saved to `ACON_SPILL_DIR` (`/tmp/agy-spill` by default) and garbage-collected after 24 hours. Compact metrics (byte counts, kind, elapsed ms, local path) append to `events.jsonl` and rotate at 5 MB.\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "runs_local_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 4,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
+        "layer": "manifest",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"acon\" directly invokes a local script on PreToolUse (matcher: read_file).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "python3 ./scripts/acon_pre_tool.py",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-acon/blob/b9e88d1be7667bf124c3e096484282a26aef1f87/hooks.json#L9"
+      },
+      {
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
+        "layer": "manifest",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"acon\" directly invokes a local script on PostToolUse (matcher: run_command|read_file).",
+        "file": "hooks.json",
+        "line": 21,
+        "snippet": "python3 ./scripts/acon_post_tool.py",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-acon/blob/b9e88d1be7667bf124c3e096484282a26aef1f87/hooks.json#L21"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/acon_post_tool.py",
+        "line": 136,
+        "snippet": "marker.write_text(str(int(now)), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-acon/blob/b9e88d1be7667bf124c3e096484282a26aef1f87/scripts/acon_post_tool.py#L136"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/acon_post_tool.py",
+        "line": 695,
+        "snippet": "spill_path.write_text(result, encoding=\"utf-8\", errors=\"replace\")",
+        "githubBlobUrl": "https://github.com/danzerzine/agy-acon/blob/b9e88d1be7667bf124c3e096484282a26aef1f87/scripts/acon_post_tool.py#L695"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "3.0.0",
+      "sha": "b9e88d1be7667bf124c3e096484282a26aef1f87",
+      "scannedAt": "2026-12-28T18:14:40.754Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "runs_local_hooks"
+      ]
+    }
+  ]
+}
