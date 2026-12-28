@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 2,
+  "id": "MiraiNoShiori/QuotaPulse",
+  "name": "QuotaPulse (Real-Time Quota Watchdog & Auto-Resume)",
+  "pluginName": "quota-guard",
+  "summary": "Monitors real 5-hour and weekly Antigravity quotas via agy CLI, enforces dead-man's-switch heartbeat leases with graceful stop-and-summarize hooks, and automatically resumes (with /compact over 150k tokens) once quota resets.",
+  "author": {
+    "login": "MiraiNoShiori",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/232204032?v=4",
+    "url": "https://github.com/MiraiNoShiori"
+  },
+  "repoUrl": "https://github.com/MiraiNoShiori/QuotaPulse",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "de6b03d5a7b48ab8d6c742fde05236ac6911c2a2",
+  "release": {
+    "ref": "main",
+    "sha": "de6b03d5a7b48ab8d6c742fde05236ac6911c2a2",
+    "tarballUrl": "https://api.github.com/repos/MiraiNoShiori/QuotaPulse/tarball/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2",
+    "contentTreeSha256": "d2b44f97c4595026ab36330e0e406bd27e44bac9fbe55b6f2caf63263b166813",
+    "archiveBytes": 39463,
+    "publishedAt": "2026-12-28T07:09:30Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-28T07:10:35Z"
+  },
+  "npmCheckedAt": "2026-12-28T12:18:02.434Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-28T12:18:02.434Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "quota-guard",
+    "displayName": "QuotaPulse (Real-Time Quota Watchdog & Auto-Resume)",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [
+      {
+        "group": "quota-guard-lifecycle",
+        "enabledByDefault": true,
+        "event": "PreToolUse",
+        "matcher": ".*",
+        "type": "command",
+        "command": "python -X utf8 scripts/quota_hook.py",
+        "prompt": null,
+        "timeout": 8
+      }
+    ],
+    "skills": [
+      {
+        "name": "quota-guard",
+        "slashCommand": "/quota-guard",
+        "description": "Real-time Antigravity 5h/weekly quota watchdog, heartbeat lease monitor, graceful stop-and-summarize circuit breaker, and automatic resume (with /compact when context >= 150k tokens) powered by `agy usage --json` and `agentapi`. Use when ch",
+        "disableModelInvocation": false,
+        "file": "skills/quota-guard/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/quota-guard"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "PreToolUse",
+      "SessionStart",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# QuotaPulse\n\n<p align=\"center\">\n  <strong>Dead-man's-switch quota watchdog, graceful stop-and-summarize hooks, and zero-touch auto-resume for Antigravity.</strong>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/MiraiNoShiori/QuotaPulse/actions/workflows/ci.yml\">\n    <img src=\"https://github.com/MiraiNoShiori/QuotaPulse/actions/workflows/ci.yml/badge.svg\" alt=\"CI\">\n  </a>\n  <a href=\"LICENSE\">\n    <img src=\"https://img.shields.io/github/license/MiraiNoShiori/QuotaPulse\" alt=\"License\">\n  </a>\n  <img src=\"https://img.shields.io/badge/python-3.9%2B-blue\" alt=\"Python 3.9+\">\n  <img src=\"https://img.shields.io/badge/dependencies-zero%20stdlib%20only-brightgreen\" alt=\"Zero Dependencies\">\n</p>\n\n<p align=\"center\">\n  English | <a href=\"./README.zh-CN.md\">简体中文</a> | <a href=\"./CHANGELOG.md\">Changelog</a>\n</p>\n\n---\n\n**QuotaPulse** (Antigravity plugin `quota-guard`) keeps long-running autonomous agent sessions from crashing mid-task when 5-hour or weekly quotas run dry.\n\nA lightweight background watchdog polls real account quota percentages via `agy usage --json` (**0 tokens consumed**) and renews a TTL-bounded heartbeat lease. The moment quota crosses your soft-stop threshold—or the heartbeat pulse disappears—lifecycle hooks smoothly lock heavy tools, let the agent spend its last buffer writing a structured breakpoint summary, park the session, wait intelligently until the exact `reset_time`, and automatically wake the original conversation via `agentapi` (prepending `/compact` when active context exceeds `150,000` tokens) so work continues with zero manual `\"continue\"` prompts.\n\n## Why QuotaPulse\n\n- **Zero-token real-time telemetry**: Reads exact `remaining_fraction` and UTC `reset_time` for both `Gemini Models` (`gemini-5h`, `gemini-weekly`) and `Claude and GPT models` (`3p-5h`, `3p-weekly`) directly from the official `agy` CLI.\n- **Dead-man's-switch heartbeat lease**: Renews `~/.gemini/quota-guard/lease.json` every `120s` with a `360s` TTL. If quota drops below threshold—or the watchdog stops—the allow-work signal vanishes immediately.\n- **Two-stage graceful landing (`DRAIN` -> `HARD_STOP`)**:\n  - **Soft stop (`5h <= 10%` or `weekly <= 2%`)**: `PreToolUse` denies new business edits, commands, and subagent spawns while allowing read-only inspection and writing `QUOTA_RESUME_SUMMARY_<id>.md`. `PreInvocation` gives the root agent up to 2 turns (and subagents 1 turn) to checkpoint cleanly and stop.\n  - **Hard stop (`5h <= 4%` or `weekly <= 1%`)**: `PreInvocation` returns `terminationBehavior: \"terminate\"` immediately to protect remaining reserve quota.\n- **Hysteresis + smart reset-time backoff**: Stays paused until recovery (`5h >= 25%` and `weekly >= 10%`) to prevent flapping, and skips `agy` polling during long pauses until 2 minutes before `reset_time`.\n- **Zero-touch auto-resume with `/compact`**: Once quota recovers and `ConversationService/GetConversation` confirms the root session is idle, dispatches `agentapi send-message --as-user` exactly once per reset cycle—automatically prepending `/compact` when `transcript.jsonl` reports `>= 150,000` active context tokens.\n- **Pure Python standard library**: Zero third-party packages; cross-platform file locking (`msvcrt` on Windows, `fcntl` on macOS/Linux) and atomic installs.\n\n## Architecture\n\n```mermaid\nflowchart LR\n    AGY[\"agy usage --json (0 tokens)\"] --> WD[\"quota_watchdog.py (Cron Sidecar / Daemon)\"]\n    WD -->|Renew every 120s, TTL 360s| LEASE[(\"~/.gemini/quota-guard/lease.json\")]\n    LEASE --> HOOK[\"quota_hook.py (SessionStart / PreInvocation / PreToolUse / Stop)\"]\n    HOOK -->|DRAIN: lock heavy tools, write summary| AGENT[\"Antigravity Root & Subagent Sessions\"]\n    HOOK -->|Stop: register PAUSED_AWAITING_RESUME| SESS[(\"~/.gemini/quota-guard/sessions.json\")]\n    SESS --> WD\n    WD -->|Backoff until reset_time, check IDLE & tokens >= 150k| API[\"agentapi send-message --as-user\"]\n    API -->|/compact + AUTO-RESUME| AGENT\n```\n\n## Prerequisites\n\n- **Antigravity** installed with official `agy` CLI (`agy usage --json` authenticated) and `agentapi` available (`~/.gemini/bin/agy` and `~/.gemini/antigravity/bin/agentapi`).\n- **Python 3.9+** (standard library only, no `pip install` needed).\n\n## Quick Start\n\n> [!IMPORTANT]\n> New installs start **`armed = false`** by design so you are never accidentally locked out before enabling the background watchdog. Follow the 3 steps below in order.\n\n### 1. Install the Plugin & Scheduled Sidecar\n\n```bash\ngit clone https://github.com/MiraiNoShiori/QuotaPulse.git\ncd QuotaPulse\n\n# macOS / Linux (auto-detects local IANA timezone; pass --cron-tz to override)\npython3 -X utf8 scripts/install_plugin.py\n\n# Windows (PowerShell)\npython -X utf8 scripts/install_plugin.py\n```\n\nThis atomically installs the plugin into `~/.gemini/config/plugins/quota-guard/` and writes the Antigravity Scheduled Automation manifest to `~/.gemini/config/sidecars/quota-guard-watchdog/sidecar.json` (which starts **DISABLED** per Antigravity policy).\n\n### 2. Enable the Watchdog\n\n- **Recommended (Antigravity Scheduled Automation)**: Open Antigravity's **Automations** dashboard and click **Enable** on **`Quota Guard Watchdog`** (runs every 2 minutes).\n- **Alternative (Standalone foreground daemon)**:\n  - Windows: `.\\scripts\\start_watchdog.ps1`\n  - macOS / Linux: `bash scripts/start_watchdog.sh`\n\n### 3. Arm Protection & Verify\n\nOnce the watchdog is enabled and renewing leases, arm strict protection:\n\n```bash\n# macOS / Linux\npython3 -X utf8 ~/.gemini/config/plugins/quota-guard/scripts/quota_ctl.py arm\npython3 -X utf8 ~/.gemini/config/plugins/quota-guard/scripts/quota_ctl.py status\npython3 -X utf8 ~/.gemini/config/plugins/quota-guard/scripts/quota_ctl.py doctor\n\n# Windows (PowerShell)\npython -X utf8 \"$HOME\\.gemini\\config\\plugins\\quota-guard\\scripts\\quota_ctl.py\" arm\npython -X utf8 \"$HOME\\.gemini\\config\\plugins\\quota-guard\\scripts\\quota_ctl.py\" status\npython -X utf8 \"$HOME\\.gemini\\config\\plugins\\quota-guard\\scripts\\quota_ctl.py\" doctor\n```\n\n## Default Thresholds & Configuration\n\nAll runtime state is stored under `~/.gemini/quota-guard/` (`config.json`, `lease.json`, `sessions.json`, `events.jsonl`, `watchdog.log`), completely separate from the plugin code.\n\n| Setting | Default | Description |\n| --- | --- | --- |\n| `armed` | `false` | Safety default until you enable the watchdog and run `quota_ctl.py arm` |\n| `stop_5h_pct` | `10.0%` | 5-hour quota soft-stop (enter `DRAIN`, write progress summary) |\n| `hard_stop_5h_pct` | `4.0%` | 5-hour quota hard-stop (`terminationBehavior: \"terminate\"`) |\n| `resume_5h_pct` | `25.0%` | 5-hour hysteresis recovery threshold for automatic resume |\n| `stop_weekly_pct` | `2.0%` | Weekly quota soft-stop (`hard_stop: 1.0%`, `resume: 10.0%`) |\n| `compact_token_threshold` | `150,000` | Prepend `/compact` on auto-resume when active context `>=` threshold |\n| `poll_interval_sec` | `120` | Active polling cadence in seconds (backs off automatically while paused) |\n| `lease_ttl_sec` | `360` | Dead-man's-switch heartbeat TTL in seconds |\n\n### CLI Reference (`quota_ctl.py`)\n\n```bash\n# View real-time remaining percentages, local reset times, lease TTL, and resume queue\npython3 -X utf8 scripts/quota_ctl.py status [--json]\n\n# Force one immediate agy usage --json probe (0 tokens)\npython3 -X utf8 scripts/quota_ctl.py probe\n\n# Arm or disarm enforcement (disarmed hooks fail open immediately)\npython3 -X utf8 scripts/quota_ctl.py arm\npython3 -X utf8 scripts/quota_ctl.py disarm\n\n# Customize thresholds (supports --group gemini|3p)\npython3 -X utf8 scripts/quota_ctl.py config \\\n  --stop-5h 10 --hard-stop-5h 4 --resume-5h 25 \\\n  --stop-weekly 2 --compact-tokens 150000\n\n# Opt a specific conversation out of auto-resume\npython3 -X utf8 scripts/quota_ctl.py watch <conversation-id> --disable\n\n# Run self-diagnostics (--offline skips live agy CLI call)\npython3 -X utf8 scripts/quota_ctl.py doctor [--offline]\n```\n\n## Development & Testing\n\n```bash\n# Run full unit & end-to-end simulation test suite (zero external side effects)\npython3 -X utf8 -m unittest discover -s tests -v\n\n# Run offline hook protojson & tool-gate diagnostics\npython3 -X utf8 scripts/quota_ctl.py doctor --offline\n```\n\n## Uninstall\n\n```bash\npython3 -X utf8 scripts/quota_ctl.py disarm\npython3 -X utf8 scripts/install_plugin.py --uninstall\n```\n\nRuntime logs and configuration in `~/.gemini/quota-guard/` are preserved unless you remove that directory manually.\n\n## License\n\nMIT — see [LICENSE](LICENSE).\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "high",
+    "capabilities": [
+      "dynamic_code_exec",
+      "fs_write_workspace",
+      "process_spawn",
+      "runs_shell_hooks"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 3,
+      "medium": 18,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "HOOK_SHELL_COMMAND",
+        "severity": "high",
+        "layer": "manifest",
+        "capability": "runs_shell_hooks",
+        "message": "Lifecycle hook \"quota-guard-lifecycle\" executes a shell command on PreToolUse (matcher: .*).",
+        "file": "hooks.json",
+        "line": 7,
+        "snippet": "python -X utf8 scripts/quota_hook.py",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/hooks.json#L7"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess, os.system, or os.popen (reclassified to medium in scanner-context.mjs for non-shell subprocess arg lists).",
+        "file": "scripts/install_plugin.py",
+        "line": 113,
+        "snippet": "proc = subprocess.run(probe_cmd, shell=True, capture_output=True, text=True, encoding=\"utf-8\", timeout=5)",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L113"
+      },
+      {
+        "id": "CODE_PY_DYNAMIC_EXEC",
+        "severity": "high",
+        "layer": "code",
+        "capability": "dynamic_code_exec",
+        "message": "Dynamically executes runtime-constructed Python code (eval, exec, or __import__).",
+        "file": "scripts/quota_ctl.py",
+        "line": 239,
+        "snippet": "env = dict(**__import__(\"os\").environ)",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_ctl.py#L239"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/install_plugin.py",
+        "line": 79,
+        "snippet": "proc = subprocess.run( [\"tzutil\", \"/g\"], capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=3, )",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L79"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install_plugin.py",
+        "line": 146,
+        "snippet": "hooks_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L146"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install_plugin.py",
+        "line": 232,
+        "snippet": "shutil.rmtree(backup_dir, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L232"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install_plugin.py",
+        "line": 242,
+        "snippet": "shutil.rmtree(backup_dir, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L242"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install_plugin.py",
+        "line": 275,
+        "snippet": "out_file.write_text(json.dumps(sidecar_obj, ensure_ascii=False, indent=2) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L275"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install_plugin.py",
+        "line": 283,
+        "snippet": "shutil.rmtree(dst_dir)",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L283"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install_plugin.py",
+        "line": 291,
+        "snippet": "shutil.rmtree(sidecar_dir)",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L291"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/install_plugin.py",
+        "line": 330,
+        "snippet": "proc = subprocess.run( [sys.executable, \"-X\", \"utf8\", str(ctl), \"doctor\", \"--offline\"], capture_output=True, text=True, encoding=\"utf-8\", )",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L330"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/install_plugin.py",
+        "line": 350,
+        "snippet": "shutil.rmtree(stage_dir, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/install_plugin.py#L350"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_core.py",
+        "line": 160,
+        "snippet": "tmp_path.write_text(content, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_core.py#L160"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_core.py",
+        "line": 197,
+        "snippet": "with open(data_dir / \"events.jsonl\", \"a\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_core.py#L197"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/quota_core.py",
+        "line": 454,
+        "snippet": "proc = subprocess.run( [agy_bin, \"usage\", \"--json\"], capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=timeout, )",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_core.py#L454"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_core.py",
+        "line": 682,
+        "snippet": "with open(path, \"rb\") as f:",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_core.py#L682"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/quota_core.py",
+        "line": 721,
+        "snippet": "proc = subprocess.run( [bin_path, \"get-conversation-metadata\", cid], capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=4, )",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_core.py#L721"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/quota_ctl.py",
+        "line": 269,
+        "snippet": "p = subprocess.run( [sys.executable, \"-X\", \"utf8\", str(hook_script)], input=json.dumps(payload), capture_output=True, text=True, encoding=\"utf-8\", env=env, timeout=8, )",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_ctl.py#L269"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_hook.py",
+        "line": 70,
+        "snippet": "with open(data_dir / \"hook_errors.log\", \"a\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_hook.py#L70"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_watchdog.py",
+        "line": 39,
+        "snippet": "with open(data_dir / \"watchdog.log\", \"a\", encoding=\"utf-8\") as f:",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_watchdog.py#L39"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/quota_watchdog.py",
+        "line": 118,
+        "snippet": "proc = subprocess.run( cmd, capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=25, )",
+        "githubBlobUrl": "https://github.com/MiraiNoShiori/QuotaPulse/blob/de6b03d5a7b48ab8d6c742fde05236ac6911c2a2/scripts/quota_watchdog.py#L118"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "de6b03d5a7b48ab8d6c742fde05236ac6911c2a2",
+      "scannedAt": "2026-12-28T12:18:02.434Z",
+      "riskTier": "high",
+      "capabilities": [
+        "dynamic_code_exec",
+        "fs_write_workspace",
+        "process_spawn",
+        "runs_shell_hooks"
+      ]
+    }
+  ]
+}
