@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 2,
+  "id": "Jian1202/antigravity-quota-monitor",
+  "name": "Quota Monitor",
+  "pluginName": "quota-monitor",
+  "summary": "Monitors Antigravity's own 5-hour and weekly quota limits via the official agy CLI, tracks local burn rate, and enforces automatic soft-stop and hard-stop guardrails through lifecycle hooks.",
+  "author": {
+    "login": "Jian1202",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/184464099?v=4",
+    "url": "https://github.com/Jian1202"
+  },
+  "repoUrl": "https://github.com/Jian1202/antigravity-quota-monitor",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "d9123e1c87f5407379fb45c2d1cdcb586a0da712",
+  "release": {
+    "ref": "main",
+    "sha": "d9123e1c87f5407379fb45c2d1cdcb586a0da712",
+    "tarballUrl": "https://api.github.com/repos/Jian1202/antigravity-quota-monitor/tarball/d9123e1c87f5407379fb45c2d1cdcb586a0da712",
+    "contentTreeSha256": "10c2f6fcc4d2bf86ac15604dbf9ebd7c315d06e5aef50f4d1749e08830757df5",
+    "archiveBytes": 25576,
+    "publishedAt": "2026-12-29T15:55:44Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agent",
+    "antigravity",
+    "cli",
+    "python",
+    "quota-monitor"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 1,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-29T15:55:42Z"
+  },
+  "npmCheckedAt": "2026-12-29T18:16:48.195Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-29T18:16:48.195Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "quota-monitor",
+    "displayName": "Quota Monitor",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "quota-monitor",
+        "slashCommand": "/quota-monitor",
+        "description": "Monitor Antigravity's own 5-hour and weekly quota limits, inspect burn rate and reset countdowns, diagnose agy CLI connectivity, and configure soft-stop / hard-stop thresholds. Use when checking remaining quota/usage/limits, deciding whethe",
+        "disableModelInvocation": false,
+        "file": "skills/quota-monitor/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/quota-monitor"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "SessionStart"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "<p align=\"center\">\n  <img src=\"assets/logo.svg\" width=\"88\" height=\"88\" alt=\"Quota Monitor Logo\" />\n</p>\n\n<h1 align=\"center\">antigravity-quota-monitor</h1>\n\n<p align=\"center\">\n  Bridges the official <code>agy usage --json</code> CLI into Antigravity so the agent can monitor its own <strong>5-hour</strong> and <strong>weekly</strong> limits and enforce automatic soft/hard stops.\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/Jian1202/antigravity-quota-monitor/actions/workflows/ci.yml\"><img src=\"https://github.com/Jian1202/antigravity-quota-monitor/actions/workflows/ci.yml/badge.svg\" alt=\"CI\" /></a>\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-MIT-blue.svg\" alt=\"License: MIT\" /></a>\n  <img src=\"https://img.shields.io/badge/python-3.10%2B-3776AB.svg\" alt=\"Python 3.10+\" />\n  <img src=\"https://img.shields.io/badge/dependencies-zero-22C55E.svg\" alt=\"Zero Dependencies\" />\n</p>\n\n<p align=\"center\">\n  <strong>English</strong> | <a href=\"README.zh-CN.md\">简体中文</a>\n</p>\n\n---\n\n## Background\n\nAntigravity has no built-in tool or local JSON quota file for the agent to inspect its own remaining 5-hour or weekly quota. This plugin pulls live quota data from the official `agy usage --json` CLI command, caches it locally as JSON, and feeds it back to the agent through lifecycle hooks so it can monitor usage and stop before running out.\n\n## Features\n\n- Pulls live 5-hour and weekly quota via `agy usage --json` (sanitized subprocess env, zero token cost) and records local JSON cache and burn-rate history (`data/cache.json`, `data/history.jsonl`).\n- Auto-matches the active model's quota group, evaluates the stricter of 5-hour vs. weekly limits, and skips `disabled` buckets.\n- Integrates `SessionStart` and `PreInvocation` lifecycle hooks for three-tier stop control: **WARN**, **SOFT_STOP**, and **HARD_STOP** (with `[override-quota]` single-turn bypass).\n- Computes `resume_wait_seconds` (reset countdown + configurable buffer) on `SOFT_STOP` so tasks can pause and auto-resume via Antigravity's native `schedule` tool.\n- Zero third-party dependencies (Python 3.10+ stdlib), cross-platform (Windows / macOS / Linux), and fails open if `agy` is unavailable.\n\n## How It Works\n\n```mermaid\nflowchart LR\n    A[\"agy usage --json\"] --> B[\"Local cache & history<br/>(data/*.json, *.jsonl)\"]\n    B --> C[\"Active model group match<br/>& stricter of 5h / weekly\"]\n    C --> D[\"SessionStart / PreInvocation<br/>lifecycle hooks\"]\n    D --> E[\"OK / WARN / SOFT_STOP / HARD_STOP\"]\n```\n\n| Status | Default `5h` | Default `weekly` | Exit Code | Hook Action |\n| :--- | :---: | :---: | :---: | :--- |\n| `OK` | `> 25%` | `> 20%` | `0` | Silent on `PreInvocation`; summary on `SessionStart` |\n| `WARN` | `<= 25%` | `<= 20%` | `10` | Debounced reminder to stay concise |\n| `SOFT_STOP` | `<= 10%` | `<= 5%` | `20` | Tells agent to summarize progress and stop |\n| `HARD_STOP` | `<= 3%` | `<= 2%` | `30` | Terminates turn unless prompt includes `[override-quota]` |\n\n> `SOFT_STOP` includes `resume_wait_seconds` (reset countdown + `resumeBufferSeconds`) for Antigravity's native `schedule` tool so tasks can pause and auto-resume after quota resets (enable **Keep computer awake** and **Run in background** in App Settings).\n\n## Quick Start\n\n### 1. Install and sign in to `agy`\n\n**Windows PowerShell:**\n```powershell\nirm https://antigravity.google/cli/install.ps1 | iex\n# Open a new PowerShell window, then:\nagy login\n```\n\n**macOS / Linux:**\n```bash\ncurl -fsSL https://antigravity.google/cli/install.sh | bash\nagy login\n```\n\n### 2. Install the plugin\n\n**Windows PowerShell:**\n```powershell\ngit clone https://github.com/Jian1202/antigravity-quota-monitor.git\ncd antigravity-quota-monitor\n.\\install.ps1\n```\n\n**macOS / Linux:**\n```bash\ngit clone https://github.com/Jian1202/antigravity-quota-monitor.git\ncd antigravity-quota-monitor\nchmod +x install.sh && ./install.sh\n```\n\nThe installer copies the plugin to `~/.gemini/config/plugins/quota-monitor/` (Windows: `%USERPROFILE%\\.gemini\\config\\plugins\\quota-monitor\\`), preserves any existing `data/` directory, and runs `doctor`.\n\n## Commands & Config\n\nReplace `<script>` with `~/.gemini/config/plugins/quota-monitor/scripts/quota_monitor.py` (Windows: `$env:USERPROFILE\\.gemini\\config\\plugins\\quota-monitor\\scripts\\quota_monitor.py`):\n\n```bash\npython -X utf8 <script> check --refresh                                 # Live check (all groups)\npython -X utf8 <script> check --model \"Orchestrator (Neon)\"             # Auto-match model group\npython -X utf8 <script> history --limit 20 --hours 24                   # Local history & burn rate\npython -X utf8 <script> doctor                                          # Diagnose env & agy CLI\npython -X utf8 <script> config --show                                   # Show config\npython -X utf8 <script> config --set 5h.warn=30 5h.soft_stop=15 5h.hard_stop=5 weekly.warn=25 weekly.soft_stop=10 weekly.hard_stop=3\npython -X utf8 <script> config --set hardStopEnabled=false              # Downgrade HARD_STOP to soft\npython -X utf8 <script> config --set resumeBufferSeconds=120            # Buffer seconds added to reset countdown\npython -X utf8 scripts/quota_monitor.py check --mock-file examples/mock_usage.json  # Offline demo\n```\n\n## License\n\n[MIT](LICENSE)\n",
+  "latestReleaseNotes": "",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 4,
+      "low": 4
+    },
+    "findings": [
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_monitor.py",
+        "line": 178,
+        "snippet": "tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/scripts/quota_monitor.py#L178"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/quota_monitor.py",
+        "line": 448,
+        "snippet": "proc = subprocess.run( args, stdin=subprocess.DEVNULL, env=build_clean_agy_env(), capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\", timeout=timeout, )",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/scripts/quota_monitor.py#L448"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_monitor.py",
+        "line": 653,
+        "snippet": "tmp.write_text(\"\\n\".join(json.dumps(e, ensure_ascii=False) for e in entries) + \"\\n\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/scripts/quota_monitor.py#L653"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/quota_monitor.py",
+        "line": 1242,
+        "snippet": "probe.write_text(\"ok\", encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/scripts/quota_monitor.py#L1242"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "rules/AGENTS.md",
+        "line": 7,
+        "snippet": "- Before starting heavy multi-step tasks, run `python -X utf8 ~/.gemini/config/plugins/quota-monitor/scripts/quota_monitor.py check` (Windows PowerShell: `python -X utf8 \"$env:USER",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/rules/AGENTS.md#L7"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/quota-monitor/SKILL.md",
+        "line": 22,
+        "snippet": "Run with `python -X utf8` (or `python3 -X utf8` on systems without `python`):",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/skills/quota-monitor/SKILL.md#L22"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/quota-monitor/SKILL.md",
+        "line": 25,
+        "snippet": "- Windows: `python -X utf8 \"$env:USERPROFILE\\.gemini\\config\\plugins\\quota-monitor\\scripts\\quota_monitor.py\" check [--refresh] [--json] [--group <substr>]`",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/skills/quota-monitor/SKILL.md#L25"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/quota-monitor/SKILL.md",
+        "line": 26,
+        "snippet": "- macOS / Linux: `python3 -X utf8 ~/.gemini/config/plugins/quota-monitor/scripts/quota_monitor.py check [--refresh] [--json] [--group <substr>]`",
+        "githubBlobUrl": "https://github.com/Jian1202/antigravity-quota-monitor/blob/d9123e1c87f5407379fb45c2d1cdcb586a0da712/skills/quota-monitor/SKILL.md#L26"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "d9123e1c87f5407379fb45c2d1cdcb586a0da712",
+      "scannedAt": "2026-12-29T18:16:48.195Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
