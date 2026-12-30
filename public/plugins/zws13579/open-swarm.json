@@ -1,0 +1,742 @@
+{
+  "schemaVersion": 2,
+  "id": "zws13579/open-swarm",
+  "name": "Open Swarm",
+  "pluginName": "open-swarm",
+  "summary": "Official-parity agent swarm orchestrated by your active coordinator model, with hot-swappable OpenAI-compatible worker models (Magpie, DeepSeek, Kimi, Qwen, Ollama) and a live Swarm board sidecar.",
+  "author": {
+    "login": "zws13579",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/63572410?v=4",
+    "url": "https://github.com/zws13579"
+  },
+  "repoUrl": "https://github.com/zws13579/open-swarm",
+  "license": "MIT",
+  "version": "1.5.5",
+  "minAppVersion": null,
+  "sha": "3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f",
+  "release": {
+    "ref": "v1.5.5",
+    "sha": "3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f",
+    "tarballUrl": "https://api.github.com/repos/zws13579/open-swarm/tarball/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f",
+    "contentTreeSha256": "e63104007052574129c773dae0450fb1a222a4991a7a230b2c20042db05cbae8",
+    "archiveBytes": 248911,
+    "publishedAt": "2026-12-30T09:58:35Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "mcp_stdio",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "agent-swarm",
+    "ai-agents",
+    "antigravity",
+    "deepseek",
+    "magpie",
+    "mcp",
+    "mcp-server",
+    "multi-agent",
+    "nodejs",
+    "openai-compatible"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2026-12-30T10:16:39Z"
+  },
+  "npmCheckedAt": "2026-12-30T12:18:37.780Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2026-12-30T12:18:37.780Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "open-swarm",
+    "displayName": "Open Swarm",
+    "version": "1.5.5",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "open-swarm-mcp",
+        "runtimeName": "open-swarm_open-swarm-mcp",
+        "transport": "stdio",
+        "command": "agy-node",
+        "args": [
+          "server/index.mjs"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "open-swarm",
+        "slashCommand": "/open-swarm",
+        "description": "Run an Open Swarm: multiple autonomous workers collaborating through a shared message board while your active conversation model serves as coordinator. Workers can run on any configured or discovered OpenAI-compatible model (Magpie, DeepSee",
+        "disableModelInvocation": true,
+        "file": "skills/open-swarm/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/open-swarm"
+    ],
+    "mcpServerNames": [
+      "open-swarm_open-swarm-mcp"
+    ],
+    "agentNames": [],
+    "hookEvents": []
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Open Swarm\n\nOfficial-parity Antigravity plugin for running an autonomous agent swarm coordinated by **your active Antigravity model**, with **hot-swappable OpenAI-compatible worker models** (DeepSeek, Kimi, Qwen, Ollama, OpenRouter, Magpie, vLLM, etc.), full **Windows + WSL / Linux / macOS** support, and a **live Sidecar Board UI**.\n\n## Requirements\n\n- **Google Antigravity** desktop app (provides `agy-node` and `sidecar_sdk`)\n- **Node.js `>= 20`** (only needed when running `scripts/install.mjs` or standalone scripts from CLI; zero third-party `npm` dependencies)\n- **`git`** (required only when spawning workers with `workspace: \"share\"` worktrees or `workspace: \"branch\"` isolated clones)\n\n## Key Features\n\n- **Coordinator Model Agnostic**: Works with whatever model is active in your Antigravity conversation (Gemini, Claude, Orchestrator, etc.).\n- **Hot-Swappable External Worker Models**:\n  - Works with any OpenAI-compatible `/v1/models` + `/v1/chat/completions` endpoint (`none`, `api_key`, or `env` auth). Ships with a local gateway preset (`http://127.0.0.1:3425/v1`, `auto/deepseek-v4.1-flash`) that you can edit or replace directly from the Sidecar **Providers** UI or `~/.gemini/config/open-swarm/settings.json`.\n  - Dynamic `/v1/models` gateway discovery from configured providers.\n  - Switch a running or waiting worker's model mid-flight via `open_swarm{action:\"model\", name, model}` (with optional `interrupt: true`) or from the Sidecar UI — preserving conversation history, compacting context if needed, stripping cross-provider `reasoning_content`, and keeping idle `waiting` workers asleep.\n  - Switch the global default worker model anytime (`name:\"default\"` or header dropdown).\n- **Official Swarm Parity & End-to-End Delivery Workflow**:\n  - 4 core MCP tools: `open_swarm`, `open_swarm_post`, `open_swarm_read`, `open_swarm_wait` (blocks up to `150s` per call — default `90s`, safely under the `180s` MCP transport timeout — using `0` coordinator tokens while waiting and returning live `workers_summary` on timeout; call again on timeout, or end the turn to hand control back to the user).\n  - Pools (`n`, `tasks` with automatic rollback on failure), context `fork`, `interrupt` live steering, runtime `budget` governance (`limit`, `add_tokens`, `active_only`, per-worker/swarm `max_tokens` & `max_cost_usd` with automatic unblock/resume), `workspace: inherit` (shared dir) | `share` (git worktree) | `branch` (isolated git clone), **one-click `diff`/`merge` loop** (`merge`/`squash`/`ff-only`, explicit conflict reporting + clean main-repo restore, post-merge cleanup), worker **`pause`/`resume`**, **structured task state** (`pending|running|done|blocked`, acyclic `depends_on`, `task_id` links on board posts), **per-model cost ledger** (`member.tokens.by_model`, `estimated` flag, `settings.pricing`), **`@verifier` restricted verification tier** (`run_verify_command` with `shell: false` allowlist & `autoVerify`), **`profiles v2` `fallback`/`contextWindow` & `:off`/`:none`/`:auto`/`:xhigh` effort controls**, and **SSE streaming** (both worker LLM `stream: true` with absolute TTFT/idle deadlines and sidecar `/api/events` + `/api/worker/stream` live push).\n  - Incremental board index (`wait`/`read` at 20k posts `< 20ms`) + incremental redacted sidecar snapshot cache + async file locks (`withFileLockAsync`).\n  - Sidecar aux-pane UI (`Overview` with Tasks/Cost/Stall badge, `Board` with `+ Channel`, `Members` with Pause/Resume/Diff/Merge/Kill, `Graph [Hive + Mentions + Replay]`, `Raw`) plus `+ Worker`/`+ New Swarm` modal, 1v1 Worker Inspector drawer (with live stream preview), and Providers/Models manager modal.\n- **Upgrade-Safe & Non-Destructive**: Installs strictly into `~/.gemini/config/plugins/open-swarm/` and stores user providers & model settings in `~/.gemini/config/open-swarm/settings.json`.\n\n## Installation\n\n### Option A — Release `.zip` Drag-and-Drop (Easiest, No Git / CLI Required)\n\n1. Download **`open-swarm-v1.5.5.zip`** from **[GitHub Releases](https://github.com/zws13579/open-swarm/releases/latest)** and extract it to get the **`open-swarm`** folder.\n2. Drag and drop the **`open-swarm`** folder directly into your Antigravity plugins directory:\n   - **Windows**: `%USERPROFILE%\\.gemini\\config\\plugins\\` *(paste into the File Explorer address bar)*\n   - **macOS / Linux / WSL**: `~/.gemini/config/plugins/`\n   - *(Project-only scope)*: `<your-workspace>/.agents/plugins/`\n   - *(Or via Antigravity CLI)*: `agy plugin install open-swarm-v1.5.5.zip`\n\n### Option B — Installer Script (Recommended for Windows + WSL Dual Setup)\n\n```bash\ngit clone https://github.com/zws13579/open-swarm.git\ncd open-swarm\n\n# Windows only\nnode scripts/install.mjs --target win\n\n# WSL (Ubuntu) only\nnode scripts/install.mjs --target wsl\n\n# Both Windows and WSL\nnode scripts/install.mjs --target both\n\n# Current OS user home (macOS / Linux / Windows)\nnode scripts/install.mjs --target local\n```\n\n### Option C — Direct `git clone` into Antigravity Plugins Directory\n\n```bash\n# macOS / Linux / WSL\ngit clone https://github.com/zws13579/open-swarm.git ~/.gemini/config/plugins/open-swarm\n```\n\n```powershell\n# Windows (PowerShell)\ngit clone https://github.com/zws13579/open-swarm.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\open-swarm\"\n```\n\nThen open [Open Swarm](customization://open-swarm) in Antigravity **Customizations -> Plugins** to enable it (refresh or restart the desktop app if the new folder has not appeared yet), and run `/open-swarm <task>` in chat.\n\n## Configuration (`~/.gemini/config/open-swarm/settings.json`)\n\nYou can add, test, and switch OpenAI-compatible providers directly in the Sidecar **Providers** modal, or edit `~/.gemini/config/open-swarm/settings.json` (hot-reloads automatically on save without restarting Antigravity):\n\n```json\n{\n  \"schemaVersion\": 2,\n  \"activeProvider\": \"ollama\",\n  \"defaultModel\": \"qwen2.5-coder:32b\",\n  \"reasoningEffort\": \"high\",\n  \"providers\": {\n    \"ollama\": {\n      \"name\": \"Ollama (Local)\",\n      \"baseUrl\": \"http://127.0.0.1:11434/v1\",\n      \"authType\": \"none\",\n      \"apiKey\": \"\",\n      \"envVar\": \"\"\n    },\n    \"openrouter\": {\n      \"name\": \"OpenRouter\",\n      \"baseUrl\": \"https://openrouter.ai/api/v1\",\n      \"authType\": \"env\",\n      \"apiKey\": \"\",\n      \"envVar\": \"OPENROUTER_API_KEY\"\n    }\n  }\n}\n```\n\n> **Note on Legacy `profiles.json` Retirement (v1.3)**: [server/profiles.mjs](server/profiles.mjs) retired v1 runtime dual mode in `v1.3.0` and throws `LEGACY_V1_UNSUPPORTED` if only a legacy v1 `profiles.json` exists. Run `node scripts/install.mjs --target local --migrate-default` to migrate one-way to v2 `settings.json` (archiving the old file as `profiles.json.v1.bak`).\n\n## Security & Trust Model\n\nSee [SECURITY.md](SECURITY.md) for vulnerability reporting and full trust boundaries. Key highlights:\n\n- **Local Execution Privilege (Non-`readonly`)**: Non-`readonly` workers execute shell commands (`run_command`) directly under the current OS user account — **NOT inside a VM or container sandbox**. Workspace path checks apply to `read_file`/`write_file`/`edit_file`/`list_dir`/`search_text` (rejecting symlinks and hardlinks `nlink > 1`).\n- **Readonly & `@verifier` Containment**: `readonly: true` disables write and arbitrary shell tools, blocks cross-provider model switches/helper spawns, cross-provider `fallback` hops, and reasoning-effort self-escalation (failing closed when provider or reasoning-effort baseline metadata is missing or unresolvable, and scoping discovered catalog literal exemptions strictly to the target provider), and propagates downward to helpers. `role: \"verifier\"` with `readonly: true` gains `run_verify_command` restricted to `shell: false` allowlists (`node --test`, `git status/diff`, `pytest`, `cargo test`, `go test`, or configured `verify_commands`) inside an isolated `share` git worktree when available (still executing repository test code under local OS user privilege).\n- **Environment Allowlist & Secret Isolation**: Worker shell commands run with a strict allowlist environment (`SAFE_ENV_EXACT`, `LC_*`, `XDG_*`, plus optional `OPEN_SWARM_ENV_PASSTHROUGH`), with sensitive keys/prefixes and configured provider `envVar`s stripped first. Board posts, `members.json`, `plan.json`, URLs, and Sidecar snapshots are redacted before persistence/output, and `settings.json` / `runtime/controls/pid-<pid>.json` use owner-only permissions (`0600` / Windows owner ACLs).\n- **Fail-Closed, HTTP/Git Hardening & Resource Caps**: Enforces loopback + `Origin`/`Referer`/`Sec-Fetch-Site` + `x-sidecar-token` header checks on Sidecar endpoints, SSRF/DNS-rebinding guards on non-loopback provider fetches, untrusted `.git/config` + `.gitattributes` neutralization, private-channel visibility isolation, `<board_post>` / `<untrusted_data>` prompt-injection fencing, crash-tail `board.jsonl` recovery, and bounded worker/token/cost/turn/SSE deadlines.\n\n## License\n\nReleased under the [MIT License](LICENSE).\n",
+  "latestReleaseNotes": "## 快速安装（解压即拖放） / Quick Drag-and-Drop Install\n\n1. 下载下方附件 **`open-swarm-v1.5.5.zip`** 并解压，得到 **`open-swarm`** 文件夹。  \n   Download **`open-swarm-v1.5.5.zip`** below and extract it to get the **`open-swarm`** folder.\n2. 将 **`open-swarm`** 文件夹直接拖放（复制）到 Antigravity 插件目录：  \n   Drag and drop the **`open-swarm`** folder into your Antigravity plugins directory:\n   - **Windows**: `%USERPROFILE%\\.gemini\\config\\plugins\\`（直接粘贴到资源管理器地址栏回车）\n   - **macOS / Linux / WSL**: `~/.gemini/config/plugins/`\n   - *(CLI)*: `agy plugin install open-swarm-v1.5.5.zip`\n3. 在 Antigravity **Customizations -> Plugins** 中启用 **Open Swarm**（若新目录尚未刷出，刷新或重启一次客户端即可），在对话中输入 `/open-swarm <task>` 即可开始编排蜂群。\n\n---\n\n## Highlights (`v1.5.5`)\n\n- **Coordinator Model Agnostic**: Works with your active Antigravity conversation model (Gemini, Claude, Orchestrator, etc.).\n- **Hot-Swappable OpenAI-Compatible Worker Models**: Configure Ollama, OpenRouter, DeepSeek, Kimi, Qwen, Magpie, or any `/v1/models` + `/v1/chat/completions` gateway via the Sidecar **Providers** UI or `~/.gemini/config/open-swarm/settings.json`.\n- **Full Swarm Workflow & Live Sidecar UI**: 4 core MCP tools (`open_swarm`, `open_swarm_post`, `open_swarm_read`, `open_swarm_wait`), isolated `share` (`git worktree`) & `branch` (`git clone`) workspaces with one-click `diff`/`merge`, live SSE streaming + `interrupt` steering, runtime token/cost `budget` governance, `@verifier` tier, and interactive Hive/Mentions/Replay board UI.\n- **Zero Third-Party Dependencies**: Pure Node.js ESM (`MIT` licensed).\n\n### Checksum (`SHA-256`)\n\n```text\n88ba0e220be1505c2145cbb2e946cf68000eb440e564ad49c047fd00ed4acb02  open-swarm-v1.5.5.zip\n```",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "cli_installer_fs",
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 50,
+      "low": 5
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/install.mjs",
+        "line": 323,
+        "snippet": "execFileSync('wsl.exe', args, { stdio: 'inherit' });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/scripts/install.mjs#L323"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/board.mjs",
+        "line": 207,
+        "snippet": "try { rmSync(join(this.workersDir, ent), { force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/board.mjs#L207"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/board.mjs",
+        "line": 1140,
+        "snippet": "if (existsSync(rotatedPath)) rmSync(rotatedPath, { force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/board.mjs#L1140"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/manager.mjs",
+        "line": 1669,
+        "snippet": "try { rmSync(join(this.board.workersDir, `${targetName}.stream.json`), { force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/manager.mjs#L1669"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/manager.mjs",
+        "line": 1827,
+        "snippet": "if (existsSync(scratchPath)) rmSync(scratchPath, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/manager.mjs#L1827"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/manager.mjs",
+        "line": 1933,
+        "snippet": "if (existsSync(scratchPath)) rmSync(scratchPath, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/manager.mjs#L1933"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/manager.mjs",
+        "line": 2110,
+        "snippet": "try { rmSync(p, { force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/manager.mjs#L2110"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/manager.mjs",
+        "line": 2909,
+        "snippet": "if (existsSync(perPidPath)) rmSync(perPidPath, { force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/manager.mjs#L2909"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "server/paths.mjs",
+        "line": 134,
+        "snippet": "execFileSync('icacls', [filePath, '/inheritance:r', '/grant:r', `${principal}:(R,W)`], { stdio: 'ignore', windowsHide: true, timeout: 4000, });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L134"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "server/paths.mjs",
+        "line": 141,
+        "snippet": "execFileSync('icacls', [filePath, '/inheritance:r', '/grant:r', `${username}:(R,W)`], { stdio: 'ignore', windowsHide: true, timeout: 4000, });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L141"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 221,
+        "snippet": "unlinkSync(staleTmp);",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L221"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 224,
+        "snippet": "try { unlinkSync(staleTmp); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L224"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 241,
+        "snippet": "writeFileSync(fd, payload, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L241"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 252,
+        "snippet": "writeFileSync(fallbackFd, payload, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L252"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 257,
+        "snippet": "try { unlinkSync(tmpPath); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L257"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 266,
+        "snippet": "await fh.writeFile(payload, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L266"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 277,
+        "snippet": "await fallbackFh.writeFile(payload, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L277"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 282,
+        "snippet": "try { await unlinkAsync(tmpPath); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L282"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 371,
+        "snippet": "unlinkSync(lockPath);",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L371"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 427,
+        "snippet": "await unlinkAsync(staleTmp);",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L427"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 430,
+        "snippet": "try { await unlinkAsync(staleTmp); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L430"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 532,
+        "snippet": "await unlinkAsync(lockPath);",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L532"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 648,
+        "snippet": "unlinkSync(absLock);",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L648"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 665,
+        "snippet": "writeFileSync(fd, content, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L665"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 689,
+        "snippet": "if (existsSync(tmpPath)) rmSync(tmpPath, { force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L689"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 712,
+        "snippet": "await fh.writeFile(content, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L712"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 736,
+        "snippet": "await rmAsync(tmpPath, { force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L736"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 927,
+        "snippet": "rmSync(join(workersDir, wEnt.name), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L927"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 934,
+        "snippet": "rmSync(join(swarmDir, ent.name), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L934"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 944,
+        "snippet": "rmSync(join(worktreeDir, ent.name), { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L944"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 950,
+        "snippet": "rmSync(swarmDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L950"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 954,
+        "snippet": "rmSync(worktreeDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L954"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 976,
+        "snippet": "appendFileSync(filePath, line, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L976"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/paths.mjs",
+        "line": 981,
+        "snippet": "writeFileSync(fd, line, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/paths.mjs#L981"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "server/platform.mjs",
+        "line": 13,
+        "snippet": "const probe = spawnSync('pwsh', ['-NoProfile', '-Command', '$PSVersionTable.PSVersion.Major'], { stdio: 'ignore', windowsHide: true, timeout: 3000, });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/platform.mjs#L13"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "server/platform.mjs",
+        "line": 172,
+        "snippet": "spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 5000, });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/platform.mjs#L172"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "server/platform.mjs",
+        "line": 444,
+        "snippet": "const child = spawn(shell.bin, args, { cwd, env: childEnv, detached: !IS_WINDOWS, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/platform.mjs#L444"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "server/platform.mjs",
+        "line": 922,
+        "snippet": "const child = spawn(execBin, execArgv, { cwd, env: childEnv, shell: false, detached: !IS_WINDOWS, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/platform.mjs#L922"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "server/profiles.mjs",
+        "line": 372,
+        "snippet": "const resp = await fetch(curUrl.toString(), { ...init, method, headers: curHeaders, body, redirect: 'manual', });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/profiles.mjs#L372"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/tools.mjs",
+        "line": 175,
+        "snippet": "writeFileSync(tmpPath, content, 'utf-8');",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/tools.mjs#L175"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/tools.mjs",
+        "line": 187,
+        "snippet": "if (existsSync(tmpPath)) rmSync(tmpPath, { force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/tools.mjs#L187"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/worker-loop.mjs",
+        "line": 983,
+        "snippet": "try { unlinkSync(join(this.board.workersDir, `${this.name}.stream.json`)); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/worker-loop.mjs#L983"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/worktree.mjs",
+        "line": 574,
+        "snippet": "rmSync(targetDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/worktree.mjs#L574"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/worktree.mjs",
+        "line": 592,
+        "snippet": "try { rmSync(targetDir, { recursive: true, force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/worktree.mjs#L592"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/worktree.mjs",
+        "line": 602,
+        "snippet": "try { rmSync(targetDir, { recursive: true, force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/worktree.mjs#L602"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/worktree.mjs",
+        "line": 1026,
+        "snippet": "rmSync(targetDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/worktree.mjs#L1026"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "server/worktree.mjs",
+        "line": 1350,
+        "snippet": "try { rmSync(squashMsgPath, { force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/server/worktree.mjs#L1350"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/open_swarm_board/main.mjs",
+        "line": 1235,
+        "snippet": "try { rmSync(abs, { force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/sidecars/open_swarm_board/main.mjs#L1235"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/open_swarm_board/main.mjs",
+        "line": 1326,
+        "snippet": "mcpResp = await fetch(`http://${ctrl.host || '127.0.0.1'}:${ctrl.port}/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-open-swarm-token': ctrl.token, ",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/sidecars/open_swarm_board/main.mjs#L1326"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "sidecars/open_swarm_board/main.mjs",
+        "line": 1403,
+        "snippet": "const resp = await fetch(`http://${ctrl.host || '127.0.0.1'}:${ctrl.port}/control`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-open-swarm-token': ctrl.toke",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/sidecars/open_swarm_board/main.mjs#L1403"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 163,
+        "snippet": "unlinkSync(linkPath);",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/scripts/install.mjs#L163"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 247,
+        "snippet": "try { rmSync(staleReadme, { force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/scripts/install.mjs#L247"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 259,
+        "snippet": "try { if (existsSync(stagingDir)) rmSync(stagingDir, { recursive: true, force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/scripts/install.mjs#L259"
+      },
+      {
+        "id": "CODE_JS_CLI_FS_WRITE",
+        "severity": "low",
+        "layer": "code",
+        "capability": "cli_installer_fs",
+        "message": "CLI installer/uninstaller utility creates or removes plugin installation files (separate from runtime MCP/hook code).",
+        "file": "scripts/install.mjs",
+        "line": 260,
+        "snippet": "try { if (existsSync(rollbackDir)) rmSync(rollbackDir, { recursive: true, force: true }); } catch { /* ignore */ }",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/scripts/install.mjs#L260"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/open-swarm/SKILL.md",
+        "line": 221,
+        "snippet": "- **Local OS privilege boundary:** Non-`readonly` workers execute shell",
+        "githubBlobUrl": "https://github.com/zws13579/open-swarm/blob/3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f/skills/open-swarm/SKILL.md#L221"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.5.5",
+      "sha": "3af92992ffe80769288f130efa58ca74dd2d92bfc121920d6b137f216b1ea15f",
+      "scannedAt": "2026-12-30T12:18:37.780Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "cli_installer_fs",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
