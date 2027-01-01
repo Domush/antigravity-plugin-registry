@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 2,
+  "id": "Windfall339/persistent-mode",
+  "name": "Persistent Mode",
+  "pluginName": "persistent-mode",
+  "summary": "Workspace Persistent Mode (∞) control panel, per-conversation progress tracker, Stop Hook auto-verification & conflict detection for Google Antigravity.",
+  "iconUrl": "https://raw.githubusercontent.com/Windfall339/persistent-mode/49b4c9fdb880b9b8e47dd53e3b0293869959f184/logo.svg",
+  "author": {
+    "login": "Windfall339",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/307357913?v=4",
+    "url": "https://github.com/Windfall339"
+  },
+  "repoUrl": "https://github.com/Windfall339/persistent-mode",
+  "license": "MIT",
+  "version": "0.1.0",
+  "minAppVersion": null,
+  "sha": "49b4c9fdb880b9b8e47dd53e3b0293869959f184",
+  "release": {
+    "ref": "v0.1.0",
+    "sha": "49b4c9fdb880b9b8e47dd53e3b0293869959f184",
+    "tarballUrl": "https://api.github.com/repos/Windfall339/persistent-mode/tarball/49b4c9fdb880b9b8e47dd53e3b0293869959f184",
+    "contentTreeSha256": "60b6065bff430f8367747933b47849a68f9909d1f49f7038442ee451dddaba0d",
+    "archiveBytes": 56828,
+    "publishedAt": "2027-01-01T10:12:09Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "persistent",
+    "loop",
+    "stop-hook",
+    "progress",
+    "automation",
+    "sidecar",
+    "ai-agent",
+    "antigravity",
+    "google-antigravity",
+    "nodejs"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2027-01-01T10:12:09Z"
+  },
+  "npmCheckedAt": "2027-01-01T12:17:56.025Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2027-01-01T12:17:56.025Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "persistent-mode",
+    "displayName": "Persistent Mode",
+    "version": "0.1.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Persistent Mode (`persistent-mode`)\n\n为 **Google Antigravity** 与 **VS Code** 打造的本地「`∞` Persistent 持续执行模式」完整工具链，让 AI 助手能够按清单持续推进复杂任务、自动验收、防止中途停工或陷入死循环。\n\n仓库包含三大组件（均基于纯 Node.js 标准库，**零第三方运行时依赖**）：\n- **Antigravity 全局原生插件**（仓库根目录直接兼容 Antigravity 插件结构）：暖橙主题右侧边栏实时控制面板（官方 `sidecar_sdk`）+ 全局 `Stop` Hook 自动验收拦截器 + 全局行为规范；\n- **单工作区独立模板**（`workspace-template/.agents/`）：可直接复制到任意项目根目录的 `.mjs` 命令行开关、只读冲突检测与本地 `Stop` Hook；\n- **VS Code 底部状态栏开关扩展**（`vscode-extension/`）：纯 JS 零依赖扩展源码及预构建 `.vsix` 安装包。\n\n---\n\n## 核心特性\n\n- **唯一数据源，多端实时同步**：所有组件统一读写工作区 `.agents/persistent/state.json`，无论在侧边栏面板、命令行还是 VS Code 状态栏切换，状态实时双向同步。\n- **按当前对话严格隔离的多清单看板**：\n  - 每个对话的每次任务在 `.agents/persistent/progress/` 下生成独立 Markdown 清单（记录 `conversation_id`、创建时间、作者原始提问与 `- [ ]` 任务列表）；\n  - 侧边栏通过 `window.sidecar.conversationId` 严格过滤，**仅展示当前对话的进度清单**（新建未发消息的对话默认空态，绝不泄露其他会话记录）；\n  - 同对话内多轮任务按最新优先排列，**最新一份默认展开、较早清单默认折叠**。\n- **双验收与防死循环熔断**：\n  - 自动检查当前对话最新清单是否仍有未勾选的 `- [ ]` 任务；\n  - 支持可选配置 `verify_cmd`（20 秒超时保护），自动检查验收命令退出码是否为 `0`；\n  - 全部验收通过后自动将 `enabled` 复位为 `false`（完工归零）；连续续跑达到 `max_retries` 上限时自动熔断归零。\n- **轻量、只读、非阻塞的 Stop Hook 冲突检测**：\n  - 仅在切换为 `ON` 的瞬间检测一次（CLI `toggle.mjs on`、VS Code 扩展点击开启、侧边栏面板点击开启），绝不修改其他插件配置、绝不阻断开启，也不给 `stop_guard.mjs` 或状态轮询带来磁盘扫描开销；\n  - 精准识别 Antigravity 命名 Hook 与 `agy-cmd`（v2.x）的 `autoRetryMode` / `autoRetryMax` / `autoRetryScope` 状态，仅在真正存在互相抢拦截风险时给出提示。\n- **四层 Subagent（子 Agent）隔离防护**：\n  1. 显式子 Agent / Swarm Worker 字段与环境变量识别；\n  2. 基于 `transcriptPath` 特征识别真实子 Agent 与 Swarm Worker；\n  3. `state.json` 绑定主对话 `conversation_id`；\n  4. 主对话等待后台任务或子 Agent 运行中（`fullyIdle === false`）时放行挂起等待，不误关开关、不误扣重试次数。\n- **零外部依赖，跨平台兼容**：纯 Node.js（推荐 Node.js 20+）+ Antigravity 内置 `sidecar_sdk`，原生兼容 Windows UTF-8 中文路径及 macOS / Linux。\n\n---\n\n## 安装与使用\n\n### 方式一：安装为 Antigravity 全局原生插件（推荐，全工作区通用）\n\n任选以下任意一种方式安装：\n\n1. **通过 AGY Market 一键通过链接安装（最简单）**：\n   - 在 Antigravity 右侧边栏打开 **AGY Market**，点击顶栏 **「链接添加」**，粘贴本仓库地址：\n     ```text\n     https://github.com/Windfall339/persistent-mode\n     ```\n   - 或在终端中运行：\n     ```bash\n     npx --yes github:azwosile/agy-market add https://github.com/Windfall339/persistent-mode\n     ```\n2. **手动克隆安装**：\n   - **Windows (PowerShell)**：\n     ```powershell\n     git clone https://github.com/Windfall339/persistent-mode.git \"$env:USERPROFILE\\.gemini\\config\\plugins\\persistent-mode\"\n     ```\n   - **macOS / Linux**：\n     ```bash\n     git clone https://github.com/Windfall339/persistent-mode.git ~/.gemini/config/plugins/persistent-mode\n     ```\n3. **下载 Release 压缩包安装**：\n   - 前往本仓库右侧 **[Releases](https://github.com/Windfall339/persistent-mode/releases)** 下载 `persistent-mode-agy-plugin-v0.1.0.zip`，将包内文件解压到上述全局插件目录即可。\n\n**打开方式**：\n- 点击 Antigravity 右侧边栏顶部 **`+` → `Plugins` → `∞ Persistent Mode`**；\n- 若首次安装未立即显示，可打开插件管理页确认已启用，或重启一次 Antigravity 刷新 UI 缓存。\n\n---\n\n### 方式二：仅在单个项目工作区部署（`.agents/` 模板）\n\n将本仓库中的 `workspace-template/.agents/` 复制并合并到你的目标项目根目录（或从 Releases 下载 `persistent-mode-toolkit-v0.1.0.zip`），然后通过命令行或直接对 AI 说「开启持续模式」使用：\n\n```bash\n# 开启持续模式（可自定义最大续跑次数与验收命令）\nnode .agents/persistent/toggle.mjs on --max 5 --cmd \"npm test\"\n\n# 查看当前状态\nnode .agents/persistent/toggle.mjs status\n\n# 关闭持续模式\nnode .agents/persistent/toggle.mjs off\n```\n\n> 若同时安装了全局原生插件与本地 `.agents/hooks.json`，全局 `scripts/stop_guard.mjs` 会自动检测并让权给本地 Hook，不会重复拦截。\n\n---\n\n### 方式三：安装 VS Code 底部状态栏开关扩展\n\n从本仓库 `vscode-extension/` 或 **[Releases](https://github.com/Windfall339/persistent-mode/releases)** 获取 `persistent-toggle-0.1.0.vsix`，任选一种方式安装：\n\n- **图形界面**：打开扩展面板（`Ctrl+Shift+X`）→ 右上角 **`...`** → **Install from VSIX...** → 选择 `persistent-toggle-0.1.0.vsix`。\n- **命令行**：\n  ```bash\n  code --install-extension vscode-extension/persistent-toggle-0.1.0.vsix\n  ```\n\n安装后左下角状态栏将显示 `∞ Persistent: OFF / ON`，点击即可一键切换；按 `Ctrl+Shift+P` 运行 **`Persistent Mode: Configure Options`** 可快捷修改 `max_retries` 与 `verify_cmd`。\n\n---\n\n## 仓库目录结构\n\n```text\n.\n├── plugin.json                         # Antigravity 原生插件清单（必须位于仓库根目录）\n├── logo.svg                            # ∞ 矢量图标\n├── hooks.json                          # Antigravity 全局 Stop Hook 注册\n├── rules/\n│   └── AGENTS.md                       # Antigravity 全局持续执行规范\n├── scripts/\n│   └── stop_guard.mjs                  # 全局 Stop Hook 拦截器（自动避让本地 .agents/hooks.json）\n├── sidecars/\n│   └── panel/\n│       ├── sidecar.json                # 右侧边栏 AUX_PANE 入口声明\n│       ├── package.json\n│       ├── hook_conflict.mjs           # 轻量只读 Stop Hook 冲突检测模块\n│       ├── lib.mjs                     # state.json / 按对话隔离清单的读写与校验\n│       ├── main.mjs                    # 基于官方 sidecar_sdk 的 127.0.0.1 本地后端\n│       └── index.html                  # 主题自适应侧边栏控制面板（对话隔离 + 多轮手风琴 + 冲突提示）\n├── workspace-template/\n│   └── .agents/                        # 可直接复制到任意项目的干净工作区模板\n│       ├── hooks.json\n│       ├── rules/persistent-mode.md\n│       └── persistent/\n│           ├── state.json\n│           ├── toggle.mjs\n│           ├── stop_guard.mjs\n│           └── hook_conflict.mjs\n├── vscode-extension/                   # VS Code 底部状态栏开关扩展（纯 JS 零依赖）\n│   ├── package.json\n│   ├── extension.js\n│   ├── hook_conflict.js\n│   └── persistent-toggle-0.1.0.vsix\n├── .gitignore\n├── LICENSE\n└── README.md\n```\n\n---\n\n## 运行环境要求\n\n- **Node.js**（推荐 v20+，确保 `node` 已加入系统环境变量 `PATH`）\n- **Google Antigravity**（使用原生侧边栏面板与全局 Stop Hook 时）\n- **VS Code 1.80+**（可选，仅使用状态栏开关扩展时需要）\n\n---\n\n## License\n\n[MIT](./LICENSE)\n",
+  "latestReleaseNotes": "## ✨ Persistent Mode (`persistent-mode`) v0.1.0\r\n\r\n为 **Google Antigravity（反重力）** 与 **VS Code** 打造的本地「`∞` Persistent 持续执行模式」完整工具链，纯 Node.js 标准库实现，零第三方运行时依赖。\r\n\r\n### 核心亮点\r\n- **暖橙主题右侧边栏控制面板**：一键切换 `ON / OFF`，动态同步标签页标题，自适应明暗主题。\r\n- **按当前对话严格隔离的多清单看板**：每个对话的每次任务独立记录在 `.agents/persistent/progress/` 下，新建对话零泄露；同对话多轮清单默认展开最新、折叠较早记录。\r\n- **双验收 + 防死循环熔断**：自动校验未完成任务 `- [ ]` 与可选 `verify_cmd`，全部通过自动完工归零，达到 `max_retries` 上限自动熔断。\r\n- **轻量只读 Stop Hook 冲突检测**：仅在开启瞬间非阻塞检测一次，支持识别 Antigravity 命名 Hook 与 `agy-cmd` (v2.x) 状态，绝不修改其他插件配置。\r\n- **四层 Subagent 隔离防护**：防止误拦截子 Agent 与 Swarm Worker。\r\n\r\n---\r\n\r\n### 📦 附件下载说明（按需选择）\r\n\r\n| 附件文件名 | 适合场景 | 安装方法 |\r\n| :--- | :--- | :--- |\r\n| `persistent-mode-agy-plugin-v0.1.0.zip` | **反重力全局原生插件（推荐）** | 解压到 `%USERPROFILE%\\.gemini\\config\\plugins\\persistent-mode\\`（macOS/Linux 为 `~/.gemini/config/plugins/persistent-mode/`），或直接在反重力 **AGY Market → 链接添加** 粘贴本仓库 GitHub 网址一键安装 |\r\n| `persistent-mode-toolkit-v0.1.0.zip` | **单项目工作区独立部署** | 将压缩包里的 `.agents/` 目录合并复制到目标项目根目录，运行 `node .agents/persistent/toggle.mjs on` 即可使用 |\r\n| `persistent-toggle-0.1.0.vsix` | **VS Code 底部状态栏开关** | 在 VS Code 扩展面板点右上角 `...` → **Install from VSIX...** 选择此文件安装 |\r\n\r\n### 环境要求\r\n- Node.js 20+（零第三方依赖）\r\n- Windows / macOS / Linux 全平台兼容",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "process_spawn"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 2,
+      "medium": 5,
+      "low": 0
+    },
+    "findings": [
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "scripts/stop_guard.mjs",
+        "line": 565,
+        "snippet": "const result = spawnSync(command, { shell: true, cwd: workspaceRoot, encoding: 'utf8', timeout: VERIFY_CMD_TIMEOUT_MS, maxBuffer: 2 * 1024 * 1024, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/Windfall339/persistent-mode/blob/49b4c9fdb880b9b8e47dd53e3b0293869959f184/scripts/stop_guard.mjs#L565"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "workspace-template/.agents/persistent/stop_guard.mjs",
+        "line": 529,
+        "snippet": "const result = spawnSync(command, { shell: true, cwd: workspaceRoot, encoding: 'utf8', timeout: VERIFY_CMD_TIMEOUT_MS, maxBuffer: 2 * 1024 * 1024, windowsHide: true, });",
+        "githubBlobUrl": "https://github.com/Windfall339/persistent-mode/blob/49b4c9fdb880b9b8e47dd53e3b0293869959f184/workspace-template/.agents/persistent/stop_guard.mjs#L529"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/stop_guard.mjs",
+        "line": 342,
+        "snippet": "fs.writeFileSync(statePath, JSON.stringify(nextState, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/Windfall339/persistent-mode/blob/49b4c9fdb880b9b8e47dd53e3b0293869959f184/scripts/stop_guard.mjs#L342"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "sidecars/panel/lib.mjs",
+        "line": 93,
+        "snippet": "fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/Windfall339/persistent-mode/blob/49b4c9fdb880b9b8e47dd53e3b0293869959f184/sidecars/panel/lib.mjs#L93"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "vscode-extension/extension.js",
+        "line": 87,
+        "snippet": "fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/Windfall339/persistent-mode/blob/49b4c9fdb880b9b8e47dd53e3b0293869959f184/vscode-extension/extension.js#L87"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "workspace-template/.agents/persistent/stop_guard.mjs",
+        "line": 308,
+        "snippet": "fs.writeFileSync(statePath, JSON.stringify(nextState, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/Windfall339/persistent-mode/blob/49b4c9fdb880b9b8e47dd53e3b0293869959f184/workspace-template/.agents/persistent/stop_guard.mjs#L308"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "workspace-template/.agents/persistent/toggle.mjs",
+        "line": 58,
+        "snippet": "fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\\n', 'utf8');",
+        "githubBlobUrl": "https://github.com/Windfall339/persistent-mode/blob/49b4c9fdb880b9b8e47dd53e3b0293869959f184/workspace-template/.agents/persistent/toggle.mjs#L58"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "0.1.0",
+      "sha": "49b4c9fdb880b9b8e47dd53e3b0293869959f184",
+      "scannedAt": "2027-01-01T12:17:56.025Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "process_spawn"
+      ]
+    }
+  ]
+}
