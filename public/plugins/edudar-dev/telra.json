@@ -11,16 +11,16 @@
   },
   "repoUrl": "https://github.com/edudar-dev/telra",
   "license": "MIT",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "2.34.0",
-  "sha": "e7b3f6aacb04559330c340c98a52e45da653f185",
+  "sha": "c59f50bb9c6000ca89bc44698c76af941ba03987",
   "release": {
-    "ref": "v0.1.0",
-    "sha": "e7b3f6aacb04559330c340c98a52e45da653f185",
-    "tarballUrl": "https://api.github.com/repos/edudar-dev/telra/tarball/e7b3f6aacb04559330c340c98a52e45da653f185",
-    "contentTreeSha256": "009cd0ef1429f39aecc3a1c05347e9478087592d8a10348fd4d843441034b4e3",
-    "archiveBytes": 1495734,
-    "publishedAt": "2026-12-28T21:42:50Z"
+    "ref": "v0.2.0",
+    "sha": "c59f50bb9c6000ca89bc44698c76af941ba03987",
+    "tarballUrl": "https://api.github.com/repos/edudar-dev/telra/tarball/c59f50bb9c6000ca89bc44698c76af941ba03987",
+    "contentTreeSha256": "38431264d4c2dede6b09643ea1df9b2bd4444cdc3a95676a6ef777a2ad247915",
+    "archiveBytes": 3043815,
+    "publishedAt": "2027-01-01T01:20:33Z"
   },
   "surface": {
     "hasSidebarUi": true,
@@ -32,7 +32,8 @@
     "components": [
       "hooks",
       "mcp_stdio",
-      "rules"
+      "rules",
+      "skills"
     ]
   },
   "categories": [],
@@ -52,26 +53,26 @@
   "stats": {
     "stars": 0,
     "forks": 2,
-    "openIssues": 12,
-    "pushedAt": "2026-12-31T08:04:24Z"
+    "openIssues": 10,
+    "pushedAt": "2027-01-01T03:44:21Z"
   },
-  "npmCheckedAt": "2026-12-29T00:30:57.336Z",
+  "npmCheckedAt": "2027-01-01T06:20:14.945Z",
   "scannerVersion": "1.6.0",
-  "scannedAt": "2026-12-29T00:30:57.336Z",
+  "scannedAt": "2027-01-01T06:20:14.945Z",
   "manifest": {
     "manifestPath": "plugin.json",
     "name": "telra",
     "displayName": "Telra",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "minAppVersion": "2.34.0",
     "mcpServers": [
       {
         "name": "workers",
         "runtimeName": "telra_workers",
         "transport": "stdio",
-        "command": "bash",
+        "command": "node",
         "args": [
-          "${PLUGIN_ROOT}/bin/telra-mcp"
+          "${PLUGIN_ROOT}/src/mcp-server.ts"
         ],
         "url": null
       }
@@ -83,16 +84,26 @@
         "event": "PreToolUse",
         "matcher": "call_mcp_tool|.*telra_workers.*",
         "type": "command",
-        "command": "bash ./bin/telra-hook",
+        "command": "node ./src/hook.ts",
         "prompt": null,
         "timeout": 5
       }
     ],
-    "skills": [],
+    "skills": [
+      {
+        "name": "telra",
+        "slashCommand": "/telra",
+        "description": "Orchestrates Telra workers from the main chat. Use when the user types /telra or asks to delegate work to Telra workers.",
+        "disableModelInvocation": false,
+        "file": "skills/telra/SKILL.md"
+      }
+    ],
     "agents": []
   },
   "collisions": {
-    "slashCommands": [],
+    "slashCommands": [
+      "/telra"
+    ],
     "mcpServerNames": [
       "telra_workers"
     ],
@@ -105,24 +116,27 @@
     "envVars": [],
     "oauthProviders": []
   },
-  "readmeMarkdown": "# `telra`\n\nAn Antigravity Desktop App MCP App plugin that lets the main agent spawn isolated\n`agy acp` worker sessions with exact `model`, `thought_level` (effort), and `mode`\nsettings, while giving you a single persistent **Telra** `aux_pane` sidebar to monitor\noutput, approve permissions, and steer running workers mid-turn with zero main-agent\ntoken burn.\n\n## Features\n\n- **Exact per-worker configuration:** Applies `model` -> `thought_level` -> `mode`\n  (`default`, `accept-edits`, `auto`, `always-proceed` / Turbo, `plan`) in strict order\n  at spawn time or live from the sidebar.\n- **Interactive Telra sidebar:** Matches Antigravity's theme and active preset accent,\n  displays live streaming output (thoughts, chunks, tool calls, diffs), collapses large\n  prompts until clicked, shows context-usage indicators, inline permission cards, mid-turn\n  steering and interruption, per-tab close buttons (hiding closed workers), and a quiet\n  waiting state with an explicit fallback conversation picker when opened unscoped.\n- **Conversation-scoped isolation:** Workers and `main` inbox messages are strictly\n  scoped to the spawning `conversation_id`, automatically injected by the `PreToolUse`\n  hook (`hooks.json` -> `bin/telra-hook`) and documented in `rules/AGENTS.md`.\n- **Peer-to-peer messaging and `@name` auto-handoffs:** Each worker receives a loopback\n  `telra_bus` MCP server exposing `post_message(recipient, body)` by `worker_id`,\n  case-insensitive worker `name` (with or without `@`), or `\"main\"`. Mentioning `@<name>`\n  in a completed turn automatically hands off to that peer (or queues the message if the\n  target is busy or waiting on permissions), bounded by a hop limit (default `10`).\n- **Quiet CLI waiter (`bin/telra-ctl`):** Blocks on `telra-ctl wait` (`--any`,\n  `--until-message`, or `--all-idle`) until the target condition is met, a watched\n  worker errors, or a worker sends a message to `\"main\"`, returning compact JSON\n  (exit `124` on timeout).\n\n## Architecture\n\n1. **Local Worker Daemon (`src/daemon.ts`):** Auto-started on demand, listening on a\n   per-user Unix domain socket (`0600` runtime file at `/tmp/telra-<uid>/runtime.json`;\n   falls back to `127.0.0.1` + ephemeral Bearer token when `TELRA_TRANSPORT=tcp` or\n   socket paths exceed 100 bytes). Owns the warm `agy acp --sandbox` process (set\n   `TELRA_PROCESS_PER_SESSION=1` or pass `--process-per-session` for crash isolation),\n   the loopback HTTP MCP bus (`src/loopback-mcp.ts`), and append-only worker event logs.\n2. **Thin Stdio MCP Server (`src/mcp-server.ts`):** Stateless JSON-RPC 2.0 proxy over the\n   daemon socket exposing model-visible orchestration tools, app-only\n   (`_meta.ui.visibility: [\"app\"]`) sidebar tools, and the `ui://telra/sidebar.html`\n   resource.\n3. **Conversation-Scoping Hook & Rule (`hooks.json`, `src/hook.ts`, `rules/AGENTS.md`):**\n   Injects the active Antigravity `conversation_id` into `telra_workers` tool calls so\n   workers stay isolated per conversation.\n4. **`aux_pane` UI (`ui/`):** MCP App (`SEP-1865`) served as one self-contained\n   HTML/CSS/JS document, which `src/sidebar-html.ts` assembles from `ui/template.html`,\n   `ui/styles/` and `ui/scripts/`. It is mounted with `type: \"aux_pane\"`,\n   `title: \"Telra\"`, `tabKey: \"resourceUri\"`, `hideFloatingComposer: true`, and uses a\n   single deduplicated polling loop (400ms active / 1500ms idle) with at most one\n   `poll_events` call in flight.\n5. **Thin CLI Waiter (`bin/telra-ctl`):** Connects to the daemon socket for `wait`,\n   `list`, `close`, `status`, and `stop-daemon`, auto-scoping to\n   `ANTIGRAVITY_CONVERSATION_ID` (override with `--conversation-id <id>` or `--all`).\n\n## Tools\n\n- **Model-visible (`telra_workers`):** `spawn_worker`, `follow_up_worker`,\n  `list_workers`, `get_worker_result`, `close_worker`, `open_workers_pane`.\n- **App-only (sidebar UI):** `poll_events`, `steer_worker`, `interrupt_worker`,\n  `resolve_permission`, `set_worker_config`, `ack_main_messages`.\n- **Worker-visible (`telra_bus` loopback MCP):** `post_message`, `spawn_worker`,\n  `follow_up_worker`, `get_worker_result`, `list_workers`, `close_worker`.\n\n## Install, Upgrade, Uninstall\n\nRequires Node.js `^22.18.0 || >=23.6.0` (native TypeScript execution; zero runtime\ndependencies), Antigravity's `agy` CLI and `bash` (on Windows, from Git for Windows or\nWSL; Windows is untested).\n\n### Install\n\nFrom the latest release, add this address as a marketplace in Antigravity's plugin\nmanager, then install **telra** from it (`agy plugin install telra@telra`):\n\n```text\nhttps://github.com/edudar-dev/telra/releases/latest/download/marketplace.json\n```\n\nOr install straight from GitHub. This takes the current `main` branch, which may be ahead\nof the latest release:\n\n```bash\nagy plugin install https://github.com/edudar-dev/telra\n```\n\nTo allow a single `telra-ctl` command prefix, put it on `PATH`:\n\n```bash\nmkdir -p ~/.local/bin && ln -sf ~/.gemini/config/plugins/telra/bin/telra-ctl ~/.local/bin/telra-ctl\n```\n\n### Upgrade\n\nRun the `agy plugin install` command you installed with again; it replaces the installed\ncopy. Then stop the old background daemon so the next call starts the new one (this ends\nrunning workers):\n\n```bash\n~/.gemini/config/plugins/telra/bin/telra-ctl stop-daemon\n```\n\n### Uninstall\n\n```bash\n~/.gemini/config/plugins/telra/bin/telra-ctl stop-daemon\nagy plugin uninstall telra\nrm -f ~/.local/bin/telra-ctl\n```\n\n## Working on the plugin\n\nLink your checkout as the installed plugin. Uninstall a release first (see above), or the\nlink is created inside its directory:\n\n```bash\nln -s \"$(pwd)\" ~/.gemini/config/plugins/telra\n```\n\nTo reload after edits:\n\n- Toggle **Telra** in Antigravity **MCP Servers** settings, or restart just the\n  `telra_workers` server.\n- For UI-only edits under `ui/`, reopening the Telra pane picks up changes immediately\n  without rebuilding (read via `TELRA_SIDEBAR_HTML`).\n\nReleases are described in [docs/releasing.md](docs/releasing.md).\n\n## Development & Verification\n\n```bash\n# Install devDependencies (TypeScript, @types/node, Biome, Playwright)\nnpm ci\n\n# Run unit, integration, and theme tests against the mock ACP stdio server\nnpm test\n\n# Install Chromium once and run Playwright E2E + visual regression tests\nnpx playwright install chromium\nnpm run test:e2e\n# Update visual regression baselines intentionally\nnpm run test:e2e:update\n\n# Seed demo workers for manual UI inspection\nnpm run demo:seed\n\n# Type-check, lint, and check formatting\nnpm run typecheck\nnpm run lint\nnpm run format:check\n\n# Validate plugin manifest and files strictly (requires local agy CLI)\nnpm run validate\n\n# Check versions agree, and build the release assets from HEAD into dist/\nnpm run check:version\nnpm run build:release\n```\n\n## Protocol Invariants\n\n- **Strict config ordering:** `session/set_config_option` is always applied\n  `model` -> `thought_level` -> `mode`. Unsupported effort warnings are surfaced without\n  crashing.\n- **Ref-counted `inFlightPrompts`:** Concurrent `session/prompt` (`P2`) causes `agy acp`\n  to resolve `P1` early with `end_turn`; the worker only transitions to `idle` when\n  `inFlightPrompts === 0`.\n- **Append-only indexed stream:** Monotonic `seq` per worker across chunks, thoughts,\n  tool calls, diffs, permission cards, `user_steer` markers, peer messages, and status\n  changes.\n- **Synthetic `user_steer` markers:** Appends `{ type: \"user_steer\", status: \"pending\" }`\n  immediately on steer, then flips to `applied` on the next incoming agent chunk or\n  tool-call update.\n- **Permission race guard (`-32603`):** Plain `steer_worker` rejects with\n  `PERMISSION_PENDING` while any `session/request_permission` is open.\n  `deny_pending_and_steer: true` resolves open permissions as denied first, then sends\n  `P2`.\n- **Closed-worker guard:** Closed workers cancel pending permissions and in-flight\n  prompts, reject follow-up/steer/config operations with `WORKER_CLOSED`, and are hidden\n  from the sidebar tab bar.\n- **`@main` wake forwarding:** When a subagent sends a message to `main` (via\n  `post_message(\"main\", ...)` or `@main` auto-mention) while no `telra-ctl wait`\n  consumes it (`delivered_to_waiter` is absent), the mounted Telra sidebar forwards it\n  to the host via SEP-1865 `ui/message` (only when `hostCapabilities.message` is truthy\n  and `state.scopeSource === \"host\"` matches the owning `conversation_id`), then\n  acknowledges it with `ack_main_messages` so it is delivered at most once. If\n  `ui/message` fails or the sidebar is unmounted/incapable, the message remains preserved\n  in `main_inbox` (with a 15s retry backoff on RPC failures).\n\n## Environment Variables\n\n- `TELRA_PROCESS_PER_SESSION=1`: Run a separate `agy acp` process per worker session for\n  crash isolation.\n- `TELRA_TRANSPORT=tcp`: Force `127.0.0.1` loopback HTTP instead of a Unix domain\n  socket.\n- `TELRA_RUNTIME_DIR`: Override the runtime/state directory (defaults to\n  `/tmp/telra-<uid>`).\n- `TELRA_SIDEBAR_HTML`: Override the sidebar source with a directory laid out like\n  `ui/` or a single HTML file (defaults to the bundled `ui/`).\n- `TELRA_AGENTS_DIR`: Override the directory containing `<agent>.md` role files\n  for `spawn_worker({ agent })` (defaults to `~/.gemini/config/agents`).\n- `TELRA_MAX_SPAWN_DEPTH`: Maximum nested child-worker spawn depth allowed via\n  `telra_bus` (defaults to `2`).\n- `TELRA_MAX_AUTO_MENTION_HOPS`: Maximum `@name` auto-handoff hops before stopping\n  (defaults to `10`).\n- `TELRA_ARCHIVE_POLL_MS`: Interval in milliseconds for polling Antigravity\n  `ConversationService/GetConversation` to automatically close and remove sub-agents\n  when their conversation is archived (defaults to `5000`; set `0` to disable).\n- `AGY_ACP_BIN`: Override the `agy` binary path.\n- `TELRA_DEBUG=1`: Forward `agy acp` stderr lines to daemon stderr.\n",
-  "latestReleaseNotes": "## What's Changed\r\n* Add GitHub Actions CI pipeline and TypeScript lint/typecheck tooling by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/7\r\n* Harden conversation-scoped worker isolation and sidebar switching by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/4\r\n* Match Antigravity UI theme, active preset, and color palette in Workers sidebar by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/6\r\n* Use --color-ring-primary preset accent across controls, model and per… by @edudar in https://github.com/edudar-dev/telra/pull/13\r\n* Auto-attach or pick conversation when Workers pane opens unscoped by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/12\r\n* Add seeded demo worker environment by @edudar in https://github.com/edudar-dev/telra/pull/14\r\n* Add `@name` mention routing, tether_bus name resolution, and auto-handoffs by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/15\r\n* Rename \"Workers\" UI pane title to \"Tether\" by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/19\r\n* Enhance model picker with unique IDs, styling, and Turbo mode by @edudar in https://github.com/edudar-dev/telra/pull/17\r\n* Reject closed workers in followUpWorker when idle by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/24\r\n* Check res.isError in active-worker doInterrupt() by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/23\r\n* Add Playwright tests for sidebar behavior and visual regressions by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/21\r\n* Guard closed workers and check tool errors in sidebar by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/28\r\n* Remove \"Sync Context\" and \"Send to Main\" footer buttons by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/32\r\n* Move close button onto each sub-agent tab and hide closed workers by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/33\r\n* Show context usage indicator for sub-agents by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/36\r\n* Restyle user message cards and load Google Fonts dynamically by @edudar in https://github.com/edudar-dev/telra/pull/38\r\n* Restructure sidebar UI, server modules, and test suites into composab… by @edudar in https://github.com/edudar-dev/telra/pull/42\r\n* Allow workers to spawn and manage child workers via tether_bus by @edudar in https://github.com/edudar-dev/telra/pull/43\r\n* Add optional agent role loading and unique worker naming to spawn_worker by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/44\r\n* Add quiet wait modes for peer-to-peer worker loops by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/46\r\n* Follow main conversation width setting (stepped down by 1) for subagents by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/48\r\n* Relocate worker status, seq, and context usage from composer footer by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/49\r\n* Fix composer model effort label clipping at 400px width by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/47\r\n* Hide prompt input on \"Select a conversation\" screen by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/60\r\n* Update existing tool action row in place by tool_call_id by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/52\r\n* Default unscoped sidebar to waiting state with last-resort picker by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/59\r\n* Open context window breakdown popup when clicking context indicator by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/61\r\n* Automatically close and remove sub-agents when their conversation is archived by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/58\r\n* Guard AcpClient permission response writes when stdin is closed by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/64\r\n* Preserve existing tool title in worker.toolStates on tool_call_update by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/65\r\n* Wake stopped main chat when subagent messages `@main` (#63) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/66\r\n* Hide prompt input on \"Waiting for sub-agents in this conversation\" screen by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/69\r\n* Drop stale permission responses across ACP process restarts (#68) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/72\r\n* Expose close_worker in tether_workers MCP and worker-ctl CLI (#71) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/73\r\n* Bind already-open unscoped Tether pane on new subagent focus by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/74\r\n* Rename tether to telra and standardize TELRA_RUNTIME_DIR and telra-ctl (#75) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/77\r\n* Refresh stale visual baselines and require exact pixel match by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/79\r\n* Hide the duplicate Telra header in the sidebar by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/80\r\n* Release 1/3: single-source the plugin version (#76) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/81\r\n* Release 2/3: build and smoke-test the plugin archive (#76) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/82\r\n* Release 3/3: tagged release workflow and install docs (#76) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/83\r\n* Describe the assembled sidebar in the README (#85) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/87\r\n* Collapse large prompts in the sub-agent view (#86) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/88\r\n* Preserve line breaks in sub-agent prompts (#90) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/91\r\n\r\n\r\n**Full Changelog**: https://github.com/edudar-dev/telra/commits/v0.1.0",
+  "readmeMarkdown": "# `telra`\n\nAn Antigravity Desktop App MCP App plugin that lets the main agent spawn isolated\n`agy acp` worker sessions with exact `model`, `thought_level` (effort), and `mode`\nsettings, while giving you a single persistent **Telra** `aux_pane` sidebar to monitor\noutput, approve permissions, and steer running workers mid-turn with zero main-agent\ntoken burn.\n\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/images/sidebar-dark.png\">\n  <img alt=\"Telra sidebar showing active worker tabs, a user prompt, an expanded thought block, a completed tool call, a diff, an applied mid-turn steer, assistant findings, a delivered peer message, and the prompt composer\" src=\"docs/images/sidebar-light.png\" width=\"440\">\n</picture>\n\n## Why Telra?\n\nSubagent support across today's agent harness apps is uneven, and none of them get it\nquite right:\n\n- **Codex** names its subagents and draws a clear visual line between subagents and\n  background commands, but the subagents aren't interactive: steering one has to go\n  through the main session, burning tokens there.\n- **Claude** handles interoperability better, with the option to message an agent, but\n  visually you can't tell a background command run apart from a subagent.\n- **Antigravity** doesn't have a good subagent concept at all. It has a swarm option,\n  which serves a similar but different purpose: interchangeable in some contexts, and\n  the wrong tool in many others.\n\nThat's how Telra was born (originally meant to be called *Tether*, before that name\nturned out to be overcrowded). It targets Antigravity's lack of built-in subagent\nsupport, something that really ought to be native (shouldn't be that hard with AI,\nright?). It came out of my own workflows and the lack of visibility into what delegated\nwork is actually doing.\n\nWith Telra, your main session can start a subagent for a task with a different model and\neffort level, while staying tethered to the main chat. A subagent can spawn its own\nsubagents and pass messages across to peers or back to main. All of it is right there in\na sidebar UI similar to the swarm plugin, if that fits your workflow.\n\n## Features\n\n- **Exact per-worker configuration:** Applies `model` -> `thought_level` -> `mode`\n  (`default`, `accept-edits`, `auto`, `always-proceed` / Turbo, `plan`) in strict order\n  at spawn time or live from the sidebar.\n- **Interactive Telra sidebar:** Matches Antigravity's theme and active preset accent,\n  displays live streaming output (thoughts, chunks, tool calls, diffs), collapses large\n  prompts until clicked, shows context-usage indicators, inline permission cards, mid-turn\n  steering and interruption, per-tab close buttons (hiding closed workers), and a quiet\n  waiting state with an explicit fallback conversation picker when opened unscoped. Pointing\n  at a prompt or response shows its age and a button that copies its raw text; the latest\n  response's stays visible.\n- **About dialog:** The info button shows the version and build, connection and daemon\n  health, and version mismatches. **Copy diagnostics** puts a redacted summary on the\n  clipboard for bug reports.\n- **Permission notifications:** When a worker starts waiting for approval, the daemon\n  posts an OS notification with the worker's name and the request's title, whether or not\n  the sidebar is open. See [Permission notifications](#permission-notifications).\n- **Conversation-scoped isolation:** Workers and `main` inbox messages are strictly\n  scoped to the spawning `conversation_id`, automatically injected by the `PreToolUse`\n  hook (`hooks.json` -> `src/hook.ts`) and documented in `rules/AGENTS.md`.\n- **`/telra` skill:** A bundled slash command (`skills/telra/SKILL.md`) that has the main\n  agent split a task into worker briefs, spawn them, wait with `telra-ctl wait`, verify\n  their results and close them. Type `/telra <task>`.\n- **Peer-to-peer messaging and `@name` auto-handoffs:** Each worker receives a loopback\n  `telra_bus` MCP server exposing `post_message(recipient, body)` by `worker_id`,\n  case-insensitive worker `name` (with or without `@`), or `\"main\"`. Mentioning `@<name>`\n  in a completed turn automatically hands off to that peer (or queues the message if the\n  target is busy or waiting on permissions), bounded by a hop limit (default `10`).\n- **Quiet CLI waiter (`bin/telra-ctl`):** Blocks on `telra-ctl wait` (`--any`,\n  `--until-message`, or `--all-idle`) until the target condition is met, a watched\n  worker errors, or a worker sends a message to `\"main\"`, returning compact JSON\n  (exit `124` on timeout). A queued message that one wait has returned is not returned\n  again by later waits. With `--all-idle --ids`, the open descendants of those workers\n  (their children, their children and so on) are watched too: they must also be idle,\n  and an error in one of them ends the wait. Their messages to `\"main\"` do not.\n\n## Trusting a worker\n\nWhen `agy` offers only a one-time approval, `allow_worker` approves the request and\nrepeats of it on that worker, without switching its mode. The sidebar offers it as \"Yes,\nalways allow for this worker\".\n\n- A shell command is trusted as the exact line, in the same directory. The card shows it\n  in an editable field: with its trailing words removed (`rule_command`), every command\n  starting with what is left is approved. A command approved that way must be free of the\n  characters below even inside quotes, since shells disagree on where quotes end.\n- Compound or expanding commands (pipes, `&&`, `;`, redirects, subshells, `$`,\n  backslashes, line breaks), ones starting with `NAME=value` and ones that ask to leave\n  the sandbox cannot be trusted.\n- An MCP tool is trusted by server and tool name, whatever its arguments.\n\nThe daemon keeps these rules in memory only. Child workers do not inherit them, and they\nare forgotten when the worker closes, when it switches to a stricter mode and when the\ndaemon restarts. Each automatic approval is recorded in the worker's stream.\n\n## Permission notifications\n\nThe daemon notifies you once when a worker enters `needs_permission`; further requests\nqueued behind the first are not announced. The title, which can include a shell command,\nmay therefore show on a lock screen. Focus and Do Not Disturb are the system's to apply.\nClicking the notification does not open Antigravity; answer the request in the sidebar.\n\n| System | Sent with | If nothing appears |\n|---|---|---|\n| macOS | `osascript` | Allow notifications from **Script Editor** in System Settings |\n| Linux | `notify-send` | Install it (often the `libnotify-bin` or `libnotify` package) |\n| Windows | a toast from Windows PowerShell | Allow notifications from Windows PowerShell |\n\nSet `TELRA_NOTIFICATIONS=0` in the daemon's environment to turn them off; it takes effect\nwith the next daemon. A notifier that fails is logged to the daemon's log.\n\nAntigravity's chat list shows no Telra indicator. Telra knows of no documented way for a\nplugin to mark a conversation, so watch for the notification or the sidebar.\n\n## Screenshots\n\n<p>\n  <img alt=\"Inline permission card showing numbered approval choices with Skip and Submit buttons for a pending shell command alongside multiple worker tabs\" src=\"docs/images/permission-card.png\" width=\"280\">\n  <img alt=\"Model picker popover with the side-by-side Thinking effort flyout open\" src=\"docs/images/model-popover.png\" width=\"280\">\n  <img alt=\"About Telra dialog showing build version, connection health, daemon diagnostics, and Copy diagnostics\" src=\"docs/images/about-dialog.png\" width=\"280\">\n</p>\n\nInline permission request, model and thinking-effort picker, and the About dialog.\n\n## Architecture\n\n1. **Local Worker Daemon (`src/daemon.ts`):** Auto-started on demand, listening on a\n   per-user Unix domain socket (`0600` runtime file at `/tmp/telra-<uid>/runtime.json`, in a\n   directory that is refused if another user owns it;\n   on Windows, uses `%TEMP%\\telra-<user>\\runtime.json` with user/SYSTEM/Administrators\n   ACLs and a `127.0.0.1` loopback port with an ephemeral Bearer token; also falls back\n   to `127.0.0.1` + Bearer token when `TELRA_TRANSPORT=tcp` or socket paths exceed 100\n   bytes). Owns the warm `agy acp --sandbox` process (set\n   `TELRA_PROCESS_PER_SESSION=1` or pass `--process-per-session` for crash isolation),\n   the loopback HTTP MCP bus (`src/bus/loopback-mcp.ts`), and append-only worker event logs.\n   It exits by itself, stopping `agy acp`, once it has been idle for 30 minutes (see\n   `TELRA_IDLE_TIMEOUT_MS`), and the next call starts a new one. Idle means no running\n   turn, no open permission request, no message to `main` still undelivered, and no\n   request, including a `telra-ctl wait` in progress. Idle workers stay open: they are\n   saved and come back with the next daemon (see Restarts below), and while saving fails\n   any open worker keeps the daemon running. An open sidebar polls, so it keeps the\n   daemon running too. What the daemon still holds of closed workers goes with it.\n   `agy acp` gets the daemon's environment without\n   `ANTIGRAVITY_CSRF_TOKEN`, `ANTIGRAVITY_LS_ADDRESS` and\n   `ANTIGRAVITY_CONVERSATION_ID`, which describe the app and conversation that started\n   the daemon. `agy acp` sets an address and token of its own for a worker's commands, so\n   `telra-ctl` and the hook pass neither to the daemon when a worker started them. A\n   process that a worker detaches from that process tree is not recognized.\n2. **Thin Stdio MCP Server (`src/mcp-server.ts`):** Stateless JSON-RPC 2.0 proxy over the\n   daemon socket exposing model-visible orchestration tools, app-only\n   (`_meta.ui.visibility: [\"app\"]`) sidebar tools, and the `ui://telra/sidebar.html`\n   resource. It serves both MCP revision 2026-07-28, where each request names its version\n   and capabilities, and earlier revisions that start with `initialize`. It offers and\n   accepts the app-only tools only when the client declares the\n   `io.modelcontextprotocol/ui` extension (in that request, or in `initialize`), so hosts\n   that ignore visibility do not hand them to the model. A server started under the\n   daemon's `agy acp`, which is what a worker starts when it loads the plugin, serves no\n   tools or resources: workers have `telra_bus`. This limits MCP clients only; a process\n   running as your user can still read the daemon's runtime file and call it directly.\n3. **Conversation-Scoping Hook & Rule (`hooks.json`, `src/hook.ts`, `rules/AGENTS.md`):**\n   Injects the active Antigravity `conversation_id` into `telra_workers` tool calls so\n   workers stay isolated per conversation.\n4. **`aux_pane` UI (`ui/`):** MCP App (`SEP-1865`) served as one self-contained\n   HTML/CSS/JS document, which `src/sidebar-html.ts` assembles from `ui/template.html`,\n   `ui/styles/` and `ui/scripts/`. It is mounted with `type: \"aux_pane\"`,\n   `title: \"Telra\"`, `tabKey: \"resourceUri\"`, `hideFloatingComposer: true`, and uses a\n   single deduplicated polling loop (400ms active / 1500ms idle) with at most one\n   `poll_events` call in flight. After repeated failures it backs off (1s, doubling to a\n   30s cap) and also retries on focus, visibility regain and host context changes.\n   On `ui/resource-teardown` it stops polling and timers before replying; it answers\n   other unknown host requests with `-32601` and ignores unknown notifications.\n5. **Thin CLI Waiter (`bin/telra-ctl`):** Connects to the daemon socket for `wait`,\n   `list`, `close`, `status`, and `stop-daemon`, auto-scoping to\n   `ANTIGRAVITY_CONVERSATION_ID` (override with `--conversation-id <id>` or `--all`).\n\n## Tools\n\n`worker_id` comes from `spawn_worker` or `list_workers`. Parameters marked `?` are\noptional.\n\nEvery tool carries MCP annotations. Only `list_workers`, `get_worker_result` and\n`wait_for_workers` are read-only; `poll_events` remembers the worker it last fetched.\nTools that hand a prompt or an approval to an agent are marked destructive and open-world.\nThe model-visible and worker-visible tools also publish an `outputSchema` for their\nsuccessful results.\nA failed call to one of them reports its error as JSON text only, since clients check any\n`structuredContent` against the schema.\n\n### Model-visible (`telra_workers`)\n\nThe main agent's tools. Each is scoped to a `conversation_id`, which the `PreToolUse`\nhook injects. When the host names the calling conversation in a call's `_meta`\n(`antigravity.google/conversation_id`), that wins over the argument;\n`antigravity.google/root_conversation_id` is not used.\n\n- **`spawn_worker`** (`prompt`, `agent?`, `name?`, `cwd?`, `model?`, `thought_level?`,\n  `mode?`): starts a worker and returns its `worker_id`, `name`, `session_id`, `status`\n  and `warnings` without waiting for the turn to finish. `agent` prepends a role file to the\n  prompt. A `name` already used by an open worker gets a `-2`, `-3` suffix. `model`,\n  `thought_level` and `mode` apply in that order; `mode` defaults to `auto`. Without a\n  `prompt`, it only shows the pane and lists workers.\n- **`follow_up_worker`** (`worker_id`, `prompt`, `interrupt?`): sends another prompt\n  without waiting for the reply. An idle worker starts a new turn and a running one is\n  steered mid-turn, which fails while a permission request is open. With\n  `interrupt: true`, open permission requests and the current turn are cancelled before\n  the prompt is sent, and the call waits up to 5s by default for that turn to settle.\n- **`list_workers`**: compact summaries of the conversation's workers, including closed\n  ones: name, status, model, effort, mode, parent, depth and pending permission count.\n- **`get_worker_result`** (`worker_id`, `tail_lines?`, `all_turns?`): the worker's\n  latest turn assistant text (in-progress text while running, or all turns joined with\n  blank lines when `all_turns` is `true`; `tail_lines` keeps only the end), status,\n  modified files, tool call summary, warnings, error and its pending messages to `main`.\n  A result over 256 KiB is cut, with a `... [truncated ...]` marker.\n- **`close_worker`** (`worker_id`): cancels any active turn and open permission requests,\n  closes the worker and hides it from the sidebar. Its event log is dropped;\n  `get_worker_result` still returns the end of its latest answer (up to 32 KiB) and its\n  last 100 tool calls and modified files. The daemon keeps the 100 most recently closed\n  workers, until it exits.\n- **`open_workers_pane`**: opens or focuses the **Telra** sidebar without spawning.\n\n### App-only (sidebar UI)\n\nCalled by the sidebar and hidden from the main agent. Clients without MCP Apps support\nare not offered them.\n\n- **`poll_events`**: fetches worker summaries, new events for the selected worker,\n  pending permissions and messages to `main`. Events and messages come in pages that keep\n  the result under 256 KiB. A message over 32 KiB is cut with a `... [truncated N bytes]`\n  marker, and the cut part is gone once the message is acknowledged.\n- **`steer_worker`**: sends a prompt into the running turn, optionally denying open\n  permission requests first.\n- **`interrupt_worker`**: cancels the current turn and optionally sends a replacement\n  prompt.\n- **`resolve_permission`**: allows, denies or cancels a pending permission request. With\n  `allow_worker` it also trusts the worker with that shell command or MCP tool until the\n  worker closes. See [Trusting a worker](#trusting-a-worker).\n- **`set_worker_config`**: changes a worker's model, effort and mode.\n- **`ack_main_messages`**: removes messages to `main` once the sidebar has delivered them.\n\n### Worker-visible (`telra_bus` loopback MCP)\n\nEach worker's tools. They act within the worker's own conversation and take no\n`conversation_id`.\nLike `telra_workers`, the server answers both MCP revision 2026-07-28 and earlier\nrevisions that start with `initialize`.\n\nCalls to these tools never wait for permission, in any mode: Telra allows each one once\nand records it in the worker's events, and the limits below still apply. Each worker's\nsession knows the server by a name of its own, `telra_bus_<random>`, and only calls to\nthat name are allowed this way. Other MCP tools and shell commands ask as usual.\n\n- **`post_message`** (`recipient`, `body`): messages another worker, by `worker_id` or\n  name (with or without `@`), or `\"main\"`. A busy peer, or one waiting on a permission,\n  gets the message queued. See [Waking the main chat](#protocol-invariants).\n- **`spawn_worker`**: starts a child worker. Unlike on `telra_workers`, `prompt` is\n  required, `cwd` and `mode` default to the caller's, and nesting stops at depth `2` by\n  default.\n- **`follow_up_worker`**, **`close_worker`**: as above, within the limits below.\n- **`get_worker_result`**, **`list_workers`**: as above.\n- **`wait_for_workers`** (`mode?`, `worker_ids?`, `timeout_seconds?`): blocks until\n  workers the caller spawned, directly or indirectly, settle, so a coordinator needs no\n  shell command and no permission. `worker_ids` narrows the wait to some of them. With\n  `mode` `any` (the default) it returns once one is idle, including one that already was;\n  with `all_idle`, once they and their descendants are all idle. Either returns early if\n  one has an error. It returns `reason` (`settled`, `worker_error`, `no_workers`,\n  `cancelled` or `timeout`), the `worker_id` that ended the wait if one did, and compact\n  summaries of the watched workers. `timeout_seconds` is 60 by default and at most 600.\n  The wait ends when the caller is interrupted or closed, and leaves messages to `main`\n  for the main chat. Messages to the caller arrive after its turn ends.\n\n#### Worker limits\n\nSo that a restricted worker cannot act through a less restricted one, `telra_bus` and\n`@name` handoffs enforce these rules. The main agent and the sidebar are not limited.\n\n- A child's `cwd` is its parent's or a directory below it, with symlinks followed.\n- A child's `mode` is not more permissive than its parent's. From least to most\n  permissive: `plan`, `default`, `accept-edits`, `auto`, `always-proceed`.\n- A worker follows up on, waits for and closes only its descendants: its children, their\n  children and so on. It cannot follow up on one that has since been given a more permissive mode.\n- A worker cannot message a worker in a more permissive mode, and a queued message is\n  dropped if its recipient becomes more permissive before delivery. When the turn of such\n  a restricted child ends, on its own or with an error, Telra tells its parent to read\n  `get_worker_result`. The notice carries none of the child's text.\n\nThese rules limit what travels through Telra, not what a worker's own tools reach, and\n`cwd` is not a sandbox. A worker's result and its messages to `main` are still text from\nthat worker: whoever reads them should not treat them as instructions.\n\n## Install, Upgrade, Uninstall\n\nRequires Node.js `^22.18.0 || >=23.6.0` (native TypeScript execution; zero runtime\ndependencies) and Antigravity's `agy` CLI. Windows support is not yet tested end-to-end\nin Antigravity Desktop.\n\n### Install\n\nFrom the latest release, add this address as a marketplace in Antigravity's plugin\nmanager, then install **telra** from it (`agy plugin install telra@telra`):\n\n```text\nhttps://github.com/edudar-dev/telra/releases/latest/download/marketplace.json\n```\n\nOr install straight from GitHub. This takes the current `main` branch, which may be ahead\nof the latest release. Such a build reports its version as `<version>-dev`:\n\n```bash\nagy plugin install https://github.com/edudar-dev/telra\n```\n\nTo allow a single `telra-ctl` command prefix, put it on `PATH`:\n\nmacOS / Linux:\n\n```bash\nmkdir -p ~/.local/bin && ln -sf ~/.gemini/config/plugins/telra/bin/telra-ctl ~/.local/bin/telra-ctl\n```\n\nWindows (PowerShell):\n\n```powershell\n$bin = \"$env:USERPROFILE\\.gemini\\config\\plugins\\telra\\bin\"\n[Environment]::SetEnvironmentVariable(\"Path\", \"$([Environment]::GetEnvironmentVariable('Path', 'User'));$bin\", \"User\")\n```\n\n### Upgrade\n\nRun the `agy plugin install` command you installed with again; it replaces the installed\ncopy. The next tool call from a Telra MCP server started after that replaces the old\nbackground daemon if it is idle: no running turn, no open permission request, no message\nto `main` still undelivered, and no request in progress. Open workers come back with the\nnew daemon. A server already running keeps using the daemon that matches it. Only a daemon\nstarted from the same folder whose version or build ID differs is replaced; uncommitted\nedits to a linked checkout change neither. A busy daemon, and one from v0.1.0 or earlier,\nkeeps running the old code until it exits when idle. To switch to the new one right away,\nstop it. This interrupts running turns; the workers come back with the next daemon, if both\nbuilds save them.\n\nmacOS / Linux:\n\n```bash\n~/.gemini/config/plugins/telra/bin/telra-ctl stop-daemon\n```\n\nWindows (PowerShell):\n\n```powershell\n& \"$env:USERPROFILE\\.gemini\\config\\plugins\\telra\\bin\\telra-ctl.cmd\" stop-daemon\n```\n\n### Uninstall\n\nmacOS / Linux:\n\n```bash\n~/.gemini/config/plugins/telra/bin/telra-ctl stop-daemon\nagy plugin uninstall telra\nrm -f ~/.local/bin/telra-ctl\n```\n\nWindows (PowerShell):\n\n```powershell\n& \"$env:USERPROFILE\\.gemini\\config\\plugins\\telra\\bin\\telra-ctl.cmd\" stop-daemon\nagy plugin uninstall telra\n```\n\nSaved workers, with their prompts, answers and tool output, stay in `~/.telra` (on\nWindows `%USERPROFILE%\\.telra`), or in `TELRA_STATE_DIR` if you set it. Delete that folder\nto remove them.\n\n## Working on the plugin\n\nLink your checkout as the installed plugin. Uninstall a release first (see above), or the\nlink is created inside its directory:\n\n```bash\nln -s \"$(pwd)\" ~/.gemini/config/plugins/telra\n```\n\nTo reload after edits:\n\n- Toggle **Telra** in Antigravity **MCP Servers** settings, or restart just the\n  `telra_workers` server (including after UI-only edits under `ui/`, since the server\n  snapshots sidebar assets at startup to avoid version skew across updates).\n\nReleases are described in [docs/releasing.md](docs/releasing.md), and the\n<https://telra.edudar.dev> website in [docs/website.md](docs/website.md).\n\n## Development & Verification\n\n```bash\n# Install devDependencies (TypeScript, @types/node, Biome, Playwright)\nnpm ci\n\n# Run unit, integration, and theme tests against the mock ACP stdio server\nnpm test\n\n# Install Chromium once and run Playwright E2E + visual regression tests\nnpx playwright install chromium\nnpm run test:e2e\n# Update visual regression baselines intentionally\nnpm run test:e2e:update\n\n# Seed demo workers for manual UI inspection\nnpm run demo:seed\n\n# Regenerate README screenshots in docs/images/ from the Playwright demo fixtures\nnpm run screenshots:readme\n\n# Type-check, lint, and check formatting\nnpm run typecheck\nnpm run lint\nnpm run format:check\n\n# Validate plugin manifest and files strictly (requires local agy CLI)\nnpm run validate\n\n# Check versions agree, and build the release assets from HEAD into dist/\nnpm run check:version\nnpm run build:release\n```\n\nTests live in folders under `test/`, grouped by subject, with shared code in\n`test/helpers/` and the Playwright suite in `test/e2e/`. `npm test` runs every\n`*.test.ts` below `test/`.\n\nCodeQL (`.github/workflows/codeql.yml`) scans the `actions` and `javascript-typescript`\ncode on `main` daily when it has moved, and on manual dispatch\n(`gh workflow run codeql.yml --ref main`), with the `security-extended` queries. Pull\nrequests are not scanned. Dependabot proposes Actions and npm updates weekly.\n\n## Protocol Invariants\n\n- **Strict config ordering:** `session/set_config_option` is always applied\n  `model` -> `thought_level` -> `mode`. Unsupported effort warnings are surfaced without\n  crashing.\n- **Ref-counted `inFlightPrompts`:** Concurrent `session/prompt` (`P2`) causes `agy acp`\n  to resolve `P1` early with `end_turn`; the worker only transitions to `idle` when\n  `inFlightPrompts === 0`.\n- **Append-only indexed stream:** Monotonic `seq` per worker across chunks, thoughts,\n  tool calls, diffs, permission cards, `user_steer` markers, peer messages, and status\n  changes.\n- **Synthetic `user_steer` markers:** Appends `{ type: \"user_steer\", status: \"pending\" }`\n  immediately on steer, then flips to `applied` on the next incoming agent chunk or\n  tool-call update.\n- **Permission race guard (`-32603`):** Plain `steer_worker` rejects with\n  `PERMISSION_PENDING` while any `session/request_permission` is open.\n  `deny_pending_and_steer: true` resolves open permissions as denied first, then sends\n  `P2`.\n- **Closed-worker guard:** Closed workers cancel pending permissions and in-flight\n  prompts, reject follow-up/steer/config operations with `WORKER_CLOSED`, and are hidden\n  from the sidebar tab bar.\n- **Waking the main chat:** A worker reaches `main` with `post_message(\"main\", ...)` or\n  by writing `@main` in its response. Prefer `post_message` for handoffs and blockers: it\n  sends just the given body, while `@main` sends the whole response and is ignored inside\n  fenced code blocks and inline backticks. A running `telra-ctl wait` that watches the\n  sender returns the message (`reason: \"main_message\"`).\n- **Sidebar forwarding:** While no `telra-ctl wait` consumes a message to `main`\n  (`delivered_to_waiter` is absent), for example after the main chat has ended its turn\n  and you steer a worker, the mounted Telra sidebar forwards it to the host via SEP-1865\n  `ui/message` (only when `hostCapabilities.message` is truthy and\n  `state.scopeSource === \"host\"` matches the owning `conversation_id`), then acknowledges\n  it with `ack_main_messages` so it is delivered at most once. If `ui/message` fails or\n  the sidebar is unmounted/incapable, the message remains preserved in `main_inbox` (with\n  a 15s retry backoff on RPC failures).\n\n- **Restarts:** Open workers, their history and unread messages to `main` are saved and\n  come back with the next daemon. A turn that was running is not resumed: the worker comes\n  back idle and marked interrupted, and an open permission request is cancelled. The\n  agent session is resumed on the worker's next follow-up. \"Allow for this worker\"\n  approvals are not saved, so the worker asks again. Closing a worker, or archiving or\n  deleting its conversation, removes what was saved. If `agy acp` exits while the\n  daemon keeps running, a turn in flight ends in error, and each open worker's session is\n  resumed the same way.\n\n## Environment Variables\n\n- `TELRA_IDLE_TIMEOUT_MS`: How long the daemon must be idle before it exits (defaults to\n  `1800000`, 30 minutes; set `0` to disable). It takes effect when a daemon starts.\n- `TELRA_NOTIFICATIONS=0`: Turn off [permission notifications](#permission-notifications).\n  It takes effect when a daemon starts.\n- `TELRA_PROCESS_PER_SESSION=1`: Run a separate `agy acp` process per worker session for\n  crash isolation.\n- `TELRA_TRANSPORT=tcp`: Force `127.0.0.1` loopback HTTP instead of a Unix domain\n  socket.\n- `TELRA_RUNTIME_DIR`: Override the runtime directory (defaults to\n  `/tmp/telra-<uid>` on macOS/Linux, or `%TEMP%\\telra-<user>` on Windows). Telra\n  refuses a directory another user owns, and a `runtime.json` in it that another user\n  owns or that is not a regular file; on Windows, owners are checked only outside your\n  user profile. There it also replaces the directory's access list so that only you,\n  SYSTEM and Administrators have access, and refuses a link outside your user profile.\n- `TELRA_STATE_DIR`: Override where workers are saved, in files only you can read. It\n  holds their prompts, answers and tool output. Defaults to `~/.telra`, or to `state/`\n  inside a runtime directory set with `TELRA_RUNTIME_DIR`.\n- `TELRA_SIDEBAR_HTML`: Override the sidebar source with a directory laid out like\n  `ui/` or a single HTML file (defaults to the bundled `ui/`).\n- `TELRA_AGENTS_DIR`: Override the directory containing `<agent>.md` role files\n  for `spawn_worker({ agent })` (defaults to `~/.gemini/config/agents`).\n- `TELRA_MAX_SPAWN_DEPTH`: Maximum nested child-worker spawn depth allowed via\n  `telra_bus` (defaults to `2`).\n- `TELRA_MAX_AUTO_MENTION_HOPS`: Maximum `@name` auto-handoff hops before stopping\n  (defaults to `10`).\n- `TELRA_ARCHIVE_POLL_MS`: Interval in milliseconds for polling Antigravity\n  `ConversationService/GetConversation` to automatically close and remove sub-agents\n  when their conversation is archived (defaults to `5000`; set `0` to disable).\n- `TELRA_BUILD_ID`, `TELRA_BUILD_DATE`: Override the build identifier and date shown in\n  the About dialog. By default they come from the release archive's stamp or the plugin's\n  own git checkout, or `dev` and the start time without either.\n- `AGY_ACP_BIN`: Override the `agy` binary path.\n- `TELRA_DEBUG=1`: Forward `agy acp` stderr lines to daemon stderr.\n",
+  "latestReleaseNotes": "## What's Changed\n* Add the telra.edudar.dev website with Workers Builds deploys by @edudar in https://github.com/edudar-dev/telra/pull/89\n* Preserve line breaks in steer text and peer messages (#92) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/93\n* ci: add the standard CodeQL workflow by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/94\n* ci: add Dependabot, a security policy and extended CodeQL queries by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/95\n* fix: ignore sidebar messages that do not come from the host by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/96\n* fix: refuse a runtime directory owned by another user by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/97\n* Fix APP_VERSION ReferenceError and snapshot sidebar HTML at MCP startup by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/100\n* fix: replace vague 'Unable to connect to host.' error in empty panel by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/101\n* docs: describe each MCP tool in the README by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/104\n* Use a send arrow for Interrupt & Send (#102) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/107\n* fix: sync Antigravity LS credentials to daemon archive watcher (#108) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/110\n* Surface stale/disconnected polling errors instead of leaving workers stuck as 'Working' (#105) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/109\n* Hide prompt composer on \"No workers in this conversation yet.\" screen (#67) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/111\n* Avoid hijacking unscoped sidebar on concurrent focus_seq (#112) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/116\n* Direct stale and init warnings to reopen the side pane (#114) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/119\n* Add About dialog with version, build date, and live diagnostics by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/115\n* Back off and reconnect automatically when polling disconnects (#113) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/118\n* Fix About mismatch advice and stale error baselines by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/120\n* Show the release commit and date in the About dialog (#117) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/123\n* Hide the composer until the sidebar has connected by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/126\n* Mark unreleased builds as -dev and show the build date in local time by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/127\n* Add app screenshots to the README by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/130\n* Clamp .effort-flyout vertical position inside the viewport (#131) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/133\n* Redesign command allow/deny card to match Antigravity by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/134\n* site: newspaper layout, new copy and release version (1/4) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/157\n* site: cypress-hill banner with the logo's agents (2/4) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/158\n* site: show the real sidebar, built from ui/ (3/4) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/160\n* site: How it works and side artwork (4/4) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/161\n* Drop bash requirement and add Windows support by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/156\n* Fail closed when a worker's execution mode cannot be applied by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/165\n* Prevent concurrent daemon starts from leaving orphaned daemons (#136) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/164\n* Cancel timed-out spawns and enforce ACP lifecycle request timeouts by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/166\n* Stop Allow from falling back to allow_always or fabricating option IDs by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/168\n* Clean up failed ACP spawns and add concurrent initialize retry tests (#142) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/170\n* Validate MCP tool arguments against published schemas (#144) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/172\n* Return only the latest turn from get_worker_result by default (#145) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/173\n* Bring telra_bus in line with MCP Streamable HTTP (2025-11-25) (#146) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/175\n* Answer host requests in the sidebar, including ui/resource-teardown by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/177\n* Truncate oversized worker event fields (#151, part 1) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/180\n* Page poll_events and bound its inbox and permission text (#151, part 2) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/181\n* Return only worker summaries from the pane tools (#151, part 3) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/182\n* Bound get_worker_result and closed-worker memory (#151, part 4) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/178\n* Keep opened thoughts, focus and selection across stream updates by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/179\n* Shut the daemon down when it is idle (#150) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/187\n* Make permission requests, toasts and pickers accessible by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/188\n* Keep app-only telra_workers tools from models and workers (#152) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/193\n* Survive malformed JSON-RPC messages (#155) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/194\n* Keep the daemon's Antigravity variables out of agy acp (#154) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/197\n* Limit where telra_bus workers spawn and whom they control (#153) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/199\n* Refuse telra_bus messages to more permissive workers (#153) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/200\n* Serve MCP revision 2026-07-28 from telra_workers (#138) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/201\n* Queue peer messages and guard follow-up/steer while a worker is starting (#167) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/214\n* Extract the worker registry and main inbox from WorkerManager (#206) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/221\n* Extract worker activity, permissions, turns and peer messages (#206) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/222\n* Extract waiting, spawning, configuration and bus handlers (#206) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/223\n* Add unit tests for the spawn plan (#206) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/224\n* Add worker tree formatter helper for CLI output (#217) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/225\n* Show parent-child hierarchy in sidebar worker tabs (#219) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/234\n* Split the sidebar popover script and styles (#207, part 1) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/227\n* Split the sidebar stream script and styles (#207, part 2) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/229\n* Give each stream row kind its own function, drop unused styles (#207, part 3) by @rolane-chisel[bot] in https://github.com/edudar-dev/telra/pull/230\n* Add --tree flag to te",
   "securityReport": {
     "riskTier": "high",
     "capabilities": [
+      "accesses_gemini_dir",
       "contains_minified",
       "credential_access",
+      "dynamic_code_exec",
       "fs_write_workspace",
       "mcp_local_exec",
       "network_outbound",
       "process_spawn",
-      "runs_shell_hooks"
+      "prompt_mentions_shell",
+      "runs_local_hooks"
     ],
     "findingCounts": {
       "critical": 1,
-      "high": 3,
-      "medium": 17,
-      "low": 0
+      "high": 5,
+      "medium": 42,
+      "low": 6
     },
     "findings": [
       {
@@ -131,21 +145,21 @@
         "layer": "code",
         "capability": "credential_access",
         "message": "References sensitive credential or key storage paths (~/.ssh, ~/.aws/credentials, ~/.gemini auth/secret files, ~/.kube/config, or .npmrc).",
-        "file": "ui/scripts/markdown.js",
+        "file": "ui/scripts/stream/markdown.js",
         "line": 16,
         "snippet": "\".editorconfig\", \".npmrc\", \".nvmrc\", \".env\", \".env.local\", \".env.example\",",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/ui/scripts/markdown.js#L16"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/ui/scripts/stream/markdown.js#L16"
       },
       {
-        "id": "HOOK_SHELL_COMMAND",
+        "id": "CODE_JS_DYNAMIC_EXEC",
         "severity": "high",
-        "layer": "manifest",
-        "capability": "runs_shell_hooks",
-        "message": "Lifecycle hook \"telra-conversation-scope\" executes a shell command on PreToolUse (matcher: call_mcp_tool|.*telra_workers.*).",
-        "file": "hooks.json",
-        "line": 9,
-        "snippet": "bash ./bin/telra-hook",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/hooks.json#L9"
+        "layer": "code",
+        "capability": "dynamic_code_exec",
+        "message": "Dynamically executes runtime-constructed JavaScript (eval, Function, or vm).",
+        "file": "scripts/checks/check-manifests.ts",
+        "line": 33,
+        "snippet": "new Function(code);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/checks/check-manifests.ts#L33"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -153,10 +167,10 @@
         "layer": "code",
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
-        "file": "scripts/build-release.ts",
+        "file": "scripts/release/build-release.ts",
         "line": 39,
         "snippet": "execFileSync( \"git\", [\"archive\", \"--format=zip\", `--output=${release.archive}`, \"HEAD\", \"--\", ...paths], { cwd: rootDir }, );",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/build-release.ts#L39"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/build-release.ts#L39"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -164,10 +178,43 @@
         "layer": "code",
         "capability": "process_spawn",
         "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
-        "file": "src/runtime.ts",
-        "line": 195,
-        "snippet": "const child = spawn(process.execPath, [daemonScript], { detached: true, stdio: [\"ignore\", logFd, logFd], env: { ...process.env, TELRA_RUNTIME_DIR: runtimeDir, }, });",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/src/runtime.ts#L195"
+        "file": "src/daemon/daemon-launch.ts",
+        "line": 94,
+        "snippet": "child = spawn(process.execPath, [daemonScript], { detached: true, windowsHide: true, stdio: [\"ignore\", logFd, logFd], env: { ...process.env, TELRA_RUNTIME_DIR: runtimeDir, }, });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/daemon-launch.ts#L94"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "src/daemon/os-notification.ts",
+        "line": 80,
+        "snippet": "execFile( command.command, command.args, { env: { ...process.env, ...command.env }, timeout: NOTIFIER_TIMEOUT_MS, windowsHide: true }, (error) => { // Only the code: the message re",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/os-notification.ts#L80"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via node:child_process, Bun.spawn, or Deno.Command (reclassified to medium in scanner-context.mjs for non-shell arg-array calls).",
+        "file": "src/daemon/windows-private-dir.ts",
+        "line": 64,
+        "snippet": "answer = execFileSync(powershell, [\"-NoProfile\", \"-NonInteractive\", \"-Command\", script], { encoding: \"utf8\", // No Windows path can contain the separator. env: { ...process.env, TE",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/windows-private-dir.ts#L64"
+      },
+      {
+        "id": "HOOK_LOCAL_SCRIPT",
+        "severity": "medium",
+        "layer": "manifest",
+        "capability": "runs_local_hooks",
+        "message": "Lifecycle hook \"telra-conversation-scope\" directly invokes a local script on PreToolUse (matcher: call_mcp_tool|.*telra_workers.*).",
+        "file": "hooks.json",
+        "line": 9,
+        "snippet": "node ./src/hook.ts",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/hooks.json#L9"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -175,32 +222,10 @@
         "layer": "code",
         "capability": "process_spawn",
         "message": "Spawns an external OS process using an argument array without shell interpolation.",
-        "file": "scripts/build-release.ts",
-        "line": 27,
-        "snippet": "execFileSync(\"git\", [\"show\", \"HEAD:package.json\"], { cwd: rootDir, encoding: \"utf8\" }),",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/build-release.ts#L27"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/build-release.ts",
-        "line": 46,
-        "snippet": "fs.writeFileSync(release.checksums, `${sha256} ${archiveName}\\n`);",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/build-release.ts#L46"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/build-release.ts",
-        "line": 64,
-        "snippet": "fs.writeFileSync(release.catalog, `${JSON.stringify(catalog, null, 2)}\\n`);",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/build-release.ts#L64"
+        "file": "scripts/checks/check-launchers.ts",
+        "line": 39,
+        "snippet": "execFileSync(process.execPath, [\"--check\", full], { stdio: \"inherit\" });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/checks/check-launchers.ts#L39"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -208,10 +233,10 @@
         "layer": "code",
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
-        "file": "scripts/demo-acp-server.ts",
+        "file": "scripts/demo/demo-acp-server.ts",
         "line": 149,
         "snippet": "await fetch(bus.url, { method: \"POST\", headers, body: JSON.stringify({ jsonrpc: \"2.0\", id: 9000 + nextInteractiveToolNum++, method: \"tools/call\", params: { name: \"post_message\", ar",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/demo-acp-server.ts#L149"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/demo/demo-acp-server.ts#L149"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -219,10 +244,10 @@
         "layer": "code",
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/seed-demo.ts",
-        "line": 1241,
+        "file": "scripts/demo/seed-demo.ts",
+        "line": 206,
         "snippet": "fs.writeFileSync( scenariosFile, JSON.stringify({ ...existingScenarios, ...plan.scenariosByPrompt }, null, 2), { mode: 0o600 }, );",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/seed-demo.ts#L1241"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/demo/seed-demo.ts#L206"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -230,10 +255,21 @@
         "layer": "code",
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/seed-demo.ts",
-        "line": 1445,
+        "file": "scripts/demo/seed-demo.ts",
+        "line": 303,
+        "snippet": "fs.rmSync(stateDir, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/demo/seed-demo.ts#L303"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/demo/seed-demo.ts",
+        "line": 305,
         "snippet": "fs.unlinkSync(scenariosFile);",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/seed-demo.ts#L1445"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/demo/seed-demo.ts#L305"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -241,10 +277,10 @@
         "layer": "code",
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/seed-demo.ts",
-        "line": 1453,
+        "file": "scripts/demo/seed-demo.ts",
+        "line": 326,
         "snippet": "fs.writeFileSync(scenariosFile, JSON.stringify(plan.scenariosByPrompt, null, 2), { mode: 0o600, });",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/seed-demo.ts#L1453"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/demo/seed-demo.ts#L326"
       },
       {
         "id": "CODE_JS_PROCESS_SPAWN",
@@ -252,21 +288,10 @@
         "layer": "code",
         "capability": "process_spawn",
         "message": "Spawns an external OS process using an argument array without shell interpolation.",
-        "file": "scripts/smoke-release.ts",
-        "line": 23,
-        "snippet": "execFileSync(\"unzip\", [\"-q\", archive, \"-d\", pluginDir], { timeout: STEP_TIMEOUT_MS });",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/smoke-release.ts#L23"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process using an argument array without shell interpolation.",
-        "file": "scripts/smoke-release.ts",
-        "line": 35,
-        "snippet": "execFileSync(path.join(bin, launcher), args, { cwd: workDir, env, input, encoding: \"utf8\", timeout: STEP_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, });",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/smoke-release.ts#L35"
+        "file": "scripts/release/build-release.ts",
+        "line": 27,
+        "snippet": "execFileSync(\"git\", [\"show\", \"HEAD:package.json\"], { cwd: rootDir, encoding: \"utf8\" }),",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/build-release.ts#L27"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -274,21 +299,10 @@
         "layer": "code",
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "scripts/smoke-release.ts",
-        "line": 65,
-        "snippet": "fs.rmSync(workDir, { recursive: true, force: true });",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/scripts/smoke-release.ts#L65"
-      },
-      {
-        "id": "CODE_JS_PROCESS_SPAWN",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "process_spawn",
-        "message": "Spawns an external OS process using an argument array without shell interpolation.",
-        "file": "src/acp-client.ts",
-        "line": 99,
-        "snippet": "const proc = spawn(command, baseArgs, { stdio: [\"pipe\", \"pipe\", \"pipe\"], env: this.options.env ?? process.env, cwd: this.options.cwd, });",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/src/acp-client.ts#L99"
+        "file": "scripts/release/build-release.ts",
+        "line": 46,
+        "snippet": "fs.writeFileSync(release.checksums, `${sha256} ${archiveName}\\n`);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/build-release.ts#L46"
       },
       {
         "id": "CODE_JS_FS_WRITE",
@@ -296,43 +310,98 @@
         "layer": "code",
         "capability": "fs_write_workspace",
         "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/daemon.ts",
-        "line": 393,
-        "snippet": "fs.unlinkSync(socketPath);",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/src/daemon.ts#L393"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/daemon.ts",
-        "line": 447,
-        "snippet": "fs.unlinkSync(socketPath);",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/src/daemon.ts#L447"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/runtime.ts",
-        "line": 52,
-        "snippet": "fs.writeFileSync(tmpPath, JSON.stringify(info, null, 2), { mode: 0o600 });",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/src/runtime.ts#L52"
-      },
-      {
-        "id": "CODE_JS_FS_WRITE",
-        "severity": "medium",
-        "layer": "code",
-        "capability": "fs_write_workspace",
-        "message": "Writes, appends, or deletes files on the local filesystem.",
-        "file": "src/runtime.ts",
+        "file": "scripts/release/build-release.ts",
         "line": 64,
-        "snippet": "fs.unlinkSync(getRuntimeFilePath(runtimeDir));",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/src/runtime.ts#L64"
+        "snippet": "fs.writeFileSync(release.catalog, `${JSON.stringify(catalog, null, 2)}\\n`);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/build-release.ts#L64"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/release/smoke-release.ts",
+        "line": 22,
+        "snippet": "execFileSync(windowsBsdtar(), [\"-xf\", archive, \"-C\", destDir], { timeout });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/smoke-release.ts#L22"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/release/smoke-release.ts",
+        "line": 24,
+        "snippet": "execFileSync(\"unzip\", [\"-q\", archive, \"-d\", destDir], { timeout });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/smoke-release.ts#L24"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/release/smoke-release.ts",
+        "line": 31,
+        "snippet": "? execFileSync(windowsBsdtar(), [\"-tf\", archive], { encoding: \"utf8\", timeout })",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/smoke-release.ts#L31"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/release/smoke-release.ts",
+        "line": 32,
+        "snippet": ": execFileSync(\"unzip\", [\"-Z1\", archive], { encoding: \"utf8\", timeout });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/smoke-release.ts#L32"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "scripts/release/smoke-release.ts",
+        "line": 68,
+        "snippet": "return execFileSync(command, fullArgs, { cwd: workDir, env, input, encoding: \"utf8\", timeout: STEP_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024, });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/smoke-release.ts#L68"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "scripts/release/smoke-release.ts",
+        "line": 100,
+        "snippet": "fs.rmSync(workDir, { recursive: true, force: true, maxRetries: 30, retryDelay: 100 });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/scripts/release/smoke-release.ts#L100"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "site/build-demo.mjs",
+        "line": 44,
+        "snippet": "writeFileSync(new URL(\"sidebar.html\", directory), assembleSidebarHtml());",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/build-demo.mjs#L44"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "site/build-demo.mjs",
+        "line": 45,
+        "snippet": "writeFileSync(new URL(\"host.js\", directory), `const DEMO = ${JSON.stringify(demoData())};\\n${host}`);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/build-demo.mjs#L45"
       },
       {
         "id": "CODE_JS_NETWORK",
@@ -340,10 +409,252 @@
         "layer": "code",
         "capability": "network_outbound",
         "message": "Performs an outbound network request.",
-        "file": "src/runtime.ts",
-        "line": 105,
+        "file": "site/worker.js",
+        "line": 16,
+        "snippet": "const response = await fetch(`${RELEASES}/latest`, { redirect: \"manual\", cf: EDGE_CACHE, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS), });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/worker.js#L16"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "site/worker.test.mjs",
+        "line": 192,
+        "snippet": "rmSync(directory, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/worker.test.mjs#L192"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "site/worker.test.mjs",
+        "line": 239,
+        "snippet": "rmSync(directory, { recursive: true, force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/worker.test.mjs#L239"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "src/acp/acp-client.ts",
+        "line": 94,
+        "snippet": "const proc = spawn(target.command, target.args, { stdio: [\"pipe\", \"pipe\", \"pipe\"], env, cwd: this.options.cwd, windowsHide: true, windowsVerbatimArguments: target.windowsVerbatimAr",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/acp/acp-client.ts#L94"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon.ts",
+        "line": 132,
+        "snippet": "fs.unlinkSync(state.socketPath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon.ts#L132"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon.ts",
+        "line": 303,
+        "snippet": "fs.unlinkSync(socketPath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon.ts#L303"
+      },
+      {
+        "id": "CODE_JS_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "src/daemon/daemon-client.ts",
+        "line": 39,
         "snippet": "const req = http.request(reqOptions, (res) => { const chunks: Buffer[] = []; res.on(\"data\", (chunk: Buffer) => chunks.push(chunk)); res.on(\"end\", () => { const text = Buffer.concat",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/src/runtime.ts#L105"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/daemon-client.ts#L39"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/daemon-socket.ts",
+        "line": 121,
+        "snippet": "fs.unlinkSync(socketPath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/daemon-socket.ts#L121"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-lock.ts",
+        "line": 110,
+        "snippet": "fs.unlinkSync(lockPath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-lock.ts#L110"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-lock.ts",
+        "line": 132,
+        "snippet": "fs.writeFileSync(fd, payload, \"utf8\");",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-lock.ts#L132"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-lock.ts",
+        "line": 140,
+        "snippet": "fs.unlinkSync(lockPath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-lock.ts#L140"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-lock.ts",
+        "line": 213,
+        "snippet": "fs.unlinkSync(lockPath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-lock.ts#L213"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-lock.ts",
+        "line": 221,
+        "snippet": "fs.unlinkSync(guardPath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-lock.ts#L221"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-worker-store.ts",
+        "line": 64,
+        "snippet": "fs.rmSync(temporary, { force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-worker-store.ts#L64"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-worker-store.ts",
+        "line": 65,
+        "snippet": "fs.writeFileSync(temporary, JSON.stringify(value), { mode: PRIVATE_FILE_MODE, flag: \"wx\" });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-worker-store.ts#L65"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-worker-store.ts",
+        "line": 112,
+        "snippet": "fs.appendFileSync(filePath, lines, { mode: PRIVATE_FILE_MODE });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-worker-store.ts#L112"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-worker-store.ts",
+        "line": 125,
+        "snippet": "fs.rmSync(path.join(this.workersDir, `${workerId}${WORKER_SUFFIX}`), { force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-worker-store.ts#L125"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-worker-store.ts",
+        "line": 126,
+        "snippet": "fs.rmSync(this.eventsPath(workerId), { force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-worker-store.ts#L126"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/file-worker-store.ts",
+        "line": 141,
+        "snippet": "fs.rmSync(path.join(this.workersDir, name), { force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/file-worker-store.ts#L141"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/runtime.ts",
+        "line": 167,
+        "snippet": "fs.rmSync(tmpPath, { force: true });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/runtime.ts#L167"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/runtime.ts",
+        "line": 168,
+        "snippet": "fs.writeFileSync(tmpPath, JSON.stringify(info, null, 2), { mode: 0o600, flag: \"wx\" });",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/runtime.ts#L168"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "src/daemon/runtime.ts",
+        "line": 192,
+        "snippet": "fs.unlinkSync(filePath);",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/daemon/runtime.ts#L192"
+      },
+      {
+        "id": "CODE_JS_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process using an argument array without shell interpolation.",
+        "file": "src/version.ts",
+        "line": 30,
+        "snippet": "return execFileSync(\"git\", args, { cwd, encoding: \"utf8\", stdio: [\"ignore\", \"pipe\", \"ignore\"], timeout, }).trim();",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/src/version.ts#L30"
       },
       {
         "id": "CODE_MINIFIED_BLOB",
@@ -351,14 +662,98 @@
         "layer": "code",
         "capability": "contains_minified",
         "message": "Source file appears minified or bundled, which reduces static-analysis visibility.",
-        "file": "ui/scripts/constants.js",
-        "line": 9,
+        "file": "ui/scripts/core/constants.js",
+        "line": 15,
         "snippet": "return `<svg class=\"sparkle-icon\" viewBox=\"0 0 296 298\" fill=\"none\" aria-hidden=\"true\"><mask id=\"${p}-a\" width=\"296\" height=\"298\" x=\"0\" y=\"0",
-        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/e7b3f6aacb04559330c340c98a52e45da653f185/ui/scripts/constants.js#L9"
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/ui/scripts/core/constants.js#L15"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "AGENTS.md",
+        "line": 70,
+        "snippet": "- **`ui/`**: `npm run test:e2e`. Prefer Playwright assertions to CSS/HTML string checks. Run",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/AGENTS.md#L70"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "AGENTS.md",
+        "line": 75,
+        "snippet": "- **Manifests or plugin structure**: `npm run validate`, if `agy` is installed.",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/AGENTS.md#L75"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "site/page.js",
+        "line": 56,
+        "snippet": "<pre><code>~/.gemini/config/plugins/telra/bin/telra-ctl stop-daemon</code></pre>",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/page.js#L56"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "site/page.js",
+        "line": 60,
+        "snippet": "<pre><code>~/.gemini/config/plugins/telra/bin/telra-ctl stop-daemon",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/page.js#L60"
+      },
+      {
+        "id": "CODE_GEMINI_DATA_ACCESS",
+        "severity": "low",
+        "layer": "code",
+        "capability": "accesses_gemini_dir",
+        "message": "Reads or writes files under ~/.gemini/ (Antigravity plugin data, settings, or telemetry).",
+        "file": "site/page.js",
+        "line": 77,
+        "snippet": "<pre><code>mkdir -p ~/.local/bin &amp;&amp; ln -sf ~/.gemini/config/plugins/telra/bin/telra-ctl ~/.local/bin/telra-ctl</code></pre>",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/site/page.js#L77"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/telra/SKILL.md",
+        "line": 49,
+        "snippet": "`get_worker_result` in a loop. If `telra-ctl` is not on `PATH`, run `../../bin/telra-ctl`,",
+        "githubBlobUrl": "https://github.com/edudar-dev/telra/blob/c59f50bb9c6000ca89bc44698c76af941ba03987/skills/telra/SKILL.md#L49"
       }
     ]
   },
   "history": [
+    {
+      "version": "0.2.0",
+      "sha": "c59f50bb9c6000ca89bc44698c76af941ba03987",
+      "scannedAt": "2027-01-01T06:20:14.945Z",
+      "riskTier": "high",
+      "capabilities": [
+        "accesses_gemini_dir",
+        "contains_minified",
+        "credential_access",
+        "dynamic_code_exec",
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell",
+        "runs_local_hooks"
+      ]
+    },
     {
       "version": "0.1.0",
       "sha": "e7b3f6aacb04559330c340c98a52e45da653f185",
