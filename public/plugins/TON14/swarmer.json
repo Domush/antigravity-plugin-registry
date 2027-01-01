@@ -1,0 +1,641 @@
+{
+  "schemaVersion": 2,
+  "id": "TON14/swarmer",
+  "name": "Swarmer — Mega-Coordinator",
+  "pluginName": "swarmer",
+  "summary": "Keep one clean Mega-Coordinator chat while delegating work to fresh Gemini Helium (XHigh) subagents and isolated Swarm sessions with a native MCP App Dashboard (Swarmer Mission Control), SHA-bound attestation, task chains / DAG pipelines, c",
+  "author": {
+    "login": "TON14",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/15056272?v=4",
+    "url": "https://github.com/TON14"
+  },
+  "repoUrl": "https://github.com/TON14/swarmer",
+  "license": "MIT",
+  "version": "1.6.0",
+  "minAppVersion": null,
+  "sha": "8508679b2ac003f7ef43477598a8f61c6fc0bde9",
+  "release": {
+    "ref": "v1.6.0",
+    "sha": "8508679b2ac003f7ef43477598a8f61c6fc0bde9",
+    "tarballUrl": "https://api.github.com/repos/TON14/swarmer/tarball/8508679b2ac003f7ef43477598a8f61c6fc0bde9",
+    "contentTreeSha256": "6550e94914991496c03142b7ee1003cab0d215ce516621d5839cf548246c3513",
+    "archiveBytes": 341674,
+    "publishedAt": "2027-01-01T13:22:02Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "mcp_stdio",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "ai-agents",
+    "dag",
+    "developer-tools",
+    "google-antigravity",
+    "mcp-app",
+    "multi-agent",
+    "orchestration",
+    "python",
+    "swarm"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2027-01-01T13:25:07Z"
+  },
+  "npmCheckedAt": "2027-01-01T18:15:03.192Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2027-01-01T18:15:03.192Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "swarmer",
+    "displayName": "Swarmer — Mega-Coordinator",
+    "version": "1.6.0",
+    "minAppVersion": null,
+    "mcpServers": [
+      {
+        "name": "dashboard",
+        "runtimeName": "swarmer_dashboard",
+        "transport": "stdio",
+        "command": "python3",
+        "args": [
+          "${PLUGIN_ROOT}/scripts/swarmer_mcp.py"
+        ],
+        "url": null
+      }
+    ],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "swarmer-runner",
+        "slashCommand": "/swarmer-runner",
+        "description": "Execution playbook ONLY for fresh isolated child sessions spawned by the Swarmer plugin whose user prompt contains `[SWARMER_TASK_ID=...]`. Explicitly authorizes and structures native Swarm execution, independent verification, SHA-bound com",
+        "disableModelInvocation": false,
+        "file": "skills/swarmer-runner/SKILL.md"
+      },
+      {
+        "name": "swarmer",
+        "slashCommand": "/swarmer",
+        "description": "Mega-Coordinator mode: keep this conversation clean and thin as your single human-facing control plane while delegating coding, research, and parallel multi-file work to fresh Gemini Helium (XHigh) subagents and isolated Swarm sessions with",
+        "disableModelInvocation": false,
+        "file": "skills/swarmer/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/swarmer",
+      "/swarmer-runner"
+    ],
+    "mcpServerNames": [
+      "swarmer_dashboard"
+    ],
+    "agentNames": [],
+    "hookEvents": [
+      "PreInvocation",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Swarmer - Mega-Coordinator Plugin for Google Antigravity (`v1.4.0`)\n\n**Swarmer** allows you to communicate with Antigravity in **one convenient session (Mega Coordinator)** without sacrificing the quality of responses due to context overflow.\n\nAll the hard work goes into **fresh isolated contexts** on **Gemini Helium (XHigh)** - from fast subagents for small tasks to full-fledged individual **Swarm sessions** with parallel workers, mechanically verified cross-model `@verifier` (**Gemini Neon XHigh**), live Swarm UI and hybrid support for remote SSH hosts.\n\n---\n\n## Delegation levels\n\n| Level | Tool | Basic overhead | When to use |\n| :--- | :--- | :--- | :--- |\n| **Tier 0** | Direct response in Mega Coordinator | instantly | Discussion, clarification of requirements, planning, analysis of reports |\n| **Tier 1** | `invoke_subagent` (`Gemini Helium XHigh`) | ~8–15 sec | Point tasks (1–3 files, bug fix, research) - empty context, no sidebar clutter |\n| **Tier 2A** | `swarmer.py spawn --mode single` | ~7–10 sec | Average independent task in a separate sidebar session without overhead Swarm |\n| **Tier 2B** | `swarmer.py spawn --mode swarm` | ~35–45 sec | Large, multi-file, parallel or critical tasks: Swarm coordinator + workers + `@verifier` + Swarm UI |\n| **Tier 2C** | `run_workflow` | quickly | Bulk checks of the same type against a list of files with a strict JSON schema and budget |\n\n---\n\n## Features of `v1.3`\n\n### Basic architecture and context hygiene\n1. **Secure auto-archiving of sidebar (`auto_archive: \"ok\"`, `auto_archive_keep_last: 10`)**:\n   - By default, the **last 10** successfully completed project sessions remain visible, and older ones are automatically archived only after switching to `RUN_STATE_IDLE` (`conversation://<id>` clickable links continue to work).\n   - Fallen/blocked sessions remain visible (and archived at `swarmer.py resume`). Configurable globally (`config set`), in `.swarmer.json`, via `SWARMER_AUTO_ARCHIVE` or per trigger (`--keep-open` / `--auto-archive`).\n2. **Project `.swarmer.json`, nested git repo, lifecycle worktree and pre-flight resources**:\n   - Support for nested repositories (`git_repo`), custom hooks `worktree_create_cmd` / `worktree_cleanup_cmd`, safe cleanup `swarmer.py cleanup --done` (refuses to delete dirty or unmerged branches without `--force`) and pre-flight checks for disk, RAM and load average (`exit 6`).\n3. **Verifiable SHA-bound completion contracts (`schema_version: 1`)**:\n   - Fixation of `base_sha` and `head_sha` + real `git diff`; fail-closed lock (`exit 7`) when the worktree is dirty, file mutations in `--access ro`, the verifier passed by `--cross-verify` and `complete_gate_cmd` crashes.\n4. **Crash taxonomy, general 429 cooldown, compact telemetry and `resume`**:\n   - Classification of failures (`quota_429`, `enospc`, `timeout`, `permission_wait`, `cancelled`, `budget_limit`, `runtime_error`, `idle_no_report`), general cooldown file for the model, `CHECKPOINT`-compact and peak context counter, as well as `swarmer.py resume <task_id> --reuse-worktree`.\n5. **Non-preemptable invariants + live `pulse.md`**:\n   - Permanent rules (`memory pin` -> `invariants.md`) and sliding log (`memory.md`), plus auto-generation of `pulse.md` for each `spawn` (`HEAD`, resources, active tasks, optional `pulse_cmd` with backlight `STALE`/`DRIFT`).### Execution Control (`v1.3` Wave 1)\n6. **Stall watchdog in `swarmer.py wait` (`--stall-timeout`, default `600`, `0` disables)**:\n   - Tracks the real progress of the local session to the maximum from `created_ts`, `updateTime` coordinator/workers and `mtime` their transcripts (without reference to the start of `wait`, so the stuck task is caught immediately).\n   - When stagnant, returns `exit 4` (`stalled_or_permission_wait` / `running_stalled_no_progress`) and the `conversation://<id>` link. Does not cancel, kill, archive the session or write permanent `STOPPED.json`.\n7. **Cancel `swarmer.py cancel <task_id> [--reason \"...\"] [--keep-open] [--force]` tasks**:\n   - Local tasks archive running workers and coordinator through `UpdateConversation(archived=True)` (never calls `DeleteConversation`; `--keep-open` returns coordinator to sidebar after stopping). Remote `--target` tasks receive `SIGTERM` in the process group via SSH.\n   - Refuses to cancel a self-calling session (`ANTIGRAVITY_CONVERSATION_ID`) and tasks with `DONE.json` without `--force`; writes `STOPPED.json` (`reason=\"user_cancelled\"`, `error_class=\"cancelled\"`).\n8. **Safe merge worktree `swarmer.py merge <task_id> [--ff-only] [--squash] [--no-cleanup] [--dry-run] [--force]`**:\n   - `--dry-run` checks `commits_ahead`, `fast_forward_possible`, `diff_stat` and conflicts through `git merge-tree --write-tree` without changing the working tree/index.\n   - Fail-closed (`exit 7`) when the main repository/worktree is dirty, there is no `DONE.json` with the status `ok` or conflicts (automatic rollback of `git merge --abort` / `git reset --merge`). Supports `--ff-only`, `--no-edit` and `--squash`, processes `already_merged`, performs auto-cleaning (if there is no `--no-cleanup`) and writes `merged_at`/`merged_commit`.\n9. **Multi-tasking `swarmer.py wait <id1> [id2 ...] [--any] [--no-pull]`**:\n   - A single polling cycle for local, remote and mixed tasks: by default, waits for everything and prints a summary table + reports with secure auto-archiving (`exit 0`, if all `ok`; `exit 4` with `needs_attention`/stall; `exit 5` with `--timeout`).\n   - `--any` returns after completing the first task, showing the compact status of the others.\n10. **Customizable model defaults and cross-verification**:\n    - Keys `default_model` (`gemini-helium-xhigh`), `default_fallback_model` (`gemini-4-neon-xhigh`, `\"\"`/`\"none\"` disables), `default_verifier_model` (`\"\"`), `default_cross_verify` (`false`).\n    - Priority: `CLI-флаг > .swarmer.json > user config > built-in default`. Flags `--no-fallback`, `--cross-verify` / `--no-cross-verify`, commands `config show|set|reset` and `swarmer.py models`.### Remote Target Parity and Operations (`v1.3` Wave 2)\n11. **Hybrid remote SSH targets (`targets.<name>`) + full parity**:\n    - `swarmer.py targets [--target <name>]` and `status --all-targets`: with one SSH request they check the load/RAM/disk, status of `agy server` and SHA-256 drift of `sync_files`.\n    - **`swarmer.py targets sync <target_name> [--dry-run] [--files f1,f2] [--cwd ...]`**: validates relative paths (prohibiting `..`, absolute paths, backslashes, null bytes and leaving the root via symlink), checks SHA-256 drift, atomically transfers modified files to base64 while preserving the exec bit (`0o755`/`0o644`) and re-verifies SHA-256 (`--dry-run` shows `would_sync`, `in_sync`, `missing_local`; exit `0` on success, `1` on errors or missing local files).\n    - **Remote git attestation**: before and after `agy -p`, remote wrapper commits `base_sha`, `head_sha`, `commits_added`, `dirty_files`, `new_dirty_files` and `actual_files_changed` (for `--access ro` excludes pre-existing dirty files; non-git directories are handled safely with `in_git: false`). The photo falls into `DONE.json` (`files_changed`, `attestation`) and `report.md`.\n    - **Auto-pulling artifacts (`pull_artifacts` / `--no-pull`)**: upon successful completion of a remote task, files from `target.pull_artifacts` are atomically downloaded locally with protection from path traversal and the `20 MiB` per file limit; the result is written to `pulled_artifacts` (`DONE.json` and `report.md`). The `wait --no-pull` flag disables downloading.\n    - **Live Remote `inspect <task_id>`**: For incomplete remote tasks, polls `poll_remote_task` and outputs live `running`, `done`, `log_tail` (SSH errors are safely sent to `live.error`).\n12. **`swarmer.py bootstrap [--json] [--limit 5] [--cwd ...] [--project-id ...]`**:\n    - Compact digest (`<= ~40` lines in text mode or JSON) for quick recovery of the Mega-coordinator after `/compact` or when resuming an old chat: all pinned `invariants.md`, latest `limit` posts by `memory.md`, active and recent tasks with `conversation://<id>` links and hints about unmerged threads, active 429 cooldowns, effective config defaults and worktree hygiene warning.\n13. **`swarmer.py init [--dry-run] [--with-gate] [--force] [--cwd ...]`**:\n    - Generates `.swarmer.json` atomically: automatically detects a single nested git repository (`git_repo`, or lists `git_repo_candidates` if there are several), recognizes a test command (`pytest`, `python3 -m unittest discover -s tests -v`, `cargo test`, `npm test`, `go test ./...`), adds `complete_gate_cmd` only with `--with-gate` and refuses to overwrite an existing `.swarmer.json` without `--force` (`exit 2`).\n14. **`swarmer.py doctor [--all-targets] [--cwd ...]`**:\n    - Environment diagnostics (`exit 0` with `healthy`, otherwise `1`): plugin and hook files, `agy plugin validate --strict` (skip outside of Antigravity/CI), Conversation RPC (skip without env), `git`, local pre-flight, active cooldown, worktree hygiene and optional polling of remote SSH targets (`--all-targets`).\n15. **`swarmer.py stats [--days 0] [--all-projects] [--cwd ...] [--project-id ...]` and worktree hygiene**:\n    - Aggregates task counters, success rate, breakdowns by `mode`/`model`/`target`/`error_class`, delays (`avg`/`median`/`max`), tokens, `compactions` and `max_peak_context_tokens`.\n    - The general metric `worktree_hygiene` (`uncleaned_count`, `uncleaned_mb`, `warning` with `>= 3` unharvested worktree or `>= 500 MB`) is displayed in `status`, `stats`, `doctor` and `bootstrap`.### Auto-recovery after compaction (`v1.3.1`)\n16. **Automatic `PreInvocation` bootstrap Mega-coordinator (`scripts/post_compact_hook.py`)**:\n    - The `swarmer-post-compact-bootstrap` hook in `hooks.json` automatically registers the coordinator's chat when calling `/swarmer` (as well as from the CLI commands `spawn`, `resume`, `bootstrap`, `status`, `memory`, `wait`, `merge`, `cancel`, `stats` if `ANTIGRAVITY_CONVERSATION_ID` is available). For normal and child sessions it works as an O(1) no-op without creating files and directories.\n    - **Idempotency by `SYSTEM` `CHECKPOINT`**: stream scans the transcript for new events from `type == \"CHECKPOINT\"` and `source == \"SYSTEM\"` (does not work on mentions of `CHECKPOINT` in the text of the model/tools), compares the counter and `step_index` with the session watermark, atomically saves the new watermark before output and injects the digest strictly **once** for each compaction (including repeated ones).\n    - **Zero-RPC offline bootstrap**: builds the digest via `build_bootstrap_digest(..., offline=True)` without calling `ConversationService`, without `git` subprocesses and without recursively traversing the worktree; on any error or invalid input, exits safely with `{}` and code `0`.\n    - **Control**: `config set auto_bootstrap_after_compact true|false` (default `true`) or `\"auto_bootstrap_after_compact\"` key in `.swarmer.json` (priority: `.swarmer.json > user config > default`). The `swarmer.py bootstrap` manual command remains available.\n\n### Task chains and DAG pipelines (`v1.4.0`)\n17. **Delayed dependency launch (`spawn --depends-on`) and declarative DAG chains (`chain`)**:\n    - `swarmer.py spawn --depends-on <id1,id2> [--auto-merge-deps] [--merge-strategy default|ff-only|squash] [--on-dep-failure cancel|run]` queues a task (`queued`) without prematurely creating a worktree, committing `base_sha`, generating `pulse.md`, or calling `ConversationService` RPC.\n    - Validation before queuing checks for unknown dependencies and loops (`exit 2`), as well as already fallen dependencies with `--on-dep-failure cancel` (`exit 4`). Recursive guard for child sessions works as usual.\n    - The background watcher starts the task with the same `task_id` only after all upstream dependencies are completed:\n      - **Atomic launch and merge lock**: `.launch.lock` guarantees single launch, and per-repo merge lock protects simultaneous `--auto-merge-deps` for parallel fan-out tasks (re-reading dependency metadata under the lock eliminates double merge).\n      - **upstream context**: `## Upstream Dependency Results` block (status, `base_sha..head_sha`/`merged_commit`, changed files, `summary`, `decisions` ​​and failure reason for `--on-dep-failure run`) is automatically added to brief downstream tasks. With `--auto-merge-deps`, the worktree of downstream tasks is created on top of the new merged `HEAD`.\n      - **Failure propagation and canonical error classes**: with `--on-dep-failure cancel`, the upstream error writes `STOPPED.json` to `error_class: \"dependency_failed\"` and cascades the following steps; in the event of an auto-merge conflict, the merge is purely rolled back and written to `error_class: \"dependency_merge_failed\"` without starting downstream. With `--on-dep-failure run`, downstream starts with an error context. With `exit 8` (429 cooldown), the watcher waits for the end of the cooldown once (with a cancellation check) and repeats the launch.\n      - **Lifecycle integration**: `wait` tracks the transition of `queued -> launched -> done/stopped` (and records the death of `watcher_pid` as `chain_runner_exited`, `exit 4`), `cancel` on the `queued` task writes `STOPPED.json` without an RPC call, and `status`, `inspect`, `stats` and offline `build_bootstrap_digest(offline=True)` display `queued` tasks without RPC.\n    - **DAG commands `chain`**:\n      - `chain run <spec.json> [--auto-merge] [--merge-strategy default|ff-only|squash] [--on-dep-failure cancel|run] [--dry-run] [--wait]` (supports `-` for stdin, Kahn topological sort on parallel layers, cycle detection, external `task_id` and `--dry-run`).\n      - `chain status <chain_id>`, `chain list`, `chain wait <chain_id>` and `chain cancel <chain_id>` (first cancels `queued` steps, then active ones).\n\n---\n\n## CI (GitHub Actions)Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on `push` and `pull_request` in `main` with Python matrix `3.10` and `3.12` (`permissions: contents: read`):\n\n1.`python3 -m py_compile scripts/*.py tests/*.py`\n2. AST audit of all `scripts/*.py` for the use of only stdlib (`sys.stdlib_module_names`) and local sibling modules (`swarmer_*`, `stop_guard`).\n3.`python3 -m unittest discover -s tests -v`\n4.`python3 scripts/swarmer.py doctor --cwd .`\n\n---\n\n## Example of optional `.swarmer.json` in the project root```json\n{\n  \"schema_version\": 1,\n  \"auto_archive\": \"ok\",\n  \"auto_archive_on_resume\": true,\n  \"auto_archive_keep_last\": 10,\n  \"auto_bootstrap_after_compact\": true,\n  \"default_model\": \"gemini-helium-xhigh\",\n  \"default_fallback_model\": \"gemini-4-neon-xhigh\",\n  \"default_verifier_model\": \"\",\n  \"default_cross_verify\": false,\n  \"git_repo\": \"server\",\n  \"worktree_create_cmd\": \"./scripts/wt-create.sh {task_id} {branch}\",\n  \"worktree_cleanup_cmd\": \"./scripts/wt-remove.sh {worktree_path} {branch}\",\n  \"pulse_cmd\": \"./scripts/workspace-pulse.sh\",\n  \"complete_gate_cmd\": \"pytest -q\",\n  \"preflight\": {\n    \"min_free_disk_gb\": 10.0,\n    \"min_avail_ram_gb\": 1.5,\n    \"max_load_per_cpu\": 2.5\n  },\n  \"targets\": {\n    \"cloud-qa\": {\n      \"ssh\": \"build-host\",\n      \"remote_cwd\": \"~/my-project\",\n      \"remote_git_repo\": \"server\",\n      \"sync_files\": [\"scripts/dev.sh\"],\n      \"pull_artifacts\": [\"artifacts/report.log\"],\n      \"preflight\": {\n        \"min_free_disk_gb\": 20.0,\n        \"min_avail_ram_gb\": 4.0,\n        \"max_load_per_cpu\": 1.5\n      },\n      \"health_cmd\": \"sccache --show-stats 2>/dev/null | grep -E 'Cache (hits rate|size)' || true\"\n    }\n  }\n}\n```\n---\n\n## Installation```bash\ngit clone https://github.com/TON14/swarmer.git\nln -s \"$(pwd)/swarmer\" ~/.gemini/config/plugins/swarmer\n```\nAfter that, test the plugin with the `agy plugin validate --strict ~/.gemini/config/plugins/swarmer` command and call `/swarmer <задача>` in your main Google Antigravity session.\n\n---\n\n## Basic CLI commands```bash\n# Делегирование и ожидание\npython3 scripts/swarmer.py spawn --title \"Auth refactor\" --mode swarm --cross-verify --fallback-model neon-xhigh --brief \"...\"\npython3 scripts/swarmer.py spawn --title \"Quick fix\" --mode single --no-fallback --no-cross-verify --brief \"...\"\npython3 scripts/swarmer.py spawn --title \"E2E suite\" --mode swarm --worktree --depends-on <id1,id2> --auto-merge-deps --merge-strategy squash --on-dep-failure cancel --brief \"...\"\npython3 scripts/swarmer.py wait <task_id> --stall-timeout 600\npython3 scripts/swarmer.py wait <task_id> --no-pull          # не вытягивать remote pull_artifacts\npython3 scripts/swarmer.py wait <id1> <id2>                   # ждать все и вывести сводную таблицу\npython3 scripts/swarmer.py wait <id1> <id2> --any             # вернуться по первой завершившейся задаче\npython3 scripts/swarmer.py cancel <task_id> --reason \"Superseded\" --keep-open\npython3 scripts/swarmer.py merge <task_id> --dry-run\npython3 scripts/swarmer.py merge <task_id> --squash\npython3 scripts/swarmer.py resume <task_id> --reuse-worktree --note \"Fix edge case\"\npython3 scripts/swarmer.py cleanup --done --dry-run\n\n# Цепочки задач и DAG-пайплайны (v1.4.0)\npython3 scripts/swarmer.py chain run pipeline.json --dry-run\npython3 scripts/swarmer.py chain run pipeline.json --auto-merge --merge-strategy ff-only --on-dep-failure cancel --wait\npython3 scripts/swarmer.py chain status <chain_id>\npython3 scripts/swarmer.py chain list\npython3 scripts/swarmer.py chain wait <chain_id>\npython3 scripts/swarmer.py chain cancel <chain_id> --reason \"Superseded\"\n\n# Восстановление, диагностика и аналитика\npython3 scripts/swarmer.py bootstrap                          # компактный дайджест после /compact\npython3 scripts/swarmer.py bootstrap --json --limit 5\npython3 scripts/swarmer.py init --dry-run --with-gate\npython3 scripts/swarmer.py init --force\npython3 scripts/swarmer.py doctor --all-targets\npython3 scripts/swarmer.py stats --days 30\npython3 scripts/swarmer.py stats --all-projects\n\n# Таргеты, инспекция, память и конфигурация\npython3 scripts/swarmer.py status --all-targets\npython3 scripts/swarmer.py targets\npython3 scripts/swarmer.py targets --target cloud-qa\npython3 scripts/swarmer.py targets sync cloud-qa --dry-run\npython3 scripts/swarmer.py targets sync cloud-qa --files scripts/dev.sh,scripts/check.sh\npython3 scripts/swarmer.py models\npython3 scripts/swarmer.py inspect <task_id>\npython3 scripts/swarmer.py memory pin \"Never commit directly to upstream\"\npython3 scripts/swarmer.py memory show\npython3 scripts/swarmer.py cooldown show\npython3 scripts/swarmer.py config show\npython3 scripts/swarmer.py config set auto_archive ok         # ok | all | off\npython3 scripts/swarmer.py config set auto_archive_keep_last 10\npython3 scripts/swarmer.py config set auto_bootstrap_after_compact true # true | false (переопределяется в .swarmer.json)\npython3 scripts/swarmer.py config set default_model gemini-helium-xhigh\npython3 scripts/swarmer.py config set default_fallback_model none\npython3 scripts/swarmer.py config set default_verifier_model neon-xhigh\npython3 scripts/swarmer.py config set default_cross_verify true\npython3 scripts/swarmer.py config reset\npython3 scripts/swarmer.py archive --all --keep-last 10 --dry-run\npython3 scripts/swarmer.py archive --all --all-projects\n```\n---\n\n## Structure```text\nswarmer/\n├── .github/workflows/ci.yml # CI: py_compile, AST stdlib-only audit, unittest, doctor (Python 3.10 & 3.12)\n├── plugin.json              # Манифест плагина v1.4.0\n├── hooks.json               # Хуки жизненного цикла (Stop + PreInvocation)\n├── assets/logo.svg\n├── scripts/\n│   ├── swarmer.py           # CLI оркестрации (spawn, chain, wait, cancel, merge, complete, resume, cleanup, bootstrap, init, doctor, stats, status, targets, models, inspect, config, memory, cooldown, archive)\n│   ├── swarmer_chain.py     # Очередь зависимостей, отложенный запуск (.launch.lock), merge lock, контекст upstream, DAG-пайплайны\n│   ├── swarmer_common.py    # Конфиг .swarmer.json, RPC, телеметрия транскриптов, классификация сбоев, 429 cooldown\n│   ├── swarmer_git.py       # Nested git repo, worktree/cleanup хуки, гигиена worktree, pre-flight ресурсов, complete_gate_cmd, pulse.md\n│   ├── swarmer_ops.py       # Реализация bootstrap, init, doctor и stats\n│   ├── swarmer_remote.py    # SSH-проверка таргетов/дрифта, targets sync, pull_artifacts, удалённая git-аттестация и запуск через `agy -p --server`\n│   ├── post_compact_hook.py # PreInvocation-хук автовосстановления Мега-координатора после компакции (offline, zero-RPC)\n│   └── stop_guard.py        # Stop-хук безопасности и классификации сбоев для дочерних сессий\n├── skills/\n│   ├── swarmer/SKILL.md         # Скилл Мега-координатора (/swarmer)\n│   └── swarmer-runner/SKILL.md  # Скилл исполнения для свежих дочерних сессий\n└── tests/\n    └── test_swarmer.py      # Unit-тесты компонентов v1.3–v1.4 (Wave 1, Wave 2, post-compact hook, task chains/DAG)\n```\n",
+  "latestReleaseNotes": "### Highlights\n- **Swarmer Mission Control (Native Antigravity MCP App)**:\n  - Zero-dependency Python 3.10+ stdlib stdio MCP server (`scripts/swarmer_mcp.py`, newline-delimited JSON-RPC 2.0) wired via `mcp_config.json`.\n  - Self-contained single-file UI bundle (`assets/dashboard.html`, 297.1 KB, zero external URLs, built with `@modelcontextprotocol/ext-apps`) served at `ui://swarmer/dashboard.html` (`text/html;profile=mcp-app`).\n  - Native Antigravity entrypoints on `open_dashboard`: side pane (`aux_pane`, `hideFloatingComposer: true`) and full-page sidebar (`global`).\n  - 8 app-only tools (`visibility: [\"app\"]`): `app_refresh`, `app_inspect_task`, `app_run_doctor`, `app_merge_dry_run`, `app_cancel_task`, `app_cleanup_done`, `app_pin_invariant`, `app_unpin_invariant`.\n  - 4 views (**Tasks**, **Chains (DAG)** with interactive SVG graph, **Templates**, **Memory & Ops**) adapting automatically to Antigravity light & dark themes.\n- **Zero Runtime Node/npm Requirement**: end users simply `git clone` and symlink `~/.gemini/config/plugins/swarmer`.\n\n**Full Changelog**: https://github.com/TON14/swarmer/compare/v1.5.0...v1.6.0",
+  "securityReport": {
+    "riskTier": "elevated",
+    "capabilities": [
+      "fs_write_workspace",
+      "mcp_local_exec",
+      "network_outbound",
+      "process_spawn",
+      "prompt_mentions_shell"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 4,
+      "medium": 17,
+      "low": 24
+    },
+    "findings": [
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess, os.system, or os.popen (reclassified to medium in scanner-context.mjs for non-shell subprocess arg lists).",
+        "file": "scripts/swarmer_git.py",
+        "line": 242,
+        "snippet": "res = subprocess.run( cmd, shell=True, cwd=str(workspace_root), env=env, capture_output=True, text=True, timeout=120, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_git.py#L242"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess, os.system, or os.popen (reclassified to medium in scanner-context.mjs for non-shell subprocess arg lists).",
+        "file": "scripts/swarmer_git.py",
+        "line": 576,
+        "snippet": "res = subprocess.run( cmd, shell=True, cwd=str(workspace_path), env=env, capture_output=True, text=True, timeout=120, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_git.py#L576"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess, os.system, or os.popen (reclassified to medium in scanner-context.mjs for non-shell subprocess arg lists).",
+        "file": "scripts/swarmer_git.py",
+        "line": 1055,
+        "snippet": "res = subprocess.run( cmd, shell=True, cwd=str(effective_repo if effective_repo.exists() else workspace_root), env=env, capture_output=True, text=True, timeout=timeout_s, check=Fal",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_git.py#L1055"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "high",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess, os.system, or os.popen (reclassified to medium in scanner-context.mjs for non-shell subprocess arg lists).",
+        "file": "scripts/swarmer_git.py",
+        "line": 1149,
+        "snippet": "res = subprocess.run( pulse_cmd, shell=True, cwd=str(workspace_root), capture_output=True, text=True, timeout=timeout_s, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_git.py#L1149"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/stop_guard.py",
+        "line": 62,
+        "snippet": "with urllib.request.urlopen(req, timeout=5) as resp:",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/stop_guard.py#L62"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer.py",
+        "line": 330,
+        "snippet": "subprocess.Popen( [ sys.executable, str(Path(__file__).resolve()), \"_archive-when-idle\", task_id, \"--max-wait\", str(max_wait), ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNUL",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer.py#L330"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/swarmer.py",
+        "line": 1047,
+        "snippet": "shutil.rmtree(tdir, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer.py#L1047"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/swarmer.py",
+        "line": 1064,
+        "snippet": "shutil.rmtree(tdir, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer.py#L1064"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/swarmer.py",
+        "line": 1080,
+        "snippet": "shutil.rmtree(tdir, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer.py#L1080"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer_chain.py",
+        "line": 848,
+        "snippet": "proc = subprocess.Popen( [sys.executable, str(sp), \"_chain-runner\", task_id], stdin=subprocess.DEVNULL, stdout=log_fh, stderr=log_fh, env=env, close_fds=True, start_new_session=Tru",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_chain.py#L848"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/swarmer_common.py",
+        "line": 691,
+        "snippet": "tmp.write_text(content, encoding=\"utf-8\")",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_common.py#L691"
+      },
+      {
+        "id": "CODE_PY_NETWORK",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "network_outbound",
+        "message": "Performs an outbound network request.",
+        "file": "scripts/swarmer_common.py",
+        "line": 764,
+        "snippet": "with urllib.request.urlopen(req, timeout=timeout) as resp:",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_common.py#L764"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer_git.py",
+        "line": 32,
+        "snippet": "return subprocess.run( [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=timeout, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_git.py#L32"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer_git.py",
+        "line": 292,
+        "snippet": "res = subprocess.run( [\"du\", \"-sb\", str(path)], capture_output=True, text=True, timeout=5, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_git.py#L292"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/swarmer_git.py",
+        "line": 610,
+        "snippet": "shutil.rmtree(wt_path, ignore_errors=True)",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_git.py#L610"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer_mcp.py",
+        "line": 1389,
+        "snippet": "proc = subprocess.run( cmd, env=os.environ.copy(), capture_output=True, text=True, timeout=30, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_mcp.py#L1389"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer_ops.py",
+        "line": 645,
+        "snippet": "res = subprocess.run( [agy_bin, \"plugin\", \"validate\", \"--strict\", str(proot)], capture_output=True, text=True, timeout=30, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_ops.py#L645"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer_ops.py",
+        "line": 702,
+        "snippet": "gres = subprocess.run( [\"git\", \"--version\"], capture_output=True, text=True, timeout=10, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_ops.py#L702"
+      },
+      {
+        "id": "CODE_PY_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes or deletes files on the local filesystem.",
+        "file": "scripts/swarmer_remote.py",
+        "line": 892,
+        "snippet": "os.unlink(tmp_path)",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_remote.py#L892"
+      },
+      {
+        "id": "CODE_PY_PROCESS_SPAWN",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "process_spawn",
+        "message": "Spawns an external OS process via subprocess argument list without shell=True.",
+        "file": "scripts/swarmer_remote.py",
+        "line": 925,
+        "snippet": "proc = subprocess.run( cmd, input=json.dumps(payload), capture_output=True, text=True, timeout=timeout, check=False, )",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/scripts/swarmer_remote.py#L925"
+      },
+      {
+        "id": "CODE_JS_FS_WRITE",
+        "severity": "medium",
+        "layer": "code",
+        "capability": "fs_write_workspace",
+        "message": "Writes, appends, or deletes files on the local filesystem.",
+        "file": "ui/build.mjs",
+        "line": 92,
+        "snippet": "writeFileSync(outFile, html, 'utf8');",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/ui/build.mjs#L92"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer-runner/SKILL.md",
+        "line": 19,
+        "snippet": "> **Locate the CLI**: `SWARMER_CLI` is `../../scripts/swarmer.py` relative to",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer-runner/SKILL.md#L19"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 22,
+        "snippet": "> **Locate the CLI**: `SWARMER_CLI` is `../../scripts/swarmer.py` relative to",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L22"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 24,
+        "snippet": "> it as `python3 \"<SWARMER_CLI>\" ...`.",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L24"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 40,
+        "snippet": "- Use `python3 \"<SWARMER_CLI>\" memory pin \"<hard rule>\"` for architectural",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L40"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 42,
+        "snippet": "- Use `python3 \"<SWARMER_CLI>\" memory add \"<note>\"` for rolling decisions",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L42"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 325,
+        "snippet": "`python3 \"<SWARMER_CLI>\" status` (includes `worktree_hygiene` and `queued` tasks without RPC; add `--all-targets` to probe remote SSH targets)",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L325"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 327,
+        "snippet": "`python3 \"<SWARMER_CLI>\" template list [--cwd ...]` /",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L327"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 331,
+        "snippet": "`python3 \"<SWARMER_CLI>\" chain run [spec.json | --template <name> --var k=v ...] [--auto-merge] [--merge-strategy default|ff-only|squash] [--on-dep-failure cancel|run] [--max-runti",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L331"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 334,
+        "snippet": "`python3 \"<SWARMER_CLI>\" bootstrap [--json] [--limit 5] [--cwd ...] [--project-id ...]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L334"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 336,
+        "snippet": "`python3 \"<SWARMER_CLI>\" init [--dry-run] [--with-gate] [--force] [--cwd ...]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L336"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 339,
+        "snippet": "`python3 \"<SWARMER_CLI>\" doctor [--all-targets] [--cwd ...]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L339"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 342,
+        "snippet": "`python3 \"<SWARMER_CLI>\" stats [--days 0] [--all-projects] [--cwd ...] [--project-id ...]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L342"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 344,
+        "snippet": "`python3 \"<SWARMER_CLI>\" targets [--target <name>]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L344"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 345,
+        "snippet": "`python3 \"<SWARMER_CLI>\" targets sync <target_name> [--dry-run] [--files f1,f2] [--cwd ...]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L345"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 348,
+        "snippet": "`python3 \"<SWARMER_CLI>\" cancel <task_id> [--reason \"...\"] [--keep-open] [--force]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L348"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 358,
+        "snippet": "`python3 \"<SWARMER_CLI>\" merge <task_id> [--ff-only] [--squash] [--no-cleanup] [--dry-run] [--force]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L358"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 368,
+        "snippet": "`python3 \"<SWARMER_CLI>\" cleanup --done --dry-run` / `cleanup --done`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L368"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 370,
+        "snippet": "`python3 \"<SWARMER_CLI>\" resume <task_id> [--reuse-worktree] [--fallback-model <id> | --no-fallback] [--note \"...\"]`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L370"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 372,
+        "snippet": "`python3 \"<SWARMER_CLI>\" models`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L372"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 374,
+        "snippet": "`python3 \"<SWARMER_CLI>\" memory show` / `memory pin \"<rule>\"` / `memory unpin \"<idx-or-text>\"` / `memory add \"<note>\"`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L374"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 376,
+        "snippet": "`python3 \"<SWARMER_CLI>\" inspect <task_id>`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L376"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 378,
+        "snippet": "- **Cooldown management:** `python3 \"<SWARMER_CLI>\" cooldown show` / `cooldown clear`",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L378"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 380,
+        "snippet": "`python3 \"<SWARMER_CLI>\" config show` /",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L380"
+      },
+      {
+        "id": "PROMPT_SHELL_TOOL_HINT",
+        "severity": "low",
+        "layer": "prompt",
+        "capability": "prompt_mentions_shell",
+        "message": "Prompt guides the agent to execute local shell commands or scripts.",
+        "file": "skills/swarmer/SKILL.md",
+        "line": 395,
+        "snippet": "`python3 \"<SWARMER_CLI>\" archive --all --all-projects --dry-run` /",
+        "githubBlobUrl": "https://github.com/TON14/swarmer/blob/8508679b2ac003f7ef43477598a8f61c6fc0bde9/skills/swarmer/SKILL.md#L395"
+      }
+    ]
+  },
+  "history": [
+    {
+      "version": "1.6.0",
+      "sha": "8508679b2ac003f7ef43477598a8f61c6fc0bde9",
+      "scannedAt": "2027-01-01T18:15:03.192Z",
+      "riskTier": "elevated",
+      "capabilities": [
+        "fs_write_workspace",
+        "mcp_local_exec",
+        "network_outbound",
+        "process_spawn",
+        "prompt_mentions_shell"
+      ]
+    }
+  ]
+}
