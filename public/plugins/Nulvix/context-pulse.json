@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 2,
+  "id": "Nulvix/context-pulse",
+  "name": "Context Pulse",
+  "pluginName": "context-pulse",
+  "summary": "Estimated context window meter, per-turn token usage and growth tracker, and smart compaction alerts for Antigravity.",
+  "author": {
+    "login": "Nulvix",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/376516792?v=4",
+    "url": "https://github.com/Nulvix"
+  },
+  "repoUrl": "https://github.com/Nulvix/context-pulse",
+  "license": "MIT",
+  "version": "1.0.0",
+  "minAppVersion": null,
+  "sha": "563852c52b12680610249059ecbb90c7d58b4d9a",
+  "release": {
+    "ref": "v1.0.0",
+    "sha": "563852c52b12680610249059ecbb90c7d58b4d9a",
+    "tarballUrl": "https://api.github.com/repos/Nulvix/context-pulse/tarball/563852c52b12680610249059ecbb90c7d58b4d9a",
+    "contentTreeSha256": "1bfd3bae8b45328b1c7eab063908b482ab81bfc277145599ac309dcc37e6c372",
+    "archiveBytes": 23498,
+    "publishedAt": "2027-01-01T23:45:44Z"
+  },
+  "surface": {
+    "hasSidebarUi": false,
+    "uiSlots": [],
+    "components": [
+      "hooks",
+      "rules",
+      "skills"
+    ]
+  },
+  "categories": [],
+  "tags": [
+    "antigravity",
+    "context-window",
+    "developer-tools",
+    "llm-tools",
+    "python",
+    "token-tracker"
+  ],
+  "requiresCredentials": false,
+  "stats": {
+    "stars": 0,
+    "forks": 0,
+    "openIssues": 0,
+    "pushedAt": "2027-01-01T23:45:44Z"
+  },
+  "npmCheckedAt": "2027-01-02T00:25:09.725Z",
+  "scannerVersion": "1.6.0",
+  "scannedAt": "2027-01-02T00:25:09.725Z",
+  "manifest": {
+    "manifestPath": "plugin.json",
+    "name": "context-pulse",
+    "displayName": "Context Pulse",
+    "version": "1.0.0",
+    "minAppVersion": null,
+    "mcpServers": [],
+    "hooks": [],
+    "skills": [
+      {
+        "name": "context-pulse",
+        "slashCommand": "/context-pulse",
+        "description": "Inspect estimated context window usage, per-turn token growth, cache hit ratio, and smart compaction timing tracked by the Context Pulse plugin.",
+        "disableModelInvocation": false,
+        "file": "skills/context-pulse/SKILL.md"
+      }
+    ],
+    "agents": []
+  },
+  "collisions": {
+    "slashCommands": [
+      "/context-pulse"
+    ],
+    "mcpServerNames": [],
+    "agentNames": [],
+    "hookEvents": [
+      "PostInvocation",
+      "PreInvocation",
+      "Stop"
+    ]
+  },
+  "credentials": {
+    "envVars": [],
+    "oauthProviders": []
+  },
+  "readmeMarkdown": "# Context Pulse\n\nAn open-source Antigravity plugin (`v1.0.0`) that tracks estimated context window fill, per-turn token usage and growth, prompt cache hit ratio, and smart `/compact` timing directly from local conversation telemetry.\n\n## Requirements\n\n- **Python:** 3.10+ (uses pure Python standard library; zero third-party packages required)\n- **Antigravity:** Any Antigravity release supporting lifecycle hooks (`PreInvocation`, `PostInvocation`, `Stop`) and `injectSteps` — see the official [Antigravity Hooks Documentation](https://antigravity.google/docs/hooks/)\n- **Verified Environments:** Live-verified on Linux and Windows with Antigravity (19/19 unit tests passing on both platforms); macOS uses the same POSIX directory layout and `fcntl` locking\n\n## Features\n\n- **Smart Zero-Tool Telemetry (`[({ ... })]`):** Injects a compact single-line telemetry tag before model invocation only when context usage, model, or alerts change—giving the assistant instant answers without extra file/shell tool calls or redundant token bloat.\n- **Per-Turn Token Usage & Growth Tracking:** Reads exact `input_tokens`, `cache_read_tokens`, and `output_tokens` from `transcript.jsonl` (`total_context = input_tokens + cache_read_tokens`) to track turn-by-turn token deltas and cache hit ratio. *(Note: tracks token usage/deltas only, not monetary billing costs.)*\n- **Incremental Transcript Reader with Identity Tracking:** Tracks byte offset alongside file device/inode and first-line fingerprint hash so long transcripts stay fast while recreated or rotated files are detected and rescanned cleanly.\n- **Complete-Line & Bounded-Memory JSONL Safety:** Holds back trailing lines without a newline terminator and skips oversized lines (> 2 MiB) to prevent premature parsing or unbounded memory growth.\n- **Bounded Event Queue (`PostInvocation` → `PreInvocation`):** Preserves `COMPACT_DETECTED`, `SPIKE`, and `THRESHOLD` alerts in a bounded per-conversation queue with threshold re-warning cooldowns. *(Delivery note: Antigravity's hook protocol has no host-side acknowledgment callback, so event delivery is best-effort / at-most-once.)*\n- **Hardened & Cross-Platform:** Collision-resistant `conversationId` hashing, tilde (`~`) path expansion, strict path validation, cross-platform file locking (`fcntl` / `msvcrt`) that skips writes on lock timeout, and `0600` temp files with atomic `os.replace` + POSIX directory `fsync`.\n\n## Model Context Window Mapping (Estimated)\n\nAntigravity's hook payload and `transcript.jsonl` do not include a host-provided `max_context_tokens` field, so Context Pulse maps context windows by model family and marks them with `~` (estimated):\n\n| Antigravity Model | Matched Family | Estimated Window |\n| :--- | :--- | :--- |\n| Gemini Neon (`gemini-4-neon-*`) | `gemini` | `~1.00M` |\n| Gemini Hydrogen (`gemini-4-hydrogen-*`) | `gemini` | `~1.00M` |\n| Gemini Carbon (`gemini-4-carbon-*`) | `gemini` | `~1.00M` |\n| Gemini Helium (`gemini-helium-*`) | `gemini` | `~1.00M` |\n| Claude Opus 5.5 (`claude-opus-5-5-*`) | `claude` | `~200k` |\n| Claude Sonnet 5.5 (`claude-sonnet-5-5-*`) | `claude` | `~200k` |\n| Orchestrator / Unknown models | Default fallback | `~200k` |\n\n## Installation\n\n### Option 1: Easy Install (Download ZIP — No Git Required)\n\n1. Download this repository as a ZIP (**Code → Download ZIP**) and extract it.\n2. Rename the extracted folder to `context-pulse` if needed, then copy it into your Antigravity plugins folder:\n   - **Windows:** Press `Win + R`, enter `%USERPROFILE%\\.gemini\\config\\plugins`, press Enter (create the `plugins` folder if needed), and paste `context-pulse` inside.\n   - **macOS:** In Finder, press `Cmd + Shift + G`, enter `~/.gemini/config/plugins`, and paste `context-pulse` inside.\n   - **Linux:** Copy `context-pulse` into `~/.gemini/config/plugins/context-pulse`.\n3. **Restart Antigravity** and enable **Context Pulse** on the **Customizations → Plugins** page.\n\n### Option 2: Terminal Quick Start (Run From Inside the Extracted/Cloned Folder)\n\n#### Windows (PowerShell)\n\nEnsure `python --version` reports Python 3.10+ on your `PATH`, then copy the folder directly (use a standard directory copy rather than an NTFS junction, as Antigravity on Windows skips directory junctions):\n\n```powershell\nNew-Item -ItemType Directory -Force -Path \"$env:USERPROFILE\\.gemini\\config\\plugins\\context-pulse\" | Out-Null\nCopy-Item -Recurse -Force .\\* \"$env:USERPROFILE\\.gemini\\config\\plugins\\context-pulse\\\"\n```\n\n#### Windows (Command Prompt — CMD)\n\n```cmd\nmkdir \"%USERPROFILE%\\.gemini\\config\\plugins\\context-pulse\" 2>nul\nxcopy /E /I /Y . \"%USERPROFILE%\\.gemini\\config\\plugins\\context-pulse\"\n```\n\n#### Linux / macOS\n\n```bash\nmkdir -p ~/.gemini/config/plugins/context-pulse\ncp -r . ~/.gemini/config/plugins/context-pulse\n```\n\n*(Developers on Linux/macOS can alternatively symlink the folder with `ln -s \"$(pwd)\" ~/.gemini/config/plugins/context-pulse`.)*\n\n**Restart Antigravity**, then enable **Context Pulse** on the **Customizations → Plugins** page.\n\n## Configuration\n\n### Switching Modes in Chat (`config.json`)\n\nYou can switch between **instant**, **quiet**, and **off** modes anytime simply by asking Antigravity in chat (or editing `$PLUGIN_DATA/config.json` directly):\n\n- **`{\"mode\": \"instant\"}` (default):** Injects compact telemetry once per changed user turn for zero-tool instant answers. *(Note: some Antigravity versions may display a collapsible `Hook Json PreInvocation` row on turns where telemetry is injected.)*\n- **`{\"mode\": \"quiet\"}`:** Keeps normal turns completely free of `Hook Json PreInvocation` rows while silently updating the local status file whenever token usage changes, and still automatically alerting on `>= 75%` fill, token spikes, or `/compact`.\n- **`{\"mode\": \"off\"}`:** Completely pauses Context Pulse without uninstalling it—skips transcript reads, locking, disk writes, and injections until you switch back to `instant` or `quiet`.\n\n### Optional Environment Variables\n\n- `CONTEXT_PULSE_MAX_TOKENS`: **Global override** applied to all models (`1000`–`10000000`, e.g., `200000` or `1000000`). When set, the `~` estimated marker is removed. Note that because this override is global, changing models mid-session will still use the overridden value.\n- `CONTEXT_PULSE_ALERT_PCT`: Context fill percentage threshold for compaction alerts (`1`–`99`, default: `75`).\n- `CONTEXT_PULSE_SPIKE_TOKENS`: Single-turn token jump threshold for spike alerts (`1000`–`5000000`, default: `25000`).\n- `CONTEXT_PULSE_STATUS_INJECT`: Set to `0`/`false` (quiet) or `1`/`true` (instant). When set, overrides `config.json` (`default: 1`).\n\n## Running Tests\n\nRun the self-contained standard-library test suite from the repository root (uses temporary directories only and never touches live Antigravity data):\n\n```bash\npython -m unittest discover -s tests -v\n```\n\n## Privacy & Local Storage\n\nContext Pulse operates strictly locally:\n- Reads only token counts, step indices, and model names from the active `transcript.jsonl`.\n- Writes status JSON/Markdown snapshots with user-only permissions (`0700` dir / `0600` files on POSIX) under `$PLUGIN_DATA/status/` (or `~/.gemini/context-pulse/status/`).\n- Makes no network requests and never copies message text or file paths into status snapshots or `stderr` diagnostics.\n\n## Troubleshooting\n\n- **`python` command not found (Windows or minimal Linux):** Ensure `python` (Python 3.10+) is on your system `PATH`, or update `\"command\"` in `hooks.json` to your interpreter (e.g., `python3 ./scripts/context_meter.py` or `py -3 ./scripts/context_meter.py`).\n- **No telemetry shown on the first message of a brand-new chat:** Context Pulse needs at least one completed `PLANNER_RESPONSE` entry with token counts in `transcript.jsonl` before emitting metrics; telemetry appears starting from the second turn.\n- **Estimated window does not match your model:** Set `CONTEXT_PULSE_MAX_TOKENS` for your active model (remember it applies globally while set).\n- **Lock timeout warning on `stderr`:** If multiple hooks overlap for more than 1.5 seconds, Context Pulse safely aborts the conflicting write (`{}`) rather than risking corrupted state.\n\n## License\n\nMIT — see [LICENSE](./LICENSE).\n",
+  "latestReleaseNotes": "Initial open-source release of **Context Pulse** for Antigravity.\r\n\r\n### Highlights\r\n- Tracks estimated context window fill, per-turn token usage & growth, cache hit ratio, and `/compact` timing locally from `transcript.jsonl`\r\n- Three in-chat runtime modes via `config.json`: `instant`, `quiet`, and `off`\r\n- Pure Python 3.10+ standard library (zero external dependencies, zero network requests)\r\n- Hardened incremental JSONL parser, cross-platform file locking (`fcntl` / `msvcrt`), atomic writes, and 19/19 unit tests verified on Linux and Windows",
+  "securityReport": {
+    "riskTier": "low",
+    "capabilities": [
+      "prompt_rules_only"
+    ],
+    "findingCounts": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "findings": []
+  },
+  "history": [
+    {
+      "version": "1.0.0",
+      "sha": "563852c52b12680610249059ecbb90c7d58b4d9a",
+      "scannedAt": "2027-01-02T00:25:09.725Z",
+      "riskTier": "low",
+      "capabilities": [
+        "prompt_rules_only"
+      ]
+    }
+  ]
+}
